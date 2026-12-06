@@ -1,0 +1,12 @@
+# Unreal generated folders
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/
+# Work files
+*.bak
+*.v*.bak
+Reference/
+Screenshots/
+.mcp.json
