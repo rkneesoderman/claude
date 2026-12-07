@@ -390,8 +390,8 @@ box("FP_Back", FL, (FCX - 80, FY1 - 30, 0), (FCX + 80, FY1, 110), black)
 box("FP_Hearth", FL, (FCX - 240, FY1 - 130, 0), (FCX + 240, FY1 - 80, 12), slate)
 box("FP_Floor", FL, (FCX - 80, FY1 - 80, 0), (FCX + 80, FY1 - 30, 18), black)
 box("FP_Mantel", FL, (FCX - 230, FY1 - 100, 128), (FCX + 230, FY1 - 80, 138), locker)
-for k, (dx, dy, yaw) in enumerate(((-35, -55, 8.0), (25, -50, -12.0), (-5, -62, 80.0))):
-    mesh("FP_Log_%d" % k, FL, CYL, (FCX + dx, FY1 + dy, 26), yaw, (0.12, 0.12, 0.62), [locker], collide=False, pitch=90.0)
+for k, (dx, dy, yaw) in enumerate(((-28, -52, 4.0), (26, -58, -6.0), (0, -55, 178.0))):
+    mesh("FP_Log_%d" % k, FL, CYL, (FCX + dx, FY1 + dy, 26 + 10 * (k == 2)), yaw, (0.12, 0.12, 0.5), [locker], collide=False, pitch=90.0)
 box("FP_Embers", FL, (FCX - 55, FY1 - 70, 18), (FCX + 55, FY1 - 40, 20), ember, collide=False, shadows=False)
 for k, yaw in enumerate((0.0, 35.0, -35.0)):
     mesh("FP_Flame_%d" % k, FL, CARD, (FCX + (k - 1) * 18, FY1 - 55, 20), 90.0 + yaw, (1.0, 0.75 - 0.12 * k, 0.7 - 0.1 * k), [fire], shadows=False, collide=False)

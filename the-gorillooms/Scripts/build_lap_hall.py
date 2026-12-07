@@ -32,11 +32,11 @@ box("LandingFace", S, (-150, -152, DEEP), (780, -150, -2), lap)
 box("LandingEnd", S, (780, -152, DEEP), (782, PY1, -2), lap)
 box("Ceiling", S, (-150, PY0 - 30, H), (L - 160, WY + 30, H + 30), white)
 # far end: a light well open to the night sky. The ceiling stops short; moonlight-white light pours down the end wall
-box("EndWall", S, (L + 30, PY0 - 30, DEEP - 20), (L + 60, WY + 30, H + 260), white)
-box("EndSlotSky", S, (L - 160, PY0 - 30, H + 245), (L + 30, WY + 30, H + 255), sky, collide=False, shadows=False)
-box("EndSlotWallL", S, (L - 160, PY0 - 30, H), (L + 30, PY0, H + 245), taupe)
-box("EndSlotWallR", S, (L - 160, WY, H), (L + 30, WY + 30, H + 245), white)
-box("EndSlotLip", S, (L - 180, PY0 - 30, H - 6), (L - 160, WY + 30, H + 245), white)
+box("EndWall", S, (L + 30, PY0 - 30, DEEP - 20), (L + 60, WY + 30, H + 275), white)
+box("EndSlotSky", S, (L - 160, PY0, H + 245), (L + 30, WY, H + 255), sky, collide=False, shadows=False)
+box("EndSlotWallL", S, (L - 160, PY0 - 30, H), (L + 30, PY0, H + 275), taupe)
+box("EndSlotWallR", S, (L - 160, WY, H), (L + 30, WY + 30, H + 275), white)
+box("EndSlotLip", S, (L - 180, PY0 - 30, H - 6), (L - 160, WY + 30, H + 275), white)
 box("WalkwayEnd", S, (L, PY1, -30), (L + 30, WY, 0), lime)
 # lap pool
 P = "Pool"
@@ -54,8 +54,8 @@ box("TerrazzoBench", P, (430, -300, DEEP), (690, -205, 32), terr)            # a
 box("TerrazzoStep", P, (320, PY0, DEEP), (460, -255, 2), terr)
 # ways out of the deep part: steps in the far end, and two ladders on the walkway side
 for k in range(4):
-    box("EndStep_%d" % k, P, (L - 80.0 * (k + 1) + 30, PY0, DEEP), (L + 30, -200, -30.0 * (k + 1)), lap)
-pc.dry("EndStepsDry", (L - 150, -260, DEEP), (360, 130, WZ + 60 - DEEP))
+    box("EndStep_%d" % k, P, (L - 80.0 * (k + 1) + 30, PY0, DEEP), (L + 30, PY1, -30.0 * (k + 1)), lap)
+pc.dry("EndStepsDry", (L - 150, -160, DEEP), (360, 330, WZ + 60 - DEEP))
 chrome = pc.PM("M_Chrome")
 for x in (1300.0, 2200.0):
     pc.ladder("Ladders", x, PY1, -90.0, 0.0, DEEP, chrome, lap)
@@ -104,7 +104,8 @@ for k in range(20):
     rbox("Tub_Rim_%d" % k, G, (TX + TR * math.cos(a), TY + TR * math.sin(a), 21), (20, 2 * TR * math.sin(math.pi / 20) + 6, 42), math.degrees(a), terr)
 mesh("Tub_Floor", G, CYL, (TX, TY, 0), 0.0, (TR / 50.0, TR / 50.0, 0.04), [lap])
 mesh("Tub_Water", G, M2("SM2_FoamDisc"), (TX, TY, 34), 0.0, (TR / 100.0, TR / 100.0, 1.0), [spa], shadows=False, collide=False)
-mesh("Tub_Foam", G, M2("SM2_FoamDisc"), (TX, TY, 35), 0.0, (TR / 120.0, TR / 120.0, 1.0), [foam], shadows=False, collide=False)
+# (foam removed: too heavy)
+# mesh("Tub_Foam", G, M2("SM2_FoamDisc"), (TX, TY, 35), 0.0, (TR / 120.0, TR / 120.0, 1.0), [foam], shadows=False, collide=False)
 pc.point_light(G, (TX, TY, 15), 1500.0, 450.0, color=(0.35, 0.8, 1.0))
 for k, (dx, dy) in enumerate(((-240, -120), (-200, 180), (230, 190))):
     mesh("Tub_Fern_%d" % k, G, M2("SM2_Fern"), (TX + dx, TY + dy, 0), k * 80.0, (1.3, 1.3, 1.3), [leaf], collide=False)

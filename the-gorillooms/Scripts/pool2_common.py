@@ -329,7 +329,7 @@ def floater(name, folder, sm, loc, yaw, mats, mass=6.0):
     c.set_collision_profile_name("PhysicsActor")
     bi = c.get_editor_property("body_instance")
     for k_, v_ in (("dof_mode", unreal.DOFMode.SIX_DOF), ("lock_z_translation", True), ("lock_x_rotation", True), ("lock_y_rotation", True),
-                   ("override_mass", True), ("mass_in_kg_override", mass), ("linear_damping", 0.6), ("angular_damping", 1.2), ("enable_gravity", False), ("simulate_physics", True)):
+                   ("override_mass", True), ("mass_in_kg_override", mass), ("linear_damping", 2.5), ("angular_damping", 4.0), ("enable_gravity", False), ("simulate_physics", True)):
         try: bi.set_editor_property(k_, v_)
         except Exception as e: print("body", k_, e)
     c.set_editor_property("body_instance", bi)

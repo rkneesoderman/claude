@@ -139,7 +139,7 @@ def floater(name, sm, loc, yaw, mat_list, mass):
     c.set_collision_profile_name("PhysicsActor")
     bi = c.get_editor_property("body_instance")
     for k_, v_ in (("dof_mode", unreal.DOFMode.SIX_DOF), ("lock_z_translation", True), ("lock_x_rotation", True), ("lock_y_rotation", True),
-                   ("override_mass", True), ("mass_in_kg_override", mass), ("linear_damping", 0.6), ("angular_damping", 1.2), ("enable_gravity", False), ("simulate_physics", True)):
+                   ("override_mass", True), ("mass_in_kg_override", mass), ("linear_damping", 2.5), ("angular_damping", 4.0), ("enable_gravity", False), ("simulate_physics", True)):
         try: bi.set_editor_property(k_, v_)
         except Exception as e: print("body", k_, e)
     c.set_editor_property("body_instance", bi)
@@ -148,9 +148,9 @@ def floater(name, sm, loc, yaw, mat_list, mass):
     return a
 for i, kk in enumerate((6, 20, 34, 50, 64, 78, 92, 101, 116, 135, 155, 175, 186)):
     x, y, yaw = at(kk, (-1, 1, 0)[i % 3], 80.0)
-    floater("InnerTube_%d" % i, M2("SM2_InnerTube"), (x, y, WZ - 2.0), yaw * 1.3 + i * 40, [TUBES[i % len(TUBES)]], 6.0)
+    floater("InnerTube_%d" % i, M2("SM2_InnerTube"), (x, y, WZ - 2.0), yaw * 1.3 + i * 40, [TUBES[i % len(TUBES)]], 70.0)
 x, y, yaw = at(70, 0, 0.0)
-floater("Flamingo_River", M2("SM2_Flamingo"), (x, y, WZ - 2.0), yaw, [P2("M2_FlamingoPink"), P2("M2_Black")], 10.0)
+floater("Flamingo_River", M2("SM2_Flamingo"), (x, y, WZ - 2.0), yaw, [P2("M2_FlamingoPink"), P2("M2_Black")], 110.0)
 
 # ---- footbridges: a flat span above head height with steps up from both banks
 B = "Bridges"

@@ -111,6 +111,7 @@ def hum_assets():
         at.import_asset_tasks([t])
     w = unreal.load_asset(p)
     w.set_editor_property("looping", True)
+    w.set_editor_property("volume", 0.45)          # playtest: the hum was too loud
     w.set_editor_property("virtualization_mode", unreal.VirtualizationMode.PLAY_WHEN_SILENT)   # keep playing silently out of range, so it fades back in instead of restarting
     cs = unreal.SoundConcurrencySettings()          # many lamps hum at once: never steal a voice abruptly
     cs.set_editor_property("max_count", 48); cs.set_editor_property("resolution_rule", unreal.MaxConcurrentResolutionRule.STOP_QUIETEST)

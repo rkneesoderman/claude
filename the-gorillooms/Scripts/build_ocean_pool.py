@@ -25,7 +25,7 @@ box("Floor", F, (0, 0, DEEP - 30), (X1, Y1, DEEP), tile)
 for nm, lo, hi in (("WallW", (-40, -40, DEEP - 30), (0, Y1 + 40, -2)), ("WallE", (X1, -40, DEEP - 30), (X1 + 40, Y1 + 40, -2)),
                    ("WallS", (0, -40, DEEP - 30), (X1, 0, -2)), ("WallN", (0, Y1, DEEP - 30), (X1, Y1 + 40, -2))):
     box(nm, F, lo, hi, tile)
-box("StandShelf", F, (CAM[0] - 160, CAM[1] - 160, DEEP), (CAM[0] + 160, CAM[1] + 160, SHELF), tile)      # out of frame under the start view
+# (start shelf removed: the player now starts on the south deck)
 box("Water", F, (0, 0, WZ - 1), (X1, Y1, WZ), water, collide=False, shadows=False)
 pc.swim("Pool", (0, 0, DEEP), (X1, Y1, WZ), tint=(0.55, 0.6, 1.0))
 # racing lines on the floor, with T ends, and targets on the end walls
@@ -76,15 +76,15 @@ for (y0, y1, z0, z1) in ((1180 - 450.0, 1180, 100, 390),):
     rbox("TowerStairRail", T, (-262, (y0 + y1) / 2, (z0 + z1) / 2), (5, 545, 5), 0.0, steel, pitch=0.0, roll=-32.0, collide=False)
 for nm, lo, hi in (("TowerRailN", (-260, 1416, 305), (-40, 1420, 400)), ("TowerRailW", (-262, 1180, 305), (-258, 1420, 400))):
     box(nm, T, lo, hi, steel, collide=False)
-pc.sign(T, "TowerSign", (-38, 1300, 330), 0.0, "3 M", size=18.0, color=(255, 120, 190))
+# (tower sign removed)
 box("SpringBase", T, (-140, 760, 0), (-40, 840, 95), cop)
 box("SpringBoard", T, (-40, 755, 95), (230, 845, 101), white)
 box("SpringRollers", T, (-30, 750, 85), (-10, 850, 95), steel, collide=False)
 
 # ---- floats: a flamingo and rings (push them about)
-pc.floater("Flamingo", "Floats", M2("SM2_Flamingo"), (1300, 1300, WZ - 2.0), 150.0, [P2("M2_FlamingoPink"), P2("M2_Black")], 10.0)
+pc.floater("Flamingo", "Floats", M2("SM2_Flamingo"), (1300, 1300, WZ - 2.0), 150.0, [P2("M2_FlamingoPink"), P2("M2_Black")], 110.0)
 for i, (x, y, m) in enumerate(((800, 700, "M2_TubePink"), (1500, 600, "M2_TubeYellow"), (420, 1700, "M2_TubeBlue"))):
-    pc.floater("Ring_%d" % i, "Floats", M2("SM2_InnerTube"), (x, y, WZ - 2.0), i * 50.0, [P2(m)], 6.0)
+    pc.floater("Ring_%d" % i, "Floats", M2("SM2_InnerTube"), (x, y, WZ - 2.0), i * 50.0, [P2(m)], 70.0)
 
 for a_ in pc.eas.get_all_level_actors():      # a crisp shadow 4 m down on the floor made the water look empty
     if a_.actor_has_tag("Floater"): a_.static_mesh_component.set_cast_shadow(False)
@@ -139,7 +139,7 @@ pc.sky(1.2, atmosphere=False)
 pc.post([("auto_exposure_bias", 0.6), ("auto_exposure_min_brightness", 1.0), ("auto_exposure_max_brightness", 1.0),
          ("scene_color_tint", unreal.LinearColor(0.95, 0.86, 1.10, 1.0)), ("color_saturation", unreal.Vector4(1.05, 1.05, 1.05, 1.0)),
          ("bloom_intensity", 0.3), ("vignette_intensity", 0.25)])
-pc.player_start((CAM[0], CAM[1], SHELF + 98.0), 33.0)
+pc.player_start((360.0, -260.0, 98.0), 60.0)
 pc.ambience(volume_mult=0.2)
 pc.finish()
 print("Ocean Pool built")
