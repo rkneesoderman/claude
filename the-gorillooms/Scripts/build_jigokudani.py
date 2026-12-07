@@ -16,7 +16,7 @@ snowrock, snow, rock, pathm, stone = J("M3_SnowRock"), J("M3_Snow"), J("M3_Rock"
 wood, woodd, woodn, glass, tin = J("M3_WoodOld"), J("M3_WoodDark"), J("M3_WoodNew"), J("M3_Glass"), J("M3_RoofTin")
 plaster, concrete, metal, tarp = J("M3_Plaster"), J("M3_Concrete"), J("M3_Metal"), J("M3_BlueTarp")
 cedar_m, bark, lampm = J("M3_Cedar"), J("M3_Bark"), J("M3_LampWarm")
-river_w, onsen_w = J("M3_RiverWater"), J("M3_OnsenWater")
+river_w, onsen_w, minrock = J("M3_RiverWater"), J("M3_OnsenWater"), J("M3_RiverRockMin")
 steam = P2("M2_Steam"); CARD = M2("SM2_Card")
 CYL = unreal.load_asset("/Engine/BasicShapes/Cylinder")
 H = L.height
@@ -34,7 +34,7 @@ for k in range(140):
     x = rng.uniform(L.X0 + 500, L.X1 - 500); d = rng.uniform(-L.RW - 120, L.RW + 120) * (1 if k % 3 else 0.6)
     if abs(x - L.BRIDGE_X) < 200: continue
     wx, wy = W(x, d); s = rng.uniform(0.25, 0.8)
-    mesh("RiverRock_%d" % k, V, JM("SM3_RiverRock"), (wx, wy, H(wx, wy) - 15 * s), rng.uniform(0, 360), (s, s * rng.uniform(0.8, 1.2), s * 0.8), [rock], collide=s > 0.5)
+    mesh("RiverRock_%d" % k, V, JM("SM3_RiverRock"), (wx, wy, H(wx, wy) - 15 * s), rng.uniform(0, 360), (s, s * rng.uniform(0.8, 1.2), s * 0.8), [minrock], collide=s > 0.5)
 for k in range(90):
     x = rng.uniform(L.X0 + 500, L.X1 - 500); side = 1 if k % 2 else -1; d = side * rng.uniform(L.RW + 60, L.BANK + 260)
     wx, wy = W(x, d)
@@ -160,17 +160,24 @@ for k in range(26):
     p0 = (mx + RX * math.cos(a), my + RY * math.sin(a)); p1 = (mx + RX * math.cos(a2), my + RY * math.sin(a2))
     ln = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
     rbox("Bath_Wall_%d" % k, M_, ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, mz + 30), (ln + 14, 45, 85), math.degrees(math.atan2(p1[1] - p0[1], p1[0] - p0[0])), stone)
-mesh("Bath_Floor", M_, CYL, (mx, my, mz - 20), 0.0, (RX / 50.0, RY / 50.0, 0.25), [stone])
+mesh("Bath_Floor", M_, CYL, (mx, my, mz - 10), 0.0, (RX / 50.0, RY / 50.0, 0.25), [stone])
 mesh("Bath_Water", M_, CYL, (mx, my, mz + 52), 0.0, (RX / 50.0 - 0.1, RY / 50.0 - 0.1, 0.02), [onsen_w], shadows=False, collide=False)
 box("Bath_Pipe", M_, (mx + RX - 40, my - 6, mz + 65), (mx + RX + 120, my + 6, mz + 77), metal, collide=False)
 for k in range(10):
     a = rng.uniform(0, 2 * math.pi); r = rng.uniform(1.15, 1.5)
     s = rng.uniform(0.35, 0.7)
     mesh("Bath_Rock_%d" % k, M_, JM("SM3_Boulder"), (mx + RX * r * math.cos(a), my + RY * r * math.sin(a), mz - 10), rng.uniform(0, 360), (s, s, s), [stone, snow])
+def pebbles(prefix, folder, cx, cy, rx, ry, z, n):
+    """Rounded stones lying on a pool's floor (top of the floor at z), seen through the water."""
+    for k in range(n):
+        a = rng.uniform(0, 2 * math.pi); r = math.sqrt(rng.uniform(0, 1)) * 0.92
+        s = rng.uniform(0.10, 0.22)
+        mesh("%s_Stone_%d" % (prefix, k), folder, JM("SM3_RiverRock"), (cx + rx * r * math.cos(a), cy + ry * r * math.sin(a), z - 4), rng.uniform(0, 360), (s, s * rng.uniform(0.8, 1.3), s * 0.6), [minrock], shadows=False, collide=False)
 def steam_cards(prefix, pts, sc, folder):
     for k, (x, y, z) in enumerate(pts):
         mesh("%s_%d" % (prefix, k), folder, CARD, (x, y, z), k * 47.0, sc, [steam], shadows=False, collide=False)
         mesh("%sX_%d" % (prefix, k), folder, CARD, (x, y, z), k * 47.0 + 90.0, sc, [steam], shadows=False, collide=False)
+pebbles("Bath", M_, mx, my, RX - 25, RY - 25, mz + 2.5, 46)
 steam_cards("Bath_Steam", [(mx + rng.uniform(-220, 220), my + rng.uniform(-120, 120), mz + 50 + 30 * (k % 2)) for k in range(8)], (1.6, 2.4, 2.0), M_)
 # the stone face of the terrace above the shelf, and the terrace railing
 for k in range(9):
@@ -263,13 +270,16 @@ if len(rail) > 1: fence("InnRail_End", rail, mat=woodd)
 # ---- Korakukan's outdoor bath on the river bank, with steps down from the terrace
 O_ = "OutdoorBath"
 ox, oy = W(L.OUTBATH[0], -L.OUTBATH[1]); oz = 20.0
+ofl = max(H(ox + 250 * u * math.cos(a), oy + 130 * u * math.sin(a)) for u in (0.0, 0.5, 1.0) for a in [k * math.pi / 8 for k in range(16)]) + 2.0   # floor top: above the bank's snow everywhere inside
+owt = ofl + 90.0 - (oz - 10.0)                                     # wall height: from below the bank to 60 above the floor
 for k in range(20):
     a = 2 * math.pi * k / 20; a2 = 2 * math.pi * (k + 1) / 20
     p0 = (ox + 260 * math.cos(a), oy + 140 * math.sin(a)); p1 = (ox + 260 * math.cos(a2), oy + 140 * math.sin(a2))
-    rbox("OutBath_Wall_%d" % k, O_, ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, oz + 25), (math.hypot(p1[0] - p0[0], p1[1] - p0[1]) + 12, 40, 70), math.degrees(math.atan2(p1[1] - p0[1], p1[0] - p0[0])), stone)
-mesh("OutBath_Floor", O_, CYL, (ox, oy, oz - 25), 0.0, (5.2, 2.8, 0.25), [stone])
-mesh("OutBath_Water", O_, CYL, (ox, oy, oz + 45), 0.0, (5.0, 2.6, 0.02), [onsen_w], shadows=False, collide=False)
-steam_cards("OutBath_Steam", [(ox + rng.uniform(-180, 180), oy + rng.uniform(-80, 80), oz + 40) for k in range(5)], (1.4, 2.2, 1.8), O_)
+    rbox("OutBath_Wall_%d" % k, O_, ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, oz - 10.0 + owt / 2), (math.hypot(p1[0] - p0[0], p1[1] - p0[1]) + 12, 40, owt), math.degrees(math.atan2(p1[1] - p0[1], p1[0] - p0[0])), stone)
+mesh("OutBath_Floor", O_, CYL, (ox, oy, ofl - 12.5), 0.0, (5.2, 2.8, 0.25), [stone])
+mesh("OutBath_Water", O_, CYL, (ox, oy, ofl + 50), 0.0, (5.0, 2.6, 0.02), [onsen_w], shadows=False, collide=False)
+pebbles("OutBath", O_, ox, oy, 235, 120, ofl, 30)
+steam_cards("OutBath_Steam", [(ox + rng.uniform(-180, 180), oy + rng.uniform(-80, 80), ofl + 55) for k in range(5)], (1.4, 2.2, 1.8), O_)
 box("OutBath_Screen", O_, (ox - 300, W(L.OUTBATH[0], -L.KWALL + 20)[1] - 8, oz), (ox + 300, W(L.OUTBATH[0], -L.KWALL + 20)[1], oz + 180), woodd)
 for k in range(20):    # steps down the face of the wall, along the river
     x = 21250.0 + k * 32.0; yw = W(x, -L.KWALL - 5)[1]
@@ -296,23 +306,111 @@ pc.fog(0.035, (0.80, 0.83, 0.88), volumetric=False, start=800.0)       # grey-wh
 pc.post([("auto_exposure_bias", 0.8), ("auto_exposure_speed_up", 20.0), ("auto_exposure_speed_down", 20.0), ("bloom_intensity", 0.25), ("vignette_intensity", 0.2)])
 pc.player_start((hx - 150.0, hy, hz + 96.0), 0.0)
 
-# ---- the snow monkeys (BP_Monkey: wander, soak in the pool, chase and scatter) and the nav mesh they walk on
+# ---- small hot springs on the north bank: rock-ringed pools the monkeys soak in, fed by the steaming river
+S_ = "HotSprings"
+SPRINGS = []                                   # (x, y, water z) of every pool a monkey can sit in
+for n, sx in enumerate((10600.0, 12300.0, 13700.0, 17000.0, 19400.0)):
+    sd = L.RW + 170.0; cx, cy = W(sx, sd); cz = max(H(cx, cy), H(cx, cy - 90), H(cx, cy + 90)) + 5.0
+    srx, sry = 170.0, 95.0
+    mesh("Spring%d_Floor" % n, S_, CYL, (cx, cy, cz - 12.5), 0.0, (srx / 50.0, sry / 50.0, 0.25), [stone])
+    for k in range(16):
+        a = 2 * math.pi * k / 16; s = rng.uniform(0.45, 0.65)
+        mesh("Spring%d_Rim_%d" % (n, k), S_, JM("SM3_RiverRock"), (cx + (srx + 15) * math.cos(a), cy + (sry + 15) * math.sin(a), cz + 5), rng.uniform(0, 360), (s, s, s * 1.1), [minrock])
+    mesh("Spring%d_Water" % n, S_, CYL, (cx, cy, cz + 45), 0.0, (srx / 50.0 - 0.1, sry / 50.0 - 0.1, 0.02), [onsen_w], shadows=False, collide=False)
+    pebbles("Spring%d" % n, S_, cx, cy, srx - 20, sry - 20, cz, 16)
+    steam_cards("Spring%d_Steam" % n, [(cx + rng.uniform(-110, 110), cy + rng.uniform(-50, 50), cz + 60) for k in range(3)], (1.3, 2.0, 1.8), S_)
+    SPRINGS.append((cx, cy, cz + 45.0))
+SPRINGS.append((mx, my, mz + 52.0)); SPRINGS.append((ox, oy, ofl + 50.0))
+
+# ---- steam rising off the whole river: it is fed by the hot springs
+R_ = "RiverSteam"
+x = 8600.0; k = 0
+while x < 24500.0:
+    wx, wy = W(x, rng.uniform(-L.RW * 0.6, L.RW * 0.6))
+    steam_cards("RiverSteam%d" % k, [(wx, wy, L.WATER_Z + rng.uniform(40, 110))], (rng.uniform(2.4, 3.6), 3.0, rng.uniform(2.2, 3.2)), R_)
+    x += rng.uniform(260, 420); k += 1
+
+# ---- bare trees near the path for the monkeys to climb and jump out of (perches = the middle of the low branches)
+MT_ = "MonkeyTrees"
+def bare_branches():
+    """Branch midpoints of SM3_BareTree, replaying build_jigokudani_meshes.bare_tree(1)'s random numbers."""
+    r = random.Random(1); [r.uniform(-20, 20) for _ in range(4)]
+    out = []
+    for k in range(9):
+        z = 250 + k * 70.0; a = r.uniform(0, 2 * math.pi); ln = r.uniform(150, 320) * (1.0 - k * 0.06)
+        out.append((math.cos(a) * ln * 0.5, math.sin(a) * ln * 0.5, z + ln * 0.35))
+    return out
+BR_PTS = bare_branches()
+PERCHES = []                                   # (perch xyz, foot of the trunk xyz)
+tx = 9600.0; n = 0
+while tx < 20800.0:
+    if L.BATH[1] - 300 < tx < L.BATH[2] + 300 or abs(tx - L.BRIDGE_X) < 400: tx += 300.0; continue
+    lo, hi = L.path_d(tx) - L.path_w(tx), L.path_d(tx) + L.path_w(tx)
+    below = lo - 250.0 > L.BANK + 350.0
+    td = rng.uniform(L.BANK + 350.0, lo - 250.0) if (below and n % 2 == 0) else rng.uniform(hi + 220.0, hi + 520.0)
+    wx, wy = W(tx, td); wz = H(wx, wy) - 20.0; s = rng.uniform(0.95, 1.15); yaw = rng.uniform(0, 360)
+    mesh("MonkeyTree_%d" % n, MT_, JM("SM3_BareTree"), (wx, wy, wz), yaw, (s, s, s), [bark], collide=False)
+    c, sn = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    for bx, by, bz in BR_PTS[:5]:
+        PERCHES.append(((wx + (bx * c - by * sn) * s, wy + (bx * sn + by * c) * s, wz + bz * s + 30.0), (wx, wy, wz + 60.0)))
+    tx += rng.uniform(650, 1000); n += 1
+print("monkey trees", n, "perches", len(PERCHES))
+
+# ---- the snow monkeys (BP_Monkey: wander, soak in the hot springs, chase and scatter, climb trees and jump down)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-NX0, NX1 = 12500.0, 19500.0
-ncx, ncy = (NX0 + NX1) / 2, L.river_y((NX0 + NX1) / 2) + 900.0
-nav = eas.spawn_actor_from_class(unreal.NavMeshBoundsVolume, unreal.Vector(ncx, ncy, 750.0), unreal.Rotator(0, 0, 0))   # bottom at z 100: the river bed (water at 40) stays off the nav mesh
-nav.set_actor_scale3d(unreal.Vector((NX1 - NX0) / 200.0, 3200.0 / 200.0, 1300.0 / 200.0))
+NX0, NX1 = 9000.0, 23200.0
+ncx = (NX0 + NX1) / 2
+nav = eas.spawn_actor_from_class(unreal.NavMeshBoundsVolume, unreal.Vector(ncx, 700.0, 650.0), unreal.Rotator(0, 0, 0))   # floor at z -50: the banks are walkable
+nav.set_actor_scale3d(unreal.Vector((NX1 - NX0) / 200.0, 5200.0 / 200.0, 1400.0 / 200.0))
 pc.tagit(nav, "NavBounds", "Gameplay")
+# ...but not the river itself (below the bridge deck)
+x = NX0; k = 0
+while x < NX1:
+    rx, ry = W(x + 250.0, 0.0)
+    nm = eas.spawn_actor_from_class(unreal.NavModifierVolume, unreal.Vector(rx, ry, 0.0), unreal.Rotator(0, 0, L.river_yaw(x + 250.0)))
+    nm.set_actor_scale3d(unreal.Vector(540.0 / 200.0, (L.RW * 2 + 40.0) / 200.0, 180.0 / 200.0))
+    nm.set_editor_property("area_class", unreal.NavArea_Null.static_class())
+    pc.tagit(nm, "NoNavRiver_%d" % k, "Gameplay")
+    x += 500.0; k += 1
 monkey_cls = unreal.load_asset("/Game/Gorillooms/Blueprints/BP_Monkey").generated_class()
-bath_spot = unreal.Vector(mx, my, mz + 40.0)          # sitting chest-deep in the water
-spots = ([(MX + rng.uniform(-700, 700), rng.uniform(650, 1100)) for _ in range(6)] +       # around the pool on the shelf
-         [(rng.uniform(13600, 17200), L.PD[6] + rng.uniform(-120, 120)) for _ in range(5)] +  # on the path above
-         [(rng.uniform(17200, 17800), L.PD[7] + rng.uniform(-100, 100)) for _ in range(3)])   # on the path by the bridge
-for k, (x, d) in enumerate(spots):
-    wx, wy = W(x, d); wz = H(wx, wy) + 40.0
-    m = eas.spawn_actor_from_class(monkey_cls, unreal.Vector(wx, wy, wz), unreal.Rotator(0, 0, rng.uniform(0, 360)))
-    m.set_editor_property("BathSpot", bath_spot)
-    pc.tagit(m, "Monkey_%02d" % k, "Monkeys")
+def nearest_spring(wx, wy):
+    sp = min(SPRINGS[:-1], key=lambda q: (q[0] - wx) ** 2 + (q[1] - wy) ** 2)   # the inn's bath is across the river
+    return unreal.Vector(sp[0], sp[1], sp[2] - 12.0)                            # sitting chest-deep in the water
+mk = [0]
+def monkey(loc, bath, state=0, dur=0.0, perch=None):
+    m = eas.spawn_actor_from_class(monkey_cls, unreal.Vector(*loc), unreal.Rotator(0, 0, rng.uniform(0, 360)))
+    m.set_editor_property("BathSpot", bath)
+    m.set_editor_property("StartState", state); m.set_editor_property("StartDur", dur)
+    if perch:
+        m.set_editor_property("PerchSpot", unreal.Vector(*perch[0])); m.set_editor_property("PerchBase", unreal.Vector(*perch[1]))
+    pc.tagit(m, "Monkey_%02d" % mk[0], "Monkeys"); mk[0] += 1
+def closest_perch(wx, wy):
+    return min(PERCHES, key=lambda q: (q[1][0] - wx) ** 2 + (q[1][1] - wy) ** 2)
+# on the ground: up and down the path, on the bank and around the pool shelf
+for k in range(40):
+    x = rng.uniform(9600.0, 20600.0)
+    if k % 3 == 0: d = rng.uniform(L.BANK + 30.0, L.BANK + 250.0)                 # on the bank by the water
+    else: d = L.path_d(x) + rng.uniform(-0.7, 0.7) * max(L.path_w(x), 150.0)       # on the path
+    if k < 8: x, d = MX + rng.uniform(-700, 700), rng.uniform(650, 1100)           # around the monkey pool
+    wx, wy = W(x, d)
+    pr = closest_perch(wx, wy)
+    monkey((wx, wy, H(wx, wy) + 45.0), nearest_spring(wx, wy), perch=pr if rng.random() < 0.7 else None)
+# already soaking in every hot spring
+for (sx, sy, sz) in SPRINGS:
+    big = (sx, sy) == (mx, my)
+    for k in range(11 if big else 3):
+        a = rng.uniform(0, 2 * math.pi); r = rng.uniform(0, 1.0) * (190.0 if big else 100.0)
+        resident = (sx, sy) == (ox, oy)                                             # the inn's bath: they stay
+        monkey((sx + r * math.cos(a), sy + r * 0.5 * math.sin(a), sz - 12.0), unreal.Vector(sx, sy, sz - 12.0), state=3,
+               dur=99999.0 if resident else rng.uniform(8.0, 45.0), perch=closest_perch(sx, sy))
+# up in the trees, ready to jump down
+used = set()
+for k in range(22):
+    i = rng.randrange(len(PERCHES))
+    if i in used: continue
+    used.add(i); pr = PERCHES[i]
+    monkey(pr[0], nearest_spring(pr[1][0], pr[1][1]), state=6, dur=rng.uniform(4.0, 40.0), perch=pr)
+print("monkeys", mk[0])
 ew = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 unreal.SystemLibrary.execute_console_command(ew, "RebuildNavigation")
 # the editor build finishes after the save, so let the game build the nav mesh itself when the level loads

@@ -28,6 +28,11 @@ def proc(name, col_code, rough_code="return 0.7;", two_sided=False, spec=0.4, no
 
 SNOW = "float3(0.86, 0.89, 0.95) * lerp(0.92, 1.04, FBM(WP / 90.0))"
 ROCK = "float3(0.20, 0.19, 0.18) * lerp(0.55, 1.25, FBM(WP / 60.0)) * lerp(0.8, 1.1, VN3(WP / 9.0))"
+# mineral crust where the hot-spring water runs: rust-orange iron stain and white sinter, strongest at the waterline
+MINERAL = """float mk = (1.0 - smoothstep(30.0, 85.0, WP.z + (FBM(WP / 50.0) - 0.5) * 40.0)) * smoothstep(0.35, 0.6, FBM(WP / 70.0 + 4.0) + 0.2);
+float3 rust = lerp(float3(0.50, 0.24, 0.08), float3(0.66, 0.42, 0.18), VN3(WP / 11.0));
+float3 sinter = float3(0.80, 0.78, 0.70) * lerp(0.85, 1.05, VN3(WP / 6.0));
+float3 crust = lerp(rust, sinter, smoothstep(0.45, 0.65, FBM(WP / 45.0 + 9.0)));"""
 
 # the valley: snow lies on everything flatter than ~45 deg, wet dark rock shows on the steep faces
 proc("M3_SnowRock", """
@@ -36,10 +41,15 @@ float k = smoothstep(0.50, 0.72, N.z + (n - 0.5) * 0.35) * smoothstep(8.0, 40.0,
 float3 rock = %s; float3 snow = %s;
 float3 grass = float3(0.23, 0.20, 0.13) * lerp(0.7, 1.2, VN3(WP / 30.0));
 rock = lerp(rock, grass, smoothstep(0.62, 0.8, FBM(WP / 400.0 + 3.0)) * 0.5);
-return lerp(rock, snow, k);""" % (ROCK, SNOW),
+%s
+rock = lerp(rock, crust, mk * 0.9);
+return lerp(rock, snow, k);""" % (ROCK, SNOW, MINERAL),
      "float k = smoothstep(0.50, 0.72, N.z) * smoothstep(8.0, 40.0, WP.z); return lerp(0.35, 0.62, k);", spec=0.35)
 proc("M3_Snow", "return %s;" % SNOW, "return 0.6;", spec=0.35)
 proc("M3_Rock", "return %s;" % ROCK, "return 0.45;", spec=0.5)
+proc("M3_RiverRockMin", """float3 r = %s;
+%s
+return lerp(r, crust, mk);""" % (ROCK, MINERAL), "return 0.4;", spec=0.5)
 # trodden path: packed grey-white snow with a muddy brown track down the middle (local UV-free: by noise bands)
 proc("M3_Path", """
 float n = FBM(WP / 70.0); float m = smoothstep(0.55, 0.75, FBM(WP / 160.0 + 7.0));
@@ -84,6 +94,7 @@ plain("M3_BusGreen", (0.05, 0.28, 0.16), 0.35, spec=0.6)
 plain("M3_Tyre", (0.02, 0.02, 0.02), 0.8)
 emissive("M3_LampWarm", (6.0, 3.6, 1.6))
 # water: the cold clear mountain river, and the milky jade hot spring
-water("M3_RiverWater", (0.020, 0.012, 0.012), (0.02, 0.04, 0.04), sheen=(0.8, 0.85, 0.9), sheen_k=0.7, ripple=0.06)
-water("M3_OnsenWater", (0.030, 0.022, 0.024), (0.30, 0.42, 0.38), sheen=(0.8, 0.85, 0.85), sheen_k=0.6, ripple=0.04)
+# the Yokoyu is fed by the hot springs: milky, mineral-heavy, blue-green grey
+water("M3_RiverWater", (0.030, 0.022, 0.022), (0.36, 0.46, 0.42), sheen=(0.8, 0.85, 0.9), sheen_k=0.6, ripple=0.06)
+water("M3_OnsenWater", (0.012, 0.008, 0.009), (0.09, 0.14, 0.12), sheen=(0.8, 0.85, 0.85), sheen_k=0.5, ripple=0.04)   # clear enough to see the stones on the bottom
 print("Jigokudani materials done")
