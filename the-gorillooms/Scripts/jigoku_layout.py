@@ -39,24 +39,24 @@ def path_w(x): return lerp_table(x, PX, PW)
 HUT = (0.0, 3400.0)                      # entrance hut: x, distance north of the river
 BATH = (15600.0, 14800.0, 16400.0)       # monkey pool centre x and the shelf's x range
 BATH_Z = 140.0                           # the shelf the pool stands on
-# Korakukan, west to east along the south bank (from the user's photos of the inn): a flat footbridge at river level,
-# the rotenburo (curved concrete outdoor bath) and its wooden bathhouse on a wide low ledge, the geyser at the
-# water's edge, the steep stair-bridge up to the terrace, the lower wing built into the wall, the main inn on its
-# high dry-stone wall, then the main bridge from the north path
+# Korakukan, west to east along the south bank (from the user's photos and their corrections): the steep
+# stair-bridge up to the terrace, the lower wing built into the wall, the middle wing, the main inn on its high
+# dry-stone wall (the geyser across the river from it), the main bridge from the north path, the far wing, then
+# the flat footbridge and the rotenburo with its wooden bathhouse on a wide low ledge
 BRIDGE_X = 20900.0                       # the main bridge
 STAIR_BRIDGE_X = 18150.0                 # the steep stair-bridge from the north bank up to the terrace
-FOOTBRIDGE_X = 16900.0                   # the flat footbridge at river level, to the rotenburo ledge
+FOOTBRIDGE_X = 22150.0                   # the flat footbridge at river level, to the rotenburo ledge
 KZ = 520.0                               # Korakukan's terrace
-KX = (16500.0, 22000.0)                  # terrace x range
+KX = (16500.0, 24300.0)                  # terrace x range
 KE = (1000.0, 3400.0)                    # terrace from/to distance south of the river (east of the ledge)
 KWALL = 800.0                            # foot of the dry-stone wall (distance south, east of the ledge)
-LEDGE = (18500.0, 18900.0, 900.0)        # the low ledge is 900 deeper west of x 18500, back to normal by 18900
-OUTBATH = (17500.0, 1000.0)              # the rotenburo: x, distance south
-GEYSER = (18000.0, 600.0)
+LEDGE = (22000.0, 22350.0, 1100.0)       # east of the inn the low ledge widens by 1100 (x 22000 -> 22350) for the rotenburo
+OUTBATH = (22800.0, 950.0)               # the rotenburo: x, distance south
+GEYSER = (19750.0, -700.0)               # on the north bank, across the river from the inn (negative = north)
 
 def kwall(x):
     """Distance south of the river where the dry-stone wall starts to rise."""
-    return KWALL + LEDGE[2] * (1.0 - ease((x - LEDGE[0]) / (LEDGE[1] - LEDGE[0])))
+    return KWALL + LEDGE[2] * ease((x - LEDGE[0]) / (LEDGE[1] - LEDGE[0]))
 
 def ke0(x):
     """Distance south where the terrace (KZ) starts."""

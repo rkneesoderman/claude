@@ -9,6 +9,7 @@ steam_vol and the M3 materials). West to east along the south bank:
 K_, O_, BR, G_ = "Korakukan", "OutdoorBath", "Bridge", "Geyser"
 tatami, shoji, shojig, winday, ceil = J("M3_Tatami"), J("M3_Shoji"), J("M3_ShojiGlow"), J("M3_WindowDay"), J("M3_Ceiling")
 plw, fusuma, curtain, lacq, cush = J("M3_PlasterWhite"), J("M3_Fusuma"), J("M3_Curtain"), J("M3_Lacquer"), J("M3_Cushion")
+gclear, futon, duvet, pillow, noren, bathw = J("M3_GlassClear"), J("M3_Futon"), J("M3_Duvet"), J("M3_Pillow"), J("M3_Noren"), J("M3_BathWood")
 heater, shrine, grate, cbeige, rustf, tyre = J("M3_Heater"), J("M3_ShrineRed"), J("M3_GreenGrate"), J("M3_ConcreteBeige"), J("M3_RustFloor"), J("M3_Tyre")
 KZ = L.KZ
 
@@ -52,14 +53,13 @@ def wall(fr, nm, fo, axis, at, a0, a1, z0, z1, mat, holes=(), t=14.0, col=True):
     if a1 > cur + 0.5: piece(cur, a1, z0, z1)
 
 
-def window(fr, nm, fo, axis, at, b0, b1, z0, z1, out, curtains=True):
-    """Glass in a wall hole: dark glass on the outer face, a bright daylight pane on the inner face (the view out),
-    wooden mullions, blue-green curtains drawn to the sides. out = -1 or +1: which side of the wall is outdoors."""
+def window(fr, nm, fo, axis, at, b0, b1, z0, z1, out, curtains=True, clear=True):
+    """Glass in a wall hole: clear glass you can see through (clear=False: dark glass, for buildings that are solid
+    inside), wooden mullions, blue-green curtains drawn to the sides. out = -1 or +1: which side is outdoors."""
     def b(n_, a0, a1, w0, w1, c0, c1, m, col=False):
         if axis == "u": fr.box(n_, fo, a0, a1, w0, w1, c0, c1, m, col)
         else: fr.box(n_, fo, w0, w1, a0, a1, c0, c1, m, col)
-    b(nm + "_Glass", b0, b1, at + out * 4 - 1, at + out * 4 + 1, z0, z1, glass, True)
-    b(nm + "_Day", b0, b1, at - out * 4 - 1, at - out * 4 + 1, z0, z1, winday)
+    b(nm + "_Glass", b0, b1, at + out * 4 - 1, at + out * 4 + 1, z0, z1, gclear if clear else glass, True)
     k = max(2, int((b1 - b0) / 90.0))
     for i in range(1, k):
         a = b0 + i * (b1 - b0) / k; b(nm + "_Mull%d" % i, a - 2.5, a + 2.5, at - 7, at + 7, z0, z1, woodd)
@@ -136,6 +136,11 @@ def furnish(fr, nm, ru0, ru1, F, ve, vc_wall, v_front):
         fr.box(nm + "_EChairLeg%d" % a, K_, uc + a * 62 - 4, uc + a * 62 + 4, ev - 4, ev + 4, F, F + 36, woodd, col=False)
     fr.box(nm + "_Heater", K_, ru1 - 140, ru1 - 50, ve + 4, ve + 26, F, F + 58, heater, col=False)
     fr.box(nm + "_Cushion", K_, ru0 + 40, ru0 + 90, vc_wall - 70, vc_wall - 20, F + 1, F + 8, cush, col=False)
+    # a futon laid out along the side wall: mattress, checked quilt folded back at the head, buckwheat pillow
+    fr.box(nm + "_Futon", K_, ru0 + 25, ru0 + 130, ve + 50, ve + 260, F + 1, F + 9, futon, col=False)
+    fr.box(nm + "_Duvet", K_, ru0 + 22, ru0 + 133, ve + 105, ve + 262, F + 9, F + 18, duvet, col=False)
+    fr.box(nm + "_DuvetFold", K_, ru0 + 22, ru0 + 133, ve + 92, ve + 112, F + 9, F + 24, duvet, col=False)
+    fr.box(nm + "_Pillow", K_, ru0 + 50, ru0 + 105, ve + 58, ve + 86, F + 9, F + 20, pillow, col=False)
 
 
 # ================= the dry-stone wall under the terrace (follows the ledge), its railing, the stairs down
@@ -147,18 +152,18 @@ for k in range(int((L.KX[1] - L.KX[0]) / 250)):
     ya = W(x, -e0)[1]; yb = W(x, -e1)[1]
     box("Korakukan_Wall_%d" % k, K_, (x - 128, min(ya, yb), -20), (x + 128, max(ya, yb), KZ + 4), stone)
 rail = []
-for k in range(24):
+for k in range(int((L.KX[1] - L.KX[0] - 600) / 230.0)):
     x = L.KX[0] + 100 + k * 230.0
-    if abs(x - L.BRIDGE_X) < 200 or abs(x - L.STAIR_BRIDGE_X) < 160 or 17100 < x < 17420 or 18230 < x < 18900:
+    if abs(x - L.BRIDGE_X) < 200 or abs(x - L.STAIR_BRIDGE_X) < 160 or 23620 < x < 23960 or 18230 < x < 18900:
         if len(rail) > 1: fence("InnRail_%d" % k, rail, mat=woodd)
         rail = []; continue
     rail.append((x, W(x, -(L.kwall(x) - 22))[1], KZ))
 if len(rail) > 1: fence("InnRail_End", rail, mat=woodd)
 # black hot-spring hoses run along the foot of the wall by the bath
-for i, hz in enumerate((70.0, 105.0)):
+for i, hose_z in enumerate((70.0, 105.0)):
     for k in range(8):
-        xa = 16700.0 + k * 220.0; x0, y0 = W(xa, -(L.kwall(xa) - 48)); x1, y1 = W(xa + 220, -(L.kwall(xa + 220) - 48))
-        mesh("Hose_%d_%d" % (i, k), O_, CYL, ((x0 + x1) / 2, (y0 + y1) / 2, hz), math.degrees(math.atan2(y1 - y0, x1 - x0)), (0.05, 0.05, math.hypot(x1 - x0, y1 - y0) / 100.0 + 0.02), [tyre], shadows=False, collide=False, pitch=90.0)
+        xa = 22400.0 + k * 220.0; x0, y0 = W(xa, -(L.kwall(xa) - 48)); x1, y1 = W(xa + 220, -(L.kwall(xa + 220) - 48))
+        mesh("Hose_%d_%d" % (i, k), O_, CYL, ((x0 + x1) / 2, (y0 + y1) / 2, hose_z), math.degrees(math.atan2(y1 - y0, x1 - x0)), (0.05, 0.05, math.hypot(x1 - x0, y1 - y0) / 100.0 + 0.02), [tyre], shadows=False, collide=False, pitch=90.0)
 
 # ================= the main inn: two floors of tatami rooms facing the river, genkan and stairs at the east end
 fm = Frame(19000.0, 20700.0)
@@ -170,7 +175,11 @@ SV = 2330.0                                      # the stair runs along the back
 SU0, SU1 = 1300.0, 750.0                         # stair foot and head (it climbs westward)
 GU = 1500.0                                      # the genkan (entrance) is the corridor east of GU, at terrace level
 # floors
-fm.box("Inn_Floor1", K_, U0, 1450, V0, V1, KZ - 10, F1, woodn)
+TU0, TU1, TV0, TV1 = 30.0, 300.0, 1290.0, 2000.0       # the indoor bath's sunken tub (west room, ground floor)
+fm.box("Inn_Floor1", K_, TU1, 1450, V0, V1, KZ - 10, F1, woodn)
+fm.box("Inn_Floor1W", K_, U0, TU0, V0, V1, KZ - 10, F1, woodn)
+fm.box("Inn_Floor1TN", K_, TU0, TU1, V0, TV0, KZ - 10, F1, woodn)
+fm.box("Inn_Floor1TS", K_, TU0, TU1, TV1, V1, KZ - 10, F1, woodn)
 fm.box("Inn_Floor1E", K_, 1450, U1, V0, VC, KZ - 10, F1, woodn)
 fm.box("Inn_GenkanStep", K_, 1450, GU, VC, V1, KZ - 10, KZ + 35, woodd)
 fm.box("Inn_Genkan", K_, GU, U1, VC, V1, KZ - 10, KZ + 10, stone)
@@ -195,13 +204,14 @@ for F in (F1, F2):
         back.append((a, a + 150, F + 120, F + 215))
     west.append((1480.0, 2050.0, F + 75, F + 225)); east.append((1480.0, 2050.0, F + 75, F + 225))
 east.append((2250.0, 2390.0, KZ, KZ + 215))     # the genkan door
+west.append((2180.0, 2320.0, KZ, F1 + 205))     # the west door, into the corridor
 wall(fm, "Inn_WallN", K_, "u", V0 + T / 2, U0, U1, KZ, TOP, wood, front)
 wall(fm, "Inn_WallS", K_, "u", V1 - T / 2, U0, U1, KZ, TOP, wood, back)
 wall(fm, "Inn_WallW", K_, "v", U0 + T / 2, V0, V1, KZ, TOP, wood, west)
 wall(fm, "Inn_WallE", K_, "v", U1 - T / 2, V0, V1, KZ, TOP, wood, east)
 for j, h in enumerate(front): window(fm, "Inn_WinN%d" % j, K_, "u", V0 + T / 2, h[0], h[1], h[2], h[3], -1)
 for j, h in enumerate(back): window(fm, "Inn_WinS%d" % j, K_, "u", V1 - T / 2, h[0], h[1], h[2], h[3], 1, curtains=False)
-for j, h in enumerate(west): window(fm, "Inn_WinW%d" % j, K_, "v", U0 + T / 2, h[0], h[1], h[2], h[3], -1)
+for j, h in enumerate(west[:-1]): window(fm, "Inn_WinW%d" % j, K_, "v", U0 + T / 2, h[0], h[1], h[2], h[3], -1)
 for j, h in enumerate(east[:-1]): window(fm, "Inn_WinE%d" % j, K_, "v", U1 - T / 2, h[0], h[1], h[2], h[3], 1)
 # inside: corridor wall with a sliding door into each room, fusuma between rooms, shoji between engawa and tatami
 for F, zt, fl in ((F1, F2 - 26, 1), (F2, TOP - 16, 2)):
@@ -214,21 +224,54 @@ for F, zt, fl in ((F1, F2 - 26, 1), (F2, TOP - 16, 2)):
         wall(fm, "Inn_Part%d_%d" % (fl, i), K_, "v", RU[i], V0 + T, VC - 5, F, zt, fusuma, t=10.0)
     for i in range(3):
         a0, a1 = RU[i] + 8, RU[i + 1] - 8
+        fm.light((RU[i] + RU[i + 1]) / 2, (VE + VC) / 2, zt - 30)
+        if fl == 1 and i == 0: continue                  # the indoor bath, built below
         fm.box("Inn_ShojiL%d_%d" % (fl, i), K_, a0, a0 + 92, VE - 2, VE + 2, F, F + 190, shoji, col=False)
         fm.box("Inn_ShojiR%d_%d" % (fl, i), K_, a1 - 92, a1, VE - 2, VE + 2, F, F + 190, shoji, col=False)
         fm.box("Inn_Ranma%d_%d" % (fl, i), K_, a0, a1, VE - 5, VE + 5, F + 190, F + 200, woodd, col=False)
         fm.box("Inn_Tatami%d_%d" % (fl, i), K_, a0, a1, VE + 5, VC - 6, F + 0.3, F + 1.4, tatami, col=False)
         furnish(fm, "Inn_R%d_%d" % (fl, i), RU[i] + 8, RU[i + 1] - 8, F, VE, VC, V0 + T)
-        fm.light((RU[i] + RU[i + 1]) / 2, (VE + VC) / 2, zt - 30)
     for u in (300.0, 1100.0):
         fm.light(u, (VC + V1) / 2, zt - 25, lm=500.0, rad=500.0)
-# the genkan: a lamp over the door, the name board, a shoe shelf
-ex, ey = fm.p(U1 + 30, 2320.0)
-box("Inn_DoorLamp", K_, (ex - 8, ey - 8, KZ + 235), (ex + 8, ey + 8, KZ + 260), lampm, collide=False)
-pc.point_light(K_, (ex + 40, ey, KZ + 240), 1200.0, 700.0, kelvin=2700)
+# ---- the indoor bath (photo: all wood, a dark sunken tub along the windows, a slatted walkway beside it)
+fm.box("Bath_TubFloor", K_, TU0, TU1, TV0, TV1, KZ - 10, KZ + 5, bathw)
+fm.box("Bath_TubStep", K_, TU1 - 55, TU1, TV0 + 250, TV0 + 450, KZ - 10, KZ + 33, bathw)
+fm.box("Bath_Water", K_, TU0, TU1, TV0, TV1, F1 - 14, F1 - 12, onsen_w, col=False)
+for (a0, a1, b0, b1) in ((TU0 - 8, TU1 + 8, TV0 - 8, TV0), (TU0 - 8, TU1 + 8, TV1, TV1 + 8), (TU0 - 8, TU0, TV0, TV1), (TU1, TU1 + 8, TV0, TV1)):
+    fm.box("Bath_TubRim_%d_%d" % (int(a0), int(b0)), K_, a0, a1, b0, b1, F1 - 2, F1 + 4, bathw, col=False)
+fm.box("Bath_FloorDark", K_, TU1 + 8, RU[1] - 5, V0 + T, VC - 5, F1 + 0.2, F1 + 0.8, bathw, col=False)
+for k in range(10):                       # the slatted walkway
+    u = TU1 + 14 + k * 24.0
+    fm.box("Bath_Slat_%d" % k, K_, u, u + 20, V0 + 30, VC - 15, F1 + 0.8, F1 + 3.0, woodn, col=False)
+for (a0, a1, b0, b1) in ((RU[1] - 12, RU[1] - 6, V0 + T, VC - 5), (U0 + T, RU[1] - 6, VC - 11, VC - 5)):   # wood lining on the inner walls
+    fm.box("Bath_Lining_%d" % int(a0), K_, a0, a1, b0, b1, F1, F2 - 26, wood, col=False)
+x, y = fm.p(RU[1] - 70, VC - 60)
+mesh("Bath_Bucket", K_, CYL, (x, y, F1 + 12), 0.0, (0.3, 0.3, 0.22), [J("M3_BucketYellow")], shadows=False, collide=False)
+steam_vol("Inn_Bath_Steam", K_, *fm.p((TU0 + TU1) / 2, (TV0 + TV1) / 2), F1 - 14, TU1 - TU0 + 40, TV1 - TV0 + 40, 220.0, fm.yaw, light=True)
+bx_, by_ = fm.p(RU[1] / 2, VC + 9)
+pc.sign(K_, "Inn_BathSign", (bx_, by_, F1 + 235), fm.yaw - 90.0, "BATH", size=14.0, color=(245, 235, 210))
+# ---- the doors. East end (from the main bridge): an entrance porch with its own little gable roof, a dark blue
+# noren curtain, two lanterns and the name board. West end (from the stair-bridge): a door into the corridor.
+for v in (2190.0, 2450.0):
+    fm.box("Inn_PorchPost_%d" % int(v), K_, U1 + 130, U1 + 146, v - 8, v + 8, KZ, KZ + 255, woodd)
+    lx_, ly_ = fm.p(U1 + 138, v + (-30 if v < 2300 else 30))
+    box("Inn_Lantern_%d" % int(v), K_, (lx_ - 10, ly_ - 10, KZ + 150), (lx_ + 10, ly_ + 10, KZ + 185), lampm, collide=False)
+    pc.point_light(K_, (lx_, ly_, KZ + 170), 900.0, 600.0, kelvin=2600)
+gable_roof(fm, "Inn_Porch", K_, U1 - 10, U1 + 150, 2180.0, 2460.0, KZ + 255, 30.0, over=35.0)
+fm.box("Inn_Noren", K_, U1 + 2, U1 + 5, 2252, 2388, KZ + 135, KZ + 213, noren, col=False)
+fm.box("Inn_PorchStep", K_, U1, U1 + 150, 2190, 2450, KZ - 10, KZ + 4, stone)
 fm.box("Inn_ShoeShelf", K_, GU + 20, U1 - 30, V1 - 50, V1 - T / 2, KZ + 10, KZ + 120, woodd)
-nx, ny = fm.p(U1 + 10, 1800.0)
-pc.sign(K_, "Korakukan_Name", (nx, ny, KZ + 300), fm.yaw, "KORAKUKAN", size=24.0, color=(245, 235, 210))
+nx, ny = fm.p(U1 + 160, 2320.0)
+pc.sign(K_, "Korakukan_Name", (nx, ny, KZ + 280), fm.yaw, "KORAKUKAN", size=18.0, color=(245, 235, 210))
+fm.box("Inn_WestStep", K_, U0 - 70, U0, 2160, 2340, KZ - 10, KZ + 30, stone)
+wx_, wy_ = fm.p(U0 - 25, 2250.0)
+box("Inn_WestLamp", K_, (wx_ - 8, wy_ - 8, F1 + 220), (wx_ + 8, wy_ + 8, F1 + 245), lampm, collide=False)
+pc.point_light(K_, (wx_ - 30, wy_, F1 + 230), 800.0, 600.0, kelvin=2700)
+fm.box("Inn_WestNoren", K_, U0 - 5, U0 - 2, 2182, 2318, F1 + 130, F1 + 203, noren, col=False)
+# stepping stones from the main bridge to the porch
+for k in range(7):
+    t = k / 6.0; uu = (L.BRIDGE_X - 19000.0) * (1 - t) + (U1 + 200) * t; vv = 1050.0 * (1 - t) + 2320.0 * t
+    fm.box("Inn_PathStone_%d" % k, K_, uu - 45, uu + 45, vv - 35, vv + 35, KZ - 6, KZ + 3, stone, col=False)
 # outside: pent roofs between the floors, air conditioners, the big tin roof with snow on it
 hisashi(fm, "Inn_HisashiN", K_, U0 - 40, U1 + 40, V0, F2 - 20)
 hisashi(fm, "Inn_HisashiS", K_, U0 - 40, U1 + 40, V1, F2 - 20, side=1)
@@ -243,7 +286,7 @@ fw.box("WhiteWing", K_, 250, 1500, 2700, 3250, KZ + 420, KZ + 1020, plw)
 for F in (KZ + 420, KZ + 720):
     for i in range(5):
         a = 330 + i * 230.0
-        window(fw, "WhiteWing_Win%d_%d" % (int(F), i), K_, "u", 2700.0 - 8, a, a + 150, F + 90, F + 220, -1)
+        window(fw, "WhiteWing_Win%d_%d" % (int(F), i), K_, "u", 2700.0 - 8, a, a + 150, F + 90, F + 220, -1, clear=False)
     fw.box("WhiteWing_Band%d" % int(F), K_, 245, 1505, 2694, 2700, F - 6, F + 6, woodd, col=False)
 hisashi(fw, "WhiteWing_Hisashi", K_, 230, 1520, 2700, KZ + 710)
 gable_roof(fw, "WhiteWing_Roof", K_, 250, 1500, 2700, 3250, KZ + 1020, 24.0, over=80.0)
@@ -254,7 +297,7 @@ ff.box("FarWing", K_, 0, 800, 1250, 1900, KZ - 10, KZ + 600, wood)
 for F in (KZ, KZ + 300):
     for i in range(4):
         a = 40 + i * 190.0
-        window(ff, "FarWing_Win%d_%d" % (int(F), i), K_, "u", 1250.0 - 8, a, a + 140, F + 90, F + 220, -1)
+        window(ff, "FarWing_Win%d_%d" % (int(F), i), K_, "u", 1250.0 - 8, a, a + 140, F + 90, F + 220, -1, clear=False)
 hisashi(ff, "FarWing_Hisashi", K_, -30, 830, 1250, KZ + 290)
 gable_roof(ff, "FarWing_Roof", K_, 0, 800, 1250, 1900, KZ + 600, 25.0, over=90.0)
 
@@ -265,12 +308,31 @@ fl_.box("LowerWing", K_, 20, 530, 830, 1450, 240, 840, wood)
 for F in (240.0, 540.0):
     for i in range(3):
         a = 50 + i * 160.0
-        window(fl_, "LowerWing_Win%d_%d" % (int(F), i), K_, "u", 830.0 - 8, a, a + 120, F + 85, F + 215, -1)
+        window(fl_, "LowerWing_Win%d_%d" % (int(F), i), K_, "u", 830.0 - 8, a, a + 120, F + 85, F + 215, -1, clear=False)
 hisashi(fl_, "LowerWing_Hisashi", K_, 0, 550, 830, 530)
 fl_.box("LowerWing_Top", K_, 140, 410, 950, 1300, 840, 1060, wood)
-window(fl_, "LowerWing_TopWin", K_, "u", 950.0 - 8, 170, 380, 900, 1010, -1)
+window(fl_, "LowerWing_TopWin", K_, "u", 950.0 - 8, 170, 380, 900, 1010, -1, clear=False)
 gable_roof(fl_, "LowerWing_Roof", K_, 20, 530, 830, 1450, 840, 24.0, over=90.0, along="v")
 gable_roof(fl_, "LowerWing_TopRoof", K_, 140, 410, 950, 1300, 1060, 26.0, over=60.0, along="v")
+
+# ---- the middle wing (photo: the buildings step down from the main inn to the river): on the terrace behind the
+# lower wing, two floors, a wooden balcony looking over the lower wing's roof
+fmid = Frame(18430.0, 18960.0)
+fmid.box("MidWing", K_, 0, 530, 1650, 2400, KZ - 10, KZ + 560, wood)
+for F in (KZ, KZ + 280):
+    for i in range(3):
+        a = 40 + i * 165.0
+        window(fmid, "MidWing_Win%d_%d" % (int(F), i), K_, "u", 1650.0 - 8, a, a + 125, F + 85, F + 215, -1, clear=False)
+fmid.box("MidWing_Balcony", K_, -20, 550, 1560, 1650, KZ + 270, KZ + 282, woodd)
+for k in range(8):
+    u = -15 + k * 80.0
+    fmid.box("MidWing_BalPost_%d" % k, K_, u - 4, u + 4, 1562, 1570, KZ + 282, KZ + 380, woodd)
+fmid.box("MidWing_BalRail", K_, -20, 550, 1560, 1572, KZ + 372, KZ + 384, woodd)
+fmid.box("MidWing_BalRail2", K_, -20, 550, 1562, 1568, KZ + 320, KZ + 326, woodd)
+for u in (0.0, 520.0):
+    fmid.box("MidWing_BalLeg_%d" % int(u), K_, u - 6, u + 6, 1562, 1574, KZ, KZ + 270, woodd)
+hisashi(fmid, "MidWing_Hisashi", K_, -30, 560, 1560, KZ + 530, depth=100.0)
+gable_roof(fmid, "MidWing_Roof", K_, 0, 530, 1650, 2400, KZ + 560, 26.0, over=90.0)
 
 # ---- a small shrine box with a red door on the face of the wall below the inn
 sx_, sy_ = W(19900.0, -(L.kwall(19900.0) - 70))
@@ -335,12 +397,12 @@ for k, sg in enumerate((-1, 1)):                  # two big steps down to the gr
     fbx.box("FootBridge_StepB%d" % k, BR, 40, 160, sg * 700, sg * 760, -20, 30, wood)
 
 # ================= the rotenburo: an irregular pool with a rounded beige concrete rim, on the low ledge
-fr = Frame(17000.0, 18000.0)
-PU, PV, RA, RB = 500.0, 950.0, 380.0, 230.0
+fr = Frame(L.OUTBATH[0] - 500.0, L.OUTBATH[0] + 500.0)
+PU, PV, RA, RB = 500.0, L.OUTBATH[1], 380.0, 230.0
 ox, oy = fr.p(PU, PV); oz = 20.0
 ofl = max(H(*fr.p(PU + 1.15 * RA * u * math.cos(a), PV + 1.15 * RB * u * math.sin(a))) for u in (0.0, 0.5, 1.0) for a in [k * math.pi / 8 for k in range(16)]) + 2.0
 def prad(a): return 1.0 + 0.10 * math.sin(2 * a + 0.7) + 0.04 * math.sin(3 * a + 2.0)
-fr.box("OutBath_Deck", O_, PU - 520, PU + 520, PV - 300, L.kwall(17500.0) - 40, -20, ofl - 1, cbeige)   # poured concrete apron
+fr.box("OutBath_Deck", O_, PU - 520, PU + 520, PV - 300, L.kwall(L.OUTBATH[0]) - 40, -20, ofl - 1, cbeige)   # poured concrete apron
 mesh("OutBath_Floor", O_, CYL, (ox, oy, ofl - 12.5), fr.yaw, (2.3 * RA / 100.0, 2.3 * RB / 100.0, 0.25), [rustf])
 mesh("OutBath_Water", O_, CYL, (ox, oy, ofl + 60), fr.yaw, (2.28 * RA / 100.0, 2.28 * RB / 100.0, 0.02), [onsen_w], shadows=False, collide=False)
 NR = 28; rim = []
@@ -387,17 +449,17 @@ lx, ly = fr.p((BU0 + BU1) / 2 + 80, BV0 - 14)
 box("BathHouse_Lamp", O_, (lx - 7, ly - 7, bz0 + 215), (lx + 7, ly + 7, bz0 + 238), lampm, collide=False)
 pc.point_light(O_, (lx, ly - 30, bz0 + 225), 700.0, 500.0, kelvin=2700)
 fr.light((BU0 + BU1) / 2, (BV0 + BV1) / 2, bz0 + 300, lm=500.0, rad=450.0, fo=O_)
-# ---- stone stairs up the wall from the ledge to the terrace, climbing east
+# ---- stone stairs up the wall from the ledge to the terrace, climbing east past the bathhouse
 for k in range(20):
-    x = 16660.0 + k * 32.0; e0 = L.kwall(x) - 220.0; e1 = L.kwall(x) - 38.0
+    x = 23150.0 + k * 32.0; e0 = L.kwall(x) - 220.0; e1 = L.kwall(x) - 38.0
     fs = Frame(x - 16.0, x + 16.0)
     fs.box("LedgeStair_%d" % k, O_, 0, 32, e0, e1, -20, 20.0 + (k + 1) * 25.0, stone)
 srail = []
 for k in range(6):
-    x = 16670.0 + k * 125.0; px, py = W(x, -(L.kwall(x) - 214.0)); srail.append((px, py, 20.0 + (int((x - 16660.0) / 32.0) + 1) * 25.0))
+    x = 23160.0 + k * 125.0; px, py = W(x, -(L.kwall(x) - 214.0)); srail.append((px, py, 20.0 + (int((x - 23150.0) / 32.0) + 1) * 25.0))
 fence("LedgeStairRail", srail, mat=woodd)
 
-# ================= the geyser: a vent in a mound of rocks at the water's edge, by the stair-bridge
+# ================= the geyser: a vent in a mound of rocks on the north bank, across the river from the inn
 gx, gy = W(L.GEYSER[0], -L.GEYSER[1]); gz = H(gx, gy)
 for k in range(9):
     a = 2 * math.pi * k / 9; s = rng.uniform(0.5, 0.9)

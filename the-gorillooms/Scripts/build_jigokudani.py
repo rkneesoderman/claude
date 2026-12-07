@@ -212,7 +212,7 @@ pc.sun(-32.0, 150.0, 2.6, kelvin=7200, scatter=1.0)      # weak sun through clou
 pc.sky(1.6, atmosphere=True)
 pc.fog(0.035, (0.80, 0.83, 0.88), volumetric=False, start=800.0)       # grey-white overcast haze
 pc.post([("auto_exposure_bias", 0.8), ("auto_exposure_speed_up", 20.0), ("auto_exposure_speed_down", 20.0), ("bloom_intensity", 0.25), ("vignette_intensity", 0.2)])
-pc.player_start((hx - 150.0, hy, hz + 96.0), 0.0)
+pc.player_start((hx - 150.0, hy, hz + 130.0), 0.0)     # floor top is hz+15, the capsule is 96 tall each way: lower and it starts inside the floor and falls through
 
 # ---- small hot springs on the north bank: rock-ringed pools the monkeys soak in, fed by the steaming river
 S_ = "HotSprings"

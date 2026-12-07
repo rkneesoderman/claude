@@ -42,3 +42,25 @@ float3 stone = float3(0.30, 0.27, 0.22) * lerp(0.6, 1.2, FBM(WP / 30.0));
 float3 rust = lerp(float3(0.55, 0.25, 0.07), float3(0.75, 0.45, 0.15), VN3(WP / 14.0));
 return lerp(stone, rust, smoothstep(0.35, 0.65, FBM(WP / 60.0 + 3.0)));""", "return 0.55;")
 print("Korakukan materials done")
+
+# clear window glass you can see through (lit translucent: a faint green-grey tint and sharp reflections)
+def clear_glass(name, tint, opacity):
+    m, path = fresh(name, blend=unreal.BlendMode.BLEND_TRANSLUCENT, two_sided=True)
+    try: m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    except Exception as e: print("tlm", e)
+    mel.connect_material_property(const(m, tint, -350, 0), "", MP.MP_BASE_COLOR)
+    mel.connect_material_property(const(m, opacity, -350, 120), "", MP.MP_OPACITY)
+    mel.connect_material_property(const(m, 0.05, -350, 200), "", MP.MP_ROUGHNESS)
+    mel.connect_material_property(const(m, 0.9, -350, 280), "", MP.MP_SPECULAR)
+    done(m, path)
+clear_glass("M3_GlassClear", (0.55, 0.62, 0.6), 0.14)
+# futons: white mattress, a blue and white checked quilt, a buckwheat pillow
+plain("M3_Futon", (0.86, 0.85, 0.80), 0.9, noise=0.04)
+proc("M3_Duvet", """
+float2 g = floor(WP.xy / 12.0); float ch = frac((g.x + g.y) * 0.5) * 2.0;
+return lerp(float3(0.10, 0.18, 0.38), float3(0.80, 0.80, 0.78), ch) * lerp(0.9, 1.05, VN3(WP / 8.0));""", "return 0.9;", spec=0.2)
+plain("M3_Pillow", (0.70, 0.60, 0.42), 0.9, noise=0.06)
+plain("M3_Noren", (0.08, 0.12, 0.30), 0.9, noise=0.05)
+plain("M3_BathWood", (0.30, 0.22, 0.14), 0.6, noise=0.12)
+print("Korakukan extra materials done")
+plain("M3_BucketYellow", (0.85, 0.70, 0.05), 0.4)
