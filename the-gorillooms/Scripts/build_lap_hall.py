@@ -34,8 +34,8 @@ box("Ceiling", S, (-150, PY0 - 30, H), (L - 160, WY + 30, H + 30), white)
 # far end: a light well open to the night sky. The ceiling stops short; moonlight-white light pours down the end wall
 box("EndWall", S, (L + 30, PY0 - 30, DEEP - 20), (L + 60, WY + 30, H + 275), white)
 box("EndSlotSky", S, (L - 160, PY0, H + 245), (L + 30, WY, H + 255), sky, collide=False, shadows=False)
-box("EndSlotWallL", S, (L - 160, PY0 - 30, H), (L + 30, PY0, H + 275), taupe)
-box("EndSlotWallR", S, (L - 160, WY, H), (L + 30, WY + 30, H + 275), white)
+box("EndSlotWallL", S, (L - 160, PY0 - 30, H + 30), (L + 30, PY0, H + 275), taupe)
+box("EndSlotWallR", S, (L - 160, WY, H + 30), (L + 30, WY + 30, H + 275), white)
 box("EndSlotLip", S, (L - 180, PY0 - 30, H - 6), (L - 160, WY + 30, H + 275), white)
 box("WalkwayEnd", S, (L, PY1, -30), (L + 30, WY, 0), lime)
 # lap pool
