@@ -175,6 +175,11 @@ for bi_, kk in enumerate(BRIDGES):
         for side_v in (-1, 1):
             x_, y_ = bp(sd * (half + 157.5), side_v * 83.0)
             rbox("Bridge%d_StairRail_%d_%d" % (bi_, sd, side_v), B, (x_, y_, 155), (330, 4, 4), fyaw + 90.0, steel, pitch=sd * -21.0, collide=False)
+            for pi_, st in enumerate((0, 4, 8)):     # posts from the step tops up to the rail, so it doesn't float
+                u = half + 35.0 * st + 17.5; top = 125.0 - 15.0 * st
+                zr = 155.0 - (u - (half + 157.5)) * math.tan(math.radians(21.0))
+                x_, y_ = bp(sd * u, side_v * 83.0)
+                rbox("Bridge%d_RailPost_%d_%d_%d" % (bi_, sd, side_v, pi_), B, (x_, y_, (top + zr) / 2.0), (4, 4, zr - top), fyaw + 90.0, steel, collide=False)
     for sd in (-1, 1):    # lamps on the span
         x_, y_ = bp(sd * (half - 15), 80.0); mesh("Bridge%d_Lamp_%d" % (bi_, sd), B, SPHERE, (x_, y_, 196 + BZ), 0.0, (0.16, 0.16, 0.16), [orb], shadows=False, collide=False)
         pc.point_light(B, (x_, y_, 215 + BZ), 900.0, 700.0, kelvin=2700)
@@ -237,7 +242,7 @@ def lounger(name, x, y, yaw):
 for i, (x, y, yaw) in enumerate(((1900, 1450, 200), (1900, 1550, 200), (2750, 1650, -20), (2750, 1750, -20), (3500, 1350, 10), (3500, 1450, 10),
                                  (1500, 2100, 170), (1600, 2190, 160))):
     lounger("Lounger_%d" % i, x, y, yaw)
-x_, y_, fy = at(96, 1, W / 2 + 170)
+x_, y_, fy = at(90, 1, W / 2 + 110)     # clear of the planters, right by the water
 for lx in (-35, 35):
     for ly in (-35, 35):
         cx, cy = pc._rot(x_, y_, fy, lx, ly); rbox("Lifeguard_Leg_%d_%d" % (lx, ly), D, (cx, cy, 90), (8, 8, 180), fy, white)
