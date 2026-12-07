@@ -120,6 +120,12 @@ for k, (x, y) in enumerate(((L - 210, GY0 + 140), (L + 10, GY0 + 380), (L + 230,
     pc.point_light(G, (x, y, 110), 140.0, 420.0, kelvin=2600)
 for k, (x, y, yaw) in enumerate(((GX0 + 60, GY0 + 700, 0.0), (L + 120, GY1 - 50, 90.0))):
     rbox("G_Bench_%d" % k, G, (x, y, 22), (60, 220, 44) if yaw == 0 else (220, 60, 44), 0.0, terr)
+# the big light: a tall lamp post with a glowing globe in the middle of the garden (the courtyard was pitch black)
+BLX, BLY = L - 60.0, GY1 - 330.0
+mesh("G_BigLamp_Base", G, CYL, (BLX, BLY, 0), 0.0, (0.5, 0.5, 0.3), [terr])
+mesh("G_BigLamp_Post", G, CYL, (BLX, BLY, 30), 0.0, (0.12, 0.12, 3.9), [P2("M2_Steel")])
+mesh("G_BigLamp_Globe", G, unreal.load_asset("/Engine/BasicShapes/Sphere"), (BLX, BLY, 400), 0.0, (0.9, 0.9, 0.9), [P2("M2_GlowOrbHot")], shadows=False, collide=False)
+pc.point_light(G, (BLX, BLY, 400), 30000.0, 2600.0, kelvin=3200, shadows=True, src=40.0)
 # the lift on to Level 0, in the east wall
 pc.lift_core("Lifts", (GX1, GY0 + 670.0, 0.0), 180.0, taupe, False, "LAP", next_level="L_Level0", next_name="LEVEL 0", shell=True, trim=lime, light=900.0)
 
@@ -127,7 +133,9 @@ pc.lift_core("Lifts", (GX1, GY0 + 670.0, 0.0), 180.0, taupe, False, "LAP", next_
 mesh("NightDome", "Sky", unreal.load_asset("/Engine/BasicShapes/Sphere"), (L, 600, 0), 0.0, (400.0, 400.0, 400.0), [sky], shadows=False, collide=False)
 pc.sun(-62.0, 200.0, 3.5, kelvin=9000, scatter=2.0)
 pc.sky(1.0, atmosphere=False)
-pc.post([("auto_exposure_bias", 0.3), ("auto_exposure_speed_up", 2.0), ("auto_exposure_speed_down", 2.0), ("bloom_intensity", 0.5), ("vignette_intensity", 0.3)])
+# one fixed exposure for hall, garden and lift (free auto exposure blew the hall out and left the garden black)
+pc.post([("auto_exposure_bias", 0.3), ("auto_exposure_min_brightness", 5.5), ("auto_exposure_max_brightness", 5.5),
+         ("auto_exposure_speed_up", 20.0), ("auto_exposure_speed_down", 20.0), ("bloom_intensity", 0.5), ("vignette_intensity", 0.3)])
 pc.player_start((0.0, -95.0, 96.0), -14.0)
 pc.ambience(volume_mult=0.15)
 pc.finish()
