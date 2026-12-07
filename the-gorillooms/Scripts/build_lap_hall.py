@@ -30,7 +30,7 @@ box("Walkway", S, (-150, PY1, -30), (L, WY, 0), lime)
 box("Landing", S, (-150, -150, -30), (780, PY1, 0), lime)                        # the near landing juts out into the pool
 box("LandingFace", S, (-150, -152, DEEP), (780, -150, -2), lap)
 box("LandingEnd", S, (780, -152, DEEP), (782, PY1, -2), lap)
-box("Ceiling", S, (-150, PY0 - 30, H), (L - 160, WY + 30, H + 30), white)
+box("Ceiling", S, (-150, PY0 - 30, H), (L - 170, WY + 30, H + 30), white)
 # far end: a light well open to the night sky. The ceiling stops short; moonlight-white light pours down the end wall
 box("EndWall", S, (L + 30, PY0 - 30, DEEP - 20), (L + 60, WY + 30, H + 275), white)
 box("EndSlotSky", S, (L - 160, PY0, H + 245), (L + 30, WY, H + 255), sky, collide=False, shadows=False)
@@ -91,7 +91,7 @@ box("G_WallE_B", G, (GX1, GY0 + 870, -30), (GX1 + 30, GY1, GH), taupe)
 box("G_WallE_Head", G, (GX1, GY0 + 470, 340), (GX1 + 30, GY0 + 870, GH), taupe)
 box("G_WallS", G, (L + 60, WY, -30), (GX1 + 30, GY0, GH), taupe)
 box("G_WallS_Hall", G, (GX0 - 30, WY + 30, H + 30), (L + 60, GY0, GH), taupe)     # the hall's outside wall above its roof
-box("G_HallRoof", G, (GX0 - 30, PY0 - 30, H + 30), (L - 160, WY + 30, H + 40), taupe)
+box("G_HallRoof", G, (GX0 - 30, PY0 - 30, H + 30), (L - 170, WY + 30, H + 40), taupe)
 box("G_Coping", G, (GX0 - 30, GY1 - 10, GH), (GX1 + 30, GY1 + 40, GH + 8), lime)
 # stepping-stone path from the opening to the lift, round the tub
 for k, (x, y) in enumerate(((L - 150, GY0 + 80), (L - 110, GY0 + 200), (L - 40, GY0 + 320), (L + 60, GY0 + 420), (L + 170, GY0 + 500),
