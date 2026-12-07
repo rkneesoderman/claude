@@ -193,7 +193,7 @@ BR = "Bridge"
 xb = L.BRIDGE_X; yn = W(xb, L.path_d(xb) - L.path_w(xb) - 20)[1]; ys = W(xb, -L.KE[0] + 40)[1]
 zn, zs = L.path_z(xb), L.KZ
 ln = yn - ys; mid = (yn + ys) / 2; ang = math.degrees(math.atan2(zs - zn, ln))
-rbox("Bridge_Deck", BR, (xb, mid, (zn + zs) / 2 - 8), (220, ln + 20, 16), 90.0, wood, pitch=-ang)
+rbox("Bridge_Deck", BR, (xb, mid, (zn + zs) / 2 - 8), (ln + 20, 220, 16), 90.0, wood, pitch=-ang)
 for s in (-1, 1):
     rbox("Bridge_Rail_%d" % s, BR, (xb + s * 105, mid, (zn + zs) / 2 + 95), (ln, 8, 10), 90.0, wood, pitch=-ang)
     rbox("Bridge_Rail2_%d" % s, BR, (xb + s * 105, mid, (zn + zs) / 2 + 50), (ln, 6, 8), 90.0, wood, pitch=-ang)
