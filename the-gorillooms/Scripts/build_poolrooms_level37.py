@@ -558,8 +558,8 @@ def build_slide(f, px0, py0, px1, py1, door_cells, rect, glass, steel, chrome, t
     WB("SlideLandingB", (-470.0, -50.0, 0.0), (-260.0, 20.0, PL), tile)
     WB("SlideParapet_Back", (-470.0, 180.0, PL), (-336.0, 192.0, PL + 100.0), tile)
     WB("SlideParapet_E", (-272.0, -50.0, PL), (-260.0, 20.0, PL + 100.0), tile)
-    WB("SlideParapet_SW", (-470.0, -62.0, PL), (-352.0, -50.0, PL + 100.0), tile)
-    WB("SlideParapet_SE", (-288.0, -62.0, PL), (-260.0, -50.0, PL + 100.0), tile)
+    # stair arrives at local x -320 heading +y: leave a 108 cm gap (capsule is ~68 cm) - the old 64 cm one blocked it
+    WB("SlideParapet_SW", (-470.0, -62.0, PL), (-380.0, -50.0, PL + 100.0), tile)
     # spiral staircase: white treads cantilevered from a tiled column that runs floor to ceiling
     SX, SY, n = -320.0, -190.0, 22
     rise = PL / n

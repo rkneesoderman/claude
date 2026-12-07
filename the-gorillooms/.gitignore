@@ -9,4 +9,4 @@ Build/
 *.v*.bak
 Reference/
 Screenshots/
-.mcp.json
+.mcp.json__pycache__/
