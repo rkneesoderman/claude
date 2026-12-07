@@ -140,7 +140,7 @@ def translucent_tint(name, color, opacity, rough=0.05):
 # ---- water, spray, sky, fire
 fall_water("M2_FallWater", gain=1.0)
 mist("M2_Mist", (0.7, 0.85, 1.0), 0.45)
-mist("M2_Steam", (0.8, 0.82, 0.85), 0.55, rise=0.05)
+mist("M2_Steam", (1.6, 1.62, 1.66), 1.4, rise=0.05)        # playtest: steam was too wispy
 night_sky("M2_NightSky", 3.0)
 night_sky("M2_NightSkyBright", 4.5)
 fire("M2_Fire")

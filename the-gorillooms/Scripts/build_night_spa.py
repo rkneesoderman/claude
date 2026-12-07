@@ -94,6 +94,9 @@ for i, (a, b, c, d) in enumerate(POOL):
 # reach back under the deck, so there is no gap at the pool edge. A dry column over them lets you walk out.
 RO, RYAW = (55.0, -20.0), 45.0
 rail = mesh("Handrail", P, M2("SM2_SpaRail"), (RO[0], RO[1], 0), RYAW, mats=[steel], collide=False)
+cx, cy = _rot(RO[0], RO[1], RYAW, 300.0, 0.0)
+cyl("HandrailFoot", P, cx, cy, DEEP, 2.4, -58.0 - DEEP, steel)
+cyl("HandrailFootPlate", P, cx, cy, DEEP, 5.0, 1.5, steel)
 for k in range(4):
     lx0, lx1, ly0, ly1 = -300.0, 80.0 + 60.0 * k, -235.0, -14.0
     top = -30.0 * (k + 1)
@@ -120,8 +123,25 @@ box("LeftWallA", S, (X0, Y0 - 30, -30), (-180, Y0, H + 30), mos)
 box("LeftWallB", S, (-40, Y0 - 30, DEEP), (X1, Y0, H + 30), mos)
 box("LeftWallHead", S, (-180, Y0 - 30, 240), (-40, Y0, H + 30), mos)
 box("Ceiling", S, (X0, Y0, H), (X1, Y1, H + 30), white)
-for nm, lo, hi in (("FrontDoorTrim", (X0 + 0, 474, 0), (X0 + 2, 616, 246)), ("RightDoorTrim", (-206, Y1 - 2, 0), (-54, Y1, 246)), ("LeftDoorTrim", (-186, Y0, 0), (-34, Y0 + 2, 246))):
-    box(nm, S, lo, hi, brass, collide=False)
+def real_door(nm, normal, w0, w1, a0, a1, far):
+    """A real doorway: brass jambs and head round the hole (wall faces w0..w1 across `normal`, hole a0..a1 along
+    the wall), and a wooden door leaf standing open at 90 degrees on the far side, hinged at a0, with a handle."""
+    L_ = a1 - a0 - 6.0
+    wf = w0 if far < 0 else w1                       # the wall face on the far side
+    def bx(n, lo, hi, m, col=True):                  # lo/hi given as (along-normal, along-wall, z)
+        if normal == "x": box(n, S, (lo[0], lo[1], lo[2]), (hi[0], hi[1], hi[2]), m, collide=col)
+        else:             box(n, S, (lo[1], lo[0], lo[2]), (hi[1], hi[0], hi[2]), m, collide=col)
+    bx(nm + "_JambA", (w0 - 3, a0 - 8, 0), (w1 + 3, a0 + 2, 246), brass)
+    bx(nm + "_JambB", (w0 - 3, a1 - 2, 0), (w1 + 3, a1 + 8, 246), brass)
+    bx(nm + "_Head", (w0 - 3, a0 - 8, 238), (w1 + 3, a1 + 8, 248), brass)
+    n0, n1 = (wf - L_, wf) if far < 0 else (wf, wf + L_)
+    bx(nm + "_Leaf", (n0, a0 + 2, 2), (n1, a0 + 7, 236), locker)
+    hn = n0 + 10 if far < 0 else n1 - 10
+    bx(nm + "_Handle", (hn - 2, a0 + 7, 100), (hn + 2, a0 + 11, 135), brass, col=False)
+    bx(nm + "_Kick", (n0, a0 + 1.5, 2), (n1, a0 + 7.5, 22), brass, col=False)
+real_door("FrontDoor", "x", X0 - 30, X0, 480.0, 610.0, -1)      # into the changing room
+real_door("RightDoor", "y", Y1, Y1 + 30, -200.0, -60.0, +1)     # into the fireplace lounge
+real_door("LeftDoor", "y", Y0 - 30, Y0, -180.0, -40.0, -1)      # into the wet zone
 # cove: a dark soffit round the edge, a warm strip on top of its lip throwing light up onto the ceiling
 C = "Cove"
 SW, SZ = 55.0, 285.0
@@ -156,7 +176,7 @@ box("IndicatorRed", W, (232, -290, 20), (238, -282, 26), P2("M2_LEDRed"), collid
 
 # ---- back wall: a tall glowing panel with a film of water running down it into a foaming trough
 B = "WaterWall"
-box("WaterWallGlow", B, (X1 - 4, 130, WZ), (X1, 230, SZ), wash, collide=False, shadows=False)
+box("WaterWallGlow", B, (X1 - 4, 130, WZ), (X1, 230, SZ), blue, collide=False, shadows=False)
 mesh("WaterWallFilm", B, M2("SM2_FallCurtainTall"), (X1 - 4, 180, SZ - 2), 180.0, (0.12, 1.0, (SZ - 2 - WZ) / 300.0), [fallw], shadows=False, collide=False)
 mesh("WaterWallFoam", B, M2("SM2_FoamDisc"), (X1 - 18, 180, WZ + 0.6), 0.0, (0.3, 0.6, 1.0), [foam], shadows=False, collide=False)
 mesh("WaterWallSpray", B, CARD, (X1 - 22, 180, -4), 90.0, (1.0, 1.1, 0.5), [mistm], shadows=False, collide=False)
@@ -194,8 +214,8 @@ D = "Deck"
 for k, (x, y) in enumerate(((-60, -230), (40, -230), (140, -230), (240, -230), (-60, 200), (-60, 500), (300, 670), (500, 670))):
     mesh("DeckLight_%d" % k, D, CYL, (x, y, -0.5), 0.0, (0.06, 0.06, 0.01), [led], shadows=False, collide=False)
 box("Bench", D, (X0, 140, 0), (X0 + 50, 440, 44), slate)
-for k, y in enumerate((170.0, 205.0, 240.0)):
-    towel_roll("BenchTowel_%d" % k, D, X0 + 25, y, 44, 0.0)
+for k, y in enumerate((180.0, 250.0)):
+    towel_stack("BenchTowel_%d" % k, D, X0 + 25, y, 44, 2 + k, 90.0)
 towel_stack("BenchStack", D, X0 + 25, 380, 44, 3, 90.0)
 plant("PlantDoorL", D, -232, 662, 0.9)
 plant("PlantDoorR", D, -25, 668, 0.9)
@@ -287,21 +307,31 @@ box("SteamBenchS", R, (TX0 + 60, TY0 + 20, 0), (RX1 - 70, TY0 + 80, 48), mos)
 for k in range(46):
     x = TX0 + 20 + ((k * 0.618) % 1.0) * (RX1 - TX0 - 40); y = TY0 + 40 + ((k * 0.381 + 0.17) % 1.0) * (TY1 - TY0 - 60)
     cyl("SteamStar_%d" % k, R, x, y, 229.0, 0.8, 1.0, cool, shadows=False)
-pc.point_light(R, (730, -540, 200), 1800.0, 450.0, color=(0.75, 0.85, 1.0))
-for k, (x, y) in enumerate(((680, -600), (760, -470), (820, -640), (640, -420))):
-    mesh("SteamCard_%d" % k, R, CARD, (x, y, 0), k * 47.0, (1.0, 2.4, 2.2), [steam], shadows=False, collide=False)
-    mesh("SteamCardX_%d" % k, R, CARD, (x, y, 0), k * 47.0 + 90.0, (1.0, 2.4, 2.2), [steam], shadows=False, collide=False)
-try:
-    lf = pc.eas.spawn_actor_from_class(unreal.LocalFogVolume, unreal.Vector(730, -535, 110), unreal.Rotator(0, 0, 0))
-    lf.set_actor_scale3d(unreal.Vector(1.6, 1.8, 1.1)); pc.tagit(lf, "SteamFog", R)
-    fc = lf.get_component_by_class(unreal.LocalFogVolumeComponent)
-    for k_, v_ in (("radial_fog_extinction", 0.5), ("height_fog_extinction", 0.0)):
-        try: fc.set_editor_property(k_, v_)
-        except Exception as e: print("fog prop", k_, e)
-    try: fc.set_editor_property("fog_albedo", unreal.LinearColor(0.9, 0.93, 1.0, 1.0))
-    except Exception as e: print("fog albedo", e)
-except Exception as e:
-    print("no LocalFogVolume:", e)
+pc.point_light(R, (730, -540, 200), 4000.0, 450.0, color=(0.75, 0.85, 1.0))
+def fogvol(name, loc, scale, ext, albedo):
+    try:
+        lf = pc.eas.spawn_actor_from_class(unreal.LocalFogVolume, unreal.Vector(*loc), unreal.Rotator(0, 0, 0))
+        lf.set_actor_scale3d(unreal.Vector(*scale)); pc.tagit(lf, name, R)
+        fc = lf.get_component_by_class(unreal.LocalFogVolumeComponent)
+        for k_, v_ in (("radial_fog_extinction", ext), ("height_fog_extinction", 0.0)):
+            try: fc.set_editor_property(k_, v_)
+            except Exception as e: print("fog prop", k_, e)
+        try: fc.set_editor_property("fog_albedo", unreal.LinearColor(albedo[0], albedo[1], albedo[2], 1.0))
+        except Exception as e: print("fog albedo", e)
+    except Exception as e:
+        print("no LocalFogVolume:", e)
+def steam_cards(prefix, pts, sc):
+    for k, (x, y, z) in enumerate(pts):
+        mesh("%s_%d" % (prefix, k), R, CARD, (x, y, z), k * 47.0, sc, [steam], shadows=False, collide=False)
+        mesh("%sX_%d" % (prefix, k), R, CARD, (x, y, z), k * 47.0 + 90.0, sc, [steam], shadows=False, collide=False)
+# steam room: thick steam everywhere, in two layers
+steam_cards("SteamCard", [(640 + 70 * (k % 4), -680 + 80 * (k // 4) + 25 * (k % 2), 0 if k % 3 else 60) for k in range(12)], (1.0, 2.0, 2.2))
+fogvol("SteamFog", (730, -535, 110), (1.7, 1.9, 1.2), 5.0, (0.92, 0.95, 1.0))
+# sauna: warm haze inside, and steam curling out of the door
+SCX, SCY = (SX0 + SX1) / 2.0, (SY0 + SY1) / 2.0
+fogvol("SaunaFog", (SCX, SCY, 120), (1.9, 1.7, 1.25), 3.0, (1.0, 0.9, 0.78))
+steam_cards("SaunaSteam", [(-150, SY0 + 60, 95), (-40, SY0 + 120, 60), (40, SY0 + 200, 0), (-110, SY1 - 90, 40)], (0.8, 1.6, 1.4))
+steam_cards("SaunaLeak", [(-15, SY1 + 25, 150), (5, SY1 + 70, 175), (-30, SY1 + 115, 200)], (0.6, 0.9, 0.7))
 pc.sign(R, "SteamSign", (TX0 - 2, -515, 222), 180.0, "STEAM", size=10.0, color=(200, 225, 255))
 
 # rain showers along the south wall, past the plunge
@@ -325,9 +355,8 @@ pc.sign(R, "ShowerSign", (690, RY0 + 12, 228), 90.0, "RAIN  SHOWERS", size=10.0,
 
 # by the doorway: a towel shelf, a plant, a water station
 box("TowelShelf", R, (X0, -620, 0), (X0 + 45, -380, 120), locker)
-for k, y in enumerate((-590.0, -550.0, -510.0, -470.0, -430.0)):
-    towel_roll("ShelfTowel_%d" % k, R, X0 + 22, y, 120, 0.0)
-    towel_roll("ShelfTowelB_%d" % k, R, X0 + 22, y + 20, 136, 0.0, towelg if k % 2 else towel)
+for k, y in enumerate((-595.0, -545.0, -495.0, -445.0, -400.0)):
+    towel_stack("ShelfTowel_%d" % k, R, X0 + 22, y, 120, 3 + k % 2, 90.0)
 plant("WZ_Plant", R, 160, -380, 1.1)
 box("WaterStation", R, (150, -660, 0), (195, -560, 95), slate)
 cyl("WaterJug", R, 172, -600, 95, 8, 26, cglass, shadows=False)
