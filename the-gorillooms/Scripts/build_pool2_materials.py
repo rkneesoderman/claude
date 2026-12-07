@@ -131,7 +131,7 @@ def emissive(name, color):
     mel.connect_material_property(const(m, color, -350, 0), "", MP.MP_EMISSIVE_COLOR)
     done(m, path)
 
-def water(name, absorb, glow, sheen=(1.04, 1.04, 1.0), sheen_k=0.5, ripple=0.03):
+def water(name, absorb, glow, sheen=(1.04, 1.04, 1.0), sheen_k=0.5, ripple=0.03, refl=None):
     """Unlit translucent water relative to the scene behind it (no fog, no velocity: these made it flash before)."""
     m, path = fresh(name, blend=unreal.BlendMode.BLEND_TRANSLUCENT, shading=unreal.MaterialShadingModel.MSM_UNLIT)
     for prop, val in (("use_translucency_vertex_fog", False), ("compute_fog_per_pixel", False), ("output_translucent_velocity", False)):
@@ -150,14 +150,19 @@ float3 Run(float3 WP, float T) { float2 p = WP.xy / 60.0; float e = 0.02; float 
     mel.connect_material_expressions(off, "", sc, "OffsetFraction") or mel.connect_material_expressions(off, "", sc, "Offset Fraction")
     sc0 = C(m, unreal.MaterialExpressionSceneColor, -450, 330)
     cv = C(m, unreal.MaterialExpressionCameraVectorWS, -450, 420)
-    col = custom(m, """float d = max(SD - PD, 0.0);
+    code = """float d = max(SD - PD, 0.0);
 float3 tr = exp(-d * float3(%f, %f, %f));
 float3 c = SC * tr;
 float l = dot(SC0, float3(0.3, 0.5, 0.2));
 c += l * float3(%f, %f, %f) * (1.0 - exp(-d * 0.006));
 float f = 0.02 + 0.98 * pow(1.0 - saturate(abs(V.z)), 5.0);
-return lerp(c, l * float3(%f, %f, %f), f * %f);""" % (absorb + glow + sheen + (sheen_k,)), F3, ["SC", "SC0", "SD", "PD", "V"], -200, 200)
-    for s, p in ((sc, "SC"), (sc0, "SC0"), (sd, "SD"), (pd, "PD"), (cv, "V")): mel.connect_material_expressions(s, "", col, p)
+""" % (absorb + glow)
+    if refl:   # an open-air pool: the surface reflects the sky colour, broken up by the ripples
+        code += "return lerp(c, float3(%f, %f, %f) * (0.8 + 3.0 * length(N.xy)), saturate(f * %f + 0.06));" % (tuple(refl) + (sheen_k,))
+    else:
+        code += "return lerp(c, l * float3(%f, %f, %f), f * %f);" % (tuple(sheen) + (sheen_k,))
+    col = custom(m, code, F3, ["SC", "SC0", "SD", "PD", "V", "N"], -200, 200)
+    for s, p in ((sc, "SC"), (sc0, "SC0"), (sd, "SD"), (pd, "PD"), (cv, "V"), (nrm, "N")): mel.connect_material_expressions(s, "", col, p)
     mel.connect_material_property(col, "", MP.MP_EMISSIVE_COLOR)
     mel.connect_material_property(const(m, 1.0, -200, 500), "", MP.MP_OPACITY)
     done(m, path)
@@ -311,7 +316,7 @@ water_sheet(); foam()
 tile_mat("M2_OceanPoolTile", 25.0, 25.0, [(1, (0.17, 0.21, 0.62))], (0.27, 0.29, 0.66), gw=0.8, rough=(0.2, 0.6), caustic=1.6, cau_col=(1.0, 0.5, 1.0), waterz=-6.0, vary=0.03)
 plain("M2_PinkCoping", (0.95, 0.38, 0.72), 0.35)
 plain("M2_ChairWhite", (0.55, 0.6, 0.72), 0.45)
-water("M2_OceanPoolWater", (0.012, 0.0085, 0.0022), (0.10, 0.06, 0.22), sheen=(0.5, 0.48, 1.0), sheen_k=1.0, ripple=0.09)
+water("M2_OceanPoolWater", (0.014, 0.0095, 0.0026), (0.10, 0.06, 0.22), sheen=(0.5, 0.48, 1.0), sheen_k=1.0, ripple=0.09, refl=(0.22, 0.34, 1.15))
 ocean()
 sky_gradient("M2_SkyOcean", (0.006, 0.02, 0.28), (0.20, 0.36, 0.85), (0.01, 0.03, 0.12), 0.30)
 # ---------------- Lap Hall (taupe plaster, limestone, aqua mosaic, terrazzo)

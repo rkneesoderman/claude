@@ -106,13 +106,14 @@ def rect_light(folder, loc, lumens, radius, w, h, kelvin=4000, shadows=False, pi
     return L
 
 
-def volume(cls, name, lo, hi, folder="Water"):
+def volume(cls, name, lo, hi, folder="Water", yaw=0.0):
+    """Box volume from lo to hi. With yaw, lo/hi are the box's own (unturned) extents around its centre."""
     dm = unreal.DynamicMesh()
     s = [hi[k] - lo[k] for k in range(3)]
     unreal.GeometryScript_Primitives.append_box(dm, unreal.GeometryScriptPrimitiveOptions(), unreal.Transform(), s[0], s[1], s[2], 0, 0, 0, unreal.GeometryScriptPrimitiveOriginMode.BASE)
     o = unreal.GeometryScriptCreateNewVolumeFromMeshOptions(); o.set_editor_property("volume_type", cls)
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-    xf = unreal.Transform(unreal.Vector((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]), unreal.Rotator(0, 0, 0), unreal.Vector(1, 1, 1))
+    xf = unreal.Transform(unreal.Vector((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]), unreal.Rotator(0, 0, yaw), unreal.Vector(1, 1, 1))
     res = unreal.GeometryScript_NewAssetUtils.create_new_volume_from_mesh(dm, world, xf, name, o)
     v = res[0] if isinstance(res, tuple) else res
     return tagit(v, name, folder)
@@ -219,3 +220,125 @@ def river_frames(pts=None):
         yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
         fr.append((pts[i][0], pts[i][1], yaw))
     return fr
+
+# ---------------- getting around: dry columns, ladders, lifts
+def dry(name, centre, size, yaw=0.0, folder="Water"):
+    """Non-water physics volume (beats the swim volume): inside it you walk, so you can climb steps out of a pool.
+    centre = (x, y, zbottom), size = (sx, sy, sz) along the box's own axes."""
+    cx, cy, z0 = centre
+    v = volume(unreal.PhysicsVolume, name, (cx - size[0] / 2, cy - size[1] / 2, z0), (cx + size[0] / 2, cy + size[1] / 2, z0 + size[2]), folder, yaw)
+    v.set_editor_property("water_volume", False); v.set_editor_property("priority", 10.0)
+    return v
+
+
+def _rot(ox, oy, yaw, lx, ly):
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    return (ox + lx * c - ly * s, oy + lx * s + ly * c)
+
+
+def ladder(folder, x, y, into, deck_z, floor_z, mat, steps_mat=None, max_steps=6):
+    """Chrome pool ladder on the pool edge at (x, y), deck top deck_z; into = yaw (deg) pointing into the water.
+    Hidden 30 cm steps behind the rungs plus a dry column let a swimmer push forward on it and walk out."""
+    lad = mesh("PoolLadder", folder, MESH("SM_PoolLadder"), (x, y, deck_z), into - 180.0, mats=[mat])
+    lad.static_mesh_component.set_collision_profile_name("NoCollision")
+    nk = max(1, min(max_steps, int((deck_z - floor_z) // 30)))
+    for k in range(1, nk + 1):
+        out = 22.0 + 20.0 * k
+        top = deck_z - 30.0 * k
+        bot = floor_z if k == nk else top - 40.0
+        cx, cy = _rot(x, y, into, out / 2.0, 0.0)
+        st = rbox("LadderStep_%d" % k, folder, (cx, cy, (top + bot) / 2.0), (out, 90.0, top - bot), into, steps_mat or mat)
+        st.set_actor_hidden_in_game(True); st.static_mesh_component.set_cast_shadow(False); st.static_mesh_component.set_visibility(False)
+    L = 42.0 + 20.0 * nk + 40.0
+    cx, cy = _rot(x, y, into, L / 2.0, 0.0)
+    zb = deck_z - 30.0 * nk - 45.0
+    dry("LadderDry", (cx, cy, zb), (L, 90.0, deck_z + 60.0 - zb), into, folder)
+    return lad
+
+
+ELEV_W, ELEV_D, ELEV_H = 400.0, 320.0, 340.0     # freestanding shell round a BP_Elevator cabin
+
+
+def elevator(loc, yaw, arrival, label, light=700.0):
+    cls = unreal.load_asset("/Game/Gorillooms/Blueprints/BP_Elevator").generated_class()
+    a = eas.spawn_actor_from_class(cls, unreal.Vector(*loc), unreal.Rotator(0, 0, yaw))
+    a.set_editor_property("IsArrival", arrival)
+    for c in a.get_components_by_class(unreal.TextRenderComponent):
+        if c.get_name() == "Indicator": c.set_editor_property("text", label)
+    for c in a.get_components_by_class(unreal.PointLightComponent):
+        if c.get_name() == "CabinLight": c.set_editor_property("intensity", light)
+    return tagit(a, "Elevator_Arrival" if arrival else "Elevator_Exit", "Gameplay")
+
+
+def sign(folder, name, loc, yaw, text, size=22.0, color=(255, 214, 150)):
+    t = eas.spawn_actor_from_class(unreal.TextRenderActor, unreal.Vector(*loc), unreal.Rotator(0, 0, yaw))
+    tc = t.text_render
+    tc.set_editor_property("text", text); tc.set_editor_property("world_size", size)
+    tc.set_editor_property("horizontal_alignment", unreal.HorizTextAligment.EHTA_CENTER)
+    tc.set_editor_property("vertical_alignment", unreal.VerticalTextAligment.EVRTA_TEXT_CENTER)
+    tc.set_editor_property("text_render_color", unreal.Color(r=color[0], g=color[1], b=color[2], a=255))
+    return tagit(t, name, folder)
+
+
+def lift_core(folder, loc, yaw, mat, arrival, label, next_level=None, next_name=None, light=700.0, shell=True, trim=None, sign_color=(255, 214, 150)):
+    """A lift: BP_Elevator whose door point is loc (floor height) facing yaw (into the room), inside a box shell
+    (local x -ELEV_D..0, y +-ELEV_W/2) with a door hole. With next_level the cabin carries a hidden BP_LevelExit:
+    step to the back of the cabin and it closes and takes you there. Returns the elevator."""
+    ox, oy, oz = loc
+    def piece(nm, lx0, lx1, ly0, ly1, z0, z1, m=None):
+        cx, cy = _rot(ox, oy, yaw, (lx0 + lx1) / 2.0, (ly0 + ly1) / 2.0)
+        return rbox(nm, folder, (cx, cy, oz + (z0 + z1) / 2.0), (lx1 - lx0, ly1 - ly0, z1 - z0), yaw, m or mat)
+    hw = ELEV_W / 2.0
+    if shell:
+        piece("LiftFrontL", -20, 0, -hw, -62, 0, ELEV_H)
+        piece("LiftFrontR", -20, 0, 62, hw, 0, ELEV_H)
+        piece("LiftFrontHead", -20, 0, -62, 62, 220, ELEV_H)
+        piece("LiftSideL", -ELEV_D, -20, -hw, -hw + 20, 0, ELEV_H)
+        piece("LiftSideR", -ELEV_D, -20, hw - 20, hw, 0, ELEV_H)
+        piece("LiftBack", -ELEV_D - 20, -ELEV_D, -hw, hw, 0, ELEV_H)
+        piece("LiftTop", -ELEV_D - 20, 0, -hw, hw, ELEV_H, ELEV_H + 20)
+        if trim:   # a thin frame round the door
+            piece("LiftTrimL", 0, 3, -72, -62, 0, 230, trim); piece("LiftTrimR", 0, 3, 62, 72, 0, 230, trim)
+            piece("LiftTrimHead", 0, 3, -72, 72, 220, 230, trim)
+    el = elevator((ox, oy, oz), yaw, arrival, label, light)
+    if next_level:
+        ex_cls = unreal.load_asset("/Game/Gorillooms/Blueprints/BP_LevelExit").generated_class()
+        cx, cy = _rot(ox, oy, yaw, -250.0, 0.0)
+        ea = eas.spawn_actor_from_class(ex_cls, unreal.Vector(cx, cy, oz), unreal.Rotator(0, 0, yaw))
+        ea.set_editor_property("NextLevel", next_level); ea.set_editor_property("Lift", el)
+        for c in ea.get_components_by_class(unreal.PrimitiveComponent):
+            if c.get_name() != "Trigger":
+                c.set_visibility(False); c.set_hidden_in_game(True)
+                try: c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+                except Exception: pass
+        for c in ea.get_components_by_class(unreal.LightComponent):
+            c.set_visibility(False)
+        tagit(ea, "LevelExit", "Gameplay")
+        if next_name:
+            sx, sy = _rot(ox, oy, yaw, 4.0, 0.0)
+            sign(folder, "NextSign", (sx, sy, oz + 273.0), yaw, "NEXT:  " + next_name, color=sign_color)
+            lx, ly = _rot(ox, oy, yaw, 90.0, 0.0)
+            point_light(folder, (lx, ly, oz + 200.0), 220.0, 300.0, kelvin=3000)
+    return el
+
+def floater(name, folder, sm, loc, yaw, mats, mass=6.0):
+    """Pushable float: a physics body held at the waterline (no gravity, no tipping, no rising or sinking)."""
+    a = mesh(name, folder, sm, loc, yaw, (1.0, 1.0, 1.0), mats, collide=True)
+    c = a.static_mesh_component
+    c.set_mobility(unreal.ComponentMobility.MOVABLE)
+    c.set_collision_profile_name("PhysicsActor")
+    bi = c.get_editor_property("body_instance")
+    for k_, v_ in (("dof_mode", unreal.DOFMode.SIX_DOF), ("lock_z_translation", True), ("lock_x_rotation", True), ("lock_y_rotation", True),
+                   ("override_mass", True), ("mass_in_kg_override", mass), ("linear_damping", 0.6), ("angular_damping", 1.2), ("enable_gravity", False), ("simulate_physics", True)):
+        try: bi.set_editor_property(k_, v_)
+        except Exception as e: print("body", k_, e)
+    c.set_editor_property("body_instance", bi)
+    c.set_simulate_physics(True); c.set_enable_gravity(False)
+    a.tags = ["Gen", "Floater"]
+    return a
+
+
+def umbrella(name, folder, x, y, mat, h=230.0, r=1.5, pole=None):
+    """Beach umbrella: a pole and a shallow cone canopy (radius r metres)."""
+    box(name + "_Pole", folder, (x - 2.5, y - 2.5, 0), (x + 2.5, y + 2.5, h), pole or mat, collide=False)
+    mesh(name + "_Canopy", folder, unreal.load_asset("/Engine/BasicShapes/Cone"), (x, y, h - 35), 0.0, (r * 2.0, r * 2.0, 0.42), [mat], collide=False)
