@@ -32,7 +32,7 @@ mesh("Road", V, JM("SM3_Road"), (0, 0, 0), 0.0, mats=[pathm], shadows=False, col
 # rocks in the riverbed and snow-capped boulders on the banks
 for k in range(140):
     x = rng.uniform(L.X0 + 500, L.X1 - 500); d = rng.uniform(-L.RW - 120, L.RW + 120) * (1 if k % 3 else 0.6)
-    if abs(x - L.BRIDGE_X) < 200: continue
+    if min(abs(x - L.BRIDGE_X), abs(x - L.STAIR_BRIDGE_X), abs(x - L.FOOTBRIDGE_X)) < 200: continue
     wx, wy = W(x, d); s = rng.uniform(0.25, 0.8)
     mesh("RiverRock_%d" % k, V, JM("SM3_RiverRock"), (wx, wy, H(wx, wy) - 15 * s), rng.uniform(0, 360), (s, s * rng.uniform(0.8, 1.2), s * 0.8), [minrock], collide=s > 0.5)
 for k in range(90):
@@ -80,7 +80,7 @@ def flush(tag):
     if len(pts) > 1: fence("PathFence%s" % tag, pts)
     pts = []
 while x < 21600.0:
-    if L.BATH[1] - 100 < x < L.BATH[2] + 200 or abs(x - L.BRIDGE_X) < 160:
+    if L.BATH[1] - 100 < x < L.BATH[2] + 200 or min(abs(x - L.BRIDGE_X), abs(x - L.STAIR_BRIDGE_X), abs(x - L.FOOTBRIDGE_X)) < 160:
         flush(int(x)); x += 280.0; continue
     d = L.path_d(x) - L.path_w(x) + 35.0; wx, wy = W(x, d); pts.append((wx, wy, H(wx, wy))); x += 280.0
 flush("End")
@@ -173,12 +173,21 @@ def pebbles(prefix, folder, cx, cy, rx, ry, z, n):
         a = rng.uniform(0, 2 * math.pi); r = math.sqrt(rng.uniform(0, 1)) * 0.92
         s = rng.uniform(0.10, 0.22)
         mesh("%s_Stone_%d" % (prefix, k), folder, JM("SM3_RiverRock"), (cx + rx * r * math.cos(a), cy + ry * r * math.sin(a), z - 4), rng.uniform(0, 360), (s, s * rng.uniform(0.8, 1.3), s * 0.6), [minrock], shadows=False, collide=False)
-def steam_cards(prefix, pts, sc, folder):
-    for k, (x, y, z) in enumerate(pts):
-        mesh("%s_%d" % (prefix, k), folder, CARD, (x, y, z), k * 47.0, sc, [steam], shadows=False, collide=False)
-        mesh("%sX_%d" % (prefix, k), folder, CARD, (x, y, z), k * 47.0 + 90.0, sc, [steam], shadows=False, collide=False)
+STEAM_M = (J("M3_SteamVol"), J("M3_SteamVolDense"), J("M3_SteamVolLight"))
+def steam_vol(name, folder, cx, cy, z0, sx, sy, sz, yaw=0.0, dense=False, light=False):
+    """Volumetric steam: a heterogeneous volume sx x sy x sz centred on (cx, cy), rising from z0 (see
+    build_jigokudani_steam.py: the material assumes the 48 x 48 x 60 voxel grid; the actor's pivot is its min corner)."""
+    c, s_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    mx_, my_ = cx - (sx / 2 * c - sy / 2 * s_), cy - (sx / 2 * s_ + sy / 2 * c)
+    a = pc.eas.spawn_actor_from_class(unreal.HeterogeneousVolume, unreal.Vector(mx_, my_, z0), unreal.Rotator(0, 0, yaw))
+    hv = a.get_component_by_class(unreal.HeterogeneousVolumeComponent)
+    hv.set_editor_property("volume_resolution", unreal.IntVector(48, 48, 60))
+    a.set_actor_scale3d(unreal.Vector(sx / 48.0, sy / 48.0, sz / 60.0))
+    hv.set_material(0, STEAM_M[1 if dense else (2 if light else 0)])
+    pc.tagit(a, name, folder)
+    return a
 pebbles("Bath", M_, mx, my, RX - 25, RY - 25, mz + 2.5, 46)
-steam_cards("Bath_Steam", [(mx + rng.uniform(-220, 220), my + rng.uniform(-120, 120), mz + 50 + 30 * (k % 2)) for k in range(8)], (1.6, 2.4, 2.0), M_)
+steam_vol("Bath_Steam", M_, mx, my, mz + 40, 700.0, 450.0, 650.0)
 # the stone face of the terrace above the shelf, and the terrace railing
 for k in range(9):
     x = L.BATH[1] + 100 + k * 180.0; d = L.path_d(x) - L.path_w(x) - 130.0; wx, wy = W(x, d)
@@ -195,109 +204,8 @@ for k in range(10):
 pc.sign(M_, "Bath_Cam", (mx - RX - 60, my + 60, mz + 160), 90.0, "LIVE CAM", size=10.0)
 box("Bath_CamPole", M_, (mx - RX - 66, my + 54, mz), (mx - RX - 54, my + 66, mz + 150), metal)
 
-# ---- the bridge: old boards on posts, sloping up from the north path to Korakukan's terrace
-BR = "Bridge"
-xb = L.BRIDGE_X; yn = W(xb, L.path_d(xb) - L.path_w(xb) - 20)[1]; ys = W(xb, -L.KE[0] + 40)[1]
-zn, zs = L.path_z(xb), L.KZ
-ln = yn - ys; mid = (yn + ys) / 2; ang = math.degrees(math.atan2(zs - zn, ln))
-rbox("Bridge_Deck", BR, (xb, mid, (zn + zs) / 2 - 8), (ln + 20, 220, 16), 90.0, wood, pitch=-ang)
-for s in (-1, 1):
-    rbox("Bridge_Rail_%d" % s, BR, (xb + s * 105, mid, (zn + zs) / 2 + 95), (ln, 8, 10), 90.0, wood, pitch=-ang)
-    rbox("Bridge_Rail2_%d" % s, BR, (xb + s * 105, mid, (zn + zs) / 2 + 50), (ln, 6, 8), 90.0, wood, pitch=-ang)
-    for k in range(9):
-        y = ys + (k + 0.5) * ln / 9; z = zs + (zn - zs) * (y - ys) / ln
-        box("Bridge_Post_%d_%d" % (s, k), BR, (xb + s * 105 - 6, y - 6, z - 10), (xb + s * 105 + 6, y + 6, z + 100), wood)
-for k, y in enumerate((ys + ln * 0.33, ys + ln * 0.66)):
-    z = zs + (zn - zs) * (y - ys) / ln
-    for s in (-1, 1):
-        box("Bridge_Pier_%d_%d" % (k, s), BR, (xb + s * 90 - 12, y - 12, -40), (xb + s * 90 + 12, y + 12, z - 16), woodd)
-
-# ---- Korakukan: the old wooden inn on its dry-stone wall above the river
-K_ = "Korakukan"
-def facade_box(nm, x0, x1, e0, e1, z0, z1, mat, col=True):
-    ya = W((x0 + x1) / 2, -e0)[1]; yb = W((x0 + x1) / 2, -e1)[1]
-    return box(nm, K_, (x0, min(ya, yb), z0), (x1, max(ya, yb), z1), mat, collide=col)
-def windows(nm, x0, x1, e, z0, z1, n):
-    yf = W((x0 + x1) / 2, -e)[1]
-    w = (x1 - x0) / n
-    for i in range(n):
-        box("%s_%d" % (nm, i), K_, (x0 + i * w + 8, yf, z0), (x0 + (i + 1) * w - 8, yf + 3, z1), glass, collide=False)
-        box("%s_Mull_%d" % (nm, i), K_, (x0 + i * w + w / 2 - 2, yf + 1, z0), (x0 + i * w + w / 2 + 2, yf + 5, z1), woodd, collide=False)
-    box(nm + "_Sill", K_, (x0, yf, z0 - 12), (x1, yf + 14, z0), woodd, collide=False)
-def roof(nm, x0, x1, e0, e1, z, over=90.0, pitch_deg=14.0):
-    ya = W((x0 + x1) / 2, -e0)[1]; yb = W((x0 + x1) / 2, -e1)[1]; yc = (ya + yb) / 2; depth = abs(ya - yb)
-    for s in (-1, 1):
-        rbox("%s_%d" % (nm, s), K_, ((x0 + x1) / 2, yc + s * depth / 4, z + depth / 4 * math.tan(math.radians(pitch_deg))),
-             (x1 - x0 + 2 * over, depth / 2 + over, 14), 0.0, tin, roll=s * pitch_deg)
-        rbox("%sSnow_%d" % (nm, s), K_, ((x0 + x1) / 2, yc + s * depth / 4, z + 14 + depth / 4 * math.tan(math.radians(pitch_deg))),
-             (x1 - x0 + 2 * over - 20, depth / 2 + over - 20, 16), 0.0, snow, roll=s * pitch_deg, collide=False)
-# the stone wall the inn stands on
-for k in range(int((L.KX[1] - L.KX[0]) / 250)):
-    x = L.KX[0] + 125 + k * 250.0; ya = W(x, -L.KWALL - 40)[1]; yb = W(x, -L.KE[0] - 20)[1]
-    box("Korakukan_Wall_%d" % k, K_, (x - 128, min(ya, yb), -20), (x + 128, max(ya, yb), L.KZ + 4), stone)
-# main wing: two floors of windows under deep eaves, a third floor block set back on top
-AX0, AX1, AE0, AE1 = 18900.0, 21500.0, 1250.0, 2350.0
-facade_box("Korakukan_A", AX0, AX1, AE0, AE1, L.KZ, L.KZ + 640, wood)
-windows("Korakukan_A_Win1", AX0 + 100, AX1 - 300, AE0 - 3, L.KZ + 110, L.KZ + 260, 10)
-windows("Korakukan_A_Win2", AX0 + 100, AX1 - 100, AE0 - 3, L.KZ + 400, L.KZ + 560, 12)
-facade_box("Korakukan_A_Eave1", AX0 - 40, AX1 + 40, AE0 - 90, AE0, L.KZ + 300, L.KZ + 315, woodd)
-facade_box("Korakukan_A_Base", AX0, AX1, AE0 - 6, AE0, L.KZ, L.KZ + 60, concrete)
-facade_box("Korakukan_A3", AX0 + 700, AX1 - 500, AE0 + 450, AE1, L.KZ + 640, L.KZ + 960, wood)
-windows("Korakukan_A3_Win", AX0 + 760, AX1 - 560, AE0 + 447, L.KZ + 720, L.KZ + 880, 7)
-roof("Korakukan_A3_Roof", AX0 + 700, AX1 - 500, AE0 + 450, AE1, L.KZ + 960, 70.0, 18.0)
-facade_box("Korakukan_A_RoofL", AX0 - 80, AX1 + 80, AE0 - 100, AE0 + 450, L.KZ + 640, L.KZ + 656, tin)
-facade_box("Korakukan_A_RoofLSnow", AX0 - 70, AX1 + 70, AE0 - 90, AE0 + 440, L.KZ + 656, L.KZ + 672, snow, col=False)
-# the older, taller wing to the west, by the bridge
-BX0, BX1, BE0, BE1 = 17100.0, 18650.0, 1350.0, 2700.0
-facade_box("Korakukan_B", BX0, BX1, BE0, BE1, L.KZ, L.KZ + 880, wood)
-for f_, z0 in enumerate((L.KZ + 100, L.KZ + 390, L.KZ + 660)):
-    windows("Korakukan_B_Win%d" % f_, BX0 + 120, BX1 - 120, BE0 - 3, z0, z0 + 150, 6)
-roof("Korakukan_B_Roof", BX0, BX1, BE0, BE1, L.KZ + 880, 100.0, 20.0)
-box("Korakukan_AC", K_, (BX1 - 260, W(BX1, -BE0)[1] - 30, L.KZ + 640), (BX1 - 200, W(BX1, -BE0)[1], L.KZ + 690), plaster, collide=False)
-pc.sign(K_, "Korakukan_Name", (AX0 + 700, W(AX0 + 700, -AE0)[1] + 8, L.KZ + 335), 90.0, "KORAKUKAN  JIGOKUDANI ONSEN", size=26.0, color=(245, 235, 210))
-box("Korakukan_Door", K_, (AX0 + 180, W(AX0, -AE0)[1] - 2, L.KZ), (AX0 + 380, W(AX0, -AE0)[1] + 2, L.KZ + 230), woodd, collide=False)
-pc.point_light(K_, (AX0 + 280, W(AX0, -AE0)[1] + 120, L.KZ + 280), 1500.0, 700.0, kelvin=2800)
-# terrace railing along the top of the wall (gap for the bridge and the bath stairs)
-rail = []
-for k in range(23):
-    x = L.KX[0] + 100 + k * 240.0
-    if abs(x - L.BRIDGE_X) < 200 or 21150 < x < 21950:
-        if len(rail) > 1: fence("InnRail_%d" % k, rail, mat=woodd)
-        rail = []; continue
-    rail.append((x, W(x, -L.KE[0] - 25)[1], L.KZ))
-if len(rail) > 1: fence("InnRail_End", rail, mat=woodd)
-
-# ---- Korakukan's outdoor bath on the river bank, with steps down from the terrace
-O_ = "OutdoorBath"
-ox, oy = W(L.OUTBATH[0], -L.OUTBATH[1]); oz = 20.0
-ofl = max(H(ox + 250 * u * math.cos(a), oy + 130 * u * math.sin(a)) for u in (0.0, 0.5, 1.0) for a in [k * math.pi / 8 for k in range(16)]) + 2.0   # floor top: above the bank's snow everywhere inside
-owt = ofl + 90.0 - (oz - 10.0)                                     # wall height: from below the bank to 60 above the floor
-for k in range(20):
-    a = 2 * math.pi * k / 20; a2 = 2 * math.pi * (k + 1) / 20
-    p0 = (ox + 260 * math.cos(a), oy + 140 * math.sin(a)); p1 = (ox + 260 * math.cos(a2), oy + 140 * math.sin(a2))
-    rbox("OutBath_Wall_%d" % k, O_, ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, oz - 10.0 + owt / 2), (math.hypot(p1[0] - p0[0], p1[1] - p0[1]) + 12, 40, owt), math.degrees(math.atan2(p1[1] - p0[1], p1[0] - p0[0])), stone)
-mesh("OutBath_Floor", O_, CYL, (ox, oy, ofl - 12.5), 0.0, (5.2, 2.8, 0.25), [stone])
-mesh("OutBath_Water", O_, CYL, (ox, oy, ofl + 50), 0.0, (5.0, 2.6, 0.02), [onsen_w], shadows=False, collide=False)
-pebbles("OutBath", O_, ox, oy, 235, 120, ofl, 30)
-steam_cards("OutBath_Steam", [(ox + rng.uniform(-180, 180), oy + rng.uniform(-80, 80), ofl + 55) for k in range(5)], (1.4, 2.2, 1.8), O_)
-box("OutBath_Screen", O_, (ox - 300, W(L.OUTBATH[0], -L.KWALL + 20)[1] - 8, oz), (ox + 300, W(L.OUTBATH[0], -L.KWALL + 20)[1], oz + 180), woodd)
-for k in range(20):    # steps down the face of the wall, along the river
-    x = 21250.0 + k * 32.0; yw = W(x, -L.KWALL - 5)[1]
-    top = L.KZ - (k + 1) * 25.0
-    box("OutBath_Step_%d" % k, O_, (x - 16, yw - 10, 0), (x + 16, yw + 110, top), stone)
-srail = [(21250.0 + k * 128.0, W(21250.0 + k * 128.0, -L.KWALL + 25)[1], L.KZ - (k * 4 + 1) * 25.0) for k in range(6)]
-fence("OutBathStairRail", srail, mat=woodd)
-pc.sign(O_, "OutBath_Sign", (ox - 200, W(L.OUTBATH[0], -L.KWALL + 30)[1], oz + 140), 90.0, "OUTDOOR BATH", size=12.0, color=(245, 235, 210))
-
-# ---- the geyser: a steaming vent in a mound of rocks just past the inn (BP_Geyser makes it erupt)
-G_ = "Geyser"
-gx, gy = W(*[L.GEYSER[0], -L.GEYSER[1]]); gz = H(gx, gy)
-for k in range(9):
-    a = 2 * math.pi * k / 9; s = rng.uniform(0.5, 0.9)
-    mesh("Geyser_Rock_%d" % k, G_, JM("SM3_RiverRock"), (gx + 110 * math.cos(a), gy + 110 * math.sin(a), gz - 10), rng.uniform(0, 360), (s, s, s * 1.2), [rock])
-mesh("Geyser_Vent", G_, CYL, (gx, gy, gz), 0.0, (0.5, 0.5, 0.6), [metal])
-steam_cards("Geyser_Steam", [(gx + rng.uniform(-60, 60), gy + rng.uniform(-60, 60), gz + 60 + k * 160.0) for k in range(7)], (2.0, 3.0, 3.5), G_)
-GEYSER_LOC = (gx, gy, gz + 60.0)
+# ---- Korakukan, its bridges, the rotenburo and the geyser (matched to the user's photos of the inn)
+exec(open(r"C:\Users\gusse\Documents\Unreal Projects\TheGorillooms\Scripts\build_korakukan.py", encoding="utf8").read())
 
 # ---- light: an overcast winter afternoon in a deep valley
 pc.sun(-32.0, 150.0, 2.6, kelvin=7200, scatter=1.0)      # weak sun through cloud
@@ -309,7 +217,7 @@ pc.player_start((hx - 150.0, hy, hz + 96.0), 0.0)
 # ---- small hot springs on the north bank: rock-ringed pools the monkeys soak in, fed by the steaming river
 S_ = "HotSprings"
 SPRINGS = []                                   # (x, y, water z) of every pool a monkey can sit in
-for n, sx in enumerate((10600.0, 12300.0, 13700.0, 17000.0, 19400.0)):
+for n, sx in enumerate((10600.0, 12300.0, 13700.0, 17550.0, 19400.0)):
     sd = L.RW + 170.0; cx, cy = W(sx, sd); cz = max(H(cx, cy), H(cx, cy - 90), H(cx, cy + 90)) + 5.0
     srx, sry = 170.0, 95.0
     mesh("Spring%d_Floor" % n, S_, CYL, (cx, cy, cz - 12.5), 0.0, (srx / 50.0, sry / 50.0, 0.25), [stone])
@@ -318,17 +226,17 @@ for n, sx in enumerate((10600.0, 12300.0, 13700.0, 17000.0, 19400.0)):
         mesh("Spring%d_Rim_%d" % (n, k), S_, JM("SM3_RiverRock"), (cx + (srx + 15) * math.cos(a), cy + (sry + 15) * math.sin(a), cz + 5), rng.uniform(0, 360), (s, s, s * 1.1), [minrock])
     mesh("Spring%d_Water" % n, S_, CYL, (cx, cy, cz + 45), 0.0, (srx / 50.0 - 0.1, sry / 50.0 - 0.1, 0.02), [onsen_w], shadows=False, collide=False)
     pebbles("Spring%d" % n, S_, cx, cy, srx - 20, sry - 20, cz, 16)
-    steam_cards("Spring%d_Steam" % n, [(cx + rng.uniform(-110, 110), cy + rng.uniform(-50, 50), cz + 60) for k in range(3)], (1.3, 2.0, 1.8), S_)
+    steam_vol("Spring%d_Steam" % n, S_, cx, cy, cz + 35, 2.4 * srx, 2.4 * sry, 460.0, light=True)
     SPRINGS.append((cx, cy, cz + 45.0))
-SPRINGS.append((mx, my, mz + 52.0)); SPRINGS.append((ox, oy, ofl + 50.0))
+SPRINGS.append((mx, my, mz + 52.0)); SPRINGS.append((ox, oy, ofl + 60.0))
 
 # ---- steam rising off the whole river: it is fed by the hot springs
 R_ = "RiverSteam"
 x = 8600.0; k = 0
-while x < 24500.0:
-    wx, wy = W(x, rng.uniform(-L.RW * 0.6, L.RW * 0.6))
-    steam_cards("RiverSteam%d" % k, [(wx, wy, L.WATER_Z + rng.uniform(40, 110))], (rng.uniform(2.4, 3.6), 3.0, rng.uniform(2.2, 3.2)), R_)
-    x += rng.uniform(260, 420); k += 1
+while x < 24500.0:                               # long low banks of steam lying along the water
+    ln_ = rng.uniform(1300.0, 1700.0); wx, wy = W(x + ln_ / 2, rng.uniform(-80.0, 80.0))
+    steam_vol("RiverSteam%d" % k, R_, wx, wy, L.WATER_Z - 10.0, ln_, 2 * L.RW + 100.0, rng.uniform(380.0, 520.0), L.river_yaw(x + ln_ / 2))
+    x += ln_ * 0.9; k += 1
 
 # ---- bare trees near the path for the monkeys to climb and jump out of (perches = the middle of the low branches)
 MT_ = "MonkeyTrees"
@@ -344,7 +252,7 @@ BR_PTS = bare_branches()
 PERCHES = []                                   # (perch xyz, foot of the trunk xyz)
 tx = 9600.0; n = 0
 while tx < 20800.0:
-    if L.BATH[1] - 300 < tx < L.BATH[2] + 300 or abs(tx - L.BRIDGE_X) < 400: tx += 300.0; continue
+    if L.BATH[1] - 300 < tx < L.BATH[2] + 300 or min(abs(tx - L.BRIDGE_X), abs(tx - L.STAIR_BRIDGE_X), abs(tx - L.FOOTBRIDGE_X)) < 400: tx += 300.0; continue
     lo, hi = L.path_d(tx) - L.path_w(tx), L.path_d(tx) + L.path_w(tx)
     below = lo - 250.0 > L.BANK + 350.0
     td = rng.uniform(L.BANK + 350.0, lo - 250.0) if (below and n % 2 == 0) else rng.uniform(hi + 220.0, hi + 520.0)

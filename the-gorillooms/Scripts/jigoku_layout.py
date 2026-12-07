@@ -39,13 +39,28 @@ def path_w(x): return lerp_table(x, PX, PW)
 HUT = (0.0, 3400.0)                      # entrance hut: x, distance north of the river
 BATH = (15600.0, 14800.0, 16400.0)       # monkey pool centre x and the shelf's x range
 BATH_Z = 140.0                           # the shelf the pool stands on
-BRIDGE_X = 18000.0
+# Korakukan, west to east along the south bank (from the user's photos of the inn): a flat footbridge at river level,
+# the rotenburo (curved concrete outdoor bath) and its wooden bathhouse on a wide low ledge, the geyser at the
+# water's edge, the steep stair-bridge up to the terrace, the lower wing built into the wall, the main inn on its
+# high dry-stone wall, then the main bridge from the north path
+BRIDGE_X = 20900.0                       # the main bridge
+STAIR_BRIDGE_X = 18150.0                 # the steep stair-bridge from the north bank up to the terrace
+FOOTBRIDGE_X = 16900.0                   # the flat footbridge at river level, to the rotenburo ledge
 KZ = 520.0                               # Korakukan's terrace
 KX = (16500.0, 22000.0)                  # terrace x range
-KE = (1000.0, 3400.0)                    # terrace from/to distance south of the river
-KWALL = 800.0                            # foot of the dry-stone wall (distance south)
-OUTBATH = (22100.0, 650.0)               # Korakukan's outdoor bath on the bank: x, distance south
-GEYSER = (23600.0, 700.0)
+KE = (1000.0, 3400.0)                    # terrace from/to distance south of the river (east of the ledge)
+KWALL = 800.0                            # foot of the dry-stone wall (distance south, east of the ledge)
+LEDGE = (18500.0, 18900.0, 900.0)        # the low ledge is 900 deeper west of x 18500, back to normal by 18900
+OUTBATH = (17500.0, 1000.0)              # the rotenburo: x, distance south
+GEYSER = (18000.0, 600.0)
+
+def kwall(x):
+    """Distance south of the river where the dry-stone wall starts to rise."""
+    return KWALL + LEDGE[2] * (1.0 - ease((x - LEDGE[0]) / (LEDGE[1] - LEDGE[0])))
+
+def ke0(x):
+    """Distance south where the terrace (KZ) starts."""
+    return kwall(x) + (KE[0] - KWALL)
 
 def noise(x, y):
     return (math.sin(x / 730.0 + math.sin(y / 510.0)) * 0.5 + math.sin(y / 390.0 + x / 1170.0) * 0.35
@@ -78,8 +93,9 @@ def height(x, y):
     if KX[0] <= x <= KX[1]:
         edge = min(1.0, (x - KX[0]) / 400.0, (KX[1] - x) / 400.0)
         slope = 20.0 + (a - BANK) * 0.75 + noise(x, y) * 120.0 * min(1.0, (a - BANK) / 800.0)
-        if a < KWALL: flat = 20.0
-        elif a < KE[0]: flat = 20.0 + (KZ - 20.0) * ease((a - KWALL) / (KE[0] - KWALL))
+        kw, k0 = kwall(x), ke0(x)
+        if a < kw: flat = 20.0
+        elif a < k0: flat = 20.0 + (KZ - 20.0) * ease((a - kw) / (k0 - kw))
         elif a < KE[1]: flat = KZ
         else: flat = KZ + (a - KE[1]) * 0.85 + noise(x, y) * 120.0 * min(1.0, (a - KE[1]) / 600.0)
         return flat * edge + slope * (1 - edge)
