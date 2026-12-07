@@ -40,9 +40,9 @@ def wall_run(name, n, start, step, fixed, axis, yaw, sy):
         c = start + step * (i + 0.5)
         loc = (c, fixed, 0.0) if axis == "x" else (fixed, c, 0.0)
         mesh("%s_%d" % (name, i), S, M2("SM2_OvalWall"), loc, yaw, (1.0, sy, 1.0), [white])
-        mesh("%sGlow_%d" % (name, i), S, M2("SM2_OvalWall_Glow"), loc, yaw, (1.0, sy, 1.0), [sky], shadows=False, collide=False)
+        mesh("%sGlow_%d" % (name, i), S, M2("SM2_OvalWall_Glow"), loc, yaw, (1.0, sy, 1.0), [P2("M2_NightSky")], shadows=False, collide=False)
         a = math.radians(yaw); lx, ly = loc[0] - math.cos(a) * 60.0, loc[1] - math.sin(a) * 60.0
-        pc.rect_light(S, (lx, ly, 315.0), 900.0, 1100.0, 900.0 * sy, 330.0, kelvin=8000, pitch=0.0, yaw=yaw + 180.0, barn=70.0)
+        pc.rect_light(S, (lx, ly, 315.0), 450.0, 1100.0, 900.0 * sy, 330.0, kelvin=8000, pitch=0.0, yaw=yaw + 180.0, barn=70.0)
 wall_run("WallS", 6, X0, 900.0, Y0 - 15.0, "x", -90.0, 1.0)
 wall_run("WallN", 6, X0, 900.0, Y1 + 15.0, "x", 90.0, 1.0)
 wall_run("WallE", 5, Y0, 800.0, X1 + 15.0, "y", 0.0, 800.0 / 900.0)
@@ -105,11 +105,13 @@ def planter(name, k, side, off, size, z0, top, palm=None, ferns=3, seed=0):
 # the start: a big two-tier planter on the left bank, half in the water
 planter("BigLow", 7, -1, W / 2 + 140, "R200", F, 32.0, None, 0)
 planter("BigHigh", 7, -1, W / 2 + 140, "R140", 32.0, 140.0, 0, 4, seed=1)
-SPOTS = [(14, 1, W / 2 + 120, "R140", 0), (22, -1, W / 2 + 160, "R110", 2), (27, 1, W / 2 + 140, "R140", 0), (36, 1, W / 2 + 110, "R110", 2),
-         (44, -1, W / 2 + 140, "R140", 1), (55, 1, W / 2 + 120, "R140", 0), (63, -1, W / 2 + 120, "R110", 2), (72, 1, W / 2 + 150, "R140", 1),
-         (84, -1, W / 2 + 130, "R140", 0), (95, 1, W / 2 + 120, "R110", 2), (104, -1, W / 2 + 160, "R140", 1), (160, 1, W / 2 + 120, "R140", 0),
-         (170, -1, W / 2 + 150, "R110", 2), (180, 1, W / 2 + 130, "R140", 1), (188, -1, W / 2 + 120, "R140", 0)]
+# (kept 6+ frames clear of the bridge stairs and the ladders on the same bank)
+SPOTS = [(14, 1, W / 2 + 120, "R140", 0), (22, -1, W / 2 + 160, "R110", 2), (24, 1, W / 2 + 140, "R140", 0), (36, 1, W / 2 + 110, "R110", 2),
+         (51, -1, W / 2 + 140, "R140", 1), (55, 1, W / 2 + 120, "R140", 0), (64, -1, W / 2 + 120, "R110", 2), (72, 1, W / 2 + 150, "R140", 1),
+         (80, -1, W / 2 + 130, "R140", 0), (95, 1, W / 2 + 120, "R110", 2), (97, -1, W / 2 + 160, "R140", 1), (164, 1, W / 2 + 120, "R140", 0),
+         (170, -1, W / 2 + 150, "R110", 2), (184, 1, W / 2 + 130, "R140", 1), (188, -1, W / 2 + 120, "R140", 0)]
 for i, (kk, side, off, size, palm) in enumerate(SPOTS):
+    off = max(off, W / 2 + {"R140": 140.0, "R110": 110.0}[size] + 20.0)    # the pot stands on the deck, never over the water
     planter("Bank_%d" % i, kk, side, off, size, 0.0, 70.0 if size == "R140" else 95.0, palm, 3, seed=i + 3)
 # islands: planters standing in the river at the edge of the channel (like the photos)
 for i, (kk, side) in enumerate(((32, -1), (60, 1), (90, -1), (112, 1), (165, -1))):
@@ -159,40 +161,52 @@ for bi_, kk in enumerate(BRIDGES):
     a_ = math.radians(fyaw); nx, ny = -math.sin(a_), math.cos(a_)
     def bp(u, v=0.0): return cx_ + nx * u + math.cos(a_) * v, cy_ + ny * u + math.sin(a_) * v
     half = W / 2 + 40.0
-    x_, y_ = bp(0); rbox("Bridge%d_Span" % bi_, B, (x_, y_, 102.5), (2 * half, 170, 15), fyaw + 90.0, white)
+    BZ = 30.0     # raised so the flamingo (130 cm tall) floats under the span
+    x_, y_ = bp(0); rbox("Bridge%d_Span" % bi_, B, (x_, y_, 102.5 + BZ), (2 * half, 170, 15), fyaw + 90.0, white)
     for sd in (-1, 1):
         x_, y_ = bp(0, sd * 80.0)
-        rbox("Bridge%d_Parapet_%d" % (bi_, sd), B, (x_, y_, 145), (2 * half, 12, 70), fyaw + 90.0, white)
-        rbox("Bridge%d_ParapetBand_%d" % (bi_, sd), B, (x_, y_, 104), (2 * half + 2, 14, 14), fyaw + 90.0, blue, collide=False)
-        x_, y_ = bp(0, sd * 80.0); rbox("Bridge%d_Rail_%d" % (bi_, sd), B, (x_, y_, 183), (2 * half, 6, 4), fyaw + 90.0, steel, collide=False)
-        for st in range(7):
-            u0 = half + 35.0 * st; top = 95.0 - 15.0 * st
+        rbox("Bridge%d_Parapet_%d" % (bi_, sd), B, (x_, y_, 145 + BZ), (2 * half, 12, 70), fyaw + 90.0, white)
+        rbox("Bridge%d_ParapetBand_%d" % (bi_, sd), B, (x_, y_, 104 + BZ), (2 * half + 2, 14, 14), fyaw + 90.0, blue, collide=False)
+        x_, y_ = bp(0, sd * 80.0); rbox("Bridge%d_Rail_%d" % (bi_, sd), B, (x_, y_, 183 + BZ), (2 * half, 6, 4), fyaw + 90.0, steel, collide=False)
+        for st in range(9):
+            u0 = half + 35.0 * st; top = 125.0 - 15.0 * st
             x_, y_ = bp(sd * (u0 + 17.5))
             rbox("Bridge%d_Step_%d_%d" % (bi_, sd, st), B, (x_, y_, top / 2.0), (35, 170, top), fyaw + 90.0, white)
         for side_v in (-1, 1):
-            x_, y_ = bp(sd * (half + 122.5), side_v * 83.0)
-            rbox("Bridge%d_StairRail_%d_%d" % (bi_, sd, side_v), B, (x_, y_, 140), (250, 4, 4), fyaw + 90.0, steel, pitch=sd * -21.0, collide=False)
+            x_, y_ = bp(sd * (half + 157.5), side_v * 83.0)
+            rbox("Bridge%d_StairRail_%d_%d" % (bi_, sd, side_v), B, (x_, y_, 155), (330, 4, 4), fyaw + 90.0, steel, pitch=sd * -21.0, collide=False)
     for sd in (-1, 1):    # lamps on the span
-        x_, y_ = bp(sd * (half - 15), 80.0); mesh("Bridge%d_Lamp_%d" % (bi_, sd), B, SPHERE, (x_, y_, 196), 0.0, (0.16, 0.16, 0.16), [orb], shadows=False, collide=False)
-        pc.point_light(B, (x_, y_, 215), 900.0, 700.0, kelvin=2700)
+        x_, y_ = bp(sd * (half - 15), 80.0); mesh("Bridge%d_Lamp_%d" % (bi_, sd), B, SPHERE, (x_, y_, 196 + BZ), 0.0, (0.16, 0.16, 0.16), [orb], shadows=False, collide=False)
+        pc.point_light(B, (x_, y_, 215 + BZ), 900.0, 700.0, kelvin=2700)
 
-# ---- the big lantern in the middle of the hall: a glowing globe in a brass armillary, on cables from the ceiling,
-# over a round blue-mosaic dais. It is the main light of the room.
-LX, LY, LZ = 2300.0, 1650.0, 620.0
-mesh("Lantern_Globe", "Lantern", SPHERE, (LX, LY, LZ - 120), 0.0, (2.4, 2.4, 2.4), [orb], shadows=False, collide=False)
-mesh("Lantern_RingH", "Lantern", M2("SM2_InnerTube"), (LX, LY, LZ), 0.0, (3.1, 3.1, 0.35), [brass], shadows=False, collide=False)
-mesh("Lantern_RingV", "Lantern", M2("SM2_InnerTube"), (LX, LY, LZ), 0.0, (3.1, 3.1, 0.35), [brass], shadows=False, collide=False, pitch=90.0)
-mesh("Lantern_RingV2", "Lantern", M2("SM2_InnerTube"), (LX, LY, LZ), 90.0, (3.1, 3.1, 0.35), [brass], shadows=False, collide=False, pitch=90.0)
+# ---- the big ring light in the middle of the hall: a glowing hoop hung flat on three cables from the ceiling,
+# over a round blue-mosaic fountain. It is the main light of the room.
+LX, LY, LZ = 2300.0, 1650.0, 640.0
+CYL = unreal.load_asset("/Engine/BasicShapes/Cylinder")
+RR, NSEG = 270.0, 36       # a thin glowing hoop made of short straight segments
+for k in range(NSEG):
+    a_ = 360.0 * k / NSEG; cx_, cy_ = LX + RR * math.cos(math.radians(a_)), LY + RR * math.sin(math.radians(a_))
+    rbox("Ring_Light_%d" % k, "Lantern", (cx_, cy_, LZ), (22, 2 * math.pi * RR / NSEG + 2.0, 16), a_, orb, collide=False)
+    rbox("Ring_Rim_%d" % k, "Lantern", (cx_, cy_, LZ + 10.0), (26, 2 * math.pi * RR / NSEG + 2.0, 4), a_, brass, collide=False)
 for k in range(3):
-    a_ = math.radians(120 * k + 30)
-    box("Lantern_Cable_%d" % k, "Lantern", (LX + 120 * math.cos(a_) - 1.5, LY + 120 * math.sin(a_) - 1.5, LZ + 95), (LX + 120 * math.cos(a_) + 1.5, LY + 120 * math.sin(a_) + 1.5, H - 70), steel, collide=False)
-box("Lantern_Canopy", "Lantern", (LX - 170, LY - 170, H - 90), (LX + 170, LY + 170, H - 70), brass, collide=False)
-lt = pc.point_light("Lantern", (LX, LY, LZ), 55000.0, 7000.0, kelvin=3000, shadows=True, src=110.0)
+    a_ = math.radians(120 * k + 30); cx_, cy_ = LX + 270 * math.cos(a_), LY + 270 * math.sin(a_)
+    box("Ring_Cable_%d" % k, "Lantern", (cx_ - 1.5, cy_ - 1.5, LZ + 8), (cx_ + 1.5, cy_ + 1.5, H - 70), steel, collide=False)
+    box("Ring_CableCap_%d" % k, "Lantern", (cx_ - 12, cy_ - 12, H - 76), (cx_ + 12, cy_ + 12, H - 70), brass, collide=False)
+lt = pc.point_light("Lantern", (LX, LY, LZ - 20), 55000.0, 7000.0, kelvin=3000, shadows=True, src=150.0)
+# the fountain: a wide mosaic basin, a pedestal with a bowl, a dome of falling water and a jet
+FW = P2("M2_SpaSheet"); RW = P2("M2_SpaWater")
 mesh("Dais", "Lantern", M2("SM2_Planter_R200"), (LX, LY, 0.0), 0.0, (1.5, 1.5, 0.6), [white, blue])
 mesh("Dais_Band", "Lantern", M2("SM2_Planter_R200"), (LX, LY, 12.0), 0.0, (1.52, 1.52, 0.4), [blue, blue], shadows=False)
-for k in range(8):
-    a_ = math.radians(45 * k)
-    mesh("Dais_Fern_%d" % k, "Lantern", M2("SM2_Fern_B" if k % 2 else "SM2_Fern"), (LX + 230 * math.cos(a_), LY + 230 * math.sin(a_), 36.0), k * 45.0, (1.1, 1.1, 1.1), [leaf], collide=False)
+mesh("Fountain_Pool", "Lantern", CYL, (LX, LY, 36.0), 0.0, (5.7, 5.7, 0.03), [RW], shadows=False, collide=False)
+mesh("Fountain_Pedestal", "Lantern", CYL, (LX, LY, 30.0 + 45.0), 0.0, (0.5, 0.5, 0.9), [white])
+mesh("Fountain_Bowl", "Lantern", M2("SM2_Planter_R110"), (LX, LY, 118.0), 0.0, (0.8, 0.8, 0.12), [white, blue])
+mesh("Fountain_BowlWater", "Lantern", CYL, (LX, LY, 137.0), 0.0, (1.66, 1.66, 0.02), [RW], shadows=False, collide=False)
+mesh("Fountain_Foam", "Lantern", CYL, (LX, LY, 37.5), 0.0, (2.3, 2.3, 0.01), [P2("M2_Foam")], shadows=False, collide=False)
+mesh("Fountain_BowlFoam", "Lantern", CYL, (LX, LY, 138.0), 0.0, (0.6, 0.6, 0.01), [P2("M2_Foam")], shadows=False, collide=False)
+mesh("Fountain_Dome", "Lantern", CONE, (LX, LY, 165.0), 0.0, (1.7, 1.7, 0.6), [FW], shadows=False, collide=False)
+mesh("Fountain_Jet", "Lantern", CYL, (LX, LY, 195.0), 0.0, (0.07, 0.07, 1.2), [FW], shadows=False, collide=False)
+mesh("Fountain_Fall", "Lantern", CYL, (LX, LY, 80.0), 0.0, (1.72, 1.72, 0.9), [FW], shadows=False, collide=False)
+pc.point_light("Lantern", (LX, LY, 45.0), 1500.0, 450.0, color=(0.3, 0.85, 0.9))
 
 # ---- lights under the water in the channel walls, uplights on the big palms
 for a_ in pc.eas.get_all_level_actors():
@@ -236,10 +250,26 @@ for k in range(6):
     rbox("Lifeguard_Rung_%d" % k, D, (cx, cy, 25 + 26 * k), (70, 4, 4), fy, steel, collide=False)
 
 # ---- ways out of the river: chrome ladders with hidden steps
-for i, (kk, sd) in enumerate(((12, -1), (30, 1), (58, -1), (86, 1), (112, -1), (158, 1), (178, -1))):
+for i, (kk, sd) in enumerate(((12, -1), (30, 1), (58, -1), (86, 1), (112, -1), (158, 1))):
     x_, y_, fy = at(kk, sd, W / 2)
     into = fy - 90.0 if sd > 0 else fy + 90.0
     pc.ladder("Ladders", x_, y_, into, 0.0, F, pc.PM("M_Chrome"), white, max_steps=4)
+# by the arrival lift: tiled steps down into the river along the west wall (side -1), with a handrail
+SK = 177
+for st in range(6):
+    top = -18.0 * (st + 1)
+    x_, y_, fy = at(SK, -1, W / 2 - 40.0)
+    cx_, cy_ = x_ + math.cos(math.radians(fy)) * (30.0 * st + 15.0), y_ + math.sin(math.radians(fy)) * (30.0 * st + 15.0)
+    rbox("RiverStep_%d" % st, "Ladders", (cx_, cy_, (F + top) / 2.0), (30, 80, top - F), fy, white)
+x_, y_, fy = at(SK, -1, W / 2 - 40.0)
+cx_, cy_ = x_ + math.cos(math.radians(fy)) * 90.0, y_ + math.sin(math.radians(fy)) * 90.0
+pc.dry("RiverStepsDry", (cx_, cy_, F), (200.0, 90.0, 140.0), fy)
+x_, y_, fy = at(SK, -1, W / 2 - 84.0)
+cx_, cy_ = x_ + math.cos(math.radians(fy)) * 90.0, y_ + math.sin(math.radians(fy)) * 90.0
+rbox("RiverStepRail", "Ladders", (cx_, cy_, 32.5), (210, 4, 4), fy, steel, pitch=-30.0, collide=False)
+for u_, z_ in ((0.0, 0.0), (180.0, -108.0)):
+    px_, py_ = x_ + math.cos(math.radians(fy)) * u_, y_ + math.sin(math.radians(fy)) * u_
+    box("RiverStepRailPost_%d" % int(u_), "Ladders", (px_ - 2, py_ - 2, z_), (px_ + 2, py_ + 2, z_ + 86.0), steel, collide=False)
 
 # ---- lifts: arrival on the west wall, the way on to the Ocean Pool on the east wall
 pc.lift_core("Lifts", (-40.0, 1600.0, 0.0), 0.0, white, True, "PALM", light=1200.0, trim=blue)
