@@ -280,6 +280,41 @@ def sign(folder, name, loc, yaw, text, size=22.0, color=(255, 214, 150)):
     return tagit(t, name, folder)
 
 
+POOL_LIFT_STOPS = [("SPA", "L_NightSpa"), ("PALM", "L_PalmRiver"), ("OCEAN", "L_OceanPool"),
+                   ("LAP", "L_LapHall"), ("LVL 0", "L_Level0")]
+
+
+def lift_buttons(el, folder, loc, yaw):
+    """A second button panel on the cabin's right wall (inner face local y -110): one button per pool level.
+    Each button is tagged LiftButton and carries its level name as its first component tag; BP_GorilloomsPC
+    sends the lift there when it is clicked."""
+    ox, oy, oz = loc
+    btn_mat = None
+    for c in el.get_components_by_class(unreal.StaticMeshComponent):
+        if c.get_name() == "Button0": btn_mat = c.get_material(0)
+    panel_mat = None
+    for c in el.get_components_by_class(unreal.StaticMeshComponent):
+        if c.get_name() == "ButtonPanel": panel_mat = c.get_material(0)
+    def at(lx, ly): return _rot(ox, oy, yaw, lx, ly)
+    px, py = at(-88.0, -109.2)
+    pan = rbox("PoolPanel", folder, (px, py, oz + 115.0), (54.0, 1.5, 118.0), yaw, panel_mat or btn_mat, collide=False)
+    pan.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    pan.attach_to_actor(el, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, False)
+    tx, ty = at(-88.0, -108.0)
+    sign(folder, "PoolPanelTitle", (tx, ty, oz + 164.0), yaw + 90.0, "POOLS", size=7.0, color=(240, 240, 240))
+    for i, (txt, lvl) in enumerate(POOL_LIFT_STOPS):
+        z = oz + 148.0 - i * 20.0
+        bx, by = at(-104.0, -106.5)
+        b = rbox("PoolButton_" + lvl, folder, (bx, by, z), (9.0, 4.0, 9.0), yaw, btn_mat)
+        m = b.static_mesh_component
+        m.set_mobility(unreal.ComponentMobility.MOVABLE)
+        m.set_editor_property("component_tags", [lvl])
+        b.tags = list(b.tags) + ["LiftButton"]
+        b.attach_to_actor(el, "", unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, unreal.AttachmentRule.KEEP_WORLD, False)
+        lx, ly = at(-80.0, -108.0)
+        sign(folder, "PoolLabel_" + lvl, (lx, ly, z), yaw + 90.0, txt, size=7.0, color=(240, 240, 240))
+
+
 def lift_core(folder, loc, yaw, mat, arrival, label, next_level=None, next_name=None, light=700.0, shell=True, trim=None, sign_color=(255, 214, 150)):
     """A lift: BP_Elevator whose door point is loc (floor height) facing yaw (into the room), inside a box shell
     (local x -ELEV_D..0, y +-ELEV_W/2) with a door hole. With next_level the cabin carries a hidden BP_LevelExit:
@@ -301,6 +336,7 @@ def lift_core(folder, loc, yaw, mat, arrival, label, next_level=None, next_name=
             piece("LiftTrimL", 0, 3, -72, -62, 0, 230, trim); piece("LiftTrimR", 0, 3, 62, 72, 0, 230, trim)
             piece("LiftTrimHead", 0, 3, -72, 72, 220, 230, trim)
     el = elevator((ox, oy, oz), yaw, arrival, label, light)
+    lift_buttons(el, folder, (ox, oy, oz), yaw)
     if next_level:
         ex_cls = unreal.load_asset("/Game/Gorillooms/Blueprints/BP_LevelExit").generated_class()
         cx, cy = _rot(ox, oy, yaw, -250.0, 0.0)
