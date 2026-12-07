@@ -1,74 +1,90 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Snow Monkey</title>
-<style>html,body{margin:0;height:100%;background:#cfd8e3;overflow:hidden}</style>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Snow Monkey</title>
+<style>html,body{margin:0;height:100%;background:#dfe4ea;overflow:hidden}</style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 </head><body>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(devicePixelRatio);
-R.toneMapping=THREE.ACESFilmicToneMapping;R.shadowMap.enabled=true;document.body.appendChild(R.domElement);
-const S=new THREE.Scene();S.background=new THREE.Color(0xcfd8e3);S.fog=new THREE.Fog(0xcfd8e3,6,18);
-const C=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,.1,100);C.position.set(0,1.4,4.2);
-const O=new OrbitControls(C,R.domElement);O.target.set(0,1,0);O.enableDamping=true;
-S.add(new THREE.HemisphereLight(0xeef4ff,0x667788,1.4));
-const sun=new THREE.DirectionalLight(0xfff2e0,2.2);sun.position.set(3,5,2);sun.castShadow=true;S.add(sun);
+R.toneMapping=THREE.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0xdfe4ea);S.fog=new THREE.FogExp2(0xdfe4ea,.09);
+const C=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);C.position.set(.8,1.6,4.4);
+const O=new OrbitControls(C,R.domElement);O.target.set(0,.95,0);O.enableDamping=true;O.maxDistance=8;O.minDistance=1.5;
+S.add(new THREE.HemisphereLight(0xf4f8ff,0x6a6258,1.6));
+const sun=new THREE.DirectionalLight(0xfff0dc,2);sun.position.set(2,5,3);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);S.add(sun);
 
-// fur noise texture
-const N=256,cv=document.createElement('canvas');cv.width=cv.height=N;const cx=cv.getContext('2d'),id=cx.createImageData(N,N);
-for(let i=0;i<N*N;i++){const v=Math.random()<.55?255*Math.random():0;id.data.set([v,v,v,255],i*4)}
-cx.putImageData(id,0,0);const furTex=new THREE.CanvasTexture(cv);furTex.wrapS=furTex.wrapT=THREE.RepeatWrapping;furTex.repeat.set(6,6);
+// textures
+function canvasTex(n,draw){const c=document.createElement('canvas');c.width=c.height=n;draw(c.getContext('2d'),n);return new THREE.CanvasTexture(c)}
+const furTex=canvasTex(256,(x,n)=>{const d=x.createImageData(n,n);for(let i=0;i<n*n;i++){const v=Math.random()<.6?255*Math.random():0;d.data.set([v,v,v,255],i*4)}x.putImageData(d,0,0)});
+furTex.wrapS=furTex.wrapT=THREE.RepeatWrapping;furTex.repeat.set(8,8);
+const soft=canvasTex(64,(x,n)=>{const g=x.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,n,n)});
 
-function furry(geo,color,shells=28,len=.09){
+const sph=new THREE.SphereGeometry(1,48,32);
+function fur(parent,pos,scale,col=0xc9b8a0,len=.1,shells=24){
   const g=new THREE.Group();
-  for(let i=0;i<shells;i++){
-    const t=i/shells;
-    const m=new THREE.MeshStandardMaterial({color:new THREE.Color(color).multiplyScalar(.45+.6*t),roughness:1,
-      alphaMap:i?furTex:null,alphaTest:i?t*.85+.05:0,transparent:false,side:THREE.DoubleSide});
-    m.onBeforeCompile=s=>{s.uniforms.off={value:t*len};
-      s.vertexShader='uniform float off;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      'vec3 transformed=position+normal*off; transformed.y-=off*off*3.0;')};
-    const mesh=new THREE.Mesh(geo,m);mesh.castShadow=!i;g.add(mesh);
-  }return g}
-const furCol=0xb8ab98;
-function part(geo,pos,scale,col=furCol,len){const f=furry(geo,col,28,len);f.position.set(...pos);f.scale.set(...scale);S.add(f);return f}
-const sph=new THREE.SphereGeometry(1,64,48);
-part(sph,[0,.82,-.05],[.5,.6,.42]);              // hunched torso
-part(sph,[0,1.12,.02],[.42,.24,.36]);            // shoulders
-const head=part(sph,[0,1.42,.2],[.25,.26,.25],furCol,.14);
-part(sph,[0,1.5,.3],[.2,.07,.12],furCol,.08);   // brow ridge
-for(const x of[-1,1]){
-  const arm=part(new THREE.CapsuleGeometry(.09,.45,8,24),[x*.36,.82,.25],[1,1,1]);arm.rotation.set(-.9,0,x*.25);
-  part(sph,[x*.22,.56,.35],[.16,.14,.26]);        // knees
+  for(let i=0;i<shells;i++){const t=i/shells;
+    const m=new THREE.MeshStandardMaterial({color:new THREE.Color(col).multiplyScalar(.55+.55*t),roughness:1,alphaMap:i?furTex:null,alphaTest:i?t*.8+.08:0,side:THREE.DoubleSide});
+    m.onBeforeCompile=s=>{s.uniforms.off={value:t*len};s.vertexShader='uniform float off;\n'+s.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position+normal*off/0.6; transformed.y-=off*off*2.0;')};
+    const me=new THREE.Mesh(sph,m);me.castShadow=!i;g.add(me)}
+  g.position.set(...pos);g.scale.set(...scale);parent.add(g);return g}
+const skin=new THREE.MeshPhysicalMaterial({color:0xf0a4a4,roughness:.5,sheen:.8,sheenColor:0xffd0d0,clearcoat:.2});
+const blushM=new THREE.MeshBasicMaterial({color:0xff6f86,transparent:true,opacity:.45,depthWrite:false});
+const eyeM=new THREE.MeshPhysicalMaterial({color:0x140a06,roughness:.05,clearcoat:1});
+const glintM=new THREE.MeshBasicMaterial({color:0xffffff});
+function blob(parent,mat,pos,scale){const m=new THREE.Mesh(sph,mat);m.position.set(...pos);m.scale.set(...scale);parent.add(m);return m}
+
+function monkey(pos,size,rotY,snowy=true){
+  const M=new THREE.Group();M.position.set(...pos);M.scale.setScalar(size);M.rotation.y=rotY;S.add(M);
+  fur(M,[0,.34,0],[.34,.34,.3]);                         // round body
+  const H=new THREE.Group();H.position.set(0,.78,.03);M.add(H);
+  fur(H,[0,0,0],[.33,.31,.3],0xc9b8a0,.12);               // big head
+  fur(H,[0,.22,.02],[.18,.1,.16],0xd6c6ae,.14);            // fluffy tuft
+  blob(H,skin,[0,-.03,.27],[.21,.2,.09]);                 // peach face
+  blob(H,skin,[0,-.085,.345],[.05,.03,.025]);                  // little snout
+  for(const s of[-1,1]){
+    blob(H,eyeM,[s*.075,.01,.34],[.042,.05,.03]);        // big eyes
+    blob(H,glintM,[s*.075+.015,.03,.368],[.012,.012,.005]);
+    blob(H,blushM,[s*.13,-.07,.33],[.04,.022,.01]);      // blush
+    blob(H,skin,[s*.3,0,.02],[.05,.065,.03]);             // ears
+    blob(H,new THREE.MeshStandardMaterial({color:0x4a2020}),[s*.01,-.085,.37],[.006,.005,.003]); // nostrils
+    fur(M,[s*.2,.38,.2],[.1,.18,.1]).rotation.z=-s*.5;   // arms hugging
+    blob(M,skin,[s*.09,.27,.3],[.05,.04,.045]);           // hands
+    fur(M,[s*.14,.08,.18],[.11,.08,.15]);                 // feet
+  }
+  if(snowy)fur(H,[0,.28,0],[.17,.05,.15],0xffffff,.04,10);   // snow on head
+  return {M,H,phase:Math.random()*6};
 }
-const skin=new THREE.MeshPhysicalMaterial({color:0xc8505a,roughness:.6,sheen:.6,sheenColor:0xff9a9a,clearcoat:.15});
-const face=new THREE.Mesh(sph,skin);face.scale.set(.15,.17,.07);face.position.set(0,1.41,.41);S.add(face);
-const muz=new THREE.Mesh(sph,skin);muz.scale.set(.1,.065,.06);muz.position.set(0,1.34,.46);S.add(muz);
-const eyeM=new THREE.MeshPhysicalMaterial({color:0x3a1e0a,roughness:.1,clearcoat:1});
-for(const x of[-.055,.055]){const e=new THREE.Mesh(new THREE.SphereGeometry(.022,24,16),eyeM);e.position.set(x,1.45,.46);S.add(e)}
-const nos=new THREE.MeshStandardMaterial({color:0x3a1012});
-for(const x of[-.012,.012]){const n=new THREE.Mesh(new THREE.SphereGeometry(.007,8,6),nos);n.position.set(x,1.375,.515);S.add(n)}
-for(const x of[-1,1]){
-  const ear=new THREE.Mesh(sph,skin);ear.scale.set(.035,.05,.02);ear.position.set(x*.24,1.43,.2);S.add(ear);
-  const h=new THREE.Mesh(sph,skin);h.scale.set(.07,.05,.09);h.position.set(x*.2,.6,.6);S.add(h); // hands on knees
-}
-part(sph,[0,1.64,.18],[.16,.05,.14],0xffffff,.04); // snow cap
-// hot spring + snow ground
-const water=new THREE.Mesh(new THREE.CircleGeometry(2.2,64),new THREE.MeshPhysicalMaterial({color:0x5f8c8a,roughness:.05,transmission:.3,clearcoat:1}));
-water.rotation.x=-Math.PI/2;water.position.y=.45;S.add(water);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshStandardMaterial({color:0xf4f7fb,roughness:.9}));
-ground.rotation.x=-Math.PI/2;ground.position.y=.44;ground.receiveShadow=true;S.add(ground);water.position.y=.46;
-for(let i=0;i<14;i++){const a=i/14*Math.PI*2,r=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+Math.random()*.25),new THREE.MeshStandardMaterial({color:0x555b60,roughness:.95}));
-r.position.set(Math.cos(a)*2.3,.5,Math.sin(a)*2.3);r.castShadow=true;S.add(r)}
-// snow + steam
-function pts(n,size,col,op){const g=new THREE.BufferGeometry(),p=new Float32Array(n*3);
-for(let i=0;i<n*3;i+=3){p[i]=(Math.random()-.5)*12;p[i+1]=Math.random()*8;p[i+2]=(Math.random()-.5)*12}
-g.setAttribute('position',new THREE.BufferAttribute(p,3));const o=new THREE.Points(g,new THREE.PointsMaterial({size,color:col,transparent:true,opacity:op,depthWrite:false}));S.add(o);return o}
-const snow=pts(3000,.03,0xffffff,.9);
+const monkeys=[
+  monkey([0,.2,0],1.05,0),                // the star, bathing
+  monkey([-1.45,.92,-.9],.75,.5),           // huddled on the ledge
+  monkey([-1.0,.92,-1.05],.7,-.3),
+  monkey([1.6,.92,-1.5],.6,-.6,false)];
+
+// onsen: dark steaming water, stone rim, snowy slope
+const water=new THREE.Mesh(new THREE.CircleGeometry(2.4,64),new THREE.MeshPhysicalMaterial({color:0x3e4a4c,roughness:.08,clearcoat:1,metalness:.1}));
+water.rotation.x=-Math.PI/2;water.position.y=.5;S.add(water);
+const stone=new THREE.MeshStandardMaterial({color:0xb8ab92,roughness:.95,flatShading:true});
+for(let i=0;i<22;i++){const a=i/22*Math.PI*2,r=new THREE.Mesh(new THREE.DodecahedronGeometry(.4+Math.random()*.25,1),stone);
+  r.position.set(Math.cos(a)*2.6,.45+Math.random()*.15,Math.sin(a)*2.6);r.scale.y=.6;r.castShadow=r.receiveShadow=true;S.add(r)}
+const ledge=new THREE.Mesh(new THREE.BoxGeometry(5,.45,1.4),stone);ledge.position.set(-.5,.7,-1.6);ledge.receiveShadow=true;S.add(ledge);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshStandardMaterial({color:0xf2f5f8,roughness:.9}));
+ground.rotation.x=-Math.PI/2;ground.position.y=.44;ground.receiveShadow=true;S.add(ground);
+const hill=new THREE.Mesh(new THREE.SphereGeometry(8,32,16),new THREE.MeshStandardMaterial({color:0xe9eef2,roughness:1}));hill.position.set(0,-4,-12);S.add(hill);
+
+// soft round snow + rising steam
+function cloud(n,spread,h,size,op){const g=new THREE.BufferGeometry(),p=new Float32Array(n*3);
+  for(let i=0;i<n*3;i+=3){p[i]=(Math.random()-.5)*spread;p[i+1]=Math.random()*h;p[i+2]=(Math.random()-.5)*spread}
+  g.setAttribute('position',new THREE.BufferAttribute(p,3));
+  const o=new THREE.Points(g,new THREE.PointsMaterial({size,map:soft,transparent:true,opacity:op,depthWrite:false}));S.add(o);return o}
+const snow=cloud(2500,14,8,.06,.95),steam=cloud(160,3.6,2.5,1.6,.12);
 const clk=new THREE.Clock();
-R.setAnimationLoop(()=>{const dt=clk.getDelta(),t=clk.elapsedTime;
-  const a=snow.geometry.attributes.position.array;for(let i=1;i<a.length;i+=3){a[i]-=dt*.6;a[i-1]+=Math.sin(t+i)*.002;if(a[i]<.44)a[i]=8}
+R.setAnimationLoop(()=>{const dt=Math.min(clk.getDelta(),.05),t=clk.elapsedTime;
+  const a=snow.geometry.attributes.position.array;for(let i=1;i<a.length;i+=3){a[i]-=dt*.5;a[i-1]+=Math.sin(t+i)*.002;if(a[i]<.44)a[i]=8}
   snow.geometry.attributes.position.needsUpdate=true;
+  const s=steam.geometry.attributes.position.array;for(let i=1;i<s.length;i+=3){s[i]+=dt*.25;s[i-1]+=Math.sin(t*.5+i)*.002;if(s[i]>2.8)s[i]=.5}
+  steam.geometry.attributes.position.needsUpdate=true;
+  for(const m of monkeys){m.H.rotation.z=Math.sin(t*.8+m.phase)*.08;m.H.rotation.x=Math.sin(t*.5+m.phase)*.05;m.M.position.y+=Math.sin(t*1.6+m.phase)*.0004}
   O.update();R.render(S,C)});
 addEventListener('resize',()=>{C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
 </script></body></html>
