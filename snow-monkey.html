@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Snow Monkey</title>
+<style>html,body{margin:0;height:100%;background:#cfd8e3;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(devicePixelRatio);
+R.toneMapping=THREE.ACESFilmicToneMapping;R.shadowMap.enabled=true;document.body.appendChild(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0xcfd8e3);S.fog=new THREE.Fog(0xcfd8e3,6,18);
+const C=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,.1,100);C.position.set(0,1.4,4.2);
+const O=new OrbitControls(C,R.domElement);O.target.set(0,1,0);O.enableDamping=true;
+S.add(new THREE.HemisphereLight(0xeef4ff,0x667788,1.4));
+const sun=new THREE.DirectionalLight(0xfff2e0,2.2);sun.position.set(3,5,2);sun.castShadow=true;S.add(sun);
+
+// fur noise texture
+const N=256,cv=document.createElement('canvas');cv.width=cv.height=N;const cx=cv.getContext('2d'),id=cx.createImageData(N,N);
+for(let i=0;i<N*N;i++){const v=Math.random()<.55?255*Math.random():0;id.data.set([v,v,v,255],i*4)}
+cx.putImageData(id,0,0);const furTex=new THREE.CanvasTexture(cv);furTex.wrapS=furTex.wrapT=THREE.RepeatWrapping;furTex.repeat.set(6,6);
+
+function furry(geo,color,shells=28,len=.09){
+  const g=new THREE.Group();
+  for(let i=0;i<shells;i++){
+    const t=i/shells;
+    const m=new THREE.MeshStandardMaterial({color:new THREE.Color(color).multiplyScalar(.45+.6*t),roughness:1,
+      alphaMap:i?furTex:null,alphaTest:i?t*.85+.05:0,transparent:false,side:THREE.DoubleSide});
+    m.onBeforeCompile=s=>{s.uniforms.off={value:t*len};
+      s.vertexShader='uniform float off;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      'vec3 transformed=position+normal*off; transformed.y-=off*off*3.0;')};
+    const mesh=new THREE.Mesh(geo,m);mesh.castShadow=!i;g.add(mesh);
+  }return g}
+const furCol=0xb8ab98;
+function part(geo,pos,scale,col=furCol,len){const f=furry(geo,col,28,len);f.position.set(...pos);f.scale.set(...scale);S.add(f);return f}
+const sph=new THREE.SphereGeometry(1,64,48);
+part(sph,[0,.75,0],[.62,.55,.5]);               // body (sitting)
+const head=part(sph,[0,1.42,.12],[.36,.36,.34],furCol,.12);
+part(sph,[-.42,.75,.25],[.14,.32,.14]);part(sph,[.42,.75,.25],[.14,.32,.14]); // arms
+// red face
+const skin=new THREE.MeshPhysicalMaterial({color:0xd9535a,roughness:.55,sheen:.6,sheenColor:0xff9a9a,clearcoat:.2});
+const face=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),skin);face.scale.set(.22,.25,.12);face.position.set(0,1.38,.4);S.add(face);
+const eyeM=new THREE.MeshPhysicalMaterial({color:0x2a1608,roughness:.1,clearcoat:1});
+for(const x of[-.08,.08]){const e=new THREE.Mesh(new THREE.SphereGeometry(.032,24,16),eyeM);e.position.set(x,1.44,.5);S.add(e)}
+const nose=new THREE.Mesh(new THREE.SphereGeometry(.035,16,12),skin);nose.position.set(0,1.36,.52);nose.scale.set(1.4,.6,.8);S.add(nose);
+for(const x of[-.3,.3]){const ear=new THREE.Mesh(new THREE.SphereGeometry(.06,16,12),skin);ear.position.set(x,1.45,.1);ear.scale.z=.5;S.add(ear)}
+// snowy hat of fur
+part(sph,[0,1.7,.08],[.2,.06,.18],0xffffff,.05);
+// hot spring + snow ground
+const water=new THREE.Mesh(new THREE.CircleGeometry(2.2,64),new THREE.MeshPhysicalMaterial({color:0x5f8c8a,roughness:.05,transmission:.3,clearcoat:1}));
+water.rotation.x=-Math.PI/2;water.position.y=.45;S.add(water);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshStandardMaterial({color:0xf4f7fb,roughness:.9}));
+ground.rotation.x=-Math.PI/2;ground.position.y=.44;ground.receiveShadow=true;S.add(ground);water.position.y=.46;
+for(let i=0;i<14;i++){const a=i/14*Math.PI*2,r=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+Math.random()*.25),new THREE.MeshStandardMaterial({color:0x555b60,roughness:.95}));
+r.position.set(Math.cos(a)*2.3,.5,Math.sin(a)*2.3);r.castShadow=true;S.add(r)}
+// snow + steam
+function pts(n,size,col,op){const g=new THREE.BufferGeometry(),p=new Float32Array(n*3);
+for(let i=0;i<n*3;i+=3){p[i]=(Math.random()-.5)*12;p[i+1]=Math.random()*8;p[i+2]=(Math.random()-.5)*12}
+g.setAttribute('position',new THREE.BufferAttribute(p,3));const o=new THREE.Points(g,new THREE.PointsMaterial({size,color:col,transparent:true,opacity:op,depthWrite:false}));S.add(o);return o}
+const snow=pts(3000,.03,0xffffff,.9),steam=pts(400,.5,0xffffff,.06);
+steam.geometry.attributes.position.array.forEach((_,i,a)=>{if(i%3!==1){a[i]*=.3}});
+const clk=new THREE.Clock();
+R.setAnimationLoop(()=>{const dt=clk.getDelta(),t=clk.elapsedTime;
+  const a=snow.geometry.attributes.position.array;for(let i=1;i<a.length;i+=3){a[i]-=dt*.6;a[i-1]+=Math.sin(t+i)*.002;if(a[i]<.44)a[i]=8}
+  snow.geometry.attributes.position.needsUpdate=true;
+  const s=steam.geometry.attributes.position.array;for(let i=1;i<s.length;i+=3){s[i]+=dt*.3;if(s[i]>3)s[i]=.5}
+  steam.geometry.attributes.position.needsUpdate=true;
+  head.rotation.y=Math.sin(t*.4)*.15;O.update();R.render(S,C)});
+addEventListener('resize',()=>{C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
+</script></body></html>
