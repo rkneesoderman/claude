@@ -314,7 +314,7 @@ plain("M2_Cushion", (0.55, 0.52, 0.47), 0.9)
 water_sheet(); foam()
 # ---------------- Ocean Pool (blue tile, pink coping, open sea)
 tile_mat("M2_OceanPoolTile", 25.0, 25.0, [(1, (0.17, 0.21, 0.62))], (0.27, 0.29, 0.66), gw=0.8, rough=(0.2, 0.6), caustic=1.6, cau_col=(1.0, 0.5, 1.0), waterz=-6.0, vary=0.03)
-plain("M2_PinkCoping", (0.95, 0.38, 0.72), 0.35)
+plain("M2_PinkCoping", (0.95, 0.38, 0.72), 0.8, spec=0.3)   # matte: glossy coping threw sun glare under the loungers
 plain("M2_ChairWhite", (0.55, 0.6, 0.72), 0.45)
 water("M2_OceanPoolWater", (0.014, 0.0095, 0.0026), (0.10, 0.06, 0.22), sheen=(0.5, 0.48, 1.0), sheen_k=1.0, ripple=0.09, refl=(0.22, 0.34, 1.15))
 ocean()

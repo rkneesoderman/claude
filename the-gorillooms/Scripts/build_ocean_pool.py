@@ -41,11 +41,15 @@ for nm, lo, hi in (("CopingN", (-C_, Y1, -2), (X1 + C_, Y1 + C_, 4)), ("CopingS"
                    ("CopingW", (-C_, 0, -2), (0, Y1, 4)), ("CopingE", (X1, 0, -2), (X1 + C_, Y1, 4))):
     box(nm, F, lo, hi, cop)
 # walk-in steps in the near (south-west) corner, behind the start, and a dry column over them so you can walk out
-for k in range(6):
-    box("Step_%d" % k, F, (60, 0, DEEP), (660, 55.0 * (k + 1), -30.0 * (k + 1)), tile)
-pc.dry("StepsDry", (360, 175, DEEP), (600, 350, WZ + 60 - DEEP))
-box("StepRailPostA", F, (52, 0, 0), (58, 6, 95), steel, collide=False); box("StepRailA", F, (52, 0, 89), (58, 330, 95), steel, collide=False)
-box("StepRailPostB", F, (662, 0, 0), (668, 6, 95), steel, collide=False); box("StepRailB", F, (662, 0, 89), (668, 330, 95), steel, collide=False)
+NST, RISE, RUN = 12, 35.0, 50.0       # all the way down to the floor (12 x 35 cm = 4.2 m)
+for k in range(NST):
+    box("Step_%d" % k, F, (60, 0, DEEP), (660, RUN * (k + 1), -RISE * (k + 1)), tile)
+pc.dry("StepsDry", (360, NST * RUN / 2.0, DEEP), (600, NST * RUN, WZ + 60 - DEEP))
+SL = math.hypot(NST * RUN, NST * RISE); SA = math.degrees(math.atan2(RISE, RUN))
+for nm, x in (("A", 55.0), ("B", 665.0)):   # handrails that follow the steps down, posts at both ends
+    box("StepRailPost" + nm, F, (x - 3, 0, 0), (x + 3, 6, 92), steel, collide=False)
+    rbox("StepRail" + nm, F, (x, NST * RUN / 2.0, 92 - NST * RISE / 2.0), (6, SL + 8, 6), 0.0, steel, roll=SA, collide=False)
+    box("StepRailFoot" + nm, F, (x - 3, NST * RUN - 6, DEEP), (x + 3, NST * RUN, DEEP + 92), steel, collide=False)
 # ladders on the walls behind the start (out of the start view)
 chrome = pc.PM("M_Chrome")
 for (x, y, into) in ((0.0, 500.0, 0.0), (0.0, 1500.0, 0.0), (1300.0, 0.0, 90.0), (350.0, Y1, -90.0)):
@@ -74,6 +78,9 @@ for k in range(15):   # stairs up the tower's south side
     box("TowerStair_%d" % k, T, (-260, 1180 - 30.0 * (k + 1), 0), (-140, 1180 - 30.0 * k, 290.0 - 20.0 * (k + 1) + 20.0 - 5.0), cop)
 for (y0, y1, z0, z1) in ((1180 - 450.0, 1180, 100, 390),):
     rbox("TowerStairRail", T, (-262, (y0 + y1) / 2, (z0 + z1) / 2), (5, 545, 5), 0.0, steel, pitch=0.0, roll=-32.0, collide=False)
+for k, y in enumerate((735.0, 880.0, 1030.0)):   # posts from the ground / steps up to the rail, so it doesn't float
+    zr = 100.0 + (y - 730.0) * math.tan(math.radians(32.0))
+    box("TowerStairRailPost_%d" % k, T, (-265, y - 3, 0), (-259, y + 3, zr), steel, collide=False)
 for nm, lo, hi in (("TowerRailN", (-260, 1416, 305), (-40, 1420, 400)), ("TowerRailW", (-262, 1180, 305), (-258, 1420, 400))):
     box(nm, T, lo, hi, steel, collide=False)
 # (tower sign removed)
@@ -129,14 +136,16 @@ pc.point_light(V, ((VX0 + VX1) / 2, (VY0 + VY1) / 2, 300), 3000.0, 900.0, kelvin
 pc.lift_core("Lifts", (-900.0, -500.0, 0.0), 0.0, white, True, "OCEAN", trim=cop, light=1500.0)
 pc.lift_core("Lifts", (-900.0, -1050.0, 0.0), 0.0, white, False, "OCEAN", next_level="L_LapHall", next_name="LAP HALL", trim=cop, light=1500.0, sign_color=(200, 40, 120))
 box("LiftHouseRoof", "Lifts", (-1300, -1300, 360), (-860, -250, 380), cop)
+pc.point_light("Lifts", (-780.0, -775.0, 300.0), 4000.0, 900.0, kelvin=5000)   # the doorway out of the lifts isn't a dark hole
 
 # the sea, and a sky dome
-mesh("Ocean", "Sea", unreal.load_asset("/Engine/BasicShapes/Plane"), (1000, 1000, -880), 0.0, (4000.0, 4000.0, 1.0), [P2("M2_Ocean")], shadows=False, collide=False)
+mesh("Ocean", "Sea", unreal.load_asset("/Engine/BasicShapes/Plane"), (1000, 1000, -40), 0.0, (4000.0, 4000.0, 1.0), [P2("M2_Ocean")], shadows=False, collide=False)
 mesh("SkyDome", "Sea", unreal.load_asset("/Engine/BasicShapes/Sphere"), (1000, 1000, 0), 0.0, (5000.0, 5000.0, 5000.0), [P2("M2_SkySea") if unreal.EditorAssetLibrary.does_asset_exist("/Game/Gorillooms/Materials/Pool2/M2_SkySea") else P2("M2_SkyOcean")], shadows=False, collide=False)
 # light: high sun behind the camera, a sky light from the dome
 pc.sun(-48.0, 50.0, 7.0, kelvin=6800)              # from behind the camera: the chair is front-lit
 pc.sky(1.2, atmosphere=False)
 pc.post([("auto_exposure_bias", 0.6), ("auto_exposure_min_brightness", 1.0), ("auto_exposure_max_brightness", 1.0),
+         ("auto_exposure_speed_up", 20.0), ("auto_exposure_speed_down", 20.0),     # no slow fade-in on arrival
          ("scene_color_tint", unreal.LinearColor(0.95, 0.86, 1.10, 1.0)), ("color_saturation", unreal.Vector4(1.05, 1.05, 1.05, 1.0)),
          ("bloom_intensity", 0.3), ("vignette_intensity", 0.25)])
 pc.player_start((360.0, -260.0, 98.0), 60.0)
