@@ -40,25 +40,41 @@ for half in (0, W // 2):                               # the front design twice 
 im = im.filter(ImageFilter.SMOOTH)
 im.save(os.path.join(OUT, "T_LemonadeCan.png"))
 
-# ---- the bag front: 1024 x 1024, mapped onto the front of the puffy bag
+# ---- the bag front: 1024 x 1024, mapped onto the front of the puffy bag. Purple, with a big clear window
+# in the middle that shows the scoop chips inside (painted, so it costs nothing to draw on the Quest)
 S = 1024
-im = Image.new("RGB", (S, S), (200, 30, 30)); d = ImageDraw.Draw(im)
+im = Image.new("RGB", (S, S), (90, 30, 140)); d = ImageDraw.Draw(im)
 for y in range(S):
-    t = y / S; d.line([(0, y), (S, y)], fill=(int(215 - 60 * t), int(40 - 20 * t), int(25)))
-d.polygon([(0, 640), (S, 520), (S, S), (0, S)], fill=(250, 190, 20))                 # a yellow swoosh
-d.polygon([(0, 610), (S, 490), (S, 530), (0, 650)], fill=(255, 245, 220))
-d.text((S / 2, 150), "Mejor", font=F("ariblk.ttf", 170), fill=(255, 245, 220), anchor="mm", stroke_width=6, stroke_fill=(110, 10, 10))
-d.text((S / 2, 300), "TORTILLA", font=F("ariblk.ttf", 120), fill=(255, 215, 40), anchor="mm", stroke_width=4, stroke_fill=(110, 10, 10))
-d.text((S / 2, 430), "SCOOPERS", font=F("ariblk.ttf", 120), fill=(255, 215, 40), anchor="mm", stroke_width=4, stroke_fill=(110, 10, 10))
-for (cx, cy, a) in ((330, 780, -15), (520, 820, 10), (700, 770, -5), (440, 900, 20), (640, 905, -25)):   # scoop chips
+    t = y / S; d.line([(0, y), (S, y)], fill=(int(120 - 50 * t), int(40 - 20 * t), int(175 - 55 * t)))
+WX0, WY0, WX1, WY1 = 150, 420, 874, 900                     # the clear window
+d.rounded_rectangle((WX0, WY0, WX1, WY1), 70, fill=(222, 214, 200))
+chips = [(260, 520, -15), (430, 500, 20), (610, 530, -5), (770, 520, 25), (330, 650, 10), (520, 640, -20),
+         (700, 660, 5), (250, 790, 30), (440, 790, -10), (630, 800, 15), (800, 780, -25)]
+for (cx, cy, a) in chips:
     pts = []
     for k in range(40):
-        t = 2 * math.pi * k / 40; r = 95 * (1 + 0.08 * math.sin(5 * t)); x, y = math.cos(t) * r, math.sin(t) * r * 0.8
+        t = 2 * math.pi * k / 40; r = 88 * (1 + 0.08 * math.sin(5 * t)); x, y = math.cos(t) * r, math.sin(t) * r * 0.8
         aa = math.radians(a); pts.append((cx + x * math.cos(aa) - y * math.sin(aa), cy + x * math.sin(aa) + y * math.cos(aa)))
-    d.polygon(pts, fill=(224, 170, 70), outline=(170, 110, 30), width=5)
-    d.ellipse((cx - 55, cy - 38, cx + 55, cy + 38), fill=(196, 140, 50))
-    for k in range(9):
-        px, py = cx + 70 * math.cos(k * 2.1), cy + 50 * math.sin(k * 1.7); d.ellipse((px - 5, py - 5, px + 5, py + 5), fill=(150, 95, 30))
-d.text((S / 2, 985), "NET WT 11 OZ", font=F("arialbd.ttf", 40), fill=(110, 10, 10), anchor="mm")
+    d.polygon(pts, fill=(226, 172, 72), outline=(170, 110, 30), width=5)
+    d.ellipse((cx - 50, cy - 34, cx + 50, cy + 34), fill=(198, 142, 52))
+    for k in range(8):
+        px, py = cx + 62 * math.cos(k * 2.1), cy + 44 * math.sin(k * 1.7); d.ellipse((px - 4, py - 4, px + 4, py + 4), fill=(150, 95, 30))
+mask = Image.new("L", (S, S), 0); ImageDraw.Draw(mask).rounded_rectangle((WX0, WY0, WX1, WY1), 70, fill=255)
+clip = Image.new("RGB", (S, S), (90, 30, 140)); clip.paste(im, (0, 0), mask)
+im = Image.composite(im, Image.new("RGB", (S, S)), mask)
+base = Image.new("RGB", (S, S)); bd = ImageDraw.Draw(base)
+for y in range(S):
+    t = y / S; bd.line([(0, y), (S, y)], fill=(int(120 - 50 * t), int(40 - 20 * t), int(175 - 55 * t)))
+base.paste(im, (0, 0), mask); im = base; d = ImageDraw.Draw(im)
+gl = Image.new("L", (S, S), 0); gd = ImageDraw.Draw(gl)                                      # shine on the clear plastic
+gd.polygon([(WX0 + 40, WY0 + 20), (WX0 + 190, WY0 + 20), (WX0 + 60, WY1 - 30), (WX0 - 10, WY1 - 30)], fill=110)
+gd.polygon([(WX0 + 230, WY0 + 20), (WX0 + 280, WY0 + 20), (WX0 + 150, WY1 - 30), (WX0 + 100, WY1 - 30)], fill=70)
+gl = Image.composite(gl, Image.new("L", (S, S), 0), mask).filter(ImageFilter.GaussianBlur(6))
+im.paste(Image.new("RGB", (S, S), (255, 255, 255)), (0, 0), gl)
+d.rounded_rectangle((WX0, WY0, WX1, WY1), 70, outline=(235, 225, 255), width=8)
+d.text((S / 2, 140), "Mejor", font=F("ariblk.ttf", 170), fill=(255, 255, 255), anchor="mm", stroke_width=6, stroke_fill=(50, 10, 80))
+d.text((S / 2, 285), "TORTILLA SCOOPERS", font=F("ariblk.ttf", 70), fill=(255, 215, 40), anchor="mm", stroke_width=4, stroke_fill=(50, 10, 80))
+d.text((S / 2, 370), "bite-size scoops", font=F("arialbi.ttf", 44), fill=(230, 210, 255), anchor="mm")
+d.text((S / 2, 965), "NET WT 11 OZ", font=F("arialbd.ttf", 40), fill=(230, 210, 255), anchor="mm")
 im.save(os.path.join(OUT, "T_ScoopersBag.png"))
 print("labels done")

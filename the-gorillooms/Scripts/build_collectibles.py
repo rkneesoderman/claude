@@ -113,7 +113,7 @@ def warp_grid(nx, ny, fn, mat=0):
 _mf = FOLDER; FOLDER = MATF
 plain("M_CanAlu", (0.75, 0.76, 0.78), 0.28, metal=1.0)
 plain("M_CanTab", (0.55, 0.56, 0.58), 0.35, metal=1.0)
-plain("M_BagFoil", (0.62, 0.62, 0.64), 0.3, metal=0.9)
+plain("M_BagFoil", (0.32, 0.10, 0.48), 0.3, metal=0.6)
 FOLDER = _mf
 CAN_MATS = [tex_mat("M_CanLabel", "T_LemonadeCan", 0.3, 0.5, vt=2.0 * math.pi * 3.3 / 10.2), unreal.load_asset(MATF + "/M_CanAlu"), unreal.load_asset(MATF + "/M_CanTab")]
 BAG_MATS = [tex_mat("M_BagPrint", "T_ScoopersBag", 0.32, 0.25, ut=-1.0, vt=-1.0), unreal.load_asset(MATF + "/M_BagFoil")]

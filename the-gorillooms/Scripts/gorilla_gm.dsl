@@ -1,0 +1,11 @@
+(event EventBeginPlay
+  (if (Input|HeadMountedDisplay|IsHeadMountedDisplayEnabled)
+    (Utilities|FlowControl|Delay 0.1)
+    (bind pc (Game|GetPlayerController 0))
+    (bind old (Game|GetPlayerPawn 0))
+    (bind t (Transformation|GetActorTransform :self old))
+    (bind eye (+ (Transformation|GetActorLocation :self old) (Math|Vector|MakeVector 0.0 0.0 60.0)))
+    (bind p (Game|SpawnActorfromClass "/Game/Gorillooms/Blueprints/BP_GorillaPawn.BP_GorillaPawn_C" t "AlwaysSpawn"))
+    (Transformation|SetActorLocation :self p :NewLocation eye)
+    (Pawn|Possess :self pc :InPawn p)
+    (Actor|DestroyActor :self old)))
