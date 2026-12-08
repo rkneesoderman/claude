@@ -1,4 +1,4 @@
-"""Collectibles. First one: the Cryman ball, a glossy yellow sphere with a crying face modelled onto it (big glossy
+﻿"""Collectibles. First one: the Cryman ball, a glossy yellow sphere with a crying face modelled onto it (big glossy
 eyes looking up, black brows, a round nose, a wide-open mouth with a red tongue, and two thick blue tear streams
 running down the cheeks and under the ball). Built from Geometry Script primitives, not a texture, so the face is
 real 3D like the reference. The face looks along +X. Run inside the Unreal Editor. Re-running rebuilds in place."""
@@ -69,3 +69,81 @@ sm = unreal.load_asset(FOLDER + "/SM_Cryman")
 sm.set_editor_property("static_materials", [unreal.StaticMaterial(m, "Slot%d" % i) for i, m in enumerate(MATS)])
 eal.save_asset(FOLDER + "/SM_Cryman")
 print("Cryman built")
+
+
+# ================= the lemonade can ("Minute Made", 12 oz) and the tortilla scoopers bag ("Mejor"), with label art
+# drawn by make_collectible_labels.py (made-up brands) and imported from Art/Collectibles
+import os
+ART = os.path.join(_P, "..", "Art", "Collectibles")
+TEXF = "/Game/Gorillooms/Textures/Collectibles"; eal.make_directory(TEXF)
+tasks = []
+for f in ("T_LemonadeCan", "T_ScoopersBag"):
+    t = unreal.AssetImportTask(); t.filename = os.path.abspath(os.path.join(ART, f + ".png")); t.destination_path = TEXF
+    t.destination_name = f; t.automated = True; t.replace_existing = True; t.save = True; tasks.append(t)
+unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
+MEL = unreal.MaterialEditingLibrary
+MATF = "/Game/Gorillooms/Materials/Collectibles"
+
+
+def tex_mat(name, tex, rough, metal, ut=1.0, vt=1.0):
+    path = MATF + "/" + name
+    m = unreal.load_asset(path) if eal.does_asset_exist(path) else unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, MATF, unreal.Material, unreal.MaterialFactoryNew())
+    MEL.delete_all_material_expressions(m)
+    uv = MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -700, 0)
+    uv.set_editor_property("u_tiling", ut); uv.set_editor_property("v_tiling", vt)
+    ts = MEL.create_material_expression(m, unreal.MaterialExpressionTextureSample, -400, 0)
+    ts.set_editor_property("texture", unreal.load_asset(TEXF + "/" + tex))
+    MEL.connect_material_expressions(uv, "", ts, "UVs")
+    MEL.connect_material_property(ts, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    for v, prop, y in ((rough, unreal.MaterialProperty.MP_ROUGHNESS, 200), (metal, unreal.MaterialProperty.MP_METALLIC, 300)):
+        c = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -300, y); c.set_editor_property("r", v)
+        MEL.connect_material_property(c, "", prop)
+    MEL.recompile_material(m); eal.save_asset(path)
+    return m
+
+
+def warp_grid(nx, ny, fn, mat=0):
+    """A flat nx x ny grid whose every vertex (u, v in 0..1) is moved to fn(u, v) -> (x, y, z)."""
+    g = unreal.DynamicMesh()
+    GP.append_rectangle_xy(g, OPTS(mat), T(), 1.0, 1.0, nx, ny)
+    set_pos(g, [unreal.Vector(*fn(p.x + 0.5, p.y + 0.5)) for p in get_pos(g)])
+    return g
+
+
+_mf = FOLDER; FOLDER = MATF
+plain("M_CanAlu", (0.75, 0.76, 0.78), 0.28, metal=1.0)
+plain("M_CanTab", (0.55, 0.56, 0.58), 0.35, metal=1.0)
+plain("M_BagFoil", (0.62, 0.62, 0.64), 0.3, metal=0.9)
+FOLDER = _mf
+CAN_MATS = [tex_mat("M_CanLabel", "T_LemonadeCan", 0.3, 0.5, vt=2.0 * math.pi * 3.3 / 10.2), unreal.load_asset(MATF + "/M_CanAlu"), unreal.load_asset(MATF + "/M_CanTab")]
+BAG_MATS = [tex_mat("M_BagPrint", "T_ScoopersBag", 0.32, 0.25, ut=-1.0, vt=-1.0), unreal.load_asset(MATF + "/M_BagFoil")]
+
+
+def set_mats(name, mats):
+    sm = unreal.load_asset(FOLDER + "/" + name)
+    sm.set_editor_property("static_materials", [unreal.StaticMaterial(m, "Slot%d" % i) for i, m in enumerate(mats)])
+    eal.save_asset(FOLDER + "/" + name)
+
+
+# the can, real size (6.6 cm across, 12.2 cm tall), standing on z = 0
+dm = unreal.DynamicMesh()
+GP.append_cone(dm, OPTS(1), T((0, 0, 0)), 2.6, 3.3, 1.0, 40, 1, True, BASE)                  # the domed foot
+GP.append_cylinder(dm, OPTS(0), T((0, 0, 1.0)), 3.3, 10.2, 40, 1, False, BASE)               # the label
+GP.append_cone(dm, OPTS(1), T((0, 0, 11.2)), 3.3, 2.65, 0.9, 40, 1, False, BASE)             # the shoulder
+GP.append_cylinder(dm, OPTS(1), T((0, 0, 12.0)), 2.72, 0.28, 40, 1, True, BASE)              # the rim and lid
+GP.append_box(dm, OPTS(2), T((0.7, 0, 12.28)), 1.9, 1.1, 0.1, 0, 0, 0, BASE)                 # the pull tab
+save(dm, "SM_LemonadeCan", smooth_angle=50.0, complex_collision=False, slots=3)
+set_mats("SM_LemonadeCan", CAN_MATS)
+
+# the bag: a puffy pillow (front and back printed), crimped seals top and bottom. 24 x 34 cm, centred on z = 17
+BW, BH, BD = 24.0, 32.0, 4.8
+def puff(u, v): return BD * max(0.0, math.sin(math.pi * u)) ** 0.55 * max(0.0, math.sin(math.pi * v)) ** 0.35
+dm = unreal.DynamicMesh()
+f = warp_grid(24, 32, lambda u, v: (puff(u, v), (u - 0.5) * BW, 17.0 + (v - 0.5) * BH), 0)
+b = warp_grid(24, 32, lambda u, v: (-puff(u, v), (0.5 - u) * BW, 17.0 + (v - 0.5) * BH), 0)
+E.append_mesh(dm, f, T()); E.append_mesh(dm, b, T())
+for z in (17.0 - BH / 2 - 1.2, 17.0 + BH / 2 + 1.2):
+    GP.append_box(dm, OPTS(1), T((0, 0, z)), 0.5, BW, 2.6, 0, 0, 0, CENTER)
+save(dm, "SM_ScoopersBag", smooth_angle=70.0, complex_collision=False, slots=2)
+set_mats("SM_ScoopersBag", BAG_MATS)
+print("can and bag built")

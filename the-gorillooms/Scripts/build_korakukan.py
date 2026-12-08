@@ -527,3 +527,20 @@ mesh("Geyser_Vent", G_, CYL, (gx, gy, gz), 0.0, (0.5, 0.5, 0.6), [metal])
 steam_vol("Geyser_Steam", G_, gx, gy, gz + 20, 320.0, 320.0, 1500.0, 0.0, dense=True)
 GEYSER_LOC = (gx, gy, gz + 60.0)
 print("Korakukan built")
+
+
+# ================= collectibles (BP_Collectible: floats, spins, picked up when the player walks into it)
+COLL_CLS = unreal.load_asset("/Game/Gorillooms/Blueprints/BP_Collectible").generated_class()
+def collectible(nm, fo, mesh_name, loc, scale, msg, reach=130.0):
+    a = pc.eas.spawn_actor_from_class(COLL_CLS, unreal.Vector(*loc), unreal.Rotator(0, 0, 0))
+    m = a.static_mesh_component
+    m.set_mobility(unreal.ComponentMobility.MOVABLE); m.set_static_mesh(unreal.load_asset("/Game/Gorillooms/Meshes/Collectibles/" + mesh_name))
+    m.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    a.set_actor_scale3d(unreal.Vector(scale, scale, scale))
+    a.set_editor_property("Message", msg); a.set_editor_property("Reach", reach)
+    pc.tagit(a, nm, fo)
+    return a
+_cx, _cy = fm.p(850.0, 1120.0)
+collectible("Coll_Cryman", K_, "SM_Cryman", (_cx, _cy, KZ + 50.0), 0.6, "You found the CRYMAN BALL!")
+_cx, _cy = fl_.p(440.0, 1340.0)
+collectible("Coll_Lemonade", K_, "SM_LemonadeCan", (_cx, _cy, DF + 12.0), 3.0, "You found MINUTE MADE LEMONADE!")
