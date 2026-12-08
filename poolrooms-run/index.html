@@ -6,7 +6,7 @@
 <title>Poolrooms Run</title>
 <meta name="claude:search" content="A 3D endless three-lane runner with two liminal levels, the poolrooms and the yellow backrooms. Poolrooms: flooded turquoise tiled floors that mirror the room, curving cream-tiled walls, tall sunlit windows and round portholes. You play an async agent explorer in a yellow hazmat suit, switching lanes, jumping tiled ledges and somersault-rolling under waterslides that burst out of the walls, past railed platforms, tiled columns and a floating orange starburst, collecting gold tokens.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=VT323&display=swap" rel="stylesheet">
 <style>
 /* VOICE: eerie-calm, sunlit, arcade underneath
    IDEA: an endless flooded tiled corridor in late sun, seen from a chase cam
@@ -26,10 +26,16 @@ h1{font-size:clamp(32px,7vw,46px);line-height:1.05;margin:0 0 4px;font-weight:70
 #stage canvas{display:block;width:100%;height:100%}
 .mode{position:absolute;right:12px;top:12px;z-index:3;min-height:44px;padding:0 16px;font-size:15px;background:rgba(20,70,60,.72);box-shadow:none}
 .mode[aria-pressed=true]{background:var(--acc)}
-.hud{position:absolute;left:12px;top:12px;padding:8px 14px;border-radius:14px;background:rgba(20,70,60,.7);color:#fff;pointer-events:none}
+.vhsb{top:62px}
+.vhs{position:absolute;inset:0;z-index:2;pointer-events:none;font:30px/1 VT323,ui-monospace,monospace;color:#f4f4ee;letter-spacing:1px;text-shadow:2px 0 rgba(255,40,60,.55),-2px 0 rgba(40,120,255,.55),0 0 6px rgba(255,255,255,.35)}
+.vhs[hidden]{display:none}
+.vhs .pl{position:absolute;left:18px;bottom:16px}
+.vhs .ts{position:absolute;right:18px;bottom:16px;text-align:right;line-height:1.05}
+.vhs .sp{position:absolute;left:18px;bottom:46px;font-size:22px;opacity:.85}
+.hud{position:absolute;z-index:3;left:12px;top:12px;padding:8px 14px;border-radius:14px;background:rgba(20,70,60,.7);color:#fff;pointer-events:none}
 .hud b{display:block;font-size:24px;line-height:1.1}
 .hud span{font-size:14px;color:#c9efe2}
-.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;background:rgba(18,64,56,.5);color:#fff;backdrop-filter:blur(3px)}
+.ov{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;background:rgba(18,64,56,.5);color:#fff;backdrop-filter:blur(3px)}
 .ov[hidden]{display:none}
 .lv{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .lv button{background:rgba(255,255,255,.16);box-shadow:none;font-size:16px;min-height:44px;padding:0 18px;border:1.5px solid rgba(255,255,255,.5)}
@@ -51,6 +57,8 @@ kbd{font:600 13px Fredoka,sans-serif;border:1.5px solid currentColor;border-radi
  <div class="box">
   <div id="stage">
    <button class="mode" id="hd" type="button">Mobile mode</button>
+   <button class="mode vhsb" id="vb" type="button">VHS on</button>
+   <div class="vhs" id="vhs" aria-hidden="true"><span class="sp">SP</span><span class="pl">PLAY &#9654;</span><span class="ts" id="ts"></span></div>
    <div class="hud"><b id="sc">0</b><span id="tk">0 tokens · best 0</span></div>
    <div class="ov" id="ov">
     <h2 id="ovT">Ready to run?</h2>
@@ -75,51 +83,98 @@ const stage=$('stage'),ov=$('ov'),ovT=$('ovT'),ovP=$('ovP'),goB=$('go');
 if(typeof THREE==='undefined'){ovT.textContent='Could not load 3D';ovP.textContent='The 3D engine failed to load. Reload to try again.'}
 else{
 const T=THREE;T.ColorManagement.legacyMode=false;
-const LANE=2.1,W=4.7,CEIL=6.2,SPAWN=-85,PER=24,AMP=.55,TILE=3;
-const wave=z=>AMP*Math.sin(z/PER*Math.PI*2),dwave=z=>AMP*Math.PI*2/PER*Math.cos(z/PER*Math.PI*2);
+const Z0=16,Z1=-208;   // the room is built 224 units long; it scrolls with a 72-unit period
+const LANE=2.1,W=4.7,CEIL=6.2,SPAWN=-85,PER=72,WPER=24,AMP=.55,TILE=3;
+const wave=z=>AMP*Math.sin(z/WPER*Math.PI*2),dwave=z=>AMP*Math.PI*2/WPER*Math.cos(z/WPER*Math.PI*2);
 // ---------- renderer ----------
+let hq=false;try{hq=localStorage.getItem('poolrun-hd')==='1'}catch(e){}
+let vhsOn=true;try{vhsOn=localStorage.getItem('poolrun-vhs')!=='0'}catch(e){}
 const R=new T.WebGLRenderer({antialias:true});
 R.setPixelRatio(Math.min(1.75,devicePixelRatio||1));
 R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.95;
-R.shadowMap.enabled=true;R.shadowMap.autoUpdate=false;R.shadowMap.type=T.PCFSoftShadowMap;
+R.shadowMap.enabled=true;R.shadowMap.autoUpdate=false;R.shadowMap.type=hq?T.PCFShadowMap:T.PCFSoftShadowMap;
+// desktop: percentage-closer soft shadows (contact-hardening: crisp where things touch, softer as the gap to the ground grows)
+if(hq){const ch=T.ShaderChunk.shadowmap_pars_fragment,i=ch.indexOf('float getShadow(');
+ const PCSS=`
+ #define PCSS_N 32
+ float pcssHash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+ vec2 pcssVogel(int i,float rot){float r=sqrt((float(i)+.5)/float(PCSS_N)),th=float(i)*2.39996323+rot;return r*vec2(cos(th),sin(th));}
+ float PCSS(sampler2D sm,vec4 sc){
+  float rot=pcssHash(gl_FragCoord.xy)*6.2831853,zR=sc.z,sum=0.,nb=0.;
+  for(int i=0;i<PCSS_N;i++){float d=unpackRGBAToDepth(texture2D(sm,sc.xy+pcssVogel(i,rot)*.014));if(d<zR){sum+=d;nb+=1.;}}
+  if(nb<.5)return 1.;
+  float pen=clamp((zR-sum/nb)*.12,.0003,.018),lit=0.;
+  for(int i=0;i<PCSS_N;i++)lit+=texture2DCompare(sm,sc.xy+pcssVogel(i,rot+1.7)*pen,zR);
+  return lit/float(PCSS_N);}
+ `;
+ let rest=ch.slice(i);rest=rest.replace('#if defined( SHADOWMAP_TYPE_PCF )','return PCSS( shadowMap, shadowCoord );\n\t\t#if defined( SHADOWMAP_TYPE_PCF )');
+ T.ShaderChunk.shadowmap_pars_fragment=ch.slice(0,i)+PCSS+rest}
 stage.prepend(R.domElement);
 const FOG=0xe6e5cc;
 const scene=new T.Scene();scene.background=new T.Color(FOG);scene.fog=new T.Fog(FOG,24,92);
 const cam=new T.PerspectiveCamera(60,1,.1,220);
-const rt=new T.WebGLRenderTarget(256,256,{type:T.HalfFloatType});
+const rt=new T.WebGLRenderTarget(256,256,{type:T.HalfFloatType,samples:hq?4:0});
+// the scene is drawn into rtS, then a fullscreen pass adds the VHS look
+const rtS=new T.WebGLRenderTarget(256,256,{type:T.HalfFloatType,samples:hq?4:0});
+const vhsU={tD:{value:rtS.texture},uT:{value:0},uRes:{value:new T.Vector2(1,1)}};
 const refOn={value:0},mcam=new T.PerspectiveCamera(),texMat=new T.Matrix4(),timeU={value:0},clipUp=[new T.Plane(new T.Vector3(0,1,0),.004)];
-function resize(){const w=stage.clientWidth,h=stage.clientHeight,d=R.getPixelRatio();R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<.75?68:58;cam.updateProjectionMatrix();rt.setSize(Math.round(w*d*.6),Math.round(h*d*.6))}
+function resize(){const w=stage.clientWidth,h=stage.clientHeight,d=R.getPixelRatio();R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<.75?68:58;cam.updateProjectionMatrix();const rs=hq?1:.6;rt.setSize(Math.round(w*d*rs),Math.round(h*d*rs));rtS.setSize(Math.round(w*d),Math.round(h*d));vhsU.uRes.value.set(w*d,h*d)}
 const ro=new ResizeObserver(resize);ro.observe(stage);
-let hq=false;try{hq=localStorage.getItem('poolrun-hd')==='1'}catch(e){}
-const hdB=$('hd');
+const hdB=$('hd'),vB=$('vb'),vhsEl=$('vhs');
 function applyMode(){R.setPixelRatio(hq?Math.min(1.75,devicePixelRatio||1):1);refOn.value=hq?1:0;
- hdB.textContent=hq?'HD reflections':'Mobile mode';hdB.setAttribute('aria-pressed',hq);hdB.title=hq?'Switch to mobile mode':'Switch to HD reflections';
- {const n=hq?1024:512;if(sun.shadow.mapSize.x!==n){sun.shadow.mapSize.set(n,n);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}}
+ hdB.textContent=hq?'Desktop mode':'Mobile mode';hdB.setAttribute('aria-pressed',hq);hdB.title=hq?'Switch to mobile mode (reloads)':'Switch to desktop mode: mirror reflections, soft contact shadows, 2x textures (reloads)';
+ vB.textContent=vhsOn?'VHS on':'VHS off';vB.setAttribute('aria-pressed',vhsOn);vhsEl.hidden=!vhsOn;
+ {const n=hq?4096:1024;if(sun.shadow.mapSize.x!==n){sun.shadow.mapSize.set(n,n);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}}
  resize()}
-hdB.addEventListener('click',()=>{hq=!hq;try{localStorage.setItem('poolrun-hd',hq?'1':'0')}catch(e){}applyMode();hdB.blur()});
+// textures and shaders are built for one quality level, so switching reloads the page
+hdB.addEventListener('click',()=>{hq=!hq;try{localStorage.setItem('poolrun-hd',hq?'1':'0');location.reload();return}catch(e){}applyMode();hdB.blur()});
+vB.addEventListener('click',()=>{vhsOn=!vhsOn;try{localStorage.setItem('poolrun-vhs',vhsOn?'1':'0')}catch(e){}applyMode();vB.blur()});
 
 // ---------- lights: warm late sun through the right-hand windows ----------
 const hemi=new T.HemisphereLight(0xfbf5d8,0xbfe3cf,.6),amb=new T.AmbientLight(0xfff8e0,.12);scene.add(hemi,amb);
 const sun=new T.DirectionalLight(0xffeec4,1.7);sun.position.set(7,9,3);sun.castShadow=true;
-sun.shadow.mapSize.set(512,512);Object.assign(sun.shadow.camera,{left:-7,right:7,top:9,bottom:-9,near:1,far:30});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;
+sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-7,right:7,top:9,bottom:-9,near:1,far:30});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;
 scene.add(sun,sun.target);applyMode();
 
 // ---------- textures ----------
-function canvasTex(w,h,draw,rep,lin){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);if(!lin)t.encoding=T.sRGBEncoding;t.anisotropy=8;if(rep){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(...rep)}return t}
-function tiles(g,w,h,base,grout,n=6,vary=8){g.fillStyle=grout;g.fillRect(0,0,w,h);const s=w/n;
- for(let i=0;i<n;i++)for(let j=0;j<n;j++){const v=(Math.random()-.5)*vary;g.fillStyle=`rgb(${base.map(c=>Math.max(0,Math.min(255,c+v|0))).join()})`;g.fillRect(i*s+2,j*s+2,s-4,s-4);
-  for(let k=0;k<14;k++){g.fillStyle=`rgba(0,0,0,${Math.random()*.06})`;g.fillRect(i*s+2+Math.random()*(s-6),j*s+2+Math.random()*(s-6),1.5,1.5)}}}
-const creamT=rep=>canvasTex(384,384,(g,w,h)=>tiles(g,w,h,[241,239,224],'#8d8a74',8),rep);
-const jadeT=canvasTex(384,384,(g,w,h)=>tiles(g,w,h,[104,212,182],'#3d8c78',8,12),[14/TILE,150/TILE]);
+const TQ=hq?2:1,ANI=hq?Math.min(16,R.capabilities.getMaxAnisotropy()):4;   // texture quality: mobile 512 px, desktop 1024 px
+function canvasTex(w,h,draw,rep,lin){const c=w.getContext?w:document.createElement('canvas');if(!w.getContext){c.width=w;c.height=h;draw(c.getContext('2d'),w,h)}const t=new T.CanvasTexture(c);if(!lin)t.encoding=T.sRGBEncoding;t.anisotropy=ANI;if(rep){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(...rep)}return t}
+// draw in a 256-unit logical space, rasterised at 512 (mobile) or 1024 (desktop) px
+function hiTex(draw,rep,lin){const n=512*TQ;return canvasTex(n,n,(g,w,h)=>{const k=w/256;g.scale(k,k);draw(g,256,256,k)},rep,lin)}
+// height field -> tangent-space normal map
+function normTex(n,H,str,rep){const c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),im=g.createImageData(n,n),h=new Float32Array(n*n);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)h[y*n+x]=H(x,y);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const dx=h[y*n+(x+1)%n]-h[y*n+(x+n-1)%n],dy=h[((y+1)%n)*n+x]-h[((y+n-1)%n)*n+x];
+  let nx=-dx*str,ny=dy*str,nz=1;const l=Math.hypot(nx,ny,nz),i=(y*n+x)*4;im.data[i]=(nx/l*.5+.5)*255;im.data[i+1]=(ny/l*.5+.5)*255;im.data[i+2]=(nz/l*.5+.5)*255;im.data[i+3]=255}
+ g.putImageData(im,0,0);return canvasTex(c,0,0,rep,true)}
+// glazed ceramic tiles: per-tile tone and warmth, glaze sheen, speckles, crazing, the odd chipped corner; plus a matching relief map
+function tileSet(n,base,grout,vary){const px=512*TQ,c=document.createElement('canvas');c.width=c.height=px;const g=c.getContext('2d'),s=px/n,gp=Math.max(3,s*.05),rr=s*.07,tilt=[];
+ g.fillStyle=grout;g.fillRect(0,0,px,px);
+ for(let i=0;i<px*px/40;i++){g.fillStyle=Math.random()<.5?`rgba(0,0,0,${Math.random()*.14})`:`rgba(255,255,240,${Math.random()*.08})`;g.fillRect(Math.random()*px,Math.random()*px,1.2*TQ,1.2*TQ)}
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){const v=(Math.random()-.5)*vary,wm=(Math.random()-.5)*vary*.5,col=base.map((q,k)=>Math.max(0,Math.min(255,q+v+(k===0?wm:k===2?-wm:0)|0)));
+  const x=i*s+gp/2,y=j*s+gp/2,ww=s-gp;tilt.push([(Math.random()-.5)*.5,(Math.random()-.5)*.5]);
+  g.fillStyle=`rgb(${col})`;g.beginPath();g.roundRect(x,y,ww,ww,rr);g.fill();
+  const gr=g.createLinearGradient(x,y,x+ww,y+ww);gr.addColorStop(0,'rgba(255,255,255,.13)');gr.addColorStop(.45,'rgba(255,255,255,0)');gr.addColorStop(1,'rgba(40,30,10,.07)');g.fillStyle=gr;g.fill();
+  g.strokeStyle='rgba(60,50,30,.10)';g.lineWidth=1.5*TQ;g.stroke();
+  for(let k=0;k<ww*ww/(160*TQ*TQ);k++){g.fillStyle=`rgba(70,58,35,${Math.random()*.13})`;const r=(.4+Math.random()*1.1)*TQ;g.fillRect(x+Math.random()*ww,y+Math.random()*ww,r,r)}
+  if(Math.random()<.3){g.strokeStyle='rgba(90,80,60,.12)';g.lineWidth=.6*TQ;g.beginPath();let cx=x+Math.random()*ww,cy=y+Math.random()*ww;g.moveTo(cx,cy);for(let k=0;k<6;k++){cx=Math.min(x+ww,Math.max(x,cx+(Math.random()-.5)*ww*.35));cy=Math.min(y+ww,Math.max(y,cy+(Math.random()-.5)*ww*.35));g.lineTo(cx,cy)}g.stroke()}
+  if(Math.random()<.07){g.fillStyle=grout;g.beginPath();g.arc(x+(Math.random()<.5?0:ww),y+(Math.random()<.5?0:ww),s*.08,0,7);g.fill()}}
+ const tex=canvasTex(c,0,0,null),bev=gp*1.1;
+ const nrm=normTex(px,(X,Y)=>{const i=Math.floor(X/s),j=Math.floor(Y/s),lx=X-i*s,ly=Y-j*s,d=Math.min(lx,s-lx,ly,s-ly)-gp/2;if(d<=0)return 0;const t=Math.min(1,d/bev),tl=tilt[i*n+j];return t*t*(3-2*t)*gp*.9+(tl[0]*(lx/s-.5)+tl[1]*(ly/s-.5))*gp*.35},1.1/TQ,null);
+ const mk=src=>rep=>{const t=src.clone();t.needsUpdate=true;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(...rep);return t};
+ return{map:mk(tex),nrm:mk(nrm)}}
+const CREAM=tileSet(8,[241,239,224],'#8d8a74',9),JADE=tileSet(8,[104,212,182],'#3d8c78',13);
+const creamT=CREAM.map,creamN=CREAM.nrm;
+const jadeT=JADE.map([14/TILE,(Z0-Z1)/TILE]);
 const waveN=canvasTex(256,256,(g)=>{const im=g.createImageData(256,256),H=(x,y)=>Math.sin((x*2+y)*Math.PI*2/256*3)+Math.sin((x-y*2)*Math.PI*2/256*4)*.7+Math.sin((x*3+y*5)*Math.PI*2/256*2)*.5+Math.sin((y*3-x)*Math.PI*2/256*5)*.35;
  for(let y=0;y<256;y++)for(let x=0;x<256;x++){const dx=H(x+1,y)-H(x-1,y),dy=H(x,y+1)-H(x,y-1);const n=new T.Vector3(-dx*1.4,-dy*1.4,1).normalize();const i=(y*256+x)*4;im.data[i]=(n.x*.5+.5)*255;im.data[i+1]=(n.y*.5+.5)*255;im.data[i+2]=(n.z*.5+.5)*255;im.data[i+3]=255}
- g.putImageData(im,0,0)},[10,90],true);
+ g.putImageData(im,0,0)},[10,(Z0-Z1)/72*40],true);
 const woodT=canvasTex(256,64,(g,w,h)=>{for(let i=0;i<16;i++){g.fillStyle=`hsl(28,${40+Math.random()*12}%,${30+Math.random()*10}%)`;g.fillRect(i*16,0,16,h);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(i*16,0,1.5,h);for(let k=0;k<6;k++){g.fillStyle='rgba(255,220,170,.08)';g.fillRect(i*16+Math.random()*14,0,1,h)}}g.fillStyle='#3a2a1c';g.fillRect(0,8,w,5);g.fillRect(0,h-13,w,5)});
 const soft=canvasTex(64,64,(g)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,.9)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64)});
 
 // ---------- materials ----------
 const M={
- wall:new T.MeshStandardMaterial({map:creamT([1,1]),roughness:.28,side:T.DoubleSide}),
+ wall:new T.MeshStandardMaterial({map:creamT([1,1]),normalMap:creamN([1,1]),normalScale:new T.Vector2(.8,.8),roughness:.24,side:T.DoubleSide}),
  ceil:new T.MeshStandardMaterial({color:0xe4e2c2,roughness:.95,emissive:0xcfcdab,emissiveIntensity:.55,side:T.DoubleSide}),
  water:new T.MeshPhysicalMaterial({map:jadeT,normalMap:waveN,normalScale:new T.Vector2(.18,.18),roughness:.04,metalness:0,clearcoat:1,clearcoatRoughness:.02,specularIntensity:1}),
  deep:new T.MeshPhysicalMaterial({color:0x0f6e5f,normalMap:waveN,normalScale:new T.Vector2(.3,.3),roughness:.05,clearcoat:1}),
@@ -130,7 +185,7 @@ const M={
  slide:new T.MeshPhysicalMaterial({color:0xf07a3c,roughness:.15,clearcoat:1,clearcoatRoughness:.06}),
  steel:new T.MeshStandardMaterial({color:0xd9e0e2,metalness:.9,roughness:.25}),
  claude:new T.MeshPhysicalMaterial({color:0xd97757,roughness:.5,clearcoat:.25,clearcoatRoughness:.5}),
- gold:new T.MeshStandardMaterial({color:0xffc24a,metalness:1,roughness:.22,emissive:0x6a3d00,emissiveIntensity:.25}),
+ gold:new T.MeshStandardMaterial({color:0xffc24a,metalness:.55,roughness:.3,emissive:0x8a5600,emissiveIntensity:.55}),
  orange:new T.MeshStandardMaterial({color:0xd97757,roughness:.4}),
  ledO:new T.MeshStandardMaterial({color:0xff9a6b,emissive:0xff7a3d,emissiveIntensity:2}),
  wood:new T.MeshStandardMaterial({map:woodT,roughness:.75}),
@@ -148,8 +203,8 @@ M.water.onBeforeCompile=sh=>{
  sh.vertexShader='uniform mat4 tMat;varying vec4 vRefl;varying vec2 vLoc;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vRefl=tMat*modelMatrix*vec4(transformed,1.0);vLoc=transformed.xy;');
  sh.fragmentShader='uniform sampler2D tRefl,tWave;uniform float uTime,uRefOn;varying vec4 vRefl;varying vec2 vLoc;\n'+sh.fragmentShader
   .replace('#include <map_fragment>',`
-   vec3 n1=texture2D(tWave,vLoc*.11+vec2(uTime*.021,uTime*.013)).xyz*2.-1.;
-   vec3 n2=texture2D(tWave,vLoc*.23-vec2(uTime*.011,uTime*.027)).xyz*2.-1.;
+   vec3 n1=texture2D(tWave,vLoc*(1./9.)+vec2(uTime*.021,uTime*.013)).xyz*2.-1.;
+   vec3 n2=texture2D(tWave,vLoc*(1./4.5)-vec2(uTime*.011,uTime*.027)).xyz*2.-1.;
    vec2 wd=n1.xy*.6+n2.xy*.4;
    vec4 sampledDiffuseColor=texture2D(map,vUv+wd*.022);
    diffuseColor*=sampledDiffuseColor;
@@ -165,7 +220,6 @@ M.water.onBeforeCompile=sh=>{
 const mesh=(g,m,cast=true,recv=true)=>{const o=new T.Mesh(g,m);o.castShadow=cast;o.receiveShadow=recv;return o};
 
 // ---------- the room: curved tiled walls with coves, windows, flooded floor ----------
-const Z0=16,Z1=-136;
 function wallGeo(s){
  const prof=[],rb=.6,rt=.9;let len=0,px,py;
  const push=(x,y)=>{if(prof.length)len+=Math.hypot(x-px,y-py);prof.push([x,y,len]);px=x;py=y};
@@ -265,13 +319,13 @@ function splash(x,z,big){const o=splashes[splashI++%splashes.length];o.t=0;o.big
 const TPL={};
 // tiled ledge rising out of the water (jump it)
 {const g=new T.Group(),w=LANE*.92,h=.72,d=.95;
- const b=rbox(w,h,d,.16,new T.MeshStandardMaterial({map:creamT([1/TILE,1/TILE]),roughness:.28}));b.position.y=h/2-.02;g.add(b);
+ const b=rbox(w,h,d,.16,new T.MeshStandardMaterial({map:creamT([1/TILE,1/TILE]),normalMap:creamN([1/TILE,1/TILE]),roughness:.26}));b.position.y=h/2-.02;g.add(b);
  const lip=rbox(w+.08,.07,d+.08,.03,M.white);lip.position.y=h-.02;g.add(lip);
  TPL.ledge=g}
 // big tiled platform parked in a lane (the "train"): dodge it, or run up its ramp and along the top
 const DH=1.9,DR=4.6;
-const deckTop=new T.MeshStandardMaterial({map:creamT([1/TILE,1/TILE]),roughness:.3});
-const deckSide=new T.MeshStandardMaterial({map:creamT([1/TILE,1/TILE]),roughness:.26});
+const deckTop=new T.MeshStandardMaterial({map:creamT([1/TILE,1/TILE]),normalMap:creamN([1/TILE,1/TILE]),roughness:.3});
+const deckSide=new T.MeshStandardMaterial({map:creamT([1/TILE,1/TILE]),normalMap:creamN([1/TILE,1/TILE]),roughness:.24});
 const trimM=new T.MeshStandardMaterial({color:0x2f9e86,roughness:.35});
 function makeDeck(L,ramp){const g=new T.Group(),w=LANE*.94;
  const bk=LV==='back',body=bk?bbox(w,DH,L,B.wall):rbox(w,DH,L,.22,deckSide);body.position.y=DH/2-.02;g.add(body);
@@ -327,7 +381,7 @@ function slideTpl(lane,side){const key=lane+':'+side;if(SLIDE[key])return SLIDE[
  return SLIDE[key]=g}
 // column
 {const g=new T.Group();
- const c=mesh(new T.CylinderGeometry(.6,.6,CEIL,40,1,true),new T.MeshStandardMaterial({map:creamT([1.3,CEIL/TILE]),roughness:.28}));c.position.y=CEIL/2;g.add(c);
+ const c=mesh(new T.CylinderGeometry(.6,.6,CEIL,40,1,true),new T.MeshStandardMaterial({map:creamT([1.3,CEIL/TILE]),normalMap:creamN([1.3,CEIL/TILE]),roughness:.26}));c.position.y=CEIL/2;g.add(c);
  TPL.column=g}
 // orange starburst
 {const s=new T.Shape(),N=12,rnd=[1,.84,.96,.8,.92,.86,1,.82,.94,.88,.97,.83],r0=.17;
@@ -381,23 +435,28 @@ function furBall(rx,ry,rz,n,len,skip){
 
 // =================== BACKROOMS ===================
 // mono-yellow wallpaper, damp carpet, drop ceiling with buzzing fluorescent panels, doorways into more empty rooms
-const wallT=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#cdb85c';g.fillRect(0,0,w,h);
- for(let x=0;x<w;x+=32){g.fillStyle=x%64?'rgba(255,240,170,.13)':'rgba(120,100,30,.08)';g.fillRect(x,0,14,h)}
- g.strokeStyle='rgba(110,92,28,.16)';g.lineWidth=2;
- for(let y=0;y<h;y+=32)for(let x=0;x<w;x+=32){g.beginPath();g.moveTo(x+16,y+6);g.lineTo(x+24,y+16);g.lineTo(x+16,y+26);g.lineTo(x+8,y+16);g.closePath();g.stroke()}
- for(let i=0;i<2600;i++){g.fillStyle=`rgba(80,64,20,${Math.random()*.06})`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}},[1,1]);
+const wallT=hiTex((g,w,h,k)=>{g.fillStyle='#cdb85c';g.fillRect(0,0,w,h);
+ for(let x=0;x<w;x+=32){g.fillStyle=x%64?'rgba(255,240,170,.13)':'rgba(120,100,30,.08)';g.fillRect(x,0,14,h);g.fillStyle='rgba(120,100,30,.07)';g.fillRect(x+14,0,.6,h)}
+ g.strokeStyle='rgba(110,92,28,.17)';g.lineWidth=1.4;
+ for(let y=0;y<h;y+=32)for(let x=0;x<w;x+=32){g.beginPath();g.moveTo(x+16,y+6);g.lineTo(x+24,y+16);g.lineTo(x+16,y+26);g.lineTo(x+8,y+16);g.closePath();g.stroke();g.fillStyle='rgba(255,245,190,.08)';g.fill()}
+ for(let i=0;i<4200*k;i++){g.fillStyle=`rgba(80,64,20,${Math.random()*.06})`;const r=.4+Math.random()*1.2;g.fillRect(Math.random()*w,Math.random()*h,r,r)}
+ for(let i=0;i<900*k;i++){g.fillStyle=`rgba(255,248,210,${Math.random()*.05})`;g.fillRect(Math.random()*w,Math.random()*h,.3,2+Math.random()*4)}},[1,1]);
 const stainT=canvasTex(256,256,(g,w,h)=>{
  for(let i=0;i<7;i++){const x=Math.random()*w,y=h*.55+Math.random()*h*.45,r=20+Math.random()*60,gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(120,96,40,.45)');gr.addColorStop(1,'rgba(120,96,40,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)}},[1,1]);
-const carpetT=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#ad9c57';g.fillRect(0,0,w,h);
- for(let i=0;i<9000;i++){const v=Math.random();g.fillStyle=v<.5?`rgba(70,58,20,${Math.random()*.16})`:`rgba(230,215,150,${Math.random()*.12})`;g.fillRect(Math.random()*w,Math.random()*h,1.5,1.5)}
- for(let i=0;i<5;i++){const x=Math.random()*w,y=Math.random()*h,r=25+Math.random()*50,gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(80,66,25,.32)');gr.addColorStop(1,'rgba(80,66,25,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)}},[1,1]);
-const ceilT=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#e2dcbc';g.fillRect(0,0,w,h);
- for(let i=0;i<3000;i++){g.fillStyle=`rgba(120,110,80,${Math.random()*.18})`;g.fillRect(Math.random()*w,Math.random()*h,1.4,1.4)}
- g.fillStyle='#a8a07e';g.fillRect(0,0,w,4);g.fillRect(0,h/2-2,w,4);g.fillRect(0,0,4,h);g.fillRect(w/2-2,0,4,h)},[1,1]);
+const carpetT=hiTex((g,w,h,k)=>{g.fillStyle='#ad9c57';g.fillRect(0,0,w,h);
+ for(let i=0;i<26000*k;i++){const v=Math.random();g.fillStyle=v<.5?`rgba(70,58,20,${Math.random()*.16})`:`rgba(230,215,150,${Math.random()*.12})`;const r=.35+Math.random()*.9;g.fillRect(Math.random()*w,Math.random()*h,r,r)}
+ for(let i=0;i<5;i++){const x=Math.random()*w,y=Math.random()*h,r=25+Math.random()*50;for(const dx of[-w,0,w])for(const dy of[-h,0,h]){const gr=g.createRadialGradient(x+dx,y+dy,0,x+dx,y+dy,r);gr.addColorStop(0,'rgba(80,66,25,.28)');gr.addColorStop(1,'rgba(80,66,25,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)}}},[1,1]);
+const carpetN=normTex(256*TQ,()=>Math.random(),.9,[1,1]);
+const ceilT=hiTex((g,w,h,k)=>{g.fillStyle='#e2dcbc';g.fillRect(0,0,w,h);
+ for(let i=0;i<7000*k;i++){g.fillStyle=`rgba(120,110,80,${Math.random()*.18})`;const r=.4+Math.random()*1;g.fillRect(Math.random()*w,Math.random()*h,r,r)}
+ for(let i=0;i<260*k;i++){g.fillStyle='rgba(90,80,55,.22)';g.beginPath();g.arc(Math.random()*w,Math.random()*h,.5+Math.random()*.7,0,7);g.fill()}
+ g.fillStyle='#a8a07e';g.fillRect(0,0,w,3);g.fillRect(0,h/2-1.5,w,3);g.fillRect(0,0,3,h);g.fillRect(w/2-1.5,0,3,h);
+ g.fillStyle='rgba(255,255,240,.35)';g.fillRect(0,3,w,.8);g.fillRect(0,h/2+1.5,w,.8);g.fillRect(3,0,.8,h);g.fillRect(w/2+1.5,0,.8,h)},[1,1]);
+const ceilN=normTex(512*TQ,(x,y)=>{const n=512*TQ,q=n/2,a=Math.min(x%q,q-x%q),b=Math.min(y%q,q-y%q),d=Math.min(a,b);return Math.min(1,Math.max(0,(d-3*TQ)/(4*TQ)))*4*TQ+Math.random()*.6},1.2/TQ,[1,1]);
 const B={
  wall:new T.MeshStandardMaterial({map:wallT,roughness:.85,side:T.DoubleSide}),
- carpet:new T.MeshStandardMaterial({map:carpetT,roughness:1}),
- ceil:new T.MeshStandardMaterial({map:ceilT,roughness:.95,side:T.DoubleSide}),
+ carpet:new T.MeshStandardMaterial({map:carpetT,normalMap:carpetN,normalScale:new T.Vector2(.7,.7),roughness:1}),
+ ceil:new T.MeshStandardMaterial({map:ceilT,normalMap:ceilN,roughness:.95,side:T.DoubleSide}),
  base:new T.MeshStandardMaterial({color:0x7a6638,roughness:.7}),
  wood:new T.MeshStandardMaterial({color:0x8a6a3c,roughness:.6}),
  lamp:new T.MeshStandardMaterial({color:0xfffbe6,emissive:0xfff3c0,emissiveIntensity:1.5}),
@@ -420,7 +479,7 @@ const flickers=[];
  const lg=new T.BoxGeometry(1.2,.06,.6);let n=0;
  for(let z=Z0-2;z>Z1;z-=4.8)for(const x of[-1.8,1.8]){const fk=(n++%5)===2;const l=new T.Mesh(lg,fk?B.flick:B.lamp);l.position.set(x,CEIL-.03,z);back.add(l)}
  // walls with doorways, repeating every PER so the scroll wraps seamlessly
- const doors={'-1':[6],'1':[16]};
+ const doors={'-1':[6,29,55],'1':[16,43,64]};   // irregular doorway spacing over the 72-unit period
  for(const sd of[-1,1]){const x=sd*W,ry=-sd*Math.PI/2;
   const cuts=[];for(let p=Math.floor(Z1/PER)*PER;p<Z0+PER;p+=PER)for(const d of doors[sd])cuts.push(p+d);
   cuts.sort((a,b)=>a-b);let z0=Z1;
@@ -436,6 +495,35 @@ const flickers=[];
    const rl=new T.Mesh(lg,B.lamp);rl.position.set(cx+sd*.6,DHt+.86,c);back.add(rl);
    for(const k of[-1,1]){const j=mesh(new T.BoxGeometry(.3,DHt,.06),B.wall,false);j.position.set(x+sd*.15,DHt/2,c+k*DW/2);back.add(j)}}
   seg(z0,Z0,0,CEIL)}}
+// ---- large-scale wear that never visibly repeats: fBm noise in room space, periodic only over the 72-unit scroll ----
+const scrollU={value:0};
+function addMacro(mat,col,P){const prev=mat.onBeforeCompile,key=prev===T.Material.prototype.onBeforeCompile?'mac':'macw';
+ mat.onBeforeCompile=(sh,r)=>{if(prev)prev.call(mat,sh,r);
+  Object.assign(sh.uniforms,{uScroll:scrollU,uMacC:{value:new T.Color(...col)},uMacP:{value:new T.Vector4(...P)}});
+  sh.vertexShader='varying vec3 vMac,vMacN;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vMac=(modelMatrix*vec4(transformed,1.)).xyz;vMacN=mat3(modelMatrix)*objectNormal;');
+  sh.fragmentShader=`uniform float uScroll;uniform vec3 uMacC;uniform vec4 uMacP;varying vec3 vMac,vMacN;
+ float mh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float vn(vec2 p,float per){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float x0=mod(i.x,per),x1=mod(i.x+1.,per);
+  return mix(mix(mh(vec2(x0,i.y)),mh(vec2(x1,i.y)),f.x),mix(mh(vec2(x0,i.y+1.)),mh(vec2(x1,i.y+1.)),f.x),f.y);}
+ float fbm(vec2 p,float per){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*vn(p,per);p=p*2.+vec2(0.,13.7);per*=2.;a*=.5;}return s;}
+ `+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  vec3 mq=vMac-vec3(0.,0.,uScroll),an=abs(normalize(vMacN));
+  vec2 mc=an.y>.5?vec2(mq.z,mq.x):an.x>.5?vec2(mq.z,mq.y):vec2(mq.z+mq.x,mq.y);
+  float mu=mc.x/${PER}.;
+  float mBig=fbm(vec2(mu*12.,mc.y/6.),12.),mMid=fbm(vec2(mu*48.,mc.y/1.5),48.);
+  float mStreak=an.y<.5?pow(vn(vec2(mu*160.,mc.y*.3),160.),5.)*smoothstep(-.2,.6,mBig):0.;
+  float mLow=an.y<.5?smoothstep(.9,0.,mq.y):0.;
+  float macR=clamp(smoothstep(.42,.8,mBig)*uMacP.x+mStreak*uMacP.y+mLow*uMacP.z,0.,1.);
+  diffuseColor.rgb*=mix(vec3(1.),uMacC,macR)*(1.+(mMid-.5)*.16*uMacP.x);`)
+  .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n  roughnessFactor=clamp(roughnessFactor*(1.+macR*uMacP.w),0.,1.);')};
+ mat.customProgramCacheKey=()=>key}
+addMacro(M.wall,[.74,.76,.6],[.75,.9,.55,1.6]);      // pool walls: limescale blotches, drip streaks, algae tide line
+addMacro(M.ceil,[.8,.78,.66],[.6,.5,0,0]);
+addMacro(M.water,[.7,.86,.8],[.6,0,0,0]);
+addMacro(deckSide,[.76,.77,.62],[.6,.6,.5,1.2]);addMacro(deckTop,[.76,.77,.62],[.55,0,0,1.2]);
+addMacro(B.wall,[.62,.52,.3],[.9,1.2,.8,.2]);       // backrooms: damp blotches, water runs, scuffed skirting
+addMacro(B.carpet,[.55,.47,.26],[1,0,0,0]);
+addMacro(B.ceil,[.7,.62,.42],[.8,0,0,0]);
 // ---- backrooms obstacle templates ----
 const TPLB={};
 {const g=new T.Group();const c=bbox(1.1,CEIL,1.1,B.wall);c.position.y=CEIL/2;g.add(c);const b=mesh(new T.BoxGeometry(1.14,.16,1.14),B.base);b.position.y=.08;g.add(b);TPLB.column=g}
@@ -661,7 +749,41 @@ function frame(now){
  texMat.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(mcam.projectionMatrix).multiply(mcam.matrixWorldInverse);
  if(hq&&LV==='pool'){floor.visible=false;R.clippingPlanes=clipUp;R.setRenderTarget(rt);R.render(scene,mcam);R.setRenderTarget(null);R.clippingPlanes=[];floor.visible=true}
  R.shadowMap.needsUpdate=true;
- R.render(scene,cam);requestAnimationFrame(frame)}
+ scrollU.value=o0;
+ if(vhsOn){R.setRenderTarget(rtS);R.render(scene,cam);R.setRenderTarget(null);vhsU.uT.value=t;R.render(postScene,postCam);
+  const d=new Date(),hh=d.getHours(),ts=`${hh%12||12}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')} ${hh<12?'AM':'PM'}\n${MON[d.getMonth()]}. ${String(d.getDate()).padStart(2,'0')} 1996`;
+  if(ts!==tsLast){tsLast=ts;tsEl.textContent=ts;tsEl.style.whiteSpace='pre'}}
+ else R.render(scene,cam);
+ requestAnimationFrame(frame)}
+// ---------- VHS: tape warble, a rolling tracking band, chroma bleed, scanlines, grain, vignette ----------
+const postCam=new T.OrthographicCamera(-1,1,1,-1,0,1),post=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:vhsU,depthTest:false,depthWrite:false,toneMapped:false,   // the scene pass is already tone-mapped
+
+ vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+ fragmentShader:`uniform sampler2D tD;uniform float uT;uniform vec2 uRes;varying vec2 vUv;
+ float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ void main(){vec2 uv=vUv;float y=uv.y,px=1./uRes.x;
+  float bandY=1.-fract(uT*.055),bd=smoothstep(.05,0.,abs(y-bandY)),line=floor(y*uRes.y*.5);
+  float head=smoothstep(.025,0.,y);
+  uv.x+=sin(y*160.+uT*6.)*.0005+sin(y*21.+uT*1.7)*.0012+(h1(vec2(line,floor(uT*24.)))-.5)*.006*bd+bd*.004+head*(h1(vec2(line,uT))-.3)*.03;
+  vec3 c0=texture2D(tD,uv).rgb;
+  float ca=.0018+bd*.003;
+  vec3 cs=vec3(texture2D(tD,uv+vec2(ca,0)).r,c0.g,texture2D(tD,uv-vec2(ca,0)).b);
+  vec3 sm=(texture2D(tD,uv+vec2(px*2.,0)).rgb+texture2D(tD,uv+vec2(px*4.5,0)).rgb+texture2D(tD,uv+vec2(px*7.,0)).rgb+cs)*.25;
+  const vec3 L=vec3(.299,.587,.114);
+  vec3 col=dot(cs,L)+(sm-dot(sm,L))*1.08;
+  col=col*vec3(1.03,1.,.94);
+  gl_FragColor=vec4(col,1.);
+  #include <encodings_fragment>
+  vec3 o=gl_FragColor.rgb;
+  o=o*.97+.018;                                        // lifted tape blacks
+  o*=.93+.07*sin(gl_FragCoord.y*2.0944);               // scanlines
+  o+=(h1(gl_FragCoord.xy+fract(uT*7.3)*91.)-.5)*.07;   // grain
+  o+=bd*step(.82,h1(vec2(floor(uv.x*uRes.x*.25),line+floor(uT*30.))))*.22;   // tracking noise
+  o+=head*h1(gl_FragCoord.xy+uT)*.4;
+  vec2 v=vUv-.5;o*=1.-dot(v,v)*.85;
+  gl_FragColor=vec4(o,1.);}`}));
+const postScene=new T.Scene();postScene.add(post);resize();
+const tsEl=$('ts'),MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];let tsLast='';
 setLevel(LV);
 // measure the tucked ball once so the roll spins around its real centre
 // the cartoon crash, then the lurker catches up
