@@ -9,8 +9,8 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(devicePixelRatio);
 R.toneMapping=THREE.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(R.domElement);
 const S=new THREE.Scene();S.background=new THREE.Color(0xdfe4ea);S.fog=new THREE.FogExp2(0xdfe4ea,.05);
-const C=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);C.position.set(0,3.2,7.5);
-const O=new OrbitControls(C,R.domElement);O.target.set(0,.6,0);O.enableDamping=true;O.maxDistance=14;O.minDistance=1.5;
+const C=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);C.position.set(0,1.9,4.6);
+const O=new OrbitControls(C,R.domElement);O.target.set(0,.35,0);O.enableDamping=true;O.maxDistance=14;O.minDistance=1.5;
 S.add(new THREE.HemisphereLight(0xf4f8ff,0x6a6258,1.6));
 const sun=new THREE.DirectionalLight(0xfff0dc,2);sun.position.set(2,5,3);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);S.add(sun);
 
@@ -58,7 +58,7 @@ function monkey(){
   }
   return {M,H,legs,phase:Math.random()*6};
 }
-const troop=[0,1,2].map(i=>({...monkey(),off:i*2.1,r:3.3+i*.35}));
+const troop=[[0,-.28,.55,0],[-.85,-.32,-.35,.5],[.8,-.34,-.5,-.6]].map(([x,y,z,ry])=>({...monkey(),x,y,z,ry}));
 
 // onsen in a snowy forest
 const water=new THREE.Mesh(new THREE.CircleGeometry(2,64),new THREE.MeshPhysicalMaterial({color:0x3e4a4c,roughness:.08,clearcoat:1,metalness:.1}));
@@ -86,10 +86,10 @@ R.setAnimationLoop(()=>{const dt=Math.min(clk.getDelta(),.05),t=clk.elapsedTime;
   snow.geometry.attributes.position.needsUpdate=true;
   const s=steam.geometry.attributes.position.array;for(let i=1;i<s.length;i+=3){s[i]+=dt*.25;s[i-1]+=Math.sin(t*.5+i)*.002;if(s[i]>2.2)s[i]=.1}
   steam.geometry.attributes.position.needsUpdate=true;
-  for(const m of troop){const a=t*.18+m.off,w=t*5+m.phase;
-    m.M.position.set(Math.cos(a)*m.r,Math.abs(Math.sin(w))*.025,Math.sin(a)*m.r);m.M.rotation.y=-a;
-    for(const l of m.legs)l.hip.rotation.x=Math.sin(w+l.ph)*.45;
-    m.H.rotation.y=Math.sin(t*.6+m.phase)*.3;m.H.rotation.z=Math.sin(w)*.04}
+  for(const m of troop){const b=Math.sin(t*.9+m.phase);
+    m.M.position.set(m.x,m.y+b*.012,m.z);m.M.rotation.set(-1.05,m.ry,0,'YXZ');
+    m.H.rotation.set(.8+Math.sin(t*.4+m.phase)*.12,Math.sin(t*.5+m.phase)*.35,b*.05,'YXZ');
+    m.legs.forEach((l,i)=>l.hip.rotation.x=i<2?1.6:2.2);}
   O.update();R.render(S,C)});
 addEventListener('resize',()=>{C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
 </script></body></html>
