@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Poolrooms Run</title>
-<meta name="claude:search" content="A 3D endless three-lane runner game set in the poolrooms: flooded turquoise tiled floors that mirror the room, curving cream-tiled walls, tall sunlit windows and round portholes. You play an async agent explorer in a yellow hazmat suit, switching lanes, jumping tiled ledges and somersault-rolling under waterslides that burst out of the walls, past, snow monkeys bathing in wooden tubs, tiled columns and a spinning orange starburst, collecting gold tokens.">
+<meta name="claude:search" content="A 3D endless three-lane runner game set in the poolrooms: flooded turquoise tiled floors that mirror the room, curving cream-tiled walls, tall sunlit windows and round portholes. You play an async agent explorer in a yellow hazmat suit, switching lanes, jumping tiled ledges and somersault-rolling under waterslides that burst out of the walls, past railed platforms, tiled columns and a floating orange starburst, collecting gold tokens.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -24,6 +24,8 @@ h1{font-size:clamp(32px,7vw,46px);line-height:1.05;margin:0 0 4px;font-weight:70
 .box{position:relative;border-radius:22px;padding:10px;background:light-dark(#fbfaf1,#123832);box-shadow:0 2px 0 light-dark(#d6d3b8,#061512),0 18px 40px -18px #2f5a50}
 #stage{position:relative;width:100%;height:min(78vh,780px);min-height:460px;border-radius:14px;overflow:hidden;background:#e9e8d2;touch-action:none}
 #stage canvas{display:block;width:100%;height:100%}
+.mode{position:absolute;right:12px;top:12px;z-index:3;min-height:44px;padding:0 16px;font-size:15px;background:rgba(20,70,60,.72);box-shadow:none}
+.mode[aria-pressed=true]{background:var(--acc)}
 .hud{position:absolute;left:12px;top:12px;padding:8px 14px;border-radius:14px;background:rgba(20,70,60,.7);color:#fff;pointer-events:none}
 .hud b{display:block;font-size:24px;line-height:1.1}
 .hud span{font-size:14px;color:#c9efe2}
@@ -45,10 +47,11 @@ kbd{font:600 13px Fredoka,sans-serif;border:1.5px solid currentColor;border-radi
  <p class="sub">You are an async agent, lost in the endless flooded pools. Keep running, grab tokens, don't hit anything.</p>
  <div class="box">
   <div id="stage">
+   <button class="mode" id="hd" type="button">Mobile mode</button>
    <div class="hud"><b id="sc">0</b><span id="tk">0 tokens · best 0</span></div>
    <div class="ov" id="ov">
     <h2 id="ovT">Ready to run?</h2>
-    <p id="ovP">Jump ledges and snow monkeys, roll under waterslides (hold ↓ to keep rolling), dodge columns and the starburst.</p>
+    <p id="ovP">Jump ledges and railed platforms, roll under waterslides (hold ↓ to keep rolling), dodge columns and the starburst.</p>
     <button id="go" disabled>Loading 3D…</button>
    </div>
   </div>
@@ -80,15 +83,22 @@ const FOG=0xe6e5cc;
 const scene=new T.Scene();scene.background=new T.Color(FOG);scene.fog=new T.Fog(FOG,24,92);
 const cam=new T.PerspectiveCamera(60,1,.1,220);
 const rt=new T.WebGLRenderTarget(256,256,{type:T.HalfFloatType});
-const mcam=new T.PerspectiveCamera(),texMat=new T.Matrix4(),timeU={value:0},clipUp=[new T.Plane(new T.Vector3(0,1,0),.004)];
+const refOn={value:0},mcam=new T.PerspectiveCamera(),texMat=new T.Matrix4(),timeU={value:0},clipUp=[new T.Plane(new T.Vector3(0,1,0),.004)];
 function resize(){const w=stage.clientWidth,h=stage.clientHeight,d=R.getPixelRatio();R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<.75?68:58;cam.updateProjectionMatrix();rt.setSize(Math.round(w*d*.6),Math.round(h*d*.6))}
-const ro=new ResizeObserver(resize);ro.observe(stage);resize();
+const ro=new ResizeObserver(resize);ro.observe(stage);
+let hq=false;try{hq=localStorage.getItem('poolrun-hd')==='1'}catch(e){}
+const hdB=$('hd');
+function applyMode(){R.setPixelRatio(hq?Math.min(1.75,devicePixelRatio||1):1);refOn.value=hq?1:0;
+ hdB.textContent=hq?'HD reflections':'Mobile mode';hdB.setAttribute('aria-pressed',hq);hdB.title=hq?'Switch to mobile mode':'Switch to HD reflections';
+ {const n=hq?1024:512;if(sun.shadow.mapSize.x!==n){sun.shadow.mapSize.set(n,n);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}}
+ resize()}
+hdB.addEventListener('click',()=>{hq=!hq;try{localStorage.setItem('poolrun-hd',hq?'1':'0')}catch(e){}applyMode();hdB.blur()});
 
 // ---------- lights: warm late sun through the right-hand windows ----------
 scene.add(new T.HemisphereLight(0xfbf5d8,0xbfe3cf,.6),new T.AmbientLight(0xfff8e0,.12));
 const sun=new T.DirectionalLight(0xffeec4,1.7);sun.position.set(7,9,3);sun.castShadow=true;
-sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-7,right:7,top:9,bottom:-9,near:1,far:30});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;
-scene.add(sun,sun.target);
+sun.shadow.mapSize.set(512,512);Object.assign(sun.shadow.camera,{left:-7,right:7,top:9,bottom:-9,near:1,far:30});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;
+scene.add(sun,sun.target);applyMode();
 
 // ---------- textures ----------
 function canvasTex(w,h,draw,rep,lin){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);if(!lin)t.encoding=T.sRGBEncoding;t.anisotropy=8;if(rep){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(...rep)}return t}
@@ -130,9 +140,9 @@ const M={
  foam:new T.SpriteMaterial({map:soft,transparent:true,opacity:.8,depthWrite:false}),
 };
 M.water.onBeforeCompile=sh=>{
- Object.assign(sh.uniforms,{tRefl:{value:rt.texture},tMat:{value:texMat},tWave:{value:waveN},uTime:timeU});
+ Object.assign(sh.uniforms,{uRefOn:refOn,tRefl:{value:rt.texture},tMat:{value:texMat},tWave:{value:waveN},uTime:timeU});
  sh.vertexShader='uniform mat4 tMat;varying vec4 vRefl;varying vec2 vLoc;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vRefl=tMat*modelMatrix*vec4(transformed,1.0);vLoc=transformed.xy;');
- sh.fragmentShader='uniform sampler2D tRefl,tWave;uniform float uTime;varying vec4 vRefl;varying vec2 vLoc;\n'+sh.fragmentShader
+ sh.fragmentShader='uniform sampler2D tRefl,tWave;uniform float uTime,uRefOn;varying vec4 vRefl;varying vec2 vLoc;\n'+sh.fragmentShader
   .replace('#include <map_fragment>',`
    vec3 n1=texture2D(tWave,vLoc*.11+vec2(uTime*.021,uTime*.013)).xyz*2.-1.;
    vec3 n2=texture2D(tWave,vLoc*.23-vec2(uTime*.011,uTime*.027)).xyz*2.-1.;
@@ -143,7 +153,7 @@ M.water.onBeforeCompile=sh=>{
    diffuseColor.rgb=diffuseColor.rgb*vec3(.86,.98,.95)+ca*vec3(.22,.24,.2);`)
   .replace('#include <output_fragment>',`
    vec2 ruv=vRefl.xy/vRefl.w+wd*.028;
-   vec3 refl=texture2D(tRefl,ruv).rgb;
+   vec3 refl=mix(vec3(.86,.85,.72)+wd.x*.05,texture2D(tRefl,ruv).rgb,uRefOn);
    float fr=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),3.);
    fr=clamp(.1+fr*1.05,0.,.9);
    outgoingLight=mix(outgoingLight,refl*vec3(.9,1.,.97),fr);
@@ -243,6 +253,17 @@ const TPL={};
  const b=rbox(w,h,d,.16,new T.MeshStandardMaterial({map:creamT([1/TILE,1/TILE]),roughness:.28}));b.position.y=h/2-.02;g.add(b);
  const lip=rbox(w+.08,.07,d+.08,.03,M.white);lip.position.y=h-.02;g.add(lip);
  TPL.ledge=g}
+// raised tiled platform with a steel pool railing (jump it)
+{const g=new T.Group(),w=LANE*.92,d=1.5,h=.5,rh=.8;
+ const b=rbox(w,h,d,.12,new T.MeshStandardMaterial({map:creamT([1/TILE,1/TILE]),roughness:.28}));b.position.y=h/2-.02;g.add(b);
+ const lip=rbox(w+.08,.06,d+.08,.03,M.white);lip.position.y=h-.02;g.add(lip);
+ const xs=[-(w/2-.14),0,w/2-.14],zs=[-(d/2-.16),d/2-.16],post=new T.CylinderGeometry(.035,.035,rh,12),knob=new T.SphereGeometry(.05,14,10);
+ for(const x of xs)for(const z of zs){const p=mesh(post,M.steel);p.position.set(x,h+rh/2,z);g.add(p);const k=mesh(knob,M.steel);k.position.set(x,h+rh,z);g.add(k)}
+ const railX=new T.CylinderGeometry(.03,.03,w-.28,12);railX.rotateZ(Math.PI/2);
+ const railZ=new T.CylinderGeometry(.03,.03,d-.32,12);railZ.rotateX(Math.PI/2);
+ for(const z of zs)for(const y of[h+rh,h+rh*.5]){const r=mesh(railX,M.steel);r.position.set(0,y,z);g.add(r)}
+ for(const x of[xs[0],xs[2]])for(const y of[h+rh,h+rh*.5]){const r=mesh(railZ,M.steel);r.position.set(x,y,0);g.add(r)}
+ TPL.deck=g}
 // waterslides that burst out of the wall: striped fibreglass flume, flanged joints, water pouring out
 const stripeT=canvasTex(512,128,(g,w,h)=>{g.fillStyle='#f07a3c';g.fillRect(0,0,w,h);g.fillStyle='#fff4e6';
  for(let x=-h;x<w+h;x+=128){g.beginPath();g.moveTo(x,0);g.lineTo(x+40,0);g.lineTo(x+40+h,h);g.lineTo(x+h,h);g.fill()}
@@ -332,7 +353,7 @@ function furBall(rx,ry,rz,n,len,skip){
 
 // ---------- game state ----------
 let best=0;try{best=+localStorage.getItem('poolrun-best')||0}catch(e){}
-const DEPTH={ledge:1.2,monkey:1.5,slide:.9,column:1.2,star:.9};
+const DEPTH={ledge:1.2,deck:1.7,monkey:1.5,slide:.9,column:1.2,star:.9};
 let S;
 function reset(){if(S)for(const o of S.obs)scene.remove(o.m);
  S={run:false,over:false,dist:0,speed:16,tokens:0,obs:[],next:4,t:0,p:{lane:0,x:0,y:0,vy:0,prep:0,land:0,rolling:false,ending:false,held:false,rollT:0,rollA:0,minT:0,unfold:0,tgt:0},camX:0,shake:0}}
@@ -348,7 +369,7 @@ function add(type,lane,z,y=0){
  scene.add(m);const o={type,lane,z,m,a:Math.random()*6,steam:[],spins:[],foam:[],rings:[],head:m.getObjectByName('head')};
  m.traverse(c=>{if(c.userData.steam)o.steam.push(c);if(c.name==='spin')o.spins.push(c);if(c.name==='foam')o.foam.push(c);if(c.name==='ring')o.rings.push(c)});S.obs.push(o)}
 function spawnRow(z){
- const lanes=[-1,0,1].sort(()=>Math.random()-.5),hard=['column','star'],soft=['ledge','monkey','slide'];
+ const lanes=[-1,0,1].sort(()=>Math.random()-.5),hard=['column','star'],soft=['ledge','deck','slide']  /* 'monkey' kept for later */;
  const n=Math.random()<.45?2:1,used=[];
  for(let i=0;i<n;i++){let t=Math.random()<.35?hard[Math.random()*2|0]:soft[Math.random()*3|0];
   if(i===1&&hard.includes(used[0])&&hard.includes(t))t=soft[Math.random()*3|0];
@@ -400,7 +421,7 @@ function update(dt){
  for(const o of S.obs){if(o.lane!==pl)continue;const dz=Math.abs(o.z);
   if(o.type==='coin'){if(dz<.8&&p.y<1.6){o.got=true;S.tokens++}continue}
   if(dz>DEPTH[o.type]/2+.35)continue;
-  if({ledge:p.y<.8,monkey:p.y<1.35,slide:!(p.rolling&&p.unfold<.5),column:true,star:true}[o.type]){end();return}}
+  if({ledge:p.y<.8,deck:p.y<1.32,monkey:p.y<1.35,slide:!(p.rolling&&p.unfold<.5),column:true,star:true}[o.type]){end();return}}
 }
 
 // ---------- animate ----------
@@ -432,7 +453,7 @@ function frame(now){
  bot.shs.forEach((o,i)=>{o.rotation.x=lerp(pose.s[i],TK.s,tuck);o.rotation.z=(i?-1:1)*lerp(.08+spread,.28,tuck)});
  bot.els.forEach((o,i)=>o.rotation.x=lerp(pose.e[i],TK.e,tuck));
  core.rotation.x=lerp(pose.lean,-.35,tuck);
- pivot.position.y=lerp(.95,.62,tuck);core.position.y=lerp(-.95,-1.02,tuck)-squat*(1-tuck);pivot.rotation.x=rot;
+ pivot.position.y=lerp(.95,tuckC.r,tuck);core.position.y=lerp(-.95,tuckC.y,tuck)-squat*(1-tuck);core.position.z=lerp(0,tuckC.z,tuck);pivot.rotation.x=rot;
  core.position.y+=running&&!tuck?Math.abs(Math.sin(ph))*.05:0;
  player.position.set(p.x,p.y,0);player.rotation.z=(p.lane*LANE-p.x)*-.1;
  bot.head.rotation.y=Math.sin(t*1.3)*.08;
@@ -456,9 +477,15 @@ function frame(now){
  mcam.projectionMatrix.copy(cam.projectionMatrix);mcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
  mcam.position.set(cam.position.x,-cam.position.y,cam.position.z);mcam.lookAt(S.camX*.6,-(1.2+p.y*.15),-8);mcam.updateMatrixWorld();
  texMat.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(mcam.projectionMatrix).multiply(mcam.matrixWorldInverse);
- floor.visible=false;R.clippingPlanes=clipUp;R.setRenderTarget(rt);R.render(scene,mcam);
- R.setRenderTarget(null);R.clippingPlanes=[];floor.visible=true;R.shadowMap.needsUpdate=true;
+ if(hq){floor.visible=false;R.clippingPlanes=clipUp;R.setRenderTarget(rt);R.render(scene,mcam);R.setRenderTarget(null);R.clippingPlanes=[];floor.visible=true}
+ R.shadowMap.needsUpdate=true;
  R.render(scene,cam);requestAnimationFrame(frame)}
+// measure the tucked ball once so the roll spins around its real centre
+const tuckC=(()=>{bot.hips.forEach(o=>o.rotation.x=2.15);bot.knees.forEach(o=>o.rotation.x=-2.45);
+ bot.shs.forEach((o,i)=>{o.rotation.x=1.05;o.rotation.z=(i?-1:1)*.28});bot.els.forEach(o=>o.rotation.x=1.5);
+ core.rotation.x=-.35;core.position.set(0,-1.02,0);pivot.position.set(0,0,0);pivot.rotation.set(0,0,0);player.position.set(0,0,0);player.rotation.set(0,0,0);player.updateMatrixWorld(true);
+ const b=new T.Box3().setFromObject(core),c=b.getCenter(new T.Vector3()),sz=b.getSize(new T.Vector3());
+ return{y:-1.02-c.y,z:-c.z,r:Math.max(sz.y,sz.z)/2*.95}})();
 requestAnimationFrame(frame);
 goB.disabled=false;goB.textContent='Start run';
 }
