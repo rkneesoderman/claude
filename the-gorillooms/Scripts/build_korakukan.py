@@ -541,6 +541,6 @@ def collectible(nm, fo, mesh_name, loc, scale, msg, reach=130.0):
     pc.tagit(a, nm, fo)
     return a
 _cx, _cy = fm.p(850.0, 1120.0)
-collectible("Coll_Cryman", K_, "SM_Cryman", (_cx, _cy, KZ + 50.0), 0.6, "You found the CRYMAN BALL!")
+# hidden by place_collectibles.py now: collectible("Coll_Cryman", K_, "SM_Cryman", (_cx, _cy, KZ + 50.0), 0.6, "You found the CRYMAN BALL!")
 _cx, _cy = fl_.p(440.0, 1340.0)
-collectible("Coll_Lemonade", K_, "SM_LemonadeCan", (_cx, _cy, DF + 12.0), 3.0, "You found MINUTE MADE LEMONADE!")
+# hidden by place_collectibles.py now: collectible("Coll_Lemonade", K_, "SM_LemonadeCan", (_cx, _cy, DF + 12.0), 3.0, "You found MINUTE MADE LEMONADE!")

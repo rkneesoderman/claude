@@ -1,4 +1,5 @@
 (event EventBeginPlay
+  (Input|HeadMountedDisplay|SetTrackingOrigin "Floor")
   (Variables|Default|SetStart (Transformation|GetActorLocation))
   (Variables|Default|SetLastL (Transformation|GetWorldLocation :self (Variables|Default|GetHandL)))
   (Variables|Default|SetLastR (Transformation|GetWorldLocation :self (Variables|Default|GetHandR)))
@@ -69,6 +70,17 @@
   (Transformation|SetActorLocation :NewLocation newHead)
   (Variables|Default|SetVel velAfter)
   (Variables|Default|SetWasTouching touching)
+  (bind camZ (.z (Class|SceneComponent|GetRelativeLocation :self cam)))
+  (Variables|Default|SetTallZ (Math|Float|Max(Float) (Variables|Default|GetTallZ) camZ))
+  (bind hh (Math|Float|Clamp(Float) (* (Variables|Default|GetTallZ) 0.5) 45.0 100.0))
+  (bind (gHit gOk) (Collision|LineTraceByChannel newHead (- newHead (Math|Vector|MakeVector 0.0 0.0 hh))))
+  (bind (bG iG tiG diG locG) (Collision|BreakHitResult gHit))
+  (if gOk
+    (bind k (select (> (* dt 14.0) 1.0) 1.0 (* dt 14.0)))
+    (bind hz (+ (.z newHead) (* (- (+ (.z locG) hh) (.z newHead)) k)))
+    (Transformation|SetActorLocation :NewLocation (Math|Vector|MakeVector (.x newHead) (.y newHead) hz))
+    (if (< (.z velAfter) 0.0)
+      (Variables|Default|SetVel (Math|Vector|MakeVector (.x velAfter) (.y velAfter) 0.0))))
   (bind start (Variables|Default|GetStart))
   (if (< (.z newHead) (- (.z start) 5000.0))
     (Transformation|SetActorLocation :NewLocation start)
