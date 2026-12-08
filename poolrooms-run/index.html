@@ -284,7 +284,7 @@ function makeDeck(L,ramp){const g=new T.Group(),w=LANE*.94;
   const rm=mesh(rg,deckTop);rm.position.z=L/2;g.add(rm)}
  return g}
 
-// waterslide: one plain square pipe out of the wall, high and level over the lane, then down into the water beside it.
+// waterslide: a straight square pipe level out of the wall, then a straight drop into the water beside its lane.
 // Rolling ball measures 1.72 tall x 0.51 half-wide, so the square pipe's underside stays >= 1.85 across +-0.65 of the lane centre.
 const slideM=new T.MeshPhysicalMaterial({color:0xf07a3c,roughness:.14,clearcoat:1,clearcoatRoughness:.05,side:T.DoubleSide});
 const SR=.32,SLIDE={};
@@ -304,15 +304,11 @@ const colG=(()=>{const o=new T.Shape();o.moveTo(-.58,-.58);o.lineTo(.58,-.58);o.
  const h=new T.Path();h.moveTo(-.4,-.4);h.lineTo(-.4,.4);h.lineTo(.4,.4);h.lineTo(.4,-.4);h.lineTo(-.4,-.4);o.holes.push(h);
  const g=new T.ExtrudeGeometry(o,{depth:.14,bevelEnabled:true,bevelThickness:.03,bevelSize:.03,bevelSegments:2});g.center();return g})();
 function slideTpl(lane,side){const key=lane+':'+side;if(SLIDE[key])return SLIDE[key];
- const lx=lane*LANE,v=(x,y,z)=>new T.Vector3(x,y,z),cy=1.85+SR+.03;
- const pts=[v(side*(W+1.8),3.9,-1.5),v(side*(W-.4),3.6,-1.15)];
- if(lane!==side)pts.push(v(side*LANE,3.3,-.85));
- pts.push(v(lx+side*1.05,cy+.25,-.4),v(lx+side*.6,cy,-.2),v(lx,cy,0),v(lx-side*.6,cy,.18),v(lx-side*1.0,cy,.28));
- const curve=new T.CatmullRomCurve3(pts,false,'centripetal'),g=new T.Group();
-  g.add(mesh(squarePipe(curve,160,SR),slideM));
- // straight square drop into the water just outside the lane
- const pe=curve.getPointAt(1),drop=mesh(new T.BoxGeometry(SR*2,pe.y+SR,SR*2),slideM);drop.position.set(pe.x,(pe.y+SR)/2-.02,pe.z);drop.rotation.y=Math.atan2(-curve.getTangentAt(1).z,curve.getTangentAt(1).x);g.add(drop);
- g.userData.entry=curve.getPointAt(.06);
+ const lx=lane*LANE,cy=1.85+SR+.03,g=new T.Group();
+ const x0=side*(W+1.2),x1=lx-side*1.0,len=Math.abs(x0-x1)+SR;   // from inside the wall to the far side of the drop
+ const beam=mesh(new T.BoxGeometry(len,SR*2,SR*2),slideM);beam.position.set((x0+x1-side*SR)/2,cy,0);g.add(beam);
+ const drop=mesh(new T.BoxGeometry(SR*2,cy+SR,SR*2),slideM);drop.position.set(x1,(cy+SR)/2-.02,0);g.add(drop);
+ g.userData.entry=new T.Vector3(side*W,cy,0);
  return SLIDE[key]=g}
 // column
 {const g=new T.Group();
@@ -411,26 +407,31 @@ function addDeck(lane,front){const L=8+Math.random()*9,ramp=Math.random()<.65,R=
  S.obs.push({type:'deck',lane,z,m,L,R,a:0,steam:[],spins:[],foam:[],rings:[]});
  if(ramp)for(let k=1;k<L-1;k+=2)add('coin',lane,z+L/2-k,DH+.9);
  S.busy[lane]=S.dist+R+L+6;return ramp}
-function add(type,lane,z,y=0){
+function add(type,lane,z,y=0,sideArg=0){
  let base;
- if(type==='slide'){const side=lane?lane:(Math.random()<.5?-1:1);base=slideTpl(lane,side)}else base=TPL[type];
+ let side=0;if(type==='slide'){side=lane||sideArg||(Math.random()<.5?-1:1);base=slideTpl(lane,side)}else base=TPL[type];
  const m=base.clone();m.position.set(type==='slide'?0:lane*LANE,y,z);
  if(type==='monkey')m.rotation.y=(Math.random()-.5)*.5;
  if(type==='slide'){const e=base.userData.entry,side=Math.sign(e.x),zl=z+e.z-off(),wx=side*W+wave(zl);
-  const col=mesh(colG,M.white);col.position.set(wx-side*.03,e.y+(Math.abs(e.x)-Math.abs(wx))*.15,e.z);col.rotation.y=Math.PI/2+Math.atan(dwave(zl));m.add(col);const hole=new T.Mesh(new T.PlaneGeometry(.8,.8),new T.MeshBasicMaterial({color:0x14302b}));hole.position.copy(col.position);hole.position.x+=side*.02;hole.rotation.y=col.rotation.y;m.add(hole)}
- scene.add(m);const o={type,lane,z,m,a:Math.random()*6,steam:[],spins:[],foam:[],rings:[],head:m.getObjectByName('head')};
+  const col=mesh(colG,M.white);col.position.set(wx-side*.03,e.y,e.z);col.rotation.y=Math.PI/2+Math.atan(dwave(zl));m.add(col);const hole=new T.Mesh(new T.PlaneGeometry(.8,.8),new T.MeshBasicMaterial({color:0x14302b}));hole.position.copy(col.position);hole.position.x+=side*.02;hole.rotation.y=col.rotation.y;m.add(hole)}
+ scene.add(m);const o={type,lane,z,m,a:Math.random()*6,steam:[],spins:[],foam:[],rings:[],head:m.getObjectByName('head'),lanes:type==='slide'?(lane===0?[0,side]:[lane]):null};
  m.traverse(c=>{if(c.userData.steam)o.steam.push(c);if(c.name==='spin')o.spins.push(c);if(c.name==='foam')o.foam.push(c);if(c.name==='ring')o.rings.push(c)});S.obs.push(o)}
 function spawnRow(z){
- const all=[-1,0,1].sort(()=>Math.random()-.5),free=all.filter(l=>!(S.busy[l]>S.dist));
+ const free=[-1,0,1].sort(()=>Math.random()-.5).filter(l=>!(S.busy[l]>S.dist));
  const hard=['column','star'],soft=['ledge','slide','deck'];/* 'monkey' kept for later */
  if(free.length<=1){if(free.length)for(let k=0;k<5;k++)add('coin',free[0],z-5-k*2,.9);return}
- const n=Math.min(free.length-1,Math.random()<.45?2:1),used=[];
- for(let i=0;i<n;i++){let t=Math.random()<.35?hard[Math.random()*2|0]:soft[Math.random()*3|0];
-  if(i===1&&hard.includes(used[0])&&hard.includes(t))t=soft[Math.random()*2|0];
-  if(t==='slide'&&(used.includes('slide')||free.length<3))t='ledge';
+ const n=Math.min(free.length-1,Math.random()<.45?2:1),taken=new Set(),used=[];
+ for(let i=0;i<n;i++){const lane=free.find(l=>!taken.has(l));if(lane===undefined)break;
+  let t=Math.random()<.35?hard[Math.random()*2|0]:soft[Math.random()*3|0];
+  if(used.length&&hard.includes(used[0])&&hard.includes(t))t=soft[Math.random()*2|0];
   if(t==='deck'&&used.includes('deck'))t='ledge';
-  used.push(t);t==='deck'?addDeck(free[i],z):add(t,free[i],z)}
- for(let k=0;k<5;k++)add('coin',free[n],z-5-k*2,.9)}
+  let side=0;
+  if(t==='slide'){if(used.includes('slide'))t='ledge';
+   else if(lane===0){const opts=[-1,1].filter(l=>free.includes(l)&&!taken.has(l));   // middle-lane pipe crosses an outer lane too
+    if(!opts.length||free.filter(l=>!taken.has(l)).length<3)t='ledge';else{side=opts[Math.random()*opts.length|0];taken.add(side)}}}
+  taken.add(lane);used.push(t);
+  t==='deck'?addDeck(lane,z):add(t,lane,z,0,side)}
+ const coinLane=free.find(l=>!taken.has(l));if(coinLane!==undefined)for(let k=0;k<5;k++)add('coin',coinLane,z-5-k*2,.9)}
 
 // ---------- input ----------
 function act(a,held){if(!S.run)return;const p=S.p;
@@ -473,13 +474,13 @@ function update(dt){
  if(p.y<=gy){if(wasAir&&p.vy<-4){splash(p.x,0,1);p.land=.22}p.y=gy;p.vy=Math.max(0,p.vy);p.gnd=true}else p.gnd=p.y-gy<.02&&p.vy<=0;
  if(p.prep>0){p.prep-=dt;if(p.prep<=0){p.vy=15.5;splash(p.x,0,1)}}
  p.land=Math.max(0,p.land-dt);
- if(p.rolling){const plr=Math.round(p.x/LANE);if(S.obs.some(o=>o.type==='slide'&&o.lane===plr&&o.z>-2.5&&o.z<1.6)){p.minT=Math.max(p.minT,p.rollT+.15);if(p.ending&&p.unfold===0&&p.rollA<p.tgt)p.ending=false}
+ if(p.rolling){const plr=Math.round(p.x/LANE);if(S.obs.some(o=>o.type==='slide'&&o.lanes.includes(plr)&&o.z>-2.5&&o.z<1.6)){p.minT=Math.max(p.minT,p.rollT+.15);if(p.ending&&p.unfold===0&&p.rollA<p.tgt)p.ending=false}
   p.rollT+=dt;const w=Math.PI*2/.6*(.3+.7*sstep(0,.3,p.rollT));
   if(!p.ending){p.rollA+=w*dt;if(!p.held&&p.rollT>=p.minT){p.ending=true;p.tgt=Math.ceil((p.rollA+.6)/(Math.PI*2))*Math.PI*2}}
   else if(p.rollA<p.tgt)p.rollA=Math.min(p.tgt,p.rollA+w*dt);
   else{p.unfold+=dt/.2;if(p.unfold>=1){p.rolling=false;p.unfold=0;p.rollA=0;if(p.qj){p.qj=false;p.prep=.075}}}}
  const pl=Math.round(p.x/LANE);
- for(const o of S.obs){if(o.lane!==pl)continue;const dz=Math.abs(o.z);
+ for(const o of S.obs){if(o.lanes?!o.lanes.includes(pl):o.lane!==pl)continue;const dz=Math.abs(o.z);
   if(o.type==='coin'){if(dz<.8&&Math.abs(p.y+.9-o.m.position.y)<1.3){o.got=true;S.tokens++}continue}
   if(o.type==='deck'){const s=o.z+o.L/2+o.R;if(s>o.R&&s<o.R+o.L&&p.y<DH-.45){end();return}continue}
   if(dz>DEPTH[o.type]/2+.35)continue;
