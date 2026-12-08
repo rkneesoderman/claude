@@ -253,17 +253,28 @@ const TPL={};
  const b=rbox(w,h,d,.16,new T.MeshStandardMaterial({map:creamT([1/TILE,1/TILE]),roughness:.28}));b.position.y=h/2-.02;g.add(b);
  const lip=rbox(w+.08,.07,d+.08,.03,M.white);lip.position.y=h-.02;g.add(lip);
  TPL.ledge=g}
-// raised tiled platform with a steel pool railing (jump it)
-{const g=new T.Group(),w=LANE*.92,d=1.5,h=.5,rh=.8;
- const b=rbox(w,h,d,.12,new T.MeshStandardMaterial({map:creamT([1/TILE,1/TILE]),roughness:.28}));b.position.y=h/2-.02;g.add(b);
- const lip=rbox(w+.08,.06,d+.08,.03,M.white);lip.position.y=h-.02;g.add(lip);
- const xs=[-(w/2-.14),0,w/2-.14],zs=[-(d/2-.16),d/2-.16],post=new T.CylinderGeometry(.035,.035,rh,12),knob=new T.SphereGeometry(.05,14,10);
- for(const x of xs)for(const z of zs){const p=mesh(post,M.steel);p.position.set(x,h+rh/2,z);g.add(p);const k=mesh(knob,M.steel);k.position.set(x,h+rh,z);g.add(k)}
- const railX=new T.CylinderGeometry(.03,.03,w-.28,12);railX.rotateZ(Math.PI/2);
- const railZ=new T.CylinderGeometry(.03,.03,d-.32,12);railZ.rotateX(Math.PI/2);
- for(const z of zs)for(const y of[h+rh,h+rh*.5]){const r=mesh(railX,M.steel);r.position.set(0,y,z);g.add(r)}
- for(const x of[xs[0],xs[2]])for(const y of[h+rh,h+rh*.5]){const r=mesh(railZ,M.steel);r.position.set(x,y,0);g.add(r)}
- TPL.deck=g}
+// big tiled platform parked in a lane (the "train"): dodge it, or run up its ramp and along the top
+const DH=1.9,DR=4.6;
+const deckTop=new T.MeshStandardMaterial({map:creamT([1/TILE,1/TILE]),roughness:.3});
+const deckSide=new T.MeshStandardMaterial({map:creamT([1/TILE,1/TILE]),roughness:.26});
+const trimM=new T.MeshStandardMaterial({color:0x2f9e86,roughness:.35});
+function makeDeck(L,ramp){const g=new T.Group(),w=LANE*.94;
+ const body=rbox(w,DH,L,.22,deckSide);body.position.y=DH/2-.02;g.add(body);
+ const lip=rbox(w+.1,.08,L+.1,.035,M.white);lip.position.y=DH-.02;g.add(lip);
+ const band=mesh(new T.BoxGeometry(w+.02,.12,L+.02),trimM);band.position.y=.5;g.add(band);
+ // round portholes along the sides, like a moored hull
+ const pg=new T.CircleGeometry(.24,28),pr=new T.RingGeometry(.24,.3,28);
+ for(let z=-L/2+1.2;z<L/2-.8;z+=2.2)for(const sd of[-1,1]){
+  const h=new T.Mesh(pg,new T.MeshStandardMaterial({color:0x1b5e52,roughness:.1,metalness:.3}));h.position.set(sd*(w/2+.011),1.15,z);h.rotation.y=sd*Math.PI/2;g.add(h);
+  const r=mesh(pr,M.steel,false,false);r.position.copy(h.position);r.position.x+=sd*.002;r.rotation.y=h.rotation.y;g.add(r)}
+ if(ramp){const sh=new T.Shape();sh.moveTo(0,0);sh.lineTo(-DR,0);sh.lineTo(0,DH);sh.lineTo(0,0);
+  const rg=new T.ExtrudeGeometry(sh,{depth:w-.1,bevelEnabled:false});rg.rotateY(Math.PI/2);rg.translate(-(w-.1)/2,-.01,0);
+  const rm=mesh(rg,deckTop);rm.position.z=L/2;g.add(rm);
+  const slope=Math.atan2(DH,DR),sg=new T.BoxGeometry(w-.16,.04,.1);
+  for(let k=.5;k<DR;k+=.7){const st=mesh(sg,trimM);st.position.set(0,DH*(1-k/DR)+.01,L/2+k);st.rotation.x=slope;g.add(st)}}
+ else{const fr=mesh(new T.BoxGeometry(w*.7,.2,.06),trimM);fr.position.set(0,DH-.35,L/2+.01);g.add(fr)}
+ return g}
+
 // waterslides that burst out of the wall: striped fibreglass flume, flanged joints, water pouring out
 const stripeT=canvasTex(512,128,(g,w,h)=>{g.fillStyle='#f07a3c';g.fillRect(0,0,w,h);g.fillStyle='#fff4e6';
  for(let x=-h;x<w+h;x+=128){g.beginPath();g.moveTo(x,0);g.lineTo(x+40,0);g.lineTo(x+40+h,h);g.lineTo(x+h,h);g.fill()}
@@ -353,12 +364,17 @@ function furBall(rx,ry,rz,n,len,skip){
 
 // ---------- game state ----------
 let best=0;try{best=+localStorage.getItem('poolrun-best')||0}catch(e){}
-const DEPTH={ledge:1.2,deck:1.7,monkey:1.5,slide:.9,column:1.2,star:.9};
+const DEPTH={ledge:1.2,monkey:1.5,slide:.9,column:1.2,star:.9};
 let S;
 function reset(){if(S)for(const o of S.obs)scene.remove(o.m);
- S={run:false,over:false,dist:0,speed:16,tokens:0,obs:[],next:4,t:0,p:{lane:0,x:0,y:0,vy:0,prep:0,land:0,rolling:false,ending:false,held:false,rollT:0,rollA:0,minT:0,unfold:0,tgt:0},camX:0,shake:0}}
+ S={busy:{},run:false,over:false,dist:0,speed:16,tokens:0,obs:[],next:4,t:0,p:{gnd:true,lane:0,x:0,y:0,vy:0,prep:0,land:0,rolling:false,ending:false,held:false,rollT:0,rollA:0,minT:0,unfold:0,tgt:0},camX:0,shake:0}}
 reset();
 const off=()=>S.dist%PER;
+function addDeck(lane,front){const L=8+Math.random()*9,ramp=Math.random()<.65,R=ramp?DR:0,z=front-R-L/2;
+ const m=makeDeck(L,ramp);m.position.set(lane*LANE,0,z);scene.add(m);
+ S.obs.push({type:'deck',lane,z,m,L,R,a:0,steam:[],spins:[],foam:[],rings:[]});
+ if(ramp)for(let k=1;k<L-1;k+=2)add('coin',lane,z+L/2-k,DH+.9);
+ S.busy[lane]=S.dist+R+L+6;return ramp}
 function add(type,lane,z,y=0){
  let base;
  if(type==='slide'){const side=lane?lane:(Math.random()<.5?-1:1);base=slideTpl(lane,side)}else base=TPL[type];
@@ -369,20 +385,23 @@ function add(type,lane,z,y=0){
  scene.add(m);const o={type,lane,z,m,a:Math.random()*6,steam:[],spins:[],foam:[],rings:[],head:m.getObjectByName('head')};
  m.traverse(c=>{if(c.userData.steam)o.steam.push(c);if(c.name==='spin')o.spins.push(c);if(c.name==='foam')o.foam.push(c);if(c.name==='ring')o.rings.push(c)});S.obs.push(o)}
 function spawnRow(z){
- const lanes=[-1,0,1].sort(()=>Math.random()-.5),hard=['column','star'],soft=['ledge','deck','slide']  /* 'monkey' kept for later */;
- const n=Math.random()<.45?2:1,used=[];
+ const all=[-1,0,1].sort(()=>Math.random()-.5),free=all.filter(l=>!(S.busy[l]>S.dist));
+ const hard=['column','star'],soft=['ledge','slide','deck'];/* 'monkey' kept for later */
+ if(free.length<=1){if(free.length)for(let k=0;k<5;k++)add('coin',free[0],z-5-k*2,.9);return}
+ const n=Math.min(free.length-1,Math.random()<.45?2:1),used=[];
  for(let i=0;i<n;i++){let t=Math.random()<.35?hard[Math.random()*2|0]:soft[Math.random()*3|0];
-  if(i===1&&hard.includes(used[0])&&hard.includes(t))t=soft[Math.random()*3|0];
-  if(t==='slide'&&used.includes('slide'))t='monkey';
-  used.push(t);add(t,lanes[i],z)}
- const free=lanes[n];for(let k=0;k<5;k++)add('coin',free,z-5-k*2,.9)}
+  if(i===1&&hard.includes(used[0])&&hard.includes(t))t=soft[Math.random()*2|0];
+  if(t==='slide'&&(used.includes('slide')||free.length<3))t='ledge';
+  if(t==='deck'&&used.includes('deck'))t='ledge';
+  used.push(t);t==='deck'?addDeck(free[i],z):add(t,free[i],z)}
+ for(let k=0;k<5;k++)add('coin',free[n],z-5-k*2,.9)}
 
 // ---------- input ----------
 function act(a,held){if(!S.run)return;const p=S.p;
  if(a==='L'&&p.lane>-1)p.lane--;if(a==='R'&&p.lane<1)p.lane++;
  if(a==='U'&&p.rolling){p.held=false;p.minT=0;p.qj=true;return}
- if(a==='U'&&p.y<=.01&&p.prep<=0)p.prep=.075;
- if(a==='D'){p.held=!!held;if(p.y>.01)p.vy=-28;p.prep=0;
+ if(a==='U'&&p.gnd&&p.prep<=0)p.prep=.075;
+ if(a==='D'){p.held=!!held;if(!p.gnd)p.vy=-28;p.prep=0;
   if(!p.rolling||p.ending){p.rolling=true;p.ending=false;p.unfold=0;if(p.rollA>0)p.rollA%=Math.PI*2;else{p.rollT=0;p.rollA=0}}
   p.minT=p.rollT+.8}}
 addEventListener('keydown',e=>{
@@ -407,10 +426,14 @@ const score=()=>Math.floor(S.dist/2)+S.tokens*10;
 function update(dt){
  const p=S.p;S.speed=Math.min(42,16+S.dist*.0035);const mv=S.speed*dt;S.dist+=mv;
  for(const o of S.obs){o.z+=mv;o.m.position.z=o.z}
- S.obs=S.obs.filter(o=>{if(o.z>9||o.got){scene.remove(o.m);return false}return true});
+ S.obs=S.obs.filter(o=>{if(o.z-(o.L?o.L/2:0)>9||o.got){scene.remove(o.m);return false}return true});
  if(S.dist>=S.next){spawnRow(SPAWN);S.next+=Math.max(14,27-S.dist*.002)+Math.random()*8}
  p.x+=(p.lane*LANE-p.x)*Math.min(1,dt*14);
- const wasAir=p.y>0;p.vy-=44*dt;p.y=Math.max(0,p.y+p.vy*dt);if(p.y===0){p.vy=Math.max(0,p.vy);if(wasAir){splash(p.x,0,1);p.land=.22}}
+  const pl0=Math.round(p.x/LANE);let gy=0;
+ for(const o of S.obs){if(o.type!=='deck'||o.lane!==pl0)continue;const s=o.z+o.L/2+o.R;   // how far the ramp foot / front face has passed us
+  if(s<0||s>o.R+o.L)continue;if(s>o.R){if(p.y>DH-.45)gy=Math.max(gy,DH)}else if(p.y>DH*s/o.R-.5)gy=Math.max(gy,DH*s/o.R)}
+ const wasAir=!p.gnd;p.vy-=44*dt;p.y+=p.vy*dt;
+ if(p.y<=gy){if(wasAir&&p.vy<-4){splash(p.x,gy,1);p.land=.22}p.y=gy;p.vy=Math.max(0,p.vy);p.gnd=true}else p.gnd=p.y-gy<.02&&p.vy<=0;
  if(p.prep>0){p.prep-=dt;if(p.prep<=0){p.vy=15.5;splash(p.x,0,1)}}
  p.land=Math.max(0,p.land-dt);
  if(p.rolling){p.rollT+=dt;const w=Math.PI*2/.6*(.3+.7*sstep(0,.3,p.rollT));
@@ -419,7 +442,8 @@ function update(dt){
   else{p.unfold+=dt/.2;if(p.unfold>=1){p.rolling=false;p.unfold=0;p.rollA=0;if(p.qj){p.qj=false;p.prep=.075}}}}
  const pl=Math.round(p.x/LANE);
  for(const o of S.obs){if(o.lane!==pl)continue;const dz=Math.abs(o.z);
-  if(o.type==='coin'){if(dz<.8&&p.y<1.6){o.got=true;S.tokens++}continue}
+  if(o.type==='coin'){if(dz<.8&&Math.abs(p.y+.9-o.m.position.y)<1.3){o.got=true;S.tokens++}continue}
+  if(o.type==='deck'){const s=o.z+o.L/2+o.R;if(s>o.R&&s<o.R+o.L&&p.y<DH-.45){end();return}continue}
   if(dz>DEPTH[o.type]/2+.35)continue;
   if({ledge:p.y<.8,deck:p.y<1.32,monkey:p.y<1.35,slide:!(p.rolling&&p.unfold<.5),column:true,star:true}[o.type]){end();return}}
 }
@@ -431,7 +455,7 @@ let last=performance.now(),lastStep=0;
 function frame(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;S.t+=dt;
  if(S.run)update(dt);S.shake=Math.max(0,S.shake-dt);
- const p=S.p,t=S.t,onGround=p.y===0,running=S.run&&onGround;
+ const p=S.p,t=S.t,onGround=p.gnd,running=S.run&&onGround;
  // ---- pose: run / air / idle, then blend into the tuck-and-roll ----
  const ph=t*12.5,pose={h:[0,0],k:[0,0],s:[0,0],e:[.25,.25],lean:0};
  if(running){for(let i=0;i<2;i++){const q=ph+i*Math.PI;pose.h[i]=Math.sin(q)*.8;pose.k[i]=-(.2+1.35*Math.max(0,Math.cos(q)));pose.s[i]=-Math.sin(q)*.75;pose.e[i]=.9+Math.max(0,Math.sin(q))*.4}pose.lean=-.14;
