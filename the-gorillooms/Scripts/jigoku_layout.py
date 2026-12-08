@@ -49,6 +49,7 @@ FOOTBRIDGE_X = 22150.0                   # the flat footbridge at river level, t
 KZ = 520.0                               # Korakukan's terrace
 KX = (16500.0, 24300.0)                  # terrace x range
 KE = (1000.0, 3400.0)                    # terrace from/to distance south of the river (east of the ledge)
+LOWERWING = (18150.0, 18960.0, 1600.0)    # the ground is dug out under the lower wing's bath (x from/to, distance south)
 KWALL = 800.0                            # foot of the dry-stone wall (distance south, east of the ledge)
 LEDGE = (22000.0, 22350.0, 1100.0)       # east of the inn the low ledge widens by 1100 (x 22000 -> 22350) for the rotenburo
 OUTBATH = (22800.0, 950.0)               # the rotenburo: x, distance south
@@ -98,6 +99,7 @@ def height(x, y):
         elif a < k0: flat = 20.0 + (KZ - 20.0) * ease((a - kw) / (k0 - kw))
         elif a < KE[1]: flat = KZ
         else: flat = KZ + (a - KE[1]) * 0.85 + noise(x, y) * 120.0 * min(1.0, (a - KE[1]) / 600.0)
+        if LOWERWING[0] < x < LOWERWING[1] and a < LOWERWING[2]: flat = 20.0   # under the double-height bath
         return flat * edge + slope * (1 - edge)
     return 20.0 + (a - BANK) * 0.75 + noise(x, y) * 120.0 * min(1.0, (a - BANK) / 800.0)
 

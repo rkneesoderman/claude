@@ -164,12 +164,15 @@ def furnish(fr, nm, ru0, ru1, F, ve, vc_wall, v_front):
 
 # ================= the dry-stone wall under the terrace (follows the ledge), its railing, the stairs down
 for k in range(int((L.KX[1] - L.KX[0]) / 250)):
-    x = L.KX[0] + 125 + k * 250.0; e0 = L.kwall(x) - 40
-    if 18280 < x < 18870: e0 = max(e0, 1450.0)          # the lower wing stands in front of the wall here
-    e1 = L.ke0(x) + 20
-    if e1 <= e0 + 10: continue
-    ya = W(x, -e0)[1]; yb = W(x, -e1)[1]
-    box("Korakukan_Wall_%d" % k, K_, (x - 128, min(ya, yb), -20), (x + 128, max(ya, yb), KZ + 4), stone)
+    xc = L.KX[0] + 125 + k * 250.0
+    # the lower wing stands in front of the wall (x 18280..18860): a block that straddles its edge is split there
+    for j, (xa_, xb_) in enumerate([(xc - 128, min(xc + 128, 18860.0)), (max(xc - 128, 18860.0), xc + 128)] if xc - 128 < 18860 < xc + 128 else [(xc - 128, xc + 128)]):
+        x = (xa_ + xb_) / 2.0; e0 = L.kwall(x) - 40
+        if 18280 < x < 18860: e0 = max(e0, 1450.0)
+        e1 = L.ke0(x) + 20
+        if e1 <= e0 + 10: continue
+        ya = W(x, -e0)[1]; yb = W(x, -e1)[1]
+        box("Korakukan_Wall_%d%s" % (k, "ab"[j] if j else ""), K_, (xa_, min(ya, yb), -20), (xb_, max(ya, yb), KZ + 4), stone)
 rail = []
 for k in range(int((L.KX[1] - L.KX[0] - 600) / 230.0)):
     x = L.KX[0] + 100 + k * 230.0
@@ -303,37 +306,53 @@ gable_roof(ff, "FarWing_Roof", K_, 0, 800, 1250, 1900, KZ + 600, 25.0, over=90.0
 
 # ---- the lower wing built into the wall west of the inn: a stone plinth, two wooden floors, its own little top storey
 fl_ = Frame(18300.0, 18850.0)
-fl_.box("LowerWing_Plinth", K_, 0, 550, 800, 1450, -20, 240, stone)
-LF = F1                                         # its upper floor is level with the inn's ground floor
-fl_.box("LowerWing", K_, 20, 530, 830, 1450, 240, LF - 60, wood)
-window(fl_, "LowerWing_Win0_0", K_, "u", 830.0 - 8, 50, 170, 325, 455, -1, clear=False)
-window(fl_, "LowerWing_Win0_1", K_, "u", 830.0 - 8, 210, 330, 325, 455, -1, clear=False)
-window(fl_, "LowerWing_Win0_2", K_, "u", 830.0 - 8, 370, 490, 325, 455, -1, clear=False)
-# ---- the indoor bath (photo: all wood, a dark, very mineral-rich sunken tub along the windows, a slatted walkway)
-lwin = [(50.0, 170.0, LF + 50, LF + 200), (210.0, 330.0, LF + 50, LF + 200), (370.0, 490.0, LF + 50, LF + 200)]
-wall(fl_, "LowerWing_WallN", K_, "u", 837.0, 20, 530, LF - 60, 840, wood, lwin)
-wall(fl_, "LowerWing_WallS", K_, "u", 1443.0, 20, 530, LF - 60, 840, wood)
-wall(fl_, "LowerWing_WallW", K_, "v", 27.0, 830, 1450, LF - 60, 840, wood, [(1000.0, 1200.0, LF + 80, LF + 190)])
-wall(fl_, "LowerWing_WallE", K_, "v", 523.0, 830, 1450, LF - 60, 840, wood, [(1285.0, 1425.0, LF, LF + 205)])
-for j, h in enumerate(lwin): window(fl_, "LowerWing_Win1_%d" % j, K_, "u", 837.0, h[0], h[1], h[2], h[3], -1, curtains=False)
+LF = F1                                         # the door from the passage is level with the inn's ground floor
+DF = 260.0                                      # the bath deck, one storey lower (behind the lower window row)
+# ---- the indoor bath: one double-height room. The dark, very mineral-rich tub sits on the lower deck behind the
+#      lower windows, the ceiling is up at the top of the upper windows; you come in on a gallery and walk down.
+BU_, BV_ = (220.0, 490.0), (870.0, 1230.0)      # the tub
+fl_.box("LowerWing_Plinth", K_, 0, 550, 800, 1450, -20, 180, stone)
+for nm, a0, a1, b0, b1 in (("W", 0, BU_[0], 800, 1450), ("E", BU_[1], 550, 800, 1450), ("N", BU_[0], BU_[1], 800, BV_[0]), ("S", BU_[0], BU_[1], BV_[1], 1450)):
+    fl_.box("LowerWing_PlinthTop" + nm, K_, a0, a1, b0, b1, 180, 240, stone)
+    fl_.box("LowerWing_Deck" + nm, K_, max(a0, 20), min(a1, 530), max(b0, 830), b1, 240, DF, woodn)
+win_lo = [(50.0, 170.0, 325.0, 455.0), (210.0, 330.0, 325.0, 455.0), (370.0, 490.0, 325.0, 455.0)]
+win_hi = [(50.0, 170.0, LF + 50, LF + 200), (210.0, 330.0, LF + 50, LF + 200), (370.0, 490.0, LF + 50, LF + 200)]
+wall(fl_, "LowerWing_WallN", K_, "u", 837.0, 20, 530, 240, 840, wood, win_lo + win_hi)
+wall(fl_, "LowerWing_WallS", K_, "u", 1443.0, 20, 530, 240, 840, wood)
+wall(fl_, "LowerWing_WallW", K_, "v", 27.0, 830, 1450, 240, 840, wood, [(1000.0, 1200.0, LF + 80, LF + 190)])
+wall(fl_, "LowerWing_WallE", K_, "v", 523.0, 830, 1450, 240, 840, wood, [(1285.0, 1425.0, LF, LF + 205)])
+for j, h in enumerate(win_lo + win_hi): window(fl_, "LowerWing_Win%d" % j, K_, "u", 837.0, h[0], h[1], h[2], h[3], -1, curtains=False)
 window(fl_, "LowerWing_WinW", K_, "v", 27.0, 1000.0, 1200.0, LF + 80, LF + 190, -1, curtains=False)
 fl_.box("LowerWing_Ceil", K_, 20, 530, 830, 1450, 826, 840, ceil)
-BU_, BV_ = (60.0, 490.0), (860.0, 1130.0)        # the tub
-for nm, a0, a1, b0, b1 in (("W", 20, BU_[0], 830, 1450), ("E", BU_[1], 530, 830, 1450), ("N", BU_[0], BU_[1], 830, BV_[0]), ("S", BU_[0], BU_[1], BV_[1], 1450)):
-    fl_.box("LowerWing_Floor" + nm, K_, a0, a1, b0, b1, LF - 60, LF, woodn)
-fl_.box("Bath_TubFloor", K_, BU_[0], BU_[1], BV_[0], BV_[1], LF - 64, LF - 55, bathw)
-fl_.box("Bath_TubStep", K_, 380, 480, 1080, BV_[1], LF - 64, LF - 28, bathw)
-fl_.box("Bath_Water", K_, BU_[0], BU_[1], BV_[0], BV_[1], LF - 12, LF - 10, J("M3_BathWaterDark"), col=False)
+# the gallery along the south wall, at the door, with a wooden parapet over the bath, and stairs down the west wall
+fl_.box("Bath_Gallery", K_, 34, 516, 1290, 1436, LF - 14, LF, woodn)
+fl_.box("Bath_GalleryParapet", K_, 176, 516, 1284, 1290, LF, LF + 90, wood)
+NS = 13; rs = (LF - DF) / NS
+for k in range(NS - 1):
+    fl_.box("Bath_Stair_%d" % k, K_, 34, 170, 1290 - (k + 1) * 28.0, 1290 - k * 28.0, DF, LF - (k + 1) * rs, woodn)
+sl_ = math.hypot(1290 - 954, LF - DF) / 2.0; zc_ = (LF + DF) / 2.0 + 85.0        # the sloping handrail
+fl_.box("Bath_StairRail", K_, 170, 176, 1122 - sl_, 1122 + sl_, zc_ - 4, zc_ + 4, wood, col=False, roll=math.degrees(math.atan2(LF - DF, 1290 - 954)))
+# the tub, sunk into the deck
+fl_.box("Bath_TubFloor", K_, BU_[0], BU_[1], BV_[0], BV_[1], 180, 188, bathw)
+fl_.box("Bath_TubStep", K_, BU_[1] - 100, BU_[1], BV_[1] - 50, BV_[1], 180, 222, bathw)
+for (a0, a1, b0, b1) in ((BU_[0], BU_[1], BV_[0], BV_[0] + 4), (BU_[0], BU_[1], BV_[1] - 4, BV_[1]), (BU_[0], BU_[0] + 4, BV_[0], BV_[1]), (BU_[1] - 4, BU_[1], BV_[0], BV_[1])):
+    fl_.box("Bath_Lining_%d_%d" % (int(a0), int(b0)), K_, a0, a1, b0, b1, 188, DF, bathw, col=False)
+fl_.box("Bath_Water", K_, BU_[0], BU_[1], BV_[0], BV_[1], DF - 14, DF - 12, J("M3_BathWaterDark"), col=False)
 for (a0, a1, b0, b1) in ((BU_[0] - 8, BU_[1] + 8, BV_[0] - 8, BV_[0]), (BU_[0] - 8, BU_[1] + 8, BV_[1], BV_[1] + 8), (BU_[0] - 8, BU_[0], BV_[0], BV_[1]), (BU_[1], BU_[1] + 8, BV_[0], BV_[1])):
-    fl_.box("Bath_TubRim_%d_%d" % (int(a0), int(b0)), K_, a0, a1, b0, b1, LF - 2, LF + 4, bathw, col=False)
-fl_.box("Bath_FloorDark", K_, 34, 516, BV_[1] + 8, 1436, LF + 0.2, LF + 0.8, bathw, col=False)
-for k in range(12):                       # the slatted walkway beside the tub
-    v = BV_[1] + 14 + k * 24.0
-    fl_.box("Bath_Slat_%d" % k, K_, 40, 500, v, v + 20, LF + 0.8, LF + 3.0, woodn, col=False)
-x, y = fl_.p(470, 1380)
-mesh("Bath_Bucket", K_, CYL, (x, y, LF + 12), 0.0, (0.3, 0.3, 0.22), [J("M3_BucketYellow")], shadows=False, collide=False)
-steam_vol("Inn_Bath_Steam", K_, *fl_.p((BU_[0] + BU_[1]) / 2, (BV_[0] + BV_[1]) / 2), LF - 12, BU_[1] - BU_[0] + 40, BV_[1] - BV_[0] + 40, 220.0, fl_.yaw, light=True)
-fl_.light(275.0, 1250.0, 790.0, lm=700.0, rad=600.0)
+    fl_.box("Bath_TubRim_%d_%d" % (int(a0), int(b0)), K_, a0, a1, b0, b1, DF - 2, DF + 4, bathw, col=False)
+for k in range(7):                        # the slatted walkway under the gallery
+    v = 1246 + k * 27.0
+    fl_.box("Bath_Slat_%d" % k, K_, 180, 516, v, v + 22, DF + 0.2, DF + 2.4, woodn, col=False)
+x, y = fl_.p(470, 1300)
+mesh("Bath_Bucket", K_, CYL, (x, y, DF + 12), 0.0, (0.3, 0.3, 0.22), [J("M3_BucketYellow")], shadows=False, collide=False)
+steam_vol("Inn_Bath_Steam", K_, *fl_.p((BU_[0] + BU_[1]) / 2, (BV_[0] + BV_[1]) / 2), DF - 14, BU_[1] - BU_[0] + 40, BV_[1] - BV_[0] + 40, 320.0, fl_.yaw, light=True)
+fl_.light(275.0, 1100.0, 790.0, lm=800.0, rad=700.0)
+fl_.light(350.0, 1050.0, 520.0, lm=500.0, rad=500.0)
+# the ground is dug out under the bath (L.LOWERWING): stone fills bring the terrace around it back up to KZ
+for nm, a0, a1, b0, b1 in (("W", -270, 0, 1020, 1760), ("W2", -60, 0, 760, 1020), ("E", 530, 800, 1020, 1760), ("E2", 530, 575, 760, 1020), ("S", -270, 800, 1443, 1760)):
+    fl_.box("LowerWing_Fill" + nm, K_, a0, a1, b0, b1, -20, KZ + 4, stone)
+for nm, a0, a1, b0, b1 in (("W", -270, 0, 1020, 1760), ("E", 530, 800, 1020, 1443), ("S", -270, 800, 1443, 1760)):
+    fl_.box("LowerWing_FillSnow" + nm, K_, a0, a1, b0, b1, KZ + 4, KZ + 7, snow, col=False)
 shoji_door(fl_, "LowerWing_BathDoor", K_, "v", 512.0, 1285.0, 1425.0, LF, LF + 205, -140.0)
 # ---- the covered passage from the inn's west room to the bath (it runs on the terrace between the two buildings)
 fm.box("Conn_Floor", K_, -200, 8, 1262, 1448, KZ - 10, F1, woodn)
