@@ -284,37 +284,18 @@ function makeDeck(L,ramp){const g=new T.Group(),w=LANE*.94;
   const rm=mesh(rg,deckTop);rm.position.z=L/2;g.add(rm)}
  return g}
 
-// waterslides that burst out of the wall: striped fibreglass flume, flanged joints, water pouring out
-const stripeT=canvasTex(512,128,(g,w,h)=>{g.fillStyle='#f07a3c';g.fillRect(0,0,w,h);g.fillStyle='#fff4e6';
- for(let x=-h;x<w+h;x+=128){g.beginPath();g.moveTo(x,0);g.lineTo(x+40,0);g.lineTo(x+40+h,h);g.lineTo(x+h,h);g.fill()}
- g.fillStyle='rgba(255,255,255,.25)';g.fillRect(0,h*.18,w,4)},[7,1]);
-const slideM=new T.MeshPhysicalMaterial({map:stripeT,roughness:.12,clearcoat:1,clearcoatRoughness:.04});
-const flangeM=new T.MeshPhysicalMaterial({color:0xd8602a,roughness:.25,clearcoat:.8});
-const streamM=new T.MeshPhysicalMaterial({color:0xdffaf4,roughness:.02,transmission:0,transparent:true,opacity:.55,normalMap:waveN,normalScale:new T.Vector2(.6,.6),clearcoat:1});
-const ringM=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false});
-const SLIDE={};
+// waterslide: one plain glossy tube out of the wall, high and level over the lane, then down into the water beside it.
+// Rolling ball measures 1.72 tall x 0.51 half-wide, so the tube underside stays >= 1.85 across +-0.65 of the lane centre.
+const slideM=new T.MeshPhysicalMaterial({color:0xf07a3c,roughness:.14,clearcoat:1,clearcoatRoughness:.05});
+const SR=.32,SLIDE={};
 function slideTpl(lane,side){const key=lane+':'+side;if(SLIDE[key])return SLIDE[key];
- const lx=lane*LANE,v=(x,y,z)=>new T.Vector3(x,y,z);
- const pts=lane===side
-  ?[v(side*(W+1.8),3.9,-1.7),v(side*(W-.4),3.55,-1.2),v(lx+side*1.3,2.3,-.55),v(lx,1.52,0),v(lx-side*.8,1.1,.32),v(lx-side*1.12,.68,.52)]
-  :[v(side*(W+1.8),4.2,-1.9),v(side*(W-.4),3.85,-1.45),v(side*LANE,3.25,-.95),v(lx+side*.95,2.15,-.42),v(lx,1.52,0),v(lx-side*.7,1.12,.3),v(lx-side*.98,.7,.48)];
- const curve=new T.CatmullRomCurve3(pts,false,'centripetal');const g=new T.Group();
- g.add(mesh(new T.TubeGeometry(curve,120,.4,28,false),slideM));
- const fl=new T.TorusGeometry(.42,.05,10,32);
- for(let t=.12;t<.97;t+=.16){const p=curve.getPointAt(t),tg=curve.getTangentAt(t);const r=mesh(fl,flangeM);r.position.copy(p);r.lookAt(p.clone().add(tg));g.add(r)}
- const pe=curve.getPointAt(1),te=curve.getTangentAt(1);
- const lip=mesh(new T.TorusGeometry(.42,.07,12,32),flangeM);lip.position.copy(pe);lip.lookAt(pe.clone().add(te));g.add(lip);
- // supports: two steel legs with base plates and a saddle
- for(const t of[.55,.72]){const p=curve.getPointAt(t);if(p.y<.9)continue;const hgt=p.y-.38;
-  const leg=mesh(new T.CylinderGeometry(.05,.06,hgt,12),M.steel);leg.position.set(p.x,hgt/2,p.z);g.add(leg);
-  const sad=mesh(new T.TorusGeometry(.42,.04,8,20,Math.PI),M.steel);sad.position.set(p.x,p.y,p.z);sad.rotation.z=Math.PI;sad.lookAt(p.clone().add(curve.getTangentAt(t)));sad.rotateZ(Math.PI);g.add(sad);
-  const base=mesh(new T.CylinderGeometry(.18,.2,.05,20),M.steel);base.position.set(p.x,.02,p.z);g.add(base)}
- // water pouring out of the mouth
- const sp=[];for(let i=0;i<=8;i++){const k=i/8;sp.push(pe.clone().add(te.clone().multiplyScalar(k*.55)).add(v(0,-k*k*.75,0)))}
- const sc=new T.CatmullRomCurve3(sp),stream=mesh(new T.TubeGeometry(sc,24,.2,14,false),streamM,false,false);g.add(stream);
- const hit=sp[sp.length-1];
- for(let i=0;i<5;i++){const f=new T.Sprite(M.foam);f.name='foam';f.position.set(hit.x+(Math.random()-.5)*.5,.12,hit.z+(Math.random()-.5)*.4);f.scale.set(.9,.45,1);g.add(f)}
- for(let i=0;i<3;i++){const r=new T.Mesh(new T.RingGeometry(.3,.36,40),ringM.clone());r.rotation.x=-Math.PI/2;r.position.set(hit.x,.02,hit.z);r.name='ring';r.userData.ph=i/3;g.add(r)}
+ const lx=lane*LANE,v=(x,y,z)=>new T.Vector3(x,y,z),cy=1.85+SR+.03;
+ const pts=[v(side*(W+1.8),3.9,-1.5),v(side*(W-.4),3.6,-1.15)];
+ if(lane!==side)pts.push(v(side*LANE,3.3,-.85));
+ pts.push(v(lx+side*1.05,cy+.25,-.45),v(lx+side*.65,cy,-.22),v(lx,cy,0),v(lx-side*.65,cy,.22),v(lx-side*1.12,1.35,.42),v(lx-side*1.3,.45,.55));
+ const curve=new T.CatmullRomCurve3(pts,false,'centripetal'),g=new T.Group();
+ g.add(mesh(new T.TubeGeometry(curve,140,SR,24,false),slideM));
+ const pe=curve.getPointAt(1),te=curve.getTangentAt(1),lip=mesh(new T.TorusGeometry(SR+.02,.045,10,28),slideM);lip.position.copy(pe);lip.lookAt(pe.clone().add(te));g.add(lip);
  g.userData.entry=curve.getPointAt(.06);
  return SLIDE[key]=g}
 // column
@@ -476,7 +457,8 @@ function update(dt){
  if(p.y<=gy){if(wasAir&&p.vy<-4){splash(p.x,0,1);p.land=.22}p.y=gy;p.vy=Math.max(0,p.vy);p.gnd=true}else p.gnd=p.y-gy<.02&&p.vy<=0;
  if(p.prep>0){p.prep-=dt;if(p.prep<=0){p.vy=15.5;splash(p.x,0,1)}}
  p.land=Math.max(0,p.land-dt);
- if(p.rolling){p.rollT+=dt;const w=Math.PI*2/.6*(.3+.7*sstep(0,.3,p.rollT));
+ if(p.rolling){const plr=Math.round(p.x/LANE);if(S.obs.some(o=>o.type==='slide'&&o.lane===plr&&o.z>-2.5&&o.z<1.6)){p.minT=Math.max(p.minT,p.rollT+.15);if(p.ending&&p.unfold===0&&p.rollA<p.tgt)p.ending=false}
+  p.rollT+=dt;const w=Math.PI*2/.6*(.3+.7*sstep(0,.3,p.rollT));
   if(!p.ending){p.rollA+=w*dt;if(!p.held&&p.rollT>=p.minT){p.ending=true;p.tgt=Math.ceil((p.rollA+.6)/(Math.PI*2))*Math.PI*2}}
   else if(p.rollA<p.tgt)p.rollA=Math.min(p.tgt,p.rollA+w*dt);
   else{p.unfold+=dt/.2;if(p.unfold>=1){p.rolling=false;p.unfold=0;p.rollA=0;if(p.qj){p.qj=false;p.prep=.075}}}}
@@ -485,7 +467,7 @@ function update(dt){
   if(o.type==='coin'){if(dz<.8&&Math.abs(p.y+.9-o.m.position.y)<1.3){o.got=true;S.tokens++}continue}
   if(o.type==='deck'){const s=o.z+o.L/2+o.R;if(s>o.R&&s<o.R+o.L&&p.y<DH-.45){end();return}continue}
   if(dz>DEPTH[o.type]/2+.35)continue;
-  if({ledge:p.y<.8,deck:p.y<1.32,monkey:p.y<1.35,slide:!(p.rolling&&p.unfold<.5),column:true,star:true}[o.type]){end();return}}
+  if({ledge:p.y<.8,deck:p.y<1.32,monkey:p.y<1.35,slide:!(p.rolling&&p.unfold===0&&p.rollT>.07),column:true,star:true}[o.type]){end();return}}
 }
 
 // ---------- animate ----------
@@ -511,7 +493,7 @@ function frame(now){
   pose.lean=-.18*rise-.3*apex+.05*fall;spread=.9*fall}
  if(p.land>0&&onGround){const k=Math.sin(p.land/.22*Math.PI*.5);squat=Math.max(squat,.2*k);for(let i=0;i<2;i++){pose.h[i]=lerp(pose.h[i],.85,k);pose.k[i]=lerp(pose.k[i],-1.55,k);pose.s[i]=lerp(pose.s[i],.6,k)}pose.lean=lerp(pose.lean,-.4,k)}
  let tuck=0,rot=0;
- if(p.rolling){tuck=sstep(0,.16,p.rollT)*(1-sstep(0,1,p.unfold));rot=-p.rollA}
+ if(p.rolling){tuck=sstep(0,.09,p.rollT)*(1-sstep(0,1,p.unfold));rot=-p.rollA}
  const TK={h:2.15,k:-2.45,s:1.05,e:1.5};
  bot.hips.forEach((o,i)=>o.rotation.x=lerp(pose.h[i],TK.h,tuck));
  bot.knees.forEach((o,i)=>o.rotation.x=lerp(pose.k[i],TK.k,tuck));
