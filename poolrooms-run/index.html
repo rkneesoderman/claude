@@ -284,7 +284,7 @@ function makeDeck(L,ramp){const g=new T.Group(),w=LANE*.94;
   const rm=mesh(rg,deckTop);rm.position.z=L/2;g.add(rm)}
  return g}
 
-// waterslide: a straight square pipe, level out of the wall, ending open just past its lane.
+// waterslide: a straight open flume (U-channel with water), level out of the wall, ending just past its lane.
 // Rolling ball measures 1.72 tall x 0.51 half-wide, so the square pipe's underside stays >= 1.85 across +-0.65 of the lane centre.
 const slideM=new T.MeshPhysicalMaterial({color:0xf07a3c,roughness:.14,clearcoat:1,clearcoatRoughness:.05,side:T.DoubleSide});
 const SR=.32,SLIDE={};
@@ -303,11 +303,21 @@ function squarePipe(curve,n,r){const pos=[],idx=[],up=new T.Vector3(0,1,0),corne
 const colG=(()=>{const o=new T.Shape();o.moveTo(-.58,-.58);o.lineTo(.58,-.58);o.lineTo(.58,.58);o.lineTo(-.58,.58);o.lineTo(-.58,-.58);
  const h=new T.Path();h.moveTo(-.4,-.4);h.lineTo(-.4,.4);h.lineTo(.4,.4);h.lineTo(.4,-.4);h.lineTo(-.4,-.4);o.holes.push(h);
  const g=new T.ExtrudeGeometry(o,{depth:.14,bevelEnabled:true,bevelThickness:.03,bevelSize:.03,bevelSegments:2});g.center();return g})();
+const SO=.44,SI=.36,flumeN={};
+const flumeWater={};for(const sd of[-1,1]){const n=waveN.clone();n.needsUpdate=true;n.repeat.set(6,1);flumeN[sd]=n;
+ flumeWater[sd]=new T.MeshPhysicalMaterial({color:0x8fe3d6,roughness:.03,clearcoat:1,normalMap:n,normalScale:new T.Vector2(.9,.9),transparent:true,opacity:.8})}
 function slideTpl(lane,side){const key=lane+':'+side;if(SLIDE[key])return SLIDE[key];
- const lx=lane*LANE,cy=1.85+SR+.03,g=new T.Group();
- const x0=side*(W+1.2),x1=lx-side*1.0,len=Math.abs(x0-x1);   // from inside the wall to just past the lane, no drop
- const beam=mesh(new T.BoxGeometry(len,SR*2,SR*2),slideM);beam.position.set((x0+x1)/2,cy,0);g.add(beam);
- const mouth=new T.Mesh(new T.PlaneGeometry(SR*1.6,SR*1.6),new T.MeshBasicMaterial({color:0x14302b}));mouth.position.set(x1-side*.002,cy,0);mouth.rotation.y=-side*Math.PI/2;g.add(mouth);
+ const lx=lane*LANE,cy=1.85+SO+.02,g=new T.Group();
+ const x0=side*(W+1.2),x1=lx-side*1.0,len=Math.abs(x0-x1);   // straight and level, out of the wall to just past the lane
+ // open U-shaped flume cross-section, extruded straight along x
+ const sh=new T.Shape();sh.moveTo(-SO,0);sh.absarc(0,0,SO,Math.PI,Math.PI*2,false);sh.lineTo(SI,0);sh.absarc(0,0,SI,Math.PI*2,Math.PI,true);sh.lineTo(-SO,0);
+ const fg=new T.ExtrudeGeometry(sh,{depth:len,bevelEnabled:false,curveSegments:24});fg.rotateY(Math.PI/2);
+ const fl=mesh(fg,slideM);fl.position.set(Math.min(x0,x1),cy,0);g.add(fl);
+ // rolled rims along both top edges
+ const rim=new T.CylinderGeometry(.045,.045,len,10);rim.rotateZ(Math.PI/2);
+ for(const z of[-(SO+SI)/2,(SO+SI)/2]){const r=mesh(rim,slideM);r.position.set((x0+x1)/2,cy,z);g.add(r)}
+ // water running down the channel
+ const wg=new T.PlaneGeometry(len,SI*1.5);wg.rotateX(-Math.PI/2);wg.attributes.uv.array.forEach((v,i,a)=>{});const w=new T.Mesh(wg,flumeWater[side]);w.position.set((x0+x1)/2,cy-SI*.62,0);g.add(w);
  g.userData.entry=new T.Vector3(side*W,cy,0);
  return SLIDE[key]=g}
 // column
@@ -413,7 +423,7 @@ function add(type,lane,z,y=0,sideArg=0){
  const m=base.clone();m.position.set(type==='slide'?0:lane*LANE,y,z);
  if(type==='monkey')m.rotation.y=(Math.random()-.5)*.5;
  if(type==='slide'){const e=base.userData.entry,side=Math.sign(e.x),zl=z+e.z-off(),wx=side*W+wave(zl);
-  const col=mesh(colG,M.white);col.position.set(wx-side*.03,e.y,e.z);col.rotation.y=Math.PI/2+Math.atan(dwave(zl));m.add(col);const hole=new T.Mesh(new T.PlaneGeometry(.8,.8),new T.MeshBasicMaterial({color:0x14302b}));hole.position.copy(col.position);hole.position.x+=side*.02;hole.rotation.y=col.rotation.y;m.add(hole)}
+  const col=mesh(new T.TorusGeometry(SO+.08,.09,12,36),M.white);col.position.set(wx-side*.03,e.y,e.z);col.rotation.y=Math.PI/2+Math.atan(dwave(zl));m.add(col);const hole=new T.Mesh(new T.CircleGeometry(SO+.02,32),new T.MeshBasicMaterial({color:0x14302b}));hole.position.copy(col.position);hole.position.x+=side*.02;hole.rotation.y=col.rotation.y;m.add(hole)}
  scene.add(m);const o={type,lane,z,m,a:Math.random()*6,steam:[],spins:[],foam:[],rings:[],head:m.getObjectByName('head'),lanes:type==='slide'?(lane===0?[0,side]:[lane]):null};
  m.traverse(c=>{if(c.userData.steam)o.steam.push(c);if(c.name==='spin')o.spins.push(c);if(c.name==='foam')o.foam.push(c);if(c.name==='ring')o.rings.push(c)});S.obs.push(o)}
 function spawnRow(z){
@@ -539,7 +549,7 @@ function frame(now){
  else{cam.position.set(S.camX+sh,3.1+p.y*.25+sh,6.4);cam.lookAt(S.camX*.6,1.2+p.y*.15,-8)}
  sun.position.set(p.x+7,9,3);sun.target.position.set(p.x,0,-2);
  $('sc').textContent=score();$('tk').textContent=`${S.tokens} tokens · best ${best}`;
- timeU.value=t;
+ timeU.value=t;flumeN[1].offset.x=t*1.2;flumeN[-1].offset.x=-t*1.2;
  mcam.projectionMatrix.copy(cam.projectionMatrix);mcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
  {const tg=cam.getWorldDirection(new T.Vector3()).multiplyScalar(10).add(cam.position);mcam.position.set(cam.position.x,-cam.position.y,cam.position.z);mcam.lookAt(tg.x,-tg.y,tg.z)}mcam.updateMatrixWorld();
  texMat.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(mcam.projectionMatrix).multiply(mcam.matrixWorldInverse);
