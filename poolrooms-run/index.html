@@ -241,6 +241,17 @@ const bot={hips:[],knees:[],shs:[],els:[]};
   const tape=mesh(new T.TorusGeometry(.09,.02,8,20),rubber);tape.rotation.x=Math.PI/2;tape.position.y=-.2;el.add(tape);
   const glove=cap(.08,.06,rubber);glove.position.y=-.29;el.add(glove);
   bot.shs.push(shd);bot.els.push(el)}}
+// snapshot every part so the agent can be pulled apart and rebuilt
+const parts=core.children.slice().map(o=>({o,par:core,p:o.position.clone(),q:o.quaternion.clone(),s:o.scale.clone(),v:new T.Vector3(),w:new T.Vector3(),hit:false}));
+function rebuildAgent(){for(const r of parts){r.par.add(r.o);r.o.position.copy(r.p);r.o.quaternion.copy(r.q);r.o.scale.copy(r.s)}core.scale.set(1,1,1);core.rotation.set(0,0,0);player.position.set(0,0,0);pivot.rotation.set(0,0,0)}
+// cartoon dizzy stars
+const starShape=new T.Shape();for(let i=0;i<10;i++){const a=i/10*Math.PI*2+Math.PI/2,r=i%2?.05:.12;i?starShape.lineTo(Math.cos(a)*r,Math.sin(a)*r):starShape.moveTo(Math.cos(a)*r,Math.sin(a)*r)}
+const dizzy=new T.Group();scene.add(dizzy);dizzy.visible=false;
+{const g=new T.ExtrudeGeometry(starShape,{depth:.03,bevelEnabled:true,bevelThickness:.015,bevelSize:.015,bevelSegments:2}),m=new T.MeshStandardMaterial({color:0xffd23a,emissive:0xffb300,emissiveIntensity:.5});
+ for(let i=0;i<5;i++){const st=new T.Mesh(g,m);st.userData.a=i/5*Math.PI*2;dizzy.add(st)}}
+// cartoon poof clouds
+const poofs=[];for(let i=0;i<16;i++){const s=new T.Sprite(new T.SpriteMaterial({map:soft,color:0xffffff,transparent:true,depthWrite:false}));s.visible=false;scene.add(s);poofs.push({s,t:1})}
+function poof(pos,n,size){for(let i=0;i<n;i++){const o=poofs.find(q=>q.t>=1);if(!o)return;o.t=0;o.size=size*(.7+Math.random()*.6);o.base=pos.clone().add(new T.Vector3((Math.random()-.5)*.8,Math.random()*.6,(Math.random()-.5)*.8));o.s.visible=true}}
 // footstep splashes
 const splashes=[];for(let i=0;i<14;i++){const s=new T.Sprite(M.foam.clone());s.visible=false;scene.add(s);splashes.push({s,t:1})}
 let splashI=0;
@@ -261,18 +272,16 @@ const trimM=new T.MeshStandardMaterial({color:0x2f9e86,roughness:.35});
 function makeDeck(L,ramp){const g=new T.Group(),w=LANE*.94;
  const body=rbox(w,DH,L,.22,deckSide);body.position.y=DH/2-.02;g.add(body);
  const lip=rbox(w+.1,.08,L+.1,.035,M.white);lip.position.y=DH-.02;g.add(lip);
- const band=mesh(new T.BoxGeometry(w+.02,.12,L+.02),trimM);band.position.y=.5;g.add(band);
- // round portholes along the sides, like a moored hull
- const pg=new T.CircleGeometry(.24,28),pr=new T.RingGeometry(.24,.3,28);
- for(let z=-L/2+1.2;z<L/2-.8;z+=2.2)for(const sd of[-1,1]){
-  const h=new T.Mesh(pg,new T.MeshStandardMaterial({color:0x1b5e52,roughness:.1,metalness:.3}));h.position.set(sd*(w/2+.011),1.15,z);h.rotation.y=sd*Math.PI/2;g.add(h);
-  const r=mesh(pr,M.steel,false,false);r.position.copy(h.position);r.position.x+=sd*.002;r.rotation.y=h.rotation.y;g.add(r)}
+ // steel railings along both top edges
+ const RH=.8,xr=w/2-.1,post=new T.CylinderGeometry(.035,.035,RH,10),knob=new T.SphereGeometry(.05,12,8);
+ const rail=new T.CylinderGeometry(.03,.03,L-.3,10);rail.rotateX(Math.PI/2);
+ for(const sd of[-1,1]){
+  const n=Math.max(2,Math.round((L-.3)/1.6));
+  for(let k=0;k<=n;k++){const z=-(L-.3)/2+(L-.3)*k/n,p=mesh(post,M.steel);p.position.set(sd*xr,DH+RH/2,z);g.add(p);if(k===0||k===n){const kb=mesh(knob,M.steel);kb.position.set(sd*xr,DH+RH,z);g.add(kb)}}
+  for(const y of[DH+RH,DH+RH*.48]){const r=mesh(rail,M.steel);r.position.set(sd*xr,y,0);g.add(r)}}
  if(ramp){const sh=new T.Shape();sh.moveTo(0,0);sh.lineTo(-DR,0);sh.lineTo(0,DH);sh.lineTo(0,0);
   const rg=new T.ExtrudeGeometry(sh,{depth:w-.1,bevelEnabled:false});rg.rotateY(Math.PI/2);rg.translate(-(w-.1)/2,-.01,0);
-  const rm=mesh(rg,deckTop);rm.position.z=L/2;g.add(rm);
-  const slope=Math.atan2(DH,DR),sg=new T.BoxGeometry(w-.16,.04,.1);
-  for(let k=.5;k<DR;k+=.7){const st=mesh(sg,trimM);st.position.set(0,DH*(1-k/DR)+.01,L/2+k);st.rotation.x=slope;g.add(st)}}
- else{const fr=mesh(new T.BoxGeometry(w*.7,.2,.06),trimM);fr.position.set(0,DH-.35,L/2+.01);g.add(fr)}
+  const rm=mesh(rg,deckTop);rm.position.z=L/2;g.add(rm)}
  return g}
 
 // waterslides that burst out of the wall: striped fibreglass flume, flanged joints, water pouring out
@@ -362,11 +371,41 @@ function furBall(rx,ry,rz,n,len,skip){
  for(let i=0;i<6;i++){const sp=new T.Sprite(M.steam);sp.userData.steam={ph:i/6,x:(Math.random()-.5)*.9,z:(Math.random()-.5)*.6};g.add(sp)}
  head.name='head';TPL.monkey=g}
 
+// ---------- the lurker: a hunched heap of wet algae strands with long clawed arms ----------
+const lurk=new T.Group(),lurkBody=new T.Group();lurk.add(lurkBody);scene.add(lurk);lurk.visible=false;
+const lk={arms:[],strands:[]};
+{const slime=new T.MeshPhysicalMaterial({color:0x1d2b22,roughness:.35,clearcoat:1,clearcoatRoughness:.15});
+ const moss=new T.MeshPhysicalMaterial({color:0x2c4a33,roughness:.5,clearcoat:.8,clearcoatRoughness:.2});
+ const bod=mesh(new T.SphereGeometry(1,40,30),slime);bod.scale.set(1.05,1.25,.9);bod.position.y=1.9;lurkBody.add(bod);
+ const hump=mesh(new T.SphereGeometry(1,32,24),moss);hump.scale.set(.85,.7,.75);hump.position.set(0,2.75,.25);lurkBody.add(hump);
+ const head=new T.Group();head.position.set(0,2.85,-.55);lurkBody.add(head);lk.head=head;
+ const hd=mesh(new T.SphereGeometry(.55,32,24),slime);hd.scale.set(1.2,.85,1);head.add(hd);
+ const eyeM=new T.MeshStandardMaterial({color:0xe9ffd0,emissive:0xc8ff9a,emissiveIntensity:2.2});
+ for(const s of[-1,1]){const e=new T.Mesh(new T.SphereGeometry(.11,16,12),eyeM);e.position.set(s*.25,.12,-.46);e.scale.y=.7;head.add(e)}
+ const mouth=new T.Mesh(new T.SphereGeometry(.38,24,12,0,Math.PI*2,Math.PI*.55,Math.PI*.4),new T.MeshStandardMaterial({color:0x0b0f0c,side:T.DoubleSide}));mouth.position.set(0,-.12,-.32);mouth.rotation.x=-.3;head.add(mouth);lk.mouth=mouth;
+ const toothG=new T.ConeGeometry(.04,.16,6),toothM=new T.MeshStandardMaterial({color:0xe8e4cc,roughness:.4});
+ for(let i=0;i<9;i++){const a=-1+i/8*2,t=new T.Mesh(toothG,toothM);t.position.set(a*.3,-.1,-.62+Math.abs(a)*.12);t.rotation.x=Math.PI;head.add(t)}
+ // dripping strands all over
+ for(let i=0;i<70;i++){const th=Math.random()*Math.PI*2,y0=1.2+Math.random()*2,r=.9;
+  const x=Math.cos(th)*r*(1.05-(y0-1.2)*.2),z=Math.sin(th)*r*.9,len=.6+Math.random()*1.2,pts=[];
+  for(let k=0;k<=4;k++)pts.push(new T.Vector3(x*(1+k*.04)+(Math.random()-.5)*.08,y0-k/4*len,z*(1+k*.04)+(Math.random()-.5)*.08));
+  const st=mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),8,.035+Math.random()*.03,5),Math.random()<.5?moss:slime,false,false);st.userData.ph=Math.random()*6;lurkBody.add(st);lk.strands.push(st)}
+ // long arms with claws
+ for(const s of[-1,1]){const sh=new T.Group();sh.position.set(s*1.0,2.5,-.2);lurkBody.add(sh);
+  const up=cap(.17,1.0,slime);up.position.y=-.6;sh.add(up);
+  const el=new T.Group();el.position.y=-1.2;sh.add(el);
+  const fa=cap(.14,1.0,moss);fa.position.y=-.6;el.add(fa);
+  const hand=new T.Group();hand.position.y=-1.2;el.add(hand);
+  hand.add(mesh(new T.SphereGeometry(.2,16,12),slime));
+  for(let k=0;k<4;k++){const c=mesh(new T.ConeGeometry(.05,.5,8),toothM);c.position.set((k-1.5)*.1,-.3,-.05);c.rotation.x=.3;hand.add(c)}
+  lk.arms.push({sh,el})}
+ for(const s of[-1,1]){const l=cap(.24,.7,slime);l.position.set(s*.5,.55,0);lurkBody.add(l)}}
+
 // ---------- game state ----------
 let best=0;try{best=+localStorage.getItem('poolrun-best')||0}catch(e){}
 const DEPTH={ledge:1.2,monkey:1.5,slide:.9,column:1.2,star:.9};
 let S;
-function reset(){if(S)for(const o of S.obs)scene.remove(o.m);
+function reset(){if(S)for(const o of S.obs)scene.remove(o.m);if(typeof rebuildAgent==='function'){rebuildAgent();lurk.visible=false;dizzy.visible=false}
  S={busy:{},run:false,over:false,dist:0,speed:16,tokens:0,obs:[],next:4,t:0,p:{gnd:true,lane:0,x:0,y:0,vy:0,prep:0,land:0,rolling:false,ending:false,held:false,rollT:0,rollA:0,minT:0,unfold:0,tgt:0},camX:0,shake:0}}
 reset();
 const off=()=>S.dist%PER;
@@ -398,7 +437,8 @@ function spawnRow(z){
 
 // ---------- input ----------
 function act(a,held){if(!S.run)return;const p=S.p;
- if(a==='L'&&p.lane>-1)p.lane--;if(a==='R'&&p.lane<1)p.lane++;
+ const railed=p.y>DH-.1&&p.y<DH+.9;
+ if(!railed){if(a==='L'&&p.lane>-1)p.lane--;if(a==='R'&&p.lane<1)p.lane++}
  if(a==='U'&&p.rolling){p.held=false;p.minT=0;p.qj=true;return}
  if(a==='U'&&p.gnd&&p.prep<=0)p.prep=.075;
  if(a==='D'){p.held=!!held;if(!p.gnd)p.vy=-28;p.prep=0;
@@ -416,9 +456,9 @@ R.domElement.addEventListener('pointerup',e=>{if(!sw)return;const dx=e.clientX-s
  Math.abs(dx)>Math.abs(dy)?act(dx<0?'L':'R'):act(dy<0?'U':'D')});
 let resume=false;
 goB.addEventListener('click',()=>{if(resume){resume=false;S.run=true}else{reset();S.run=true}ov.hidden=true;last=performance.now()});
-function end(){S.run=false;S.over=true;S.shake=.5;const sc=score();
+function end(){S.run=false;S.over=true;S.shake=.35;S.dead={t:0,x:S.p.x,y:S.p.y,ripped:false};const sc=score();
  if(sc>best){best=sc;try{localStorage.setItem('poolrun-best',best)}catch(e){}}
- setTimeout(()=>{ovT.textContent='Run terminated';ovP.textContent=`Score ${sc} · ${S.tokens} tokens · best ${best}`;goB.textContent='Retry run';ov.hidden=false},600)}
+ S.dead.done=()=>{ovT.textContent='Run terminated';ovP.textContent=`Score ${sc} · ${S.tokens} tokens · best ${best}`;goB.textContent='Retry run';ov.hidden=false}}
 addEventListener('blur',()=>{if(S.run){S.run=false;resume=true;ovT.textContent='Paused';ovP.textContent='Agent awaiting input.';goB.textContent='Resume';ov.hidden=false}});
 const score=()=>Math.floor(S.dist/2)+S.tokens*10;
 
@@ -433,7 +473,7 @@ function update(dt){
  for(const o of S.obs){if(o.type!=='deck'||o.lane!==pl0)continue;const s=o.z+o.L/2+o.R;   // how far the ramp foot / front face has passed us
   if(s<0||s>o.R+o.L)continue;if(s>o.R){if(p.y>DH-.45)gy=Math.max(gy,DH)}else if(p.y>DH*s/o.R-.5)gy=Math.max(gy,DH*s/o.R)}
  const wasAir=!p.gnd;p.vy-=44*dt;p.y+=p.vy*dt;
- if(p.y<=gy){if(wasAir&&p.vy<-4){splash(p.x,gy,1);p.land=.22}p.y=gy;p.vy=Math.max(0,p.vy);p.gnd=true}else p.gnd=p.y-gy<.02&&p.vy<=0;
+ if(p.y<=gy){if(wasAir&&p.vy<-4){splash(p.x,0,1);p.land=.22}p.y=gy;p.vy=Math.max(0,p.vy);p.gnd=true}else p.gnd=p.y-gy<.02&&p.vy<=0;
  if(p.prep>0){p.prep-=dt;if(p.prep<=0){p.vy=15.5;splash(p.x,0,1)}}
  p.land=Math.max(0,p.land-dt);
  if(p.rolling){p.rollT+=dt;const w=Math.PI*2/.6*(.3+.7*sstep(0,.3,p.rollT));
@@ -456,6 +496,7 @@ function frame(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;S.t+=dt;
  if(S.run)update(dt);S.shake=Math.max(0,S.shake-dt);
  const p=S.p,t=S.t,onGround=p.gnd,running=S.run&&onGround;
+ if(S.dead)deathAnim(dt,t);else{
  // ---- pose: run / air / idle, then blend into the tuck-and-roll ----
  const ph=t*12.5,pose={h:[0,0],k:[0,0],s:[0,0],e:[.25,.25],lean:0};
  if(running){for(let i=0;i<2;i++){const q=ph+i*Math.PI;pose.h[i]=Math.sin(q)*.8;pose.k[i]=-(.2+1.35*Math.max(0,Math.cos(q)));pose.s[i]=-Math.sin(q)*.75;pose.e[i]=.9+Math.max(0,Math.sin(q))*.4}pose.lean=-.14;
@@ -480,7 +521,7 @@ function frame(now){
  pivot.position.y=lerp(.95,tuckC.r,tuck);core.position.y=lerp(-.95,tuckC.y,tuck)-squat*(1-tuck);core.position.z=lerp(0,tuckC.z,tuck);pivot.rotation.x=rot;
  core.position.y+=running&&!tuck?Math.abs(Math.sin(ph))*.05:0;
  player.position.set(p.x,p.y,0);player.rotation.z=(p.lane*LANE-p.x)*-.1;
- bot.head.rotation.y=Math.sin(t*1.3)*.08;
+ bot.head.rotation.y=Math.sin(t*1.3)*.08;}
  // ---- world ----
  const o0=S.dist%PER;room.position.z=floor.position.z=o0;
   for(const o of S.obs){
@@ -494,17 +535,56 @@ function frame(now){
  // ---- camera + light ----
  S.camX+=(p.x*.55-S.camX)*Math.min(1,dt*6);
  const sh=S.shake>0?(Math.random()-.5)*S.shake*.4:0;
- cam.position.set(S.camX+sh,3.1+p.y*.25+sh,6.4);cam.lookAt(S.camX*.6,1.2+p.y*.15,-8);
+ if(S.dead){const D=S.dead,k=sstep(.8,1.9,D.t),cx=clamp(D.x+1.8,-3,3);cam.position.set(lerp(S.camX,cx,k)+sh,lerp(3.1,3.3,k)+sh,lerp(6.4,-3.2,k));
+  const tg=new T.Vector3(lerp(S.camX*.6,D.x,k),lerp(1.2,1.5,k),lerp(-8,3.2,k));cam.lookAt(tg)}
+ else{cam.position.set(S.camX+sh,3.1+p.y*.25+sh,6.4);cam.lookAt(S.camX*.6,1.2+p.y*.15,-8)}
  sun.position.set(p.x+7,9,3);sun.target.position.set(p.x,0,-2);
  $('sc').textContent=score();$('tk').textContent=`${S.tokens} tokens · best ${best}`;
  timeU.value=t;
  mcam.projectionMatrix.copy(cam.projectionMatrix);mcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
- mcam.position.set(cam.position.x,-cam.position.y,cam.position.z);mcam.lookAt(S.camX*.6,-(1.2+p.y*.15),-8);mcam.updateMatrixWorld();
+ {const tg=cam.getWorldDirection(new T.Vector3()).multiplyScalar(10).add(cam.position);mcam.position.set(cam.position.x,-cam.position.y,cam.position.z);mcam.lookAt(tg.x,-tg.y,tg.z)}mcam.updateMatrixWorld();
  texMat.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(mcam.projectionMatrix).multiply(mcam.matrixWorldInverse);
  if(hq){floor.visible=false;R.clippingPlanes=clipUp;R.setRenderTarget(rt);R.render(scene,mcam);R.setRenderTarget(null);R.clippingPlanes=[];floor.visible=true}
  R.shadowMap.needsUpdate=true;
  R.render(scene,cam);requestAnimationFrame(frame)}
 // measure the tucked ball once so the roll spins around its real centre
+// the cartoon crash, then the lurker catches up
+const easeOutBack=x=>{const c=1.9;x=clamp(x);return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+function deathAnim(dt,t){const D=S.dead;D.t+=dt;const u=D.t;if(u>3.9&&D.done){D.done();D.done=null}
+ if(!D.ripped){
+  // 1) splat flat against the obstacle, 2) spring off backwards spinning, 3) flop onto the back, dizzy
+  const squash=u<.14?sstep(0,.06,u):1-sstep(.14,.32,u);
+  core.scale.set(1+.45*squash,1+.2*squash,1-.65*squash);
+  const fly=sstep(.14,.85,u),hop=Math.sin(clamp((u-.14)/.71)*Math.PI);
+  const lieY=.32;player.position.set(D.x,lerp(D.y,0,fly)+hop*1.6,lerp(0,2.4,fly));
+  pivot.position.y=lerp(.95,lieY,sstep(.6,.95,u));core.position.set(0,-.95,0);
+  pivot.rotation.x=lerp(0,Math.PI*2+Math.PI/2,easeOutBack(clamp((u-.14)/.8)));
+  if(u>.85&&!D.splashed){D.splashed=true;splash(D.x,2.4,1);splash(D.x+.3,2.6,1)}
+  const tw=u>.95?Math.sin(u*22)*.25*(1-sstep(1.8,2.6,u)):0;
+  bot.hips.forEach((o,i)=>o.rotation.x=lerp(0,1.4,sstep(.3,.9,u))+tw*(i?1:-1));
+  bot.knees.forEach(o=>o.rotation.x=-.3);
+  bot.shs.forEach((o,i)=>{o.rotation.x=lerp(0,-.6,sstep(.3,.9,u));o.rotation.z=(i?-1:1)*lerp(.1,1.3,sstep(.2,.8,u))});
+  bot.els.forEach(o=>o.rotation.x=.3);
+  // dizzy stars orbiting the head
+  dizzy.visible=u>.5;const hp=bot.head.getWorldPosition(new T.Vector3());dizzy.position.copy(hp).add(new T.Vector3(0,.45,0));
+  dizzy.children.forEach(st=>{const a=st.userData.a+u*5;st.position.set(Math.cos(a)*.45,Math.sin(u*7+st.userData.a)*.06,Math.sin(a)*.45);st.rotation.y=u*6})}
+ // the lurker lurches in from behind the camera
+ lurk.visible=u>.9;const arrive=sstep(1.0,2.25,u),lz=lerp(14,2.4+1.4,arrive);
+ lurk.position.set(D.x,0,lz);lurk.rotation.y=0;
+ const lurch=Math.sin(u*9)*(1-arrive*.7);lurkBody.position.y=Math.abs(lurch)*.25;lurkBody.rotation.z=lurch*.08;lurkBody.rotation.x=lerp(.1,-.45,sstep(2.2,2.5,u));
+ const grab=sstep(2.15,2.45,u),pull=sstep(2.5,2.7,u);
+ lk.arms.forEach((a,i)=>{const s=i?-1:1;a.sh.rotation.x=lerp(-.4+Math.sin(u*9+i*Math.PI)*.5,1.0,grab)+pull*1.1;a.sh.rotation.z=s*lerp(.25,.05,grab)+s*pull*.9;a.el.rotation.x=lerp(.4,.9,grab)});
+ lk.head.rotation.x=lerp(.2,-.35,grab)+Math.sin(u*30)*.05*pull;lk.mouth.scale.y=1+pull*.8;
+ lk.strands.forEach(st=>st.rotation.z=Math.sin(u*3+st.userData.ph)*.05);
+ // 4) rip apart: every part pops off with a cartoon poof
+ if(u>2.55&&!D.ripped){D.ripped=true;dizzy.visible=false;S.shake=.6;
+  const c=core.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.4,0));poof(c,10,2.2);
+  for(const r of parts){scene.attach(r.o);const d=r.o.getWorldPosition(new T.Vector3()).sub(c);d.y=Math.abs(d.y)+.5;d.normalize();
+   r.v.copy(d.multiplyScalar(4+Math.random()*5)).add(new T.Vector3((Math.random()-.5)*3,5+Math.random()*5,(Math.random()-.5)*3));
+   r.w.set((Math.random()-.5)*14,(Math.random()-.5)*14,(Math.random()-.5)*14);r.hit=false}}
+ if(D.ripped)for(const r of parts){const o=r.o;r.v.y-=26*dt;o.position.addScaledVector(r.v,dt);o.rotation.x+=r.w.x*dt;o.rotation.y+=r.w.y*dt;o.rotation.z+=r.w.z*dt;
+  if(o.position.y<.08&&r.v.y<0){o.position.y=.08;r.v.y*=-.35;r.v.x*=.6;r.v.z*=.6;r.w.multiplyScalar(.5);if(!r.hit){r.hit=true;splash(o.position.x,o.position.z,1)}}}
+ for(const q of poofs){if(q.t>=1){q.s.visible=false;continue}q.t=Math.min(1,q.t+dt*1.6);const k=q.t;q.s.position.copy(q.base).add(new T.Vector3(0,k*.8,0));q.s.scale.setScalar(q.size*(.4+k));q.s.material.opacity=.95*(1-k*k)}}
 const tuckC=(()=>{bot.hips.forEach(o=>o.rotation.x=2.15);bot.knees.forEach(o=>o.rotation.x=-2.45);
  bot.shs.forEach((o,i)=>{o.rotation.x=1.05;o.rotation.z=(i?-1:1)*.28});bot.els.forEach(o=>o.rotation.x=1.5);
  core.rotation.x=-.35;core.position.set(0,-1.02,0);pivot.position.set(0,0,0);pivot.rotation.set(0,0,0);player.position.set(0,0,0);player.rotation.set(0,0,0);player.updateMatrixWorld(true);
