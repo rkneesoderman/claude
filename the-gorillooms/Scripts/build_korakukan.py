@@ -355,12 +355,14 @@ for nm, a0, a1, b0, b1 in (("W", -270, 0, 1020, 1760), ("E", 530, 800, 1020, 144
     fl_.box("LowerWing_FillSnow" + nm, K_, a0, a1, b0, b1, KZ + 4, KZ + 7, snow, col=False)
 shoji_door(fl_, "LowerWing_BathDoor", K_, "v", 512.0, 1285.0, 1425.0, LF, LF + 205, -140.0)
 # ---- the covered passage from the inn's west room to the bath (it runs on the terrace between the two buildings)
-fm.box("Conn_Floor", K_, -200, 8, 1262, 1448, KZ - 10, F1, woodn)
+_px, _py = fl_.p(530.0, 1355.0)                  # the lower wing's east wall, seen in the inn's frame (the two
+CU = (_px - fm.ox) * fm.c + (_py - fm.oy) * fm.s - 7.0   # frames differ by a few degrees): the passage runs right into it
+fm.box("Conn_Floor", K_, CU, 8, 1262, 1448, KZ - 10, F1, woodn)
 for nm, vw in (("N", 1269.0), ("S", 1441.0)):
-    wall(fm, "Conn_Wall" + nm, K_, "u", vw, -175, 0, F1, F1 + 230, wood, [(-150.0, -30.0, F1 + 70, F1 + 190)])
+    wall(fm, "Conn_Wall" + nm, K_, "u", vw, CU, 0, F1, F1 + 230, wood, [(-150.0, -30.0, F1 + 70, F1 + 190)])
     window(fm, "Conn_Win" + nm, K_, "u", vw, -150.0, -30.0, F1 + 70, F1 + 190, -1 if nm == "N" else 1, curtains=False)
-fm.box("Conn_Ceil", K_, -180, 0, 1262, 1448, F1 + 230, F1 + 240, ceil)
-gable_roof(fm, "Conn_Roof", K_, -180, 0, 1262, 1448, F1 + 240, 25.0, over=30.0)
+fm.box("Conn_Ceil", K_, CU, 0, 1262, 1448, F1 + 230, F1 + 240, ceil)
+gable_roof(fm, "Conn_Roof", K_, CU, 0, 1262, 1448, F1 + 240, 25.0, over=30.0)
 fm.light(-90.0, 1355.0, F1 + 200, lm=400.0, rad=400.0)
 shoji_door(fm, "Inn_BathPassDoor", K_, "v", U0 + T + 4, 1285.0, 1425.0, F1, F1 + 205, 140.0)
 sx_, sy_ = fm.p(U0 + T + 3, 1355.0)
