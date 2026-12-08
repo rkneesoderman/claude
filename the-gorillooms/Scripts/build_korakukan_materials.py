@@ -64,3 +64,19 @@ plain("M3_Noren", (0.08, 0.12, 0.30), 0.9, noise=0.05)
 plain("M3_BathWood", (0.30, 0.22, 0.14), 0.6, noise=0.12)
 print("Korakukan extra materials done")
 plain("M3_BucketYellow", (0.85, 0.70, 0.05), 0.4)
+# the sliding shoji door panels move, so their lattice is drawn in the panel's own (local) space and slides with it:
+# a 3 x 6 grid of paper panes in a dark wooden frame on the unit cube the doors are made from
+m, path = fresh("M3_ShojiDoor", two_sided=True)
+lp = C(m, unreal.MaterialExpressionLocalPosition, -900, 0)
+c = custom(m, """float2 uv = float2(LP.x, LP.z) / 100.0 + 0.5;
+float2 g = abs(frac(uv * float2(3.0, 6.0)) - 0.5);
+float bar = step(0.465, g.x) + step(0.46, g.y);
+float frame = step(0.465, abs(uv.x - 0.5)) + step(0.48, abs(uv.y - 0.5));
+return lerp(float3(0.92, 0.90, 0.84), float3(0.36, 0.26, 0.17), saturate(bar + frame));""", F3, ["LP"], -500, 0)
+mel.connect_material_expressions(lp, "", c, "LP")
+mel.connect_material_property(c, "", MP.MP_BASE_COLOR)
+mel.connect_material_property(const(m, 0.85, -350, 200), "", MP.MP_ROUGHNESS)
+done(m, path)
+# the indoor bath: very mineral-rich water, near black, you can't see the bottom
+water("M3_BathWaterDark", (0.10, 0.11, 0.12), (0.014, 0.011, 0.007), sheen=(0.75, 0.75, 0.72), sheen_k=0.6, ripple=0.02)
+print("door and dark water materials done")
