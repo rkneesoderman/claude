@@ -4,31 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Poolrooms Run</title>
-<meta name="claude:search" content="A 3D endless three-lane runner game set in the poolrooms, a liminal maze of white-tiled corridors and glowing turquoise water. You play an async agent explorer in a yellow hazmat suit, switching lanes, jumping and rolling past pools, orange waterslides, snow monkeys bathing in steaming wooden tubs, tiled columns and a spinning orange starburst while collecting gold tokens. Lit with soft shadows, reflective water and fog.">
+<meta name="claude:search" content="A 3D endless three-lane runner game set in the poolrooms: flooded turquoise tiled floors that mirror the room, curving cream-tiled walls, tall sunlit windows and round portholes. You play an async agent explorer in a yellow hazmat suit, switching lanes, jumping and somersault-rolling past deep pools, waterslides bursting out of the walls, snow monkeys bathing in wooden tubs, tiled columns and a spinning orange starburst, collecting gold tokens.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: playful, eerie-bright, arcade
-   IDEA: an endless tiled poolrooms corridor seen from a chase cam
+/* VOICE: eerie-calm, sunlit, arcade underneath
+   IDEA: an endless flooded tiled corridor in late sun, seen from a chase cam
    PICTURE: the 3D game itself, set in a tiled housing like a pool wall
-   COLOUR and TYPE: white tile, turquoise water, one orange accent; Fredoka
+   COLOUR and TYPE: cream tile, jade water, one orange accent; Fredoka
    LAYOUT: modest title, big game, controls hint under it */
-:root{color-scheme:light dark;--bg:light-dark(#e9f7f8,#06262b);--ink:light-dark(#0c3b42,#dff6f7);--tile:light-dark(#d3edef,#0b333a);--acc:#d97757}
+:root{color-scheme:light dark;--bg:light-dark(#efeedd,#0c2a26);--ink:light-dark(#173f38,#e4f3ec);--tile:light-dark(#dcdac4,#123a34);--acc:#d97757}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,system-ui,sans-serif;overflow-x:clip;
- background-image:linear-gradient(var(--tile) 2px,transparent 2px),linear-gradient(90deg,var(--tile) 2px,transparent 2px);background-size:28px 28px}
+ background-image:linear-gradient(var(--tile) 1.5px,transparent 1.5px),linear-gradient(90deg,var(--tile) 1.5px,transparent 1.5px);background-size:22px 22px}
 .wrap{max-width:620px;margin:0 auto;padding:18px 14px 28px}
 h1{font-size:clamp(32px,7vw,46px);line-height:1.05;margin:0 0 4px;font-weight:700}
 .sub{margin:0 0 14px;opacity:.8}
-.box{position:relative;border-radius:22px;padding:10px;background:light-dark(#fff,#0d3d44);box-shadow:0 2px 0 light-dark(#bfe3e6,#04191c),0 18px 40px -18px #0a5560}
-#stage{position:relative;width:100%;height:min(78vh,780px);min-height:460px;border-radius:14px;overflow:hidden;background:#e9f7f7;touch-action:none}
+.box{position:relative;border-radius:22px;padding:10px;background:light-dark(#fbfaf1,#123832);box-shadow:0 2px 0 light-dark(#d6d3b8,#061512),0 18px 40px -18px #2f5a50}
+#stage{position:relative;width:100%;height:min(78vh,780px);min-height:460px;border-radius:14px;overflow:hidden;background:#e9e8d2;touch-action:none}
 #stage canvas{display:block;width:100%;height:100%}
-.hud{position:absolute;left:12px;top:12px;padding:8px 14px;border-radius:14px;background:rgba(8,70,80,.72);color:#fff;pointer-events:none}
+.hud{position:absolute;left:12px;top:12px;padding:8px 14px;border-radius:14px;background:rgba(20,70,60,.7);color:#fff;pointer-events:none}
 .hud b{display:block;font-size:24px;line-height:1.1}
-.hud span{font-size:14px;color:#bdf1f3}
-.st{position:absolute;right:14px;top:14px;font-size:13px;font-weight:600;color:rgba(8,70,80,.75);pointer-events:none}
-.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;background:rgba(5,60,68,.5);color:#fff;backdrop-filter:blur(3px)}
+.hud span{font-size:14px;color:#c9efe2}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;background:rgba(18,64,56,.5);color:#fff;backdrop-filter:blur(3px)}
 .ov[hidden]{display:none}
 .ov h2{font-size:34px;line-height:1.05;margin:0}
 .ov p{margin:0;max-width:34ch}
@@ -43,14 +42,13 @@ kbd{font:600 13px Fredoka,sans-serif;border:1.5px solid currentColor;border-radi
 <body>
 <div class="wrap">
  <h1>Poolrooms Run</h1>
- <p class="sub">You are an async agent, lost in the endless tiled pools. Keep running, grab tokens, don't hit anything.</p>
+ <p class="sub">You are an async agent, lost in the endless flooded pools. Keep running, grab tokens, don't hit anything.</p>
  <div class="box">
   <div id="stage">
    <div class="hud"><b id="sc">0</b><span id="tk">0 tokens · best 0</span></div>
-   <div class="st" id="st">status: idle</div>
    <div class="ov" id="ov">
     <h2 id="ovT">Ready to run?</h2>
-    <p id="ovP">Dodge pools, waterslides, snow monkeys, columns and the spinning starburst.</p>
+    <p id="ovP">Dodge deep pools, waterslides, snow monkeys, columns and the spinning starburst.</p>
     <button id="go" disabled>Loading 3D…</button>
    </div>
   </div>
@@ -70,48 +68,53 @@ const stage=$('stage'),ov=$('ov'),ovT=$('ovT'),ovP=$('ovP'),goB=$('go');
 if(typeof THREE==='undefined'){ovT.textContent='Could not load 3D';ovP.textContent='The 3D engine failed to load. Reload to try again.'}
 else{
 const T=THREE;T.ColorManagement.legacyMode=false;
-const LANE=2.1,WALL=4.7,CEIL=6.5,SPAWN=-85;
+const LANE=2.1,W=4.7,CEIL=6.2,SPAWN=-85,PER=24,AMP=.55,TILE=3;
+const wave=z=>AMP*Math.sin(z/PER*Math.PI*2),dwave=z=>AMP*Math.PI*2/PER*Math.cos(z/PER*Math.PI*2);
 // ---------- renderer ----------
 const R=new T.WebGLRenderer({antialias:true});
 R.setPixelRatio(Math.min(1.75,devicePixelRatio||1));
-R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.9;
+R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.95;
 R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
 stage.prepend(R.domElement);
-const scene=new T.Scene();scene.background=new T.Color(0xe6f6f7);scene.fog=new T.Fog(0xe6f6f7,22,88);
-const cam=new T.PerspectiveCamera(60,1,.1,200);
+const FOG=0xe6e5cc;
+const scene=new T.Scene();scene.background=new T.Color(FOG);scene.fog=new T.Fog(FOG,24,92);
+const cam=new T.PerspectiveCamera(60,1,.1,220);
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<.75?68:58;cam.updateProjectionMatrix()}
 const ro=new ResizeObserver(resize);ro.observe(stage);resize();
 
-// ---------- lights ----------
-scene.add(new T.HemisphereLight(0xffffff,0xa8e6ea,.5),new T.AmbientLight(0xffffff,.1));
-const sun=new T.DirectionalLight(0xfff6ea,1.15);sun.position.set(3,11,5);sun.castShadow=true;
+// ---------- lights: warm late sun through the right-hand windows ----------
+scene.add(new T.HemisphereLight(0xfbf5d8,0xbfe3cf,.6),new T.AmbientLight(0xfff8e0,.12));
+const sun=new T.DirectionalLight(0xffeec4,1.7);sun.position.set(7,9,3);sun.castShadow=true;
 sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-7,right:7,top:9,bottom:-9,near:1,far:30});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;
 scene.add(sun,sun.target);
 
 // ---------- textures ----------
-function canvasTex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=8;if(rep){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(...rep)}return t}
-function tiles(g,w,h,n=4){g.fillStyle='#b8d4d7';g.fillRect(0,0,w,h);const s=w/n;for(let i=0;i<n;i++)for(let j=0;j<n;j++){const v=244+Math.random()*9|0;g.fillStyle=`rgb(${v},${v+3>255?255:v+3},${v+3>255?255:v+3})`;g.fillRect(i*s+3,j*s+3,s-6,s-6);g.fillStyle='rgba(255,255,255,.5)';g.fillRect(i*s+3,j*s+3,s-6,4)}}
-const tileT=(rx,ry)=>canvasTex(256,256,tiles,[rx,ry]);
+function canvasTex(w,h,draw,rep,lin){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);if(!lin)t.encoding=T.sRGBEncoding;t.anisotropy=8;if(rep){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(...rep)}return t}
+function tiles(g,w,h,base,grout,n=6,vary=8){g.fillStyle=grout;g.fillRect(0,0,w,h);const s=w/n;
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){const v=(Math.random()-.5)*vary;g.fillStyle=`rgb(${base.map(c=>Math.max(0,Math.min(255,c+v|0))).join()})`;g.fillRect(i*s+2,j*s+2,s-4,s-4);
+  for(let k=0;k<14;k++){g.fillStyle=`rgba(0,0,0,${Math.random()*.06})`;g.fillRect(i*s+2+Math.random()*(s-6),j*s+2+Math.random()*(s-6),1.5,1.5)}}}
+const creamT=rep=>canvasTex(384,384,(g,w,h)=>tiles(g,w,h,[241,239,224],'#8d8a74',8),rep);
+const jadeT=canvasTex(384,384,(g,w,h)=>tiles(g,w,h,[104,212,182],'#3d8c78',8,12),[14/TILE,150/TILE]);
+const waveN=canvasTex(256,256,(g)=>{const im=g.createImageData(256,256),H=(x,y)=>Math.sin((x*2+y)*Math.PI*2/256*3)+Math.sin((x-y*2)*Math.PI*2/256*4)*.7+Math.sin((x*3+y*5)*Math.PI*2/256*2)*.5+Math.sin((y*3-x)*Math.PI*2/256*5)*.35;
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){const dx=H(x+1,y)-H(x-1,y),dy=H(x,y+1)-H(x,y-1);const n=new T.Vector3(-dx*1.4,-dy*1.4,1).normalize();const i=(y*256+x)*4;im.data[i]=(n.x*.5+.5)*255;im.data[i+1]=(n.y*.5+.5)*255;im.data[i+2]=(n.z*.5+.5)*255;im.data[i+3]=255}
+ g.putImageData(im,0,0)},[10,90],true);
 const woodT=canvasTex(256,64,(g,w,h)=>{for(let i=0;i<16;i++){g.fillStyle=`hsl(28,${40+Math.random()*12}%,${30+Math.random()*10}%)`;g.fillRect(i*16,0,16,h);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(i*16,0,1.5,h);for(let k=0;k<6;k++){g.fillStyle='rgba(255,220,170,.08)';g.fillRect(i*16+Math.random()*14,0,1,h)}}g.fillStyle='#3a2a1c';g.fillRect(0,8,w,5);g.fillRect(0,h-13,w,5)});
 const soft=canvasTex(64,64,(g)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,.9)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64)});
 
 // ---------- materials ----------
 const M={
- tileF:new T.MeshStandardMaterial({map:tileT(WALL*2/1.2,120/1.2),roughness:.32,metalness:0}),
- tileW:new T.MeshStandardMaterial({map:tileT(120/1.2,CEIL/1.2),roughness:.4}),
- tileC:new T.MeshStandardMaterial({map:tileT(WALL*2/1.2,120/1.2),roughness:.6,emissive:0xcfe9eb,emissiveIntensity:.45}),
- water:new T.MeshPhysicalMaterial({color:0x27c3cc,roughness:.04,metalness:0,clearcoat:1,clearcoatRoughness:.05,transparent:true,opacity:.82,envMapIntensity:1.3}),
- deep:new T.MeshStandardMaterial({color:0x0e8794,roughness:.5}),
- trim:new T.MeshStandardMaterial({color:0x22b9c2,roughness:.3}),
- white:new T.MeshStandardMaterial({color:0xf7fcfc,roughness:.35}),
- glow:new T.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:1.6}),
- arch:new T.MeshStandardMaterial({color:0xaeeff2,emissive:0x8fe6ea,emissiveIntensity:.55,roughness:.3}),
- slide:new T.MeshPhysicalMaterial({color:0xf0703f,roughness:.18,clearcoat:1,clearcoatRoughness:.08}),
- steel:new T.MeshStandardMaterial({color:0xd9e3e6,metalness:.9,roughness:.25}),
- claude:new T.MeshPhysicalMaterial({color:0xd97757,roughness:.35,clearcoat:.6,emissive:0x5a1e0c,emissiveIntensity:.15}),
+ wall:new T.MeshStandardMaterial({map:creamT([1,1]),roughness:.28,side:T.DoubleSide}),
+ ceil:new T.MeshStandardMaterial({color:0xe4e2c2,roughness:.95,emissive:0xcfcdab,emissiveIntensity:.55,side:T.DoubleSide}),
+ water:new T.MeshPhysicalMaterial({map:jadeT,normalMap:waveN,normalScale:new T.Vector2(.22,.22),roughness:.08,metalness:0,clearcoat:1,clearcoatRoughness:.04,transparent:true,opacity:.74}),
+ deep:new T.MeshPhysicalMaterial({color:0x0f6e5f,normalMap:waveN,normalScale:new T.Vector2(.3,.3),roughness:.05,clearcoat:1}),
+ white:new T.MeshStandardMaterial({color:0xf3f1e3,roughness:.3}),
+ sky:new T.MeshBasicMaterial({color:new T.Color(2.3,2.2,1.85),side:T.DoubleSide}),
+ reveal:new T.MeshStandardMaterial({color:0xd9d6bd,roughness:.5,side:T.DoubleSide}),
+ patch:new T.MeshBasicMaterial({color:0xffe9b0,transparent:true,opacity:.12,blending:T.AdditiveBlending,depthWrite:false}),
+ slide:new T.MeshPhysicalMaterial({color:0xf07a3c,roughness:.15,clearcoat:1,clearcoatRoughness:.06}),
+ steel:new T.MeshStandardMaterial({color:0xd9e0e2,metalness:.9,roughness:.25}),
+ claude:new T.MeshPhysicalMaterial({color:0xd97757,roughness:.5,clearcoat:.25,clearcoatRoughness:.5}),
  gold:new T.MeshStandardMaterial({color:0xffc24a,metalness:1,roughness:.22,emissive:0x6a3d00,emissiveIntensity:.25}),
- shell:new T.MeshPhysicalMaterial({color:0x3b4553,metalness:.55,roughness:.32,clearcoat:.7}),
- joint:new T.MeshStandardMaterial({color:0x5b6676,metalness:.8,roughness:.35}),
  orange:new T.MeshStandardMaterial({color:0xd97757,roughness:.4}),
  ledO:new T.MeshStandardMaterial({color:0xff9a6b,emissive:0xff7a3d,emissiveIntensity:2}),
  wood:new T.MeshStandardMaterial({map:woodT,roughness:.75}),
@@ -122,34 +125,50 @@ const M={
  eye:new T.MeshPhysicalMaterial({color:0x2a1608,roughness:.05,clearcoat:1}),
  snow:new T.MeshStandardMaterial({color:0xffffff,roughness:.85}),
  steam:new T.SpriteMaterial({map:soft,transparent:true,opacity:.45,depthWrite:false}),
+ foam:new T.SpriteMaterial({map:soft,transparent:true,opacity:.8,depthWrite:false}),
 };
 const mesh=(g,m,cast=true,recv=true)=>{const o=new T.Mesh(g,m);o.castShadow=cast;o.receiveShadow=recv;return o};
 
-// ---------- room ----------
+// ---------- the room: curved tiled walls with coves, windows, flooded floor ----------
+const Z0=16,Z1=-136;
+function wallGeo(s){
+ const prof=[],rb=.6,rt=.9;let len=0,px,py;
+ const push=(x,y)=>{if(prof.length)len+=Math.hypot(x-px,y-py);prof.push([x,y,len]);px=x;py=y};
+ for(let i=0;i<=8;i++){const a=-Math.PI/2+i/8*Math.PI/2;push(W-rb+rb*Math.cos(a),rb+rb*Math.sin(a))}
+ for(let i=1;i<=4;i++)push(W,rb+(CEIL-rt-rb)*i/4);
+ for(let i=1;i<=10;i++){const a=i/10*Math.PI/2;push(W-rt+rt*Math.cos(a),CEIL-rt+rt*Math.sin(a))}
+ const nz=Math.round((Z0-Z1)/.5),np=prof.length,pos=[],uv=[],idx=[];
+ for(let i=0;i<=nz;i++){const z=Z0-(Z0-Z1)*i/nz;for(const[x,y,l]of prof){pos.push(s*x+wave(z),y,z);uv.push(z/TILE,l/TILE)}}
+ for(let i=0;i<nz;i++)for(let j=0;j<np-1;j++){const a=i*np+j,b=a+np;s>0?idx.push(a,b,a+1,b,b+1,a+1):idx.push(a,a+1,b,b,a+1,b+1)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g}
 const room=new T.Group();scene.add(room);
-{const f=mesh(new T.PlaneGeometry(WALL*2,120),M.tileF,false);f.rotation.x=-Math.PI/2;f.position.z=-50;room.add(f);
- const c=mesh(new T.PlaneGeometry(WALL*2,120),M.tileC,false);c.rotation.x=Math.PI/2;c.position.set(0,CEIL,-50);room.add(c);
- for(const s of[-1,1]){const w=mesh(new T.PlaneGeometry(120,CEIL),M.tileW,false);w.rotation.y=-s*Math.PI/2;w.position.set(s*WALL,CEIL/2,-50);room.add(w)}}
-// side pools and lane gutters (static, uniform along z)
-for(const s of[-1,1]){
- const d=mesh(new T.PlaneGeometry(1.3,140),M.deep,false);d.rotation.x=-Math.PI/2;d.position.set(s*(WALL-.65),.004,-55);scene.add(d);
- const w=mesh(new T.PlaneGeometry(1.3,140),M.water,false);w.rotation.x=-Math.PI/2;w.position.set(s*(WALL-.65),.03,-55);scene.add(w);
- const r=mesh(new T.BoxGeometry(.14,.08,140),M.white,false);r.position.set(s*(WALL-1.37),.04,-55);scene.add(r);
- const g=mesh(new T.PlaneGeometry(.26,140),M.water,false);g.rotation.x=-Math.PI/2;g.position.set(s*LANE/2,.012,-55);scene.add(g);
-}
-// recycled scenery: arches and ceiling lights
-const scen=[];
-const archShape=new T.Shape();archShape.moveTo(-1.2,0);archShape.lineTo(-1.2,2.6);archShape.absarc(0,2.6,1.2,Math.PI,0,true);archShape.lineTo(1.2,0);
-const archG=new T.ShapeGeometry(archShape,16);
-for(let i=0;i<7;i++){const z=-i*14-6;
- for(const s of[-1,1]){const a=mesh(archG,M.arch,false,false);a.rotation.y=s*-Math.PI/2;a.position.set(s*(WALL-.02),0,z);scene.add(a);scen.push({o:a,span:98})}
- for(const k of[0,7]){const l=mesh(new T.BoxGeometry(2.4,.06,1.5),M.glow,false,false);l.position.set(0,CEIL-.03,z-k);scene.add(l);scen.push({o:l,span:98})}}
+for(const s of[-1,1])room.add(mesh(wallGeo(s),M.wall,false));
+{const c=mesh(new T.PlaneGeometry(W*2+2,Z0-Z1),M.ceil,false);c.rotation.x=Math.PI/2;c.position.set(0,CEIL,(Z0+Z1)/2);room.add(c)}
+// tall arched windows on the right, round portholes on the left
+const winShape=new T.Shape();winShape.moveTo(-.45,0);winShape.lineTo(.45,0);winShape.lineTo(.45,2.5);winShape.absarc(0,2.5,.45,0,Math.PI,false);winShape.lineTo(-.45,0);
+const winG=new T.ShapeGeometry(winShape,16),revG=new T.ShapeGeometry(winShape,16);revG.scale(1.18,1.06,1);
+const portG=new T.CircleGeometry(.8,48),portR=new T.RingGeometry(.8,.95,48);
+for(let z=12;z>Z1+6;z-=6){
+ const xr=W+wave(z),ang=Math.atan(dwave(z));
+ const rv=mesh(revG,M.reveal,false,false);rv.position.set(xr-.012,1.15,z);rv.rotation.y=-Math.PI/2+ang;room.add(rv);
+ const w=new T.Mesh(winG,M.sky);w.position.set(xr-.02,1.22,z);w.rotation.y=-Math.PI/2+ang;room.add(w);
+ if((z/6)%2===0){const xl=-W+wave(z+3),al=Math.atan(dwave(z+3));
+  const pr=mesh(portR,M.reveal,false,false);pr.position.set(xl+.012,2.7,z+3);pr.rotation.y=Math.PI/2+al;room.add(pr);
+  const p=new T.Mesh(portG,M.sky);p.position.set(xl+.02,2.7,z+3);p.rotation.y=Math.PI/2+al;room.add(p)}}
+// mirror image of the room under the water = reflections
+const mirror=room.clone();mirror.scale.y=-1;scene.add(mirror);
+// flooded floor + sun patches
+const floor=new T.Group();scene.add(floor);
+{const f=mesh(new T.PlaneGeometry(14,Z0-Z1),M.water,false);f.rotation.x=-Math.PI/2;f.position.z=(Z0+Z1)/2;floor.add(f);
+ const pg=new T.PlaneGeometry(.95,3.6);
+ for(let z=12;z>Z1+6;z-=6){const p=new T.Mesh(pg,M.patch);p.rotation.set(-Math.PI/2,0,.62);p.position.set(W+wave(z)-2.3,.02,z+1.1);floor.add(p)}}
 
 // ---------- shape helpers ----------
 function rrShape(w,h,r){const s=new T.Shape(),x=-w/2,y=-h/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
 function rbox(w,h,d,r,m){const g=new T.ExtrudeGeometry(rrShape(w-2*r,h-2*r,r*.6),{depth:d-2*r,bevelEnabled:true,bevelThickness:r,bevelSize:r,bevelSegments:5,curveSegments:6});g.center();return mesh(g,m)}
+const cap=(r,len,m)=>mesh(new T.CapsuleGeometry(r,len,8,16),m);
 
-// ---------- the async agent: an explorer in a hazmat suit ----------
+// ---------- the async agent: an explorer in a hazmat suit, with knees and elbows ----------
 const suitM=new T.MeshPhysicalMaterial({color:0xf2c218,roughness:.55,clearcoat:.35,clearcoatRoughness:.4,sheen:.4,sheenColor:new T.Color(0xfff1a0)});
 const rubber=new T.MeshStandardMaterial({color:0x1d1f22,roughness:.7});
 const tank=new T.MeshStandardMaterial({color:0xcfd5da,metalness:.7,roughness:.3});
@@ -159,79 +178,86 @@ const patchT=canvasTex(256,128,(g)=>{g.fillStyle='#1d1f22';g.beginPath();g.round
  g.fillStyle='#f2c218';g.font='600 26px Fredoka,sans-serif';g.fillText('AGENT 01',128,104)});
 const player=new T.Group(),pivot=new T.Group(),core=new T.Group();
 player.add(pivot);pivot.add(core);pivot.position.y=.95;core.position.y=-.95;scene.add(player);
-const bot={};
-const cap=(r,len,m)=>mesh(new T.CapsuleGeometry(r,len,8,16),m);
+const bot={hips:[],knees:[],shs:[],els:[]};
 {const torso=cap(.36,.42,suitM);torso.scale.set(1,1,.8);torso.position.y=1.08;core.add(torso);
- // seams and folds
  for(const y of[.9,1.22]){const f=mesh(new T.TorusGeometry(.355,.018,8,32),suitM);f.rotation.x=Math.PI/2;f.scale.set(1,.8,1);f.position.y=y;core.add(f)}
  const zip=mesh(new T.BoxGeometry(.03,.6,.02),rubber);zip.position.set(0,1.1,-.29);core.add(zip);
  const belt=mesh(new T.TorusGeometry(.37,.045,10,32),rubber);belt.rotation.x=Math.PI/2;belt.scale.set(1,.82,1);belt.position.y=.74;core.add(belt);
- // hood + visor + respirator
  const hood=mesh(new T.SphereGeometry(.33,32,24),suitM);hood.scale.set(1,1.08,.95);hood.position.y=1.72;core.add(hood);bot.head=hood;
  const visor=mesh(new T.SphereGeometry(.3,32,16,Math.PI*1.15,Math.PI*.7,Math.PI*.28,Math.PI*.38),visorM);visor.position.set(0,1.73,0);visor.rotation.y=Math.PI;core.add(visor);
  const resp=cap(.09,.08,rubber);resp.rotation.x=Math.PI/2;resp.position.set(0,1.56,-.3);core.add(resp);
  for(const s of[-1,1]){const f=mesh(new T.CylinderGeometry(.075,.075,.07,20),rubber);f.rotation.z=Math.PI/2;f.position.set(s*.14,1.55,-.26);f.rotation.y=s*.6;core.add(f)}
  const cuff=mesh(new T.TorusGeometry(.2,.04,10,28),suitM);cuff.rotation.x=Math.PI/2;cuff.position.y=1.42;core.add(cuff);
- // air pack on the back (faces the camera)
  const pack=rbox(.52,.6,.16,.05,rubber);pack.position.set(0,1.12,.33);core.add(pack);
  for(const s of[-1,1]){const tk=cap(.1,.42,tank);tk.position.set(s*.13,1.13,.44);core.add(tk);
   const valve=mesh(new T.CylinderGeometry(.03,.03,.08,10),rubber);valve.position.set(s*.13,1.45,.44);core.add(valve)}
- const hose=mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(.13,1.48,.44),new T.Vector3(.3,1.6,.3),new T.Vector3(.3,1.55,-.15),new T.Vector3(.12,1.55,-.3)]),24,.028,8),rubber);core.add(hose);
+ core.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(.13,1.48,.44),new T.Vector3(.3,1.6,.3),new T.Vector3(.3,1.55,-.15),new T.Vector3(.12,1.55,-.3)]),24,.028,8),rubber));
  const patch=new T.Mesh(new T.PlaneGeometry(.24,.12),new T.MeshStandardMaterial({map:patchT,roughness:.6}));patch.position.set(0,1.86,.305);patch.rotation.x=-.35;core.add(patch);
  const lamp=mesh(new T.SphereGeometry(.035,12,8),M.ledO);lamp.position.set(0,1.38,.42);core.add(lamp);
- // async spinner over the head
- bot.spin=new T.Group();bot.spin.position.y=2.4;core.add(bot.spin);
- const dotG=new T.SphereGeometry(.06,12,8);
- for(let i=0;i<8;i++){const m=new T.MeshStandardMaterial({color:0xff9a6b,emissive:0xff7a3d,emissiveIntensity:.3+i*.3,transparent:true,opacity:.3+i*.09});const d=new T.Mesh(dotG,m);const a=i/8*Math.PI*2;d.position.set(Math.cos(a)*.3,Math.sin(a)*.3,0);bot.spin.add(d)}
- bot.legs=[];bot.arms=[];
  for(const s of[-1,1]){
-  const hip=new T.Group();hip.position.set(s*.17,.7,0);core.add(hip);
-  const l=cap(.13,.34,suitM);l.position.y=-.27;hip.add(l);
-  const boot=cap(.12,.16,rubber);boot.position.set(0,-.56,-.03);boot.scale.set(1,.75,1.2);hip.add(boot);
-  const sole=rbox(.24,.06,.34,.025,rubber);sole.position.set(0,-.67,-.06);hip.add(sole);bot.legs.push(hip);
-  const sh=new T.Group();sh.position.set(s*.4,1.3,0);core.add(sh);
-  const up=cap(.1,.36,suitM);up.position.y=-.22;sh.add(up);
-  const glove=cap(.085,.1,rubber);glove.position.y=-.5;sh.add(glove);
-  const tape=mesh(new T.TorusGeometry(.1,.02,8,20),rubber);tape.rotation.x=Math.PI/2;tape.position.y=-.4;sh.add(tape);bot.arms.push(sh);
- }}
+  const hip=new T.Group();hip.position.set(s*.17,.72,0);core.add(hip);
+  const th=cap(.135,.16,suitM);th.position.y=-.17;hip.add(th);
+  const knee=new T.Group();knee.position.y=-.36;hip.add(knee);
+  const kp=mesh(new T.SphereGeometry(.125,16,12),suitM);knee.add(kp);
+  const sh=cap(.12,.1,rubber);sh.position.y=-.14;knee.add(sh);
+  const boot=cap(.115,.04,rubber);boot.position.set(0,-.24,-.04);boot.scale.set(1,.8,1.35);knee.add(boot);
+  const sole=rbox(.24,.05,.34,.02,rubber);sole.position.set(0,-.33,-.06);knee.add(sole);
+  bot.hips.push(hip);bot.knees.push(knee);
+  const shd=new T.Group();shd.position.set(s*.4,1.3,0);core.add(shd);
+  const up=cap(.1,.14,suitM);up.position.y=-.13;shd.add(up);
+  const el=new T.Group();el.position.y=-.3;shd.add(el);
+  el.add(mesh(new T.SphereGeometry(.095,14,10),suitM));
+  const fa=cap(.088,.08,suitM);fa.position.y=-.11;el.add(fa);
+  const tape=mesh(new T.TorusGeometry(.09,.02,8,20),rubber);tape.rotation.x=Math.PI/2;tape.position.y=-.2;el.add(tape);
+  const glove=cap(.08,.06,rubber);glove.position.y=-.29;el.add(glove);
+  bot.shs.push(shd);bot.els.push(el)}}
+// footstep splashes
+const splashes=[];for(let i=0;i<14;i++){const s=new T.Sprite(M.foam.clone());s.visible=false;scene.add(s);splashes.push({s,t:1})}
+let splashI=0;
+function splash(x,z,big){const o=splashes[splashI++%splashes.length];o.t=0;o.big=big?1.8:1;o.x=x;o.z=z;o.s.visible=true}
 
 // ---------- obstacle templates ----------
 const TPL={};
-// pool
-const rippleG=new T.PlaneGeometry(LANE*.94,3.3,18,24);const rip0=rippleG.attributes.position.array.slice();
-{const g=new T.Group();const w=LANE*.94,L=3.3;
- const d=mesh(new T.PlaneGeometry(w,L),M.deep,false);d.rotation.x=-Math.PI/2;d.position.y=.006;g.add(d);
- const wt=mesh(rippleG,M.water,false);wt.rotation.x=-Math.PI/2;wt.position.y=.035;g.add(wt);
- for(const s of[-1,1]){const a=mesh(new T.BoxGeometry(w+.24,.09,.12),M.white);a.position.set(0,.045,s*(L/2+.06));g.add(a);
-  const b=mesh(new T.BoxGeometry(.12,.09,L),M.white);b.position.set(s*(w/2+.06),.045,0);g.add(b);
-  const ladder=mesh(new T.TorusGeometry(.18,.025,8,16,Math.PI),M.steel);ladder.position.set(s*.35,.05,-L/2-.02);g.add(ladder)}
+// deep pool sunk into the flooded floor, with a rounded tiled curb
+{const g=new T.Group(),w=LANE*.9,L=3.3;
+ const outer=rrShape(w+.5,L+.5,.42),hole=rrShape(w,L,.26);outer.holes.push(hole);
+ const curbT=creamT([1.4,1.4]);
+ const curb=mesh(new T.ExtrudeGeometry(outer,{depth:.1,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:3,curveSegments:10}),new T.MeshStandardMaterial({map:curbT,roughness:.3}));
+ curb.rotation.x=-Math.PI/2;curb.position.y=.0;g.add(curb);
+ const d=mesh(new T.ShapeGeometry(hole,10),M.deep,false);d.rotation.x=-Math.PI/2;d.position.y=.06;g.add(d);
+ for(const s of[-1,1]){const lad=mesh(new T.TorusGeometry(.17,.025,8,16,Math.PI),M.steel);lad.position.set(s*.32,.12,-L/2-.12);g.add(lad)}
  TPL.pool=g}
-// waterslide
-{const g=new T.Group();
- const curve=new T.CatmullRomCurve3([new T.Vector3(-1.9,2.3,1.1),new T.Vector3(-.9,1.75,.35),new T.Vector3(0,1.6,0),new T.Vector3(.9,1.75,-.35),new T.Vector3(1.9,2.3,-1.1)]);
- const tube=mesh(new T.TubeGeometry(curve,48,.34,20,false),M.slide);g.add(tube);
- const band=mesh(new T.TubeGeometry(curve,48,.345,20,false),new T.MeshStandardMaterial({color:0xffffff,roughness:.3,transparent:true,opacity:.0}));g.add(band);
- for(const t of[.1,.5,.9]){const p=curve.getPoint(t);const leg=mesh(new T.CylinderGeometry(.05,.05,p.y-.3,10),M.steel);leg.position.set(p.x,(p.y-.3)/2,p.z);g.add(leg);
-  const ft=mesh(new T.CylinderGeometry(.14,.14,.04,16),M.steel);ft.position.set(p.x,.02,p.z);g.add(ft)}
- TPL.slide=g}
+// waterslides that burst out of the wall
+const SLIDE={};
+function slideTpl(lane,side){const key=lane+':'+side;if(SLIDE[key])return SLIDE[key];
+ const lx=lane*LANE,v=(x,y,z)=>new T.Vector3(x,y,z);
+ const pts=lane===side
+  ?[v(side*(W+1.6),3.9,-1.6),v(side*(W-.5),3.5,-1.1),v(lx+side*1.25,2.25,-.5),v(lx,1.5,0),v(lx-side*.95,.95,.4),v(lx-side*1.25,.05,.62)]
+  :[v(side*(W+1.6),4.1,-1.8),v(side*(W-.5),3.8,-1.4),v(side*LANE,3.25,-.9),v(lx+side*.95,2.1,-.4),v(lx,1.5,0),v(lx-side*.75,1.0,.35),v(lx-side*1.0,.05,.55)];
+ const curve=new T.CatmullRomCurve3(pts);const g=new T.Group();
+ const tube=mesh(new T.TubeGeometry(curve,80,.36,22,false),M.slide);g.add(tube);
+ const ribs=new T.TorusGeometry(.38,.035,8,24);
+ for(let t=.12;t<.95;t+=.1){const p=curve.getPointAt(t),tg=curve.getTangentAt(t);const r=mesh(ribs,M.slide);r.position.copy(p);r.lookAt(p.clone().add(tg));g.add(r)}
+ const lip=mesh(new T.TorusGeometry(.38,.06,10,28),M.slide);const pe=curve.getPointAt(1),te=curve.getTangentAt(1);lip.position.copy(pe);lip.lookAt(pe.clone().add(te));g.add(lip);
+ for(const t of[.5,.68]){const p=curve.getPointAt(t);if(p.y<.6)continue;const leg=mesh(new T.CylinderGeometry(.045,.045,p.y-.32,10),M.steel);leg.position.set(p.x,(p.y-.32)/2,p.z);g.add(leg)}
+ for(let i=0;i<4;i++){const f=new T.Sprite(M.foam);f.name='foam';f.position.set(pe.x+(Math.random()-.5)*.6,.15,pe.z+(Math.random()-.5)*.5);f.scale.set(.9,.45,1);g.add(f)}
+ g.userData.entry=curve.getPointAt(.08);
+ return SLIDE[key]=g}
 // column
-{const g=new T.Group();const t=tileT(6,10);
- const c=mesh(new T.CylinderGeometry(.55,.55,CEIL,28),new T.MeshStandardMaterial({map:t,roughness:.35}));c.position.y=CEIL/2;g.add(c);
- for(const y of[.12,CEIL-.12]){const r=mesh(new T.CylinderGeometry(.68,.68,.24,28),M.trim);r.position.y=y;g.add(r)}
- const ring=mesh(new T.TorusGeometry(.56,.035,8,32),M.trim);ring.rotation.x=Math.PI/2;ring.position.y=1.3;g.add(ring);
+{const g=new T.Group();
+ const c=mesh(new T.CylinderGeometry(.6,.6,CEIL,40,1,true),new T.MeshStandardMaterial({map:creamT([1.3,CEIL/TILE]),roughness:.28}));c.position.y=CEIL/2;g.add(c);
  TPL.column=g}
 // orange starburst
-{const s=new T.Shape(),N=11;
- for(let i=0;i<N;i++){const a=i/N*Math.PI*2-Math.PI/2,a2=(i+.5)/N*Math.PI*2-Math.PI/2,R=.95*(i%3===1?.86:1),r=.2,hw=.07;
-  const p=(ang,rad)=>[Math.cos(ang)*rad,Math.sin(ang)*rad];
-  const[bx,by]=p(a-hw,r),[tx,ty]=p(a,R),[cx,cy]=p(a+hw,r),[mx,my]=p(a2,r*.92);
-  i?s.lineTo(bx,by):s.moveTo(bx,by);
-  s.quadraticCurveTo(Math.cos(a-.035)*R*1.02,Math.sin(a-.035)*R*1.02,tx,ty);
-  s.quadraticCurveTo(Math.cos(a+.035)*R*1.02,Math.sin(a+.035)*R*1.02,cx,cy);
-  s.lineTo(mx,my)}
- const g=new T.ExtrudeGeometry(s,{depth:.16,bevelEnabled:true,bevelThickness:.05,bevelSize:.035,bevelSegments:4,curveSegments:8});g.center();
- const grp=new T.Group();const st=mesh(g,M.claude);st.position.y=1.35;st.name='spin';grp.add(st);
- const glow=new T.Sprite(new T.SpriteMaterial({map:soft,color:0xffa27a,transparent:true,opacity:.5,depthWrite:false}));glow.scale.set(3,3,1);glow.position.y=1.35;grp.add(glow);
+{const s=new T.Shape(),N=12,rnd=[1,.84,.96,.8,.92,.86,1,.82,.94,.88,.97,.83],r0=.17;
+ for(let i=0;i<N;i++){const a=i/N*Math.PI*2+Math.PI/2+(i%3-1)*.035,R=.98*rnd[i],hw=Math.PI/N*.98,tw=.062;
+  const P=(ang,rad)=>[Math.cos(ang)*rad,Math.sin(ang)*rad];
+  const[bx,by]=P(a-hw,r0);i?s.lineTo(bx,by):s.moveTo(bx,by);
+  const cx=Math.cos(a)*(R-tw),cy=Math.sin(a)*(R-tw);
+  s.lineTo(cx+Math.cos(a-Math.PI/2)*tw,cy+Math.sin(a-Math.PI/2)*tw);
+  s.absarc(cx,cy,tw,a-Math.PI/2,a+Math.PI/2,false);
+  const[ex,ey]=P(a+hw,r0);s.lineTo(ex,ey)}
+ const g=new T.ExtrudeGeometry(s,{depth:.14,bevelEnabled:true,bevelThickness:.05,bevelSize:.035,bevelSegments:5,curveSegments:10});g.center();
+ const grp=new T.Group();const st=mesh(g,M.claude);st.name='spin';st.position.y=1.35;grp.add(st);
  TPL.star=grp}
 // token
 {const g=new T.Group();const c=mesh(new T.CylinderGeometry(.3,.3,.07,32),M.gold);c.rotation.x=Math.PI/2;g.add(c);
@@ -273,27 +299,37 @@ function furBall(rx,ry,rz,n,len,skip){
 
 // ---------- game state ----------
 let best=0;try{best=+localStorage.getItem('poolrun-best')||0}catch(e){}
-const DEPTH={pool:3.5,monkey:1.5,slide:.9,column:1.1,star:.9};
+const DEPTH={pool:3.6,monkey:1.5,slide:.9,column:1.2,star:.9};
+const RD=.85;
 let S;
 function reset(){if(S)for(const o of S.obs)scene.remove(o.m);
- S={run:false,over:false,dist:0,speed:16,tokens:0,obs:[],next:4,t:0,p:{lane:0,x:0,y:0,vy:0,roll:0},camX:0,shake:0}}
+ S={run:false,over:false,dist:0,speed:16,tokens:0,obs:[],next:4,t:0,p:{lane:0,x:0,y:0,vy:0,roll:0,air:false},camX:0,shake:0}}
 reset();
-function add(type,lane,z,y=0){const m=TPL[type].clone();m.position.set(lane*LANE,y,z);
+const off=()=>S.dist%PER;
+function add(type,lane,z,y=0){
+ let base;
+ if(type==='slide'){const side=lane?lane:(Math.random()<.5?-1:1);base=slideTpl(lane,side)}else base=TPL[type];
+ const m=base.clone();m.position.set(type==='slide'?0:lane*LANE,y,z);
  if(type==='monkey')m.rotation.y=(Math.random()-.5)*.5;
- scene.add(m);const o={type,lane,z,m,a:Math.random()*6,steam:[],spin:type==='coin'?m:m.getObjectByName('spin'),head:m.getObjectByName('head')};
- m.traverse(c=>c.userData.steam&&o.steam.push(c));S.obs.push(o)}
+ if(type==='slide'){const e=base.userData.entry,side=Math.sign(e.x),zl=z+e.z-off(),wx=side*W+wave(zl);
+  const col=mesh(new T.TorusGeometry(.5,.09,12,32),M.white);col.position.set(wx-side*.03,e.y+(Math.abs(e.x)-Math.abs(wx))*.15,e.z);col.rotation.y=Math.PI/2+Math.atan(dwave(zl));m.add(col)}
+ if(type==='column'||type==='star'||type==='slide'){const r=m.clone();r.scale.y=-1;r.traverse(c=>{c.castShadow=false});m.add(r)}
+ scene.add(m);const o={type,lane,z,m,a:Math.random()*6,steam:[],spins:[],foam:[],head:m.getObjectByName('head')};
+ m.traverse(c=>{if(c.userData.steam)o.steam.push(c);if(c.name==='spin')o.spins.push(c);if(c.name==='foam')o.foam.push(c)});S.obs.push(o)}
 function spawnRow(z){
  const lanes=[-1,0,1].sort(()=>Math.random()-.5),hard=['column','star'],soft=['pool','monkey','slide'];
  const n=Math.random()<.45?2:1,used=[];
  for(let i=0;i<n;i++){let t=Math.random()<.35?hard[Math.random()*2|0]:soft[Math.random()*3|0];
-  if(i===1&&hard.includes(used[0])&&hard.includes(t))t=soft[Math.random()*3|0];used.push(t);add(t,lanes[i],z)}
+  if(i===1&&hard.includes(used[0])&&hard.includes(t))t=soft[Math.random()*3|0];
+  if(t==='slide'&&used.includes('slide'))t='monkey';
+  used.push(t);add(t,lanes[i],z)}
  const free=lanes[n];for(let k=0;k<5;k++)add('coin',free,z-5-k*2,.9)}
 
 // ---------- input ----------
 function act(a){if(!S.run)return;const p=S.p;
  if(a==='L'&&p.lane>-1)p.lane--;if(a==='R'&&p.lane<1)p.lane++;
- if(a==='U'&&p.y<=.01){p.vy=15.5;p.roll=0}
- if(a==='D'){if(p.y>.01)p.vy=-28;p.roll=.75}}
+ if(a==='U'&&p.y<=.01){p.vy=15.5;p.roll=0;splash(p.x,0,1)}
+ if(a==='D'&&p.roll<=0){if(p.y>.01)p.vy=-28;p.roll=RD}}
 addEventListener('keydown',e=>{
  const m={ArrowLeft:'L',a:'L',A:'L',ArrowRight:'R',d:'R',D:'R',ArrowUp:'U',w:'U',W:'U',' ':'U',ArrowDown:'D',s:'D',S:'D'}[e.key];
  if(!S.run&&!ov.hidden&&(e.key===' '||e.key==='Enter')&&!goB.disabled){e.preventDefault();goB.click();return}
@@ -317,47 +353,59 @@ function update(dt){
  for(const o of S.obs){o.z+=mv;o.m.position.z=o.z}
  S.obs=S.obs.filter(o=>{if(o.z>9||o.got){scene.remove(o.m);return false}return true});
  if(S.dist>=S.next){spawnRow(SPAWN);S.next+=Math.max(14,27-S.dist*.002)+Math.random()*8}
- for(const s of scen){s.o.position.z+=mv;if(s.o.position.z>10)s.o.position.z-=s.span}
- room.position.z=S.dist%1.2;
  p.x+=(p.lane*LANE-p.x)*Math.min(1,dt*14);
- p.vy-=44*dt;p.y=Math.max(0,p.y+p.vy*dt);if(p.y===0)p.vy=Math.max(0,p.vy);
+ const wasAir=p.y>0;p.vy-=44*dt;p.y=Math.max(0,p.y+p.vy*dt);if(p.y===0){p.vy=Math.max(0,p.vy);if(wasAir)splash(p.x,0,1)}
  p.roll=Math.max(0,p.roll-dt);
  const pl=Math.round(p.x/LANE);
  for(const o of S.obs){if(o.lane!==pl)continue;const dz=Math.abs(o.z);
-  if(o.type==='coin'){if(dz<.8&&Math.abs(p.y+.9-.9)<1.4){o.got=true;S.tokens++}continue}
+  if(o.type==='coin'){if(dz<.8&&p.y<1.6){o.got=true;S.tokens++}continue}
   if(dz>DEPTH[o.type]/2+.35)continue;
-  if({pool:p.y<.12,monkey:p.y<1.35,slide:p.roll<=0,column:true,star:true}[o.type]){end();return}}
+  if({pool:p.y<.15,monkey:p.y<1.35,slide:p.roll<=0,column:true,star:true}[o.type]){end();return}}
 }
 
 // ---------- animate ----------
-let last=performance.now(),scrT=0;
+const lerp=(a,b,k)=>a+(b-a)*k,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)},sstep5=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10)};
+let last=performance.now(),lastStep=0;
 function frame(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;S.t+=dt;
  if(S.run)update(dt);S.shake=Math.max(0,S.shake-dt);
- const p=S.p,t=S.t,running=S.run&&p.y===0&&p.roll===0;
- // agent pose
- player.position.set(p.x,p.y,0);player.rotation.z=(p.lane*LANE-p.x)*-.12;
- if(p.roll>0){pivot.position.y=.5;pivot.rotation.x-=dt*16;pivot.scale.setScalar(.62)}
- else{pivot.position.y=.95;pivot.rotation.x=0;pivot.scale.setScalar(1)}
- const ph=t*13;
- bot.legs.forEach((l,i)=>l.rotation.x=running?Math.sin(ph+i*Math.PI)*.75:(p.y>0?(i?-.5:.6):0));
- bot.arms.forEach((a,i)=>a.rotation.x=running?Math.sin(ph+i*Math.PI+Math.PI)*.7:(p.y>0?-2.4:0));
- core.position.y=-.95+(running?Math.abs(Math.sin(ph))*.06:0);
- bot.spin.rotation.z-=dt*6;bot.head.rotation.y=Math.sin(t*1.3)*.08;core.rotation.x=running?-.12:0;
- // world anim
- const a=rippleG.attributes.position;for(let i=0;i<a.count;i++){const x=rip0[i*3],y=rip0[i*3+1];a.array[i*3+2]=Math.sin(x*3+t*3)*.02+Math.cos(y*2.4-t*2.2)*.02}a.needsUpdate=true;rippleG.computeVertexNormals();
- for(const o of S.obs){const u=o;
-  if(u.spin)o.type==='coin'?u.spin.rotation.y=t*4+o.a:(u.spin.rotation.z=t*1.8+o.a,u.spin.rotation.y=Math.sin(t*1.5+o.a)*.35);
-  if(u.head)u.head.rotation.set(Math.sin(t*.9+o.a)*.06,Math.sin(t*.6+o.a)*.25,0);
-  for(const s of o.steam){const d=s.userData.steam,k=(t*.35+d.ph)%1;s.position.set(d.x+Math.sin(k*5+d.ph*9)*.12,.6+k*1.6,d.z);s.scale.setScalar(.35+k*.9);s.material.opacity=.45}}
- M.steam.opacity=.4;
- // camera + light
+ const p=S.p,t=S.t,onGround=p.y===0,running=S.run&&onGround;
+ // ---- pose: run / air / idle, then blend into the tuck-and-roll ----
+ const ph=t*12.5,pose={h:[0,0],k:[0,0],s:[0,0],e:[.25,.25],lean:0};
+ if(running){for(let i=0;i<2;i++){const q=ph+i*Math.PI;pose.h[i]=Math.sin(q)*.8;pose.k[i]=-(.2+1.35*Math.max(0,Math.cos(q)));pose.s[i]=-Math.sin(q)*.75;pose.e[i]=.9+Math.max(0,Math.sin(q))*.4}pose.lean=-.14;
+  const st=Math.sign(Math.sin(ph));if(st!==lastStep){lastStep=st;splash(p.x+st*.17,.2,0)}}
+ else if(!onGround){const up=clamp(p.vy/15);pose.h=[.95,-.15];pose.k=[-1.5,-.5];pose.s=[.9*up-.3,-.6];pose.e=[1.2,.8];pose.lean=-.08}
+ let tuck=0,rot=0;
+ if(p.roll>0){const u=1-p.roll/RD;
+  tuck=sstep(0,.2,u)*(1-sstep(.8,1,u));           // crouch in, hold the ball, open up
+  rot=-Math.PI*2*sstep5((u-.12)/.74)}               // slow start, full speed, ease out upright
+ const TK={h:2.15,k:-2.45,s:1.05,e:1.5};
+ bot.hips.forEach((o,i)=>o.rotation.x=lerp(pose.h[i],TK.h,tuck));
+ bot.knees.forEach((o,i)=>o.rotation.x=lerp(pose.k[i],TK.k,tuck));
+ bot.shs.forEach((o,i)=>{o.rotation.x=lerp(pose.s[i],TK.s,tuck);o.rotation.z=(i?-1:1)*lerp(.08,.28,tuck)});
+ bot.els.forEach((o,i)=>o.rotation.x=lerp(pose.e[i],TK.e,tuck));
+ core.rotation.x=lerp(pose.lean,-.35,tuck);
+ pivot.position.y=lerp(.95,.62,tuck);core.position.y=lerp(-.95,-1.02,tuck);pivot.rotation.x=rot;
+ core.position.y+=running&&!tuck?Math.abs(Math.sin(ph))*.05:0;
+ player.position.set(p.x,p.y,0);player.rotation.z=(p.lane*LANE-p.x)*-.1;
+ bot.head.rotation.y=Math.sin(t*1.3)*.08;
+ // ---- world ----
+ const o0=S.dist%PER;room.position.z=mirror.position.z=floor.position.z=o0;
+ waveN.offset.set(t*.03,-t*.05);
+ for(const o of S.obs){
+  for(const s of o.spins){s.rotation.z=t*1.4+o.a;s.position.y=1.35+Math.sin(t*2+o.a)*.08}
+  if(o.head)o.head.rotation.set(Math.sin(t*.9+o.a)*.06,Math.sin(t*.6+o.a)*.25,0);
+  for(const s of o.steam){const d=s.userData.steam,k=(t*.35+d.ph)%1;s.position.set(d.x+Math.sin(k*5+d.ph*9)*.12,.6+k*1.6,d.z);s.scale.setScalar(.35+k*.9)}
+  o.foam.forEach((f,i)=>{const k=(t*1.6+i*.25)%1;f.scale.set(.6+k*.9,.3+k*.4,1);f.material.opacity=.8*(1-k)})}
+ for(const sp of splashes){if(sp.t>=1){sp.s.visible=false;continue}sp.t=Math.min(1,sp.t+dt*2.6);sp.z+=S.run?S.speed*dt:0;
+  const k=sp.t;sp.s.position.set(sp.x,.05+k*.35*sp.big,sp.z);sp.s.scale.set((.3+k*.7)*sp.big,(.25+k*.35)*sp.big,1);sp.s.material.opacity=.75*(1-k)}
+ // ---- camera + light ----
  S.camX+=(p.x*.55-S.camX)*Math.min(1,dt*6);
  const sh=S.shake>0?(Math.random()-.5)*S.shake*.4:0;
  cam.position.set(S.camX+sh,3.1+p.y*.25+sh,6.4);cam.lookAt(S.camX*.6,1.2+p.y*.15,-8);
- sun.position.set(p.x+3,11,5);sun.target.position.set(p.x,0,-2);
+ sun.position.set(p.x+7,9,3);sun.target.position.set(p.x,0,-2);
  $('sc').textContent=score();$('tk').textContent=`${S.tokens} tokens · best ${best}`;
- $('st').textContent='status: '+(S.run?'running async…':S.over?'crashed':'idle');
  R.render(scene,cam);requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 goB.disabled=false;goB.textContent='Start run';
