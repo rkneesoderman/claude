@@ -284,7 +284,7 @@ function makeDeck(L,ramp){const g=new T.Group(),w=LANE*.94;
   const rm=mesh(rg,deckTop);rm.position.z=L/2;g.add(rm)}
  return g}
 
-// waterslide: a straight square pipe level out of the wall, then a straight drop into the water beside its lane.
+// waterslide: a straight square pipe, level out of the wall, ending open just past its lane.
 // Rolling ball measures 1.72 tall x 0.51 half-wide, so the square pipe's underside stays >= 1.85 across +-0.65 of the lane centre.
 const slideM=new T.MeshPhysicalMaterial({color:0xf07a3c,roughness:.14,clearcoat:1,clearcoatRoughness:.05,side:T.DoubleSide});
 const SR=.32,SLIDE={};
@@ -305,9 +305,9 @@ const colG=(()=>{const o=new T.Shape();o.moveTo(-.58,-.58);o.lineTo(.58,-.58);o.
  const g=new T.ExtrudeGeometry(o,{depth:.14,bevelEnabled:true,bevelThickness:.03,bevelSize:.03,bevelSegments:2});g.center();return g})();
 function slideTpl(lane,side){const key=lane+':'+side;if(SLIDE[key])return SLIDE[key];
  const lx=lane*LANE,cy=1.85+SR+.03,g=new T.Group();
- const x0=side*(W+1.2),x1=lx-side*1.0,len=Math.abs(x0-x1)+SR;   // from inside the wall to the far side of the drop
- const beam=mesh(new T.BoxGeometry(len,SR*2,SR*2),slideM);beam.position.set((x0+x1-side*SR)/2,cy,0);g.add(beam);
- const drop=mesh(new T.BoxGeometry(SR*2,cy+SR,SR*2),slideM);drop.position.set(x1,(cy+SR)/2-.02,0);g.add(drop);
+ const x0=side*(W+1.2),x1=lx-side*1.0,len=Math.abs(x0-x1);   // from inside the wall to just past the lane, no drop
+ const beam=mesh(new T.BoxGeometry(len,SR*2,SR*2),slideM);beam.position.set((x0+x1)/2,cy,0);g.add(beam);
+ const mouth=new T.Mesh(new T.PlaneGeometry(SR*1.6,SR*1.6),new T.MeshBasicMaterial({color:0x14302b}));mouth.position.set(x1-side*.002,cy,0);mouth.rotation.y=-side*Math.PI/2;g.add(mouth);
  g.userData.entry=new T.Vector3(side*W,cy,0);
  return SLIDE[key]=g}
 // column
