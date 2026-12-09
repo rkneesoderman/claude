@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Poolrooms Run</title>
-<meta name="claude:search" content="A 3D endless three-lane runner with four levels: the poolrooms, the yellow backrooms, the grassrooms (white rooms with deep swaying grass and open windows onto the sky) and Jigokudani, the snow-monkey valley in Nagano with steaming hot springs, macaques, snowy cedars and falling snow. Token bank, locker with suits, visors and trails, power-ups and upgrades, missions that raise a score multiplier, daily rewards, VHS look. Poolrooms: flooded turquoise tiled floors that mirror the room, curving cream-tiled walls, tall sunlit windows and round portholes. You play an async agent explorer in a yellow hazmat suit, switching lanes, jumping sun loungers and somersault-rolling under diving boards, past inflatable rafts, tiled columns and lifeguard towers, collecting gold tokens.">
+<meta name="claude:search" content="A 3D endless three-lane runner with seven levels to pick from: the poolrooms, the yellow backrooms, the grassrooms (white rooms with deep swaying grass and open windows onto the sky), Jigokudani (the snow-monkey valley in Nagano with steaming hot springs, macaques, snowy cedars and falling snow), a dead shopping mall at night with neon and shutters, a bamboo grove path with brushwood fences, stone lanterns and a rickshaw, and an aquarium tunnel through a giant tank with fish schools, a shark, coral and kelp. Token bank, locker with suits, visors and trails, power-ups and upgrades, missions that raise a score multiplier, daily rewards, VHS look. Poolrooms: flooded turquoise tiled floors that mirror the room, curving cream-tiled walls, tall sunlit windows and round portholes. You play an async agent explorer in a yellow hazmat suit, switching lanes, jumping sun loungers and somersault-rolling under diving boards, past inflatable rafts, tiled columns and lifeguard towers, collecting gold tokens.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=VT323&display=swap" rel="stylesheet">
 <style>
@@ -88,8 +88,8 @@ h1{font-size:clamp(32px,7vw,46px);line-height:1.05;margin:0 0 4px;font-weight:70
 .toast.gold{background:#ffc24a;color:#4a2c00}
 @keyframes tin{from{transform:translateY(-12px) scale(.9);opacity:0}}
 @media (max-width:560px){.wrap{padding:8px 8px 20px}h1{font-size:26px}.sub{display:none}.box{padding:0;border-radius:16px}#stage{height:calc(100svh - 70px)}}
-.lv{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.lv button{background:rgba(255,255,255,.16);box-shadow:none;font-size:16px;min-height:44px;padding:0 18px;border:1.5px solid rgba(255,255,255,.5)}
+.lv{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:6px;width:100%;max-width:400px;margin:0 auto}
+.lv button{background:rgba(255,255,255,.16);box-shadow:none;font-size:14px;min-height:40px;padding:0 8px;border:1.5px solid rgba(255,255,255,.5)}
 .lv button[aria-pressed=true]{background:#fff;color:#1d4a40;border-color:#fff}
 .ov h2{font-size:34px;line-height:1.05;margin:0}
 .ov p{margin:0;max-width:34ch}
@@ -117,7 +117,7 @@ kbd{font:600 13px Fredoka,sans-serif;border:1.5px solid currentColor;border-radi
     <section id="sMenu">
      <h2 id="ovT">Ready to run?</h2>
      <p id="ovP">Jump sun loungers and inflatable rafts, roll under the diving boards (hold ↓ to keep rolling), dodge columns and lifeguard towers.</p>
-     <div class="lv" role="group" aria-label="Level"><button type="button" data-lv="pool">Poolrooms</button><button type="button" data-lv="back">Backrooms</button><button type="button" data-lv="grass">Grassrooms</button><button type="button" data-lv="jig">Jigokudani</button></div>
+     <div class="lv" role="group" aria-label="Level"><button type="button" data-lv="pool">Poolrooms</button><button type="button" data-lv="back">Backrooms</button><button type="button" data-lv="grass">Grassrooms</button><button type="button" data-lv="jig">Jigokudani</button><button type="button" data-lv="mall">Dead Mall</button><button type="button" data-lv="bamboo">Bamboo Grove</button><button type="button" data-lv="aqua">Aquarium</button></div>
      <button id="go" disabled>Loading 3D…</button>
      <div class="menu3"><button type="button" id="lockB">Locker</button><button type="button" id="misB">Missions</button><button type="button" id="upB">Upgrades</button></div>
      <div class="chips"><button class="chip" id="hd" type="button">Mobile mode</button><button class="chip" id="vb" type="button">VHS on</button><button class="chip" id="sndB" type="button">Sound on</button></div>
@@ -1349,11 +1349,380 @@ function deckJig(L,ramp){const g=new T.Group(),w=LANE*.94;
   for(const sx of[-1,1]){const st=mesh(new T.BoxGeometry(.1,.22,Math.hypot(DR,DH)),J.wood);st.position.set(sx*(w/2-.15),DH/2-.02,L/2+DR/2);st.rotation.x=Math.atan2(DH,DR);g.add(st)}
   for(let i=1;i<9;i++){const c=mesh(new T.BoxGeometry(w-.3,.04,.06),J.wood);const t=i/9;c.position.set(0,DH*(1-t)+.07,L/2+DR*t);c.rotation.x=Math.atan2(DH,DR);g.add(c)}}
  return g}
+// =================== shared bits for the new levels ===================
+const _xm=new T.Matrix4(),_xq=new T.Quaternion(),_xe=new T.Euler(),_xv=new T.Vector3(),_xs=new T.Vector3();
+const xform=(x,y,z,rx,ry,rz,sx,sy,sz)=>{_xe.set(rx,ry,rz);_xq.setFromEuler(_xe);return _xm.compose(_xv.set(x,y,z),_xq,_xs.set(sx,sy,sz))};
+// one InstancedMesh from a list of [x,y,z,rx,ry,rz,sx,sy,sz,colour?]
+function instL(geo,mat,list,cast=false){const im=new T.InstancedMesh(geo,mat,Math.max(1,list.length));im.count=list.length;
+ list.forEach((a,i)=>{im.setMatrixAt(i,xform(...a.slice(0,9)));if(a[9]!==undefined)im.setColorAt(i,new T.Color(a[9]))});
+ im.castShadow=cast;im.receiveShadow=true;im.frustumCulled=false;return im}
+const spanX=(lane,side)=>{const ls=lane===0?[0,side]:[lane];return[Math.min(...ls)*LANE-1.05,Math.max(...ls)*LANE+1.05]};
+const LZ=Z0-Z1,DZ=(Z0+Z1)/2;
+
+// =================== DEAD MALL ===================
+// a shopping mall after closing: terrazzo floor polished to a shine, roll-down shutters, a few shops still lit
+// behind their glass (real rooms you can see into), neon over every bay, palms in planters, music long gone
+const terrzT=hiTex((g,w,h,k)=>{g.fillStyle='#e6dccb';g.fillRect(0,0,w,h);
+ for(let i=0;i<9000*k;i++){const v=Math.random();g.fillStyle=v<.3?'rgba(120,90,70,.5)':v<.55?'rgba(90,110,120,.45)':v<.75?'rgba(255,255,255,.7)':'rgba(170,60,70,.35)';const r=.5+Math.random()*1.6;g.beginPath();g.arc(Math.random()*w,Math.random()*h,r,0,7);g.fill()}
+ g.fillStyle='#b7a58a';g.fillRect(0,0,w,2);g.fillRect(0,0,2,h);g.fillStyle='rgba(60,40,30,.15)';g.fillRect(126,0,4,h);g.fillRect(0,126,w,4)},[2*W/2.4,LZ/2.4]);
+const shutT=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#9a9fa3';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=8){const gr=g.createLinearGradient(0,y,0,y+8);gr.addColorStop(0,'#c9ced1');gr.addColorStop(.5,'#8d9296');gr.addColorStop(1,'#5f6468');g.fillStyle=gr;g.fillRect(0,y,w,8)}
+ for(let i=0;i<1200;i++){g.fillStyle=`rgba(70,50,30,${Math.random()*.15})`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*3,1)}
+ g.fillStyle='#43484c';g.fillRect(0,h-14,w,14);g.fillStyle='#cfd3d6';g.fillRect(w/2-14,h-12,28,6)},[1,1]);
+const MALLN=['SUNSET VIDEO','PLANET PRETZEL','GALAXY ARCADE','SOFT SHOE CO.','MOONLIGHT MUSIC','TEEN SCENE','CANDY ORBIT','FOOD COURT →'];
+const MALLC=['#ff4fa3','#ffb03a','#49e3ff','#ffffff','#a77bff','#5cff9a','#ff6b5a','#ffe45c'];
+const signA=canvasTex(512,1024,(g,w,h)=>{g.fillStyle='#120e18';g.fillRect(0,0,w,h);g.textAlign='center';g.textBaseline='middle';
+ MALLN.forEach((n,i)=>{const y=i*128+64;g.font=`700 ${n.length>12?48:58}px Fredoka,sans-serif`;g.shadowColor=MALLC[i];g.shadowBlur=18;g.fillStyle=MALLC[i];g.fillText(n,w/2,y);g.shadowBlur=0;g.fillStyle='rgba(255,255,255,.75)';g.fillText(n,w/2,y)})});
+const mceilT=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#d9d4c8';g.fillRect(0,0,w,h);for(let i=0;i<3000;i++){g.fillStyle=`rgba(90,80,60,${Math.random()*.2})`;g.fillRect(Math.random()*w,Math.random()*h,1,1)}g.fillStyle='#8f8a7e';g.fillRect(0,0,w,3);g.fillRect(0,0,3,h)},[2*W/1.2,LZ/1.2]);
+const frondT=(()=>{const c=document.createElement('canvas');c.width=128;c.height=512;const g=c.getContext('2d');g.strokeStyle='#3d6a2c';g.lineWidth=5;g.beginPath();g.moveTo(64,512);g.quadraticCurveTo(70,256,64,0);g.stroke();
+ for(let y=20;y<500;y+=9){const l=10+50*Math.sin(Math.PI*y/512);for(const s of[-1,1]){g.strokeStyle=`hsl(${100+Math.random()*20},45%,${24+Math.random()*12}%)`;g.lineWidth=4;g.beginPath();g.moveTo(64,y);g.quadraticCurveTo(64+s*l*.6,y-6,64+s*l,y+10);g.stroke()}}
+ return canvasTex(c,0,0,null)})();
+const ML={
+ floor:new T.MeshStandardMaterial({map:terrzT,roughness:.16,metalness:.05}),
+ shut:new T.MeshStandardMaterial({map:shutT,metalness:.55,roughness:.45}),
+ fascia:new T.MeshStandardMaterial({color:0x221c2a,roughness:.6}),
+ sign:new T.MeshStandardMaterial({map:signA,emissiveMap:signA,emissive:0xffffff,emissiveIntensity:1.5,roughness:.5}),
+ plaster:new T.MeshStandardMaterial({color:0xe8e0d2,roughness:.92}),
+ pil:new T.MeshStandardMaterial({color:0xcdbfa8,roughness:.4}),
+ brass:new T.MeshStandardMaterial({color:0xc9a356,metalness:.85,roughness:.28}),
+ glass:new T.MeshPhysicalMaterial({color:0xcfe7ff,transparent:true,opacity:.12,roughness:.03,clearcoat:1,depthWrite:false,side:T.DoubleSide}),
+ inside:new T.MeshStandardMaterial({vertexColors:true,side:T.BackSide,roughness:.8,emissive:0x2a2030,emissiveIntensity:.6}),
+ rack:new T.MeshStandardMaterial({vertexColors:true,roughness:.6,emissive:0x1a1420}),
+ ceil:new T.MeshStandardMaterial({map:mceilT,roughness:.9}),
+ lamp:new T.MeshStandardMaterial({color:0xffffff,emissive:0xfff4e2,emissiveIntensity:1.6}),
+ neonP:new T.MeshStandardMaterial({color:0xff4fa3,emissive:0xff4fa3,emissiveIntensity:2.2}),
+ neonT:new T.MeshStandardMaterial({color:0x49e3ff,emissive:0x49e3ff,emissiveIntensity:2.2}),
+ planter:new T.MeshStandardMaterial({color:0x3a3340,roughness:.5,metalness:.2}),
+ soil:new T.MeshStandardMaterial({color:0x2a1d14,roughness:1}),
+ trunk:new T.MeshStandardMaterial({color:0x7a6248,roughness:.95}),
+ frond:new T.MeshStandardMaterial({map:frondT,alphaTest:.5,side:T.DoubleSide,roughness:.8}),
+ chrome:new T.MeshStandardMaterial({color:0xe0e4e8,metalness:.95,roughness:.15}),
+ wood:new T.MeshStandardMaterial({color:0x9a6a3e,roughness:.55}),
+ carpet:new T.MeshStandardMaterial({color:0x8e1c2c,roughness:.95}),
+ velvet:new T.MeshStandardMaterial({color:0x6e0f1e,roughness:.9})};
+const mallG=new T.Group();scene.add(mallG);mallG.visible=false;
+{const f=mesh(new T.PlaneGeometry(2*W,LZ),ML.floor,false,true);f.rotation.x=-Math.PI/2;f.position.z=DZ;mallG.add(f);
+ const c=mesh(new T.PlaneGeometry(2*W,LZ),ML.ceil,false);c.rotation.x=Math.PI/2;c.position.set(0,CEIL,DZ);mallG.add(c);
+ const shut=[],glass=[],fas=[],sign=[],inside=[],racks=[],pil=[],upper=[];
+ let bi=0;
+ for(let zc=Math.ceil((Z1-3)/6)*6+3;zc<Z0+3;zc+=6){
+  const kk=((Math.round((zc-3)/6))%12+12)%12;   // pattern repeats every 72 m
+  for(const s of[-1,1]){const ry=s>0?-Math.PI/2:Math.PI/2,k=(kk*2+(s>0?1:0))%24,open=[1,4,7,9,14,18,21].includes(k),nm=(k*5)%8;
+   if(open){glass.push([new T.PlaneGeometry(5.4,2.8),TR([s*W,1.8,zc],[0,ry,0]),0xffffff]);
+    const tint=new T.Color().setHSL((nm*.13)%1,.35,.32).getHex();
+    inside.push([new T.BoxGeometry(3.6,3.2,5.4),TR([s*(W+1.8),1.6,zc]),tint]);
+    for(let r=0;r<3;r++)racks.push([new T.BoxGeometry(.5,1.2+r*.25,2.6),TR([s*(W+.9+r*1),.6+r*.12,zc+(r-1)*.4]),new T.Color().setHSL((nm*.13+.5)%1,.5,.5).getHex()])}
+   else shut.push([new T.PlaneGeometry(5.4,2.8),TR([s*W,1.8,zc],[0,ry,0]),0xffffff]);
+   fas.push([new T.BoxGeometry(.3,1,5.4),TR([s*(W-.15),3.7,zc]),0xffffff]);
+   const sg=new T.PlaneGeometry(4,.85),uv=sg.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,(7-nm+uv.getY(i))/8);
+   sign.push([sg,TR([s*(W-.31),3.7,zc],[0,ry,0]),0xffffff]);
+   pil.push([new T.BoxGeometry(.5,CEIL,.6),TR([s*(W-.05),CEIL/2,zc+3]),0xffffff]);
+   pil.push([new T.BoxGeometry(.2,.4,5.4),TR([s*(W-.1),.2,zc]),0xffffff]);
+   for(const y of[.06,CEIL-.1])pil.push([new T.BoxGeometry(.6,.12,.7),TR([s*(W-.05),y,zc+3]),0xffffff])}
+  bi++}
+ for(const s of[-1,1])upper.push([new T.PlaneGeometry(LZ,CEIL-4.2),TR([s*W,(CEIL+4.2)/2,DZ],[0,s>0?-Math.PI/2:Math.PI/2,0]),0xffffff]);
+ const add=(parts,mat,cast=false)=>{const m=mesh(merge(parts),mat,cast,true);mallG.add(m);return m};
+ add(shut,ML.shut);add(fas,ML.fascia);add(sign,ML.sign);add(inside,ML.inside);add(racks,ML.rack);add(pil,ML.pil);add(upper,ML.plaster);
+ const gm=mesh(merge(glass),ML.glass,false,false);gm.renderOrder=2;mallG.add(gm);
+ for(const[s,m]of[[-1,ML.neonP],[1,ML.neonT]]){const n=mesh(new T.BoxGeometry(.05,.05,LZ),m,false);n.position.set(s*(W-.32),4.25,DZ);mallG.add(n)}
+ // fluorescent troffers in two rows
+ const lp=[];for(let z=Math.ceil(Z1/3)*3;z<Z0;z+=3)for(const x of[-1.7,1.7])lp.push([x,CEIL-.02,z,0,0,0,.6,.04,1.2]);
+ mallG.add(instL(new T.BoxGeometry(1,1,1),ML.lamp,lp));
+ // palms in planters, every 12 m along both sides
+ const pl=[],so=[],tr=[],fr=[];
+ for(let z=Math.ceil((Z1-6)/12)*12+6;z<Z0;z+=12)for(const s of[-1,1]){const x=s*(W-.78);pl.push([x,.3,z,0,0,0,1,1,1]);so.push([x,.6,z,0,0,0,1,1,1]);
+  for(let k=0;k<4;k++)tr.push([x+s*k*.04,.6+k*.75,z,0,0,-s*.03*k,1-k*.12,1,1-k*.12]);
+  for(let k=0;k<9;k++){const a=k/9*Math.PI*2+(z*.37);fr.push([x+Math.cos(a)*.15+s*.12,3.6,z+Math.sin(a)*.15,0,-a,0,1,1,1])}}
+ mallG.add(instL(new T.CylinderGeometry(.5,.42,.6,24),ML.planter,pl,true),instL(new T.CircleGeometry(.46,20).rotateX(-Math.PI/2),ML.soil,so),instL(new T.CylinderGeometry(.1,.13,.78,10),ML.trunk,tr,true));
+ const fg=new T.PlaneGeometry(.55,2.2,1,6);fg.translate(0,1.1,0);{const p=fg.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i);p.setZ(i,-y*y*.16);p.setY(i,y*.82)}}fg.rotateX(-Math.PI/2.6);fg.computeVertexNormals();
+ mallG.add(instL(fg,ML.frond,fr,true))}
+function mallTick(t){if(!mallG.visible)return;const f=Math.sin(t*31)+Math.sin(t*11.3)>1.7;ML.neonP.emissiveIntensity=f?.4:2.2;ML.sign.emissiveIntensity=1.4+Math.sin(t*2)*.1}
+const TPLM={};
+// jump: a mall bench, wooden slats on chrome legs, with a little planter at one end
+{const g=new T.Group(),w=LANE*.86;
+ for(let i=0;i<4;i++){const sl=rbox(w,.04,.11,.015,ML.wood);sl.position.set(0,.46,-.2+i*.13);g.add(sl)}
+ for(const x of[-w/2+.15,w/2-.15]){const l=mesh(new T.BoxGeometry(.06,.44,.5),ML.chrome);l.position.set(x,.23,0);g.add(l);const f=mesh(new T.BoxGeometry(.08,.03,.56),ML.chrome);f.position.set(x,.015,0);g.add(f)}
+ const pb=rbox(.42,.55,.42,.03,ML.planter);pb.position.set(w/2+.28,.275,0);g.add(pb);
+ const fg=new T.PlaneGeometry(.3,.8);fg.translate(0,.4,0);for(let k=0;k<6;k++){const f=mesh(fg,ML.frond,false);f.position.set(w/2+.28,.52,0);f.rotation.set(-.5,k,0);g.add(f)}
+ TPLM.ledge=g}
+// dodge: the mall directory, a lit pylon with a map and a red YOU ARE HERE dot
+{const mapT=canvasTex(256,512,(g,w,h)=>{g.fillStyle='#f4efe6';g.fillRect(0,0,w,h);g.fillStyle='#2b2238';g.fillRect(0,0,w,70);g.fillStyle='#fff';g.font='700 34px Fredoka,sans-serif';g.textAlign='center';g.fillText('DIRECTORY',w/2,48);
+  const cs=['#ffcf8a','#a9d8ff','#c9f2b4','#ffb3c8','#e2c9ff'];for(let i=0;i<14;i++){g.fillStyle=cs[i%5];g.fillRect(20+(i%2)*112,90+(i>>1)*44,104,38)}
+  g.fillStyle='#2b2238';g.font='600 13px Fredoka,sans-serif';for(let i=0;i<14;i++)g.fillText(String(100+i*7),72+(i%2)*112,114+(i>>1)*44);
+  g.fillStyle='#e8322a';g.beginPath();g.arc(128,430,12,0,7);g.fill();g.font='700 22px Fredoka,sans-serif';g.fillText('YOU ARE HERE',128,475)});
+ const g=new T.Group();const b=rbox(1.1,2.5,.36,.05,ML.fascia);b.position.y=1.35;g.add(b);
+ for(const z of[-.185,.185]){const p=new T.Mesh(new T.PlaneGeometry(.9,1.8),new T.MeshStandardMaterial({map:mapT,emissiveMap:mapT,emissive:0xffffff,emissiveIntensity:.7}));p.position.set(0,1.45,z);if(z<0)p.rotation.y=Math.PI;g.add(p)}
+ const base=rbox(1.3,.14,.5,.03,ML.chrome);base.position.y=.07;g.add(base);const top=mesh(new T.BoxGeometry(1.14,.12,.4),ML.neonT,false);top.position.y=2.62;g.add(top);
+ g.userData.h=99;TPLM.star=g}
+// pillar: a round column clad in polished stone with brass bands
+{const g=new T.Group(),c=mesh(new T.CylinderGeometry(.5,.5,CEIL,32),ML.pil);c.position.y=CEIL/2;g.add(c);
+ for(const y of[.1,1.1,CEIL-.2]){const r=mesh(new T.CylinderGeometry(.53,.53,y<.5?.2:.06,32),ML.brass);r.position.y=y;g.add(r)}TPLM.column=g}
+TPLM.coin=TPL.coin;
+// roll under: a huge GRAND SALE banner sign that has slipped down on its chains
+const saleT=canvasTex(512,128,(g,w,h)=>{g.fillStyle='#e8322a';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.fillRect(6,6,w-12,4);g.fillRect(6,h-10,w-12,4);g.font='700 74px Fredoka,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('GRAND SALE',w/2,h/2+4)});
+function mallSpan(lane,side){const g=new T.Group(),[xa,xb]=spanX(lane,side),w=xb-xa,xc=(xa+xb)/2;
+ const fr=mesh(new T.BoxGeometry(w,.78,.14),ML.chrome);fr.position.set(xc,2.36,0);g.add(fr);
+ for(const z of[-.075,.075]){const p=new T.Mesh(new T.PlaneGeometry(w-.1,.68),new T.MeshStandardMaterial({map:saleT,emissiveMap:saleT,emissive:0xffffff,emissiveIntensity:.35,roughness:.5}));p.position.set(xc,2.36,z);if(z<0)p.rotation.y=Math.PI;g.add(p)}
+ for(const x of[xa+.2,xb-.2]){const ch=mesh(new T.CylinderGeometry(.012,.012,CEIL-2.75,6),ML.chrome);ch.position.set(x,(CEIL+2.75)/2,0);g.add(ch)}
+ return g}
+// platform: a promo stage with red carpet and velvet ropes on brass posts
+function deckMall(L,ramp){const g=new T.Group(),w=LANE*.94;
+ const b=rbox(w,DH-.06,L,.04,ML.fascia);b.position.y=(DH-.06)/2;g.add(b);
+ const top=mesh(new T.BoxGeometry(w-.04,.05,L-.04),ML.carpet);top.position.y=DH-.03;g.add(top);
+ for(const s of[-1,1]){const st=mesh(new T.BoxGeometry(.04,.04,L),ML.neonP,false);st.position.set(s*(w/2+.005),.1,0);g.add(st);
+  const n=Math.max(2,Math.round(L/1.6));let prev=null;for(let k=0;k<=n;k++){const z=-L/2+.15+(L-.3)*k/n;const p=mesh(new T.CylinderGeometry(.03,.03,.9,10),ML.brass);p.position.set(s*(w/2-.1),DH+.45,z);g.add(p);
+   const kn=mesh(new T.SphereGeometry(.05,12,8),ML.brass);kn.position.set(s*(w/2-.1),DH+.92,z);g.add(kn);
+   if(prev!==null){const c=new T.CatmullRomCurve3([new T.Vector3(s*(w/2-.1),DH+.82,prev),new T.Vector3(s*(w/2-.1),DH+.6,(prev+z)/2),new T.Vector3(s*(w/2-.1),DH+.82,z)]);g.add(mesh(new T.TubeGeometry(c,10,.025,6),ML.velvet))}prev=z}}
+ if(ramp){const len=Math.hypot(DR,DH),r=mesh(new T.BoxGeometry(w-.2,.06,len),ML.carpet);r.position.set(0,DH/2,L/2+DR/2);r.rotation.x=Math.atan2(DH,DR);g.add(r);
+  for(const s of[-1,1]){const e=mesh(new T.BoxGeometry(.06,.1,len),ML.brass);e.position.set(s*(w/2-.13),DH/2+.03,L/2+DR/2);e.rotation.x=r.rotation.x;g.add(e)}}
+ return g}
+
+// =================== BAMBOO GROVE ===================
+// a gravel path through towering moso bamboo, with brushwood (shiba-gaki) fences either side, stone lanterns,
+// sunlight filtering down through the leaves, and a rickshaw waiting on the path
+const culmT=canvasTex(64,1024,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,0);gr.addColorStop(0,'#4f7a2a');gr.addColorStop(.45,'#8fb54a');gr.addColorStop(.6,'#a9c862');gr.addColorStop(1,'#3e6422');g.fillStyle=gr;g.fillRect(0,0,w,h);
+ for(let i=0;i<300;i++){g.fillStyle=`rgba(40,50,20,${Math.random()*.12})`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,6+Math.random()*20)}
+ for(let y=0;y<h;y+=26){g.fillStyle='rgba(225,230,190,.55)';g.fillRect(0,y,w,2);g.fillStyle='rgba(40,55,20,.5)';g.fillRect(0,y+2,w,2)}});
+const bleafT=(()=>{const c=document.createElement('canvas');c.width=256;c.height=256;const g=c.getContext('2d');
+ for(let i=0;i<60;i++){const x=20+Math.random()*216,y=20+Math.random()*216,a=Math.random()*6.28,l=30+Math.random()*34;g.save();g.translate(x,y);g.rotate(a);g.fillStyle=`hsl(${82+Math.random()*28},${45+Math.random()*25}%,${26+Math.random()*22}%)`;g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(l*.5,-5,l,0);g.quadraticCurveTo(l*.5,5,0,0);g.fill();g.restore()}
+ return canvasTex(c,0,0,null)})();
+const gravT=hiTex((g,w,h,k)=>{g.fillStyle='#b9ab8e';g.fillRect(0,0,w,h);for(let i=0;i<9000*k;i++){const v=150+Math.random()*90|0;g.fillStyle=`rgb(${v},${v-8},${v-24})`;g.beginPath();g.arc(Math.random()*w,Math.random()*h,.6+Math.random()*1.4,0,7);g.fill()}
+ for(let i=0;i<40;i++){g.fillStyle=`hsla(${60+Math.random()*40},40%,35%,.6)`;g.beginPath();g.ellipse(Math.random()*w,Math.random()*h,4,1.5,Math.random()*3,0,7);g.fill()}},[2,LZ/3]);
+const litterT=hiTex((g,w,h,k)=>{g.fillStyle='#6b5a3a';g.fillRect(0,0,w,h);for(let i=0;i<4000*k;i++){const x=Math.random()*w,y=Math.random()*h,a=Math.random()*6.28;g.save();g.translate(x,y);g.rotate(a);g.fillStyle=`hsl(${35+Math.random()*30},${30+Math.random()*30}%,${22+Math.random()*30}%)`;g.beginPath();g.ellipse(0,0,5,1.3,0,0,7);g.fill();g.restore()}},[1,1]);
+const brushT=canvasTex(256,128,(g,w,h)=>{g.fillStyle='#4a3720';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){const x=Math.random()*w;g.strokeStyle=`hsl(${25+Math.random()*15},${25+Math.random()*25}%,${18+Math.random()*28}%)`;g.lineWidth=.7+Math.random()*1.6;g.beginPath();g.moveTo(x,0);g.lineTo(x+(Math.random()-.5)*8,h);g.stroke()}},[LZ/1.6,1]);
+const BB={
+ culm:new T.MeshStandardMaterial({map:culmT,roughness:.45}),
+ leaf:new T.MeshStandardMaterial({map:bleafT,alphaTest:.5,side:T.DoubleSide,roughness:.7}),
+ grav:new T.MeshStandardMaterial({map:gravT,color:0xd6ccb4,roughness:.95}),
+ litter:new T.MeshStandardMaterial({map:litterT,color:0x8a7c62,roughness:1}),
+ brush:new T.MeshStandardMaterial({map:brushT,roughness:1}),
+ pole:new T.MeshStandardMaterial({color:0xb7a46a,roughness:.5}),
+ rope:new T.MeshStandardMaterial({color:0x2a1f17,roughness:1}),
+ stone:new T.MeshStandardMaterial({map:rockT,normalMap:rockN,color:0xb4b0a4,roughness:.9}),
+ moss:new T.MeshStandardMaterial({color:0x5a6e2c,roughness:1}),
+ lacq:new T.MeshPhysicalMaterial({color:0x151212,roughness:.25,clearcoat:1}),
+ red:new T.MeshStandardMaterial({color:0xb3202a,roughness:.85}),
+ wheel:new T.MeshStandardMaterial({color:0x2b1a10,roughness:.5}),
+ plank:new T.MeshStandardMaterial({map:plankT,color:0x9a8670,roughness:.8})};
+litterT.repeat.set(80/6,LZ/6);
+// leaves sway in the breeze
+{const prev=BB.leaf.onBeforeCompile;BB.leaf.onBeforeCompile=sh=>{sh.uniforms.uTime=timeU;sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  vec4 lw0=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);transformed.x+=sin(uTime*1.3+lw0.z*.4+lw0.y)*.12*uv.y;transformed.z+=cos(uTime*1.1+lw0.x*.5)*.08*uv.y;`)};BB.leaf.customProgramCacheKey=()=>'bleaf'}
+const bambooG=new T.Group();scene.add(bambooG);bambooG.visible=false;
+{const gr=mesh(new T.PlaneGeometry(2*W,LZ),BB.grav,false,true);gr.rotation.x=-Math.PI/2;gr.position.set(0,.005,DZ);bambooG.add(gr);
+ const li=mesh(new T.PlaneGeometry(80,LZ),BB.litter,false,true);li.rotation.x=-Math.PI/2;li.position.set(0,-.01,DZ);bambooG.add(li);
+ // shiba-gaki: bundled brushwood between bamboo rails, posts every 2.4 m
+ for(const s of[-1,1]){const f=mesh(new T.BoxGeometry(.16,1.15,LZ),BB.brush,false,true);f.position.set(s*(W+.25),.575,DZ);bambooG.add(f);
+  for(const y of[.3,.75,1.15]){const r=mesh(new T.CylinderGeometry(.035,.035,LZ,8),BB.pole,false);r.rotation.x=Math.PI/2;r.position.set(s*(W+.15),y,DZ);bambooG.add(r)}}
+ const posts=[],ties=[];for(let z=Math.ceil(Z1/2.4)*2.4;z<Z0;z+=2.4)for(const s of[-1,1]){posts.push([s*(W+.12),.62,z,0,0,0,1,1,1]);for(const y of[.3,.75,1.15])ties.push([s*(W+.12),y,z,0,0,0,1,1,1])}
+ bambooG.add(instL(new T.CylinderGeometry(.05,.05,1.25,10),BB.pole,posts),instL(new T.TorusGeometry(.06,.015,5,10).rotateX(Math.PI/2),BB.rope,ties));
+ // the grove: culms leaning in over the path, leaf sprays high up
+ const cu=[],lf=[];
+ per72(41,off=>{for(let z0=0;z0<PER;z0+=.2+rnd()*.2)for(const s of[-1,1]){const z=z0+off;if(!inZ(z)||rnd()<.15)continue;
+   const d=Math.pow(rnd(),1.8)*20,x=s*(W+.75+d),H=11+rnd()*8,r=.045+rnd()*.05,lean=(.05+rnd()*.17)*(1-d/26),ry=rnd()*6;
+   const tint=new T.Color().setHSL(.2+rnd()*.06,.45+rnd()*.2,.42+rnd()*.12).getHex();
+   cu.push([x,-.1,z,0,ry,s*lean,r,H,r,tint]);
+   const nL=d<6?6:3;for(let k=0;k<nL;k++){const t=.55+k/nL*.45+rnd()*.06,hy=H*t;lf.push([x-s*Math.sin(lean)*hy+(rnd()-.5)*.8,hy*Math.cos(lean),z+(rnd()-.5)*.8,(rnd()-.5)*.6,rnd()*6.28,(rnd()-.5)*.6,1.6+rnd()*1.2,1.6+rnd()*1.2,1])}}});
+ const cg=new T.CylinderGeometry(1,1,1,7,1,true);cg.translate(0,.5,0);
+ bambooG.add(instL(cg,BB.culm,cu,true));
+ const lg=new T.PlaneGeometry(1,1);
+ bambooG.add(instL(lg,BB.leaf,lf));
+ // stone lanterns beside the path
+ const lan=[];for(let z=Math.ceil((Z1-20)/36)*36+20;z<Z0;z+=36)lan.push(z);
+ for(const z of lan){const s=z%72===20||z%72===-52?1:-1,lt=new T.Group();lt.position.set(s*(W+1.1),0,z);bambooG.add(lt);
+  const parts=[[new T.CylinderGeometry(.32,.38,.18,8),.09],[new T.CylinderGeometry(.11,.14,.8,8),.58],[new T.CylinderGeometry(.3,.22,.16,6),1.06],[new T.BoxGeometry(.36,.34,.36),1.31],[new T.ConeGeometry(.42,.28,6),1.62],[new T.SphereGeometry(.08,8,6),1.82]];
+  for(const[gg,y]of parts){const m=mesh(gg,BB.stone);m.position.y=y;lt.add(m)}
+  const mo=mesh(new T.SphereGeometry(.4,10,5,0,Math.PI*2,0,Math.PI/2),BB.moss,false);mo.scale.y=.25;mo.position.y=1.5;lt.add(mo);
+  const glow=new T.Mesh(new T.BoxGeometry(.22,.2,.37),new T.MeshStandardMaterial({color:0xffd9a0,emissive:0xffb050,emissiveIntensity:.8}));glow.position.y=1.31;lt.add(glow)}}
+const TPLBB={};
+// jump: a stack of cut bamboo poles, roped together, lying across the path
+{const g=new T.Group(),w=LANE*.95;const rows=[[-.21,.07],[-.07,.07],[.07,.07],[.21,.07],[-.14,.2],[0,.2],[.14,.2],[-.07,.33],[.07,.33],[0,.46]];
+ for(const[z,y]of rows){const p=mesh(new T.CylinderGeometry(.07,.07,w+(Math.random()-.5)*.2,12),BB.culm);p.rotation.z=Math.PI/2;p.position.set((Math.random()-.5)*.1,y,z);g.add(p)}
+ for(const x of[-w/3,w/3]){const r=mesh(new T.TorusGeometry(.3,.02,6,20),BB.rope);r.rotation.y=Math.PI/2;r.scale.set(1,.95,1);r.position.set(x,.25,0);g.add(r)}TPLBB.ledge=g}
+// dodge: a rickshaw waiting for passengers, shafts resting on the gravel
+{const g=new T.Group();
+ for(const s of[-1,1]){const wh=new T.Group();wh.position.set(s*.66,.6,0);wh.rotation.y=Math.PI/2;g.add(wh);
+  wh.add(mesh(new T.TorusGeometry(.58,.035,8,40),BB.wheel));wh.add(mesh(new T.TorusGeometry(.55,.015,6,40),BB.lacq));
+  const hub=mesh(new T.CylinderGeometry(.08,.08,.14,12),BB.lacq);hub.rotation.x=Math.PI/2;wh.add(hub);
+  for(let k=0;k<14;k++){const sp=mesh(new T.CylinderGeometry(.012,.012,.55,5),BB.wheel);const a=k/14*Math.PI*2;sp.position.set(Math.cos(a)*.28,Math.sin(a)*.28,0);sp.rotation.z=a-Math.PI/2;wh.add(sp)}}
+ const ax=mesh(new T.CylinderGeometry(.03,.03,1.3,8),BB.lacq);ax.rotation.z=Math.PI/2;ax.position.y=.6;g.add(ax);
+ const seat=rbox(1.0,.22,.62,.05,BB.lacq);seat.position.set(0,.98,-.05);g.add(seat);
+ const back=rbox(1.0,.62,.12,.05,BB.lacq);back.position.set(0,1.38,-.36);back.rotation.x=-.15;g.add(back);
+ const cush=rbox(.92,.1,.54,.04,BB.red);cush.position.set(0,1.12,-.03);g.add(cush);
+ const bl=rbox(.9,.5,.06,.03,BB.red);bl.position.set(0,.82,.27);bl.rotation.x=.12;g.add(bl);
+ const foot=mesh(new T.BoxGeometry(.8,.05,.4),BB.lacq);foot.position.set(0,.55,.5);g.add(foot);
+ const hood=mesh(new T.TorusGeometry(.5,.12,8,20,Math.PI),BB.lacq);hood.position.set(0,1.62,-.42);hood.rotation.set(-.3,0,0);hood.scale.set(1,.6,1);g.add(hood);
+ for(const s of[-1,1]){const sh=mesh(new T.CylinderGeometry(.03,.025,2.0,8),BB.lacq);sh.position.set(s*.42,.4,1.1);sh.rotation.x=Math.PI/2+.38;g.add(sh)}
+ const bar=mesh(new T.CylinderGeometry(.025,.025,.9,8),BB.lacq);bar.rotation.z=Math.PI/2;bar.position.set(0,.06,1.98);g.add(bar);
+ g.userData.h=99;TPLBB.star=g}
+// pillar: a clump of giant culms shooting up out of sight
+{const g=new T.Group();for(const[x,z,r]of[[-.2,.1,.13],[.18,.12,.11],[0,-.18,.12]]){const c=mesh(new T.CylinderGeometry(r*.85,r,16,12),BB.culm);c.position.set(x,8,z);g.add(c)}
+ const lf=[];for(let k=0;k<14;k++)lf.push([(Math.random()-.5)*1.4,8+Math.random()*8,(Math.random()-.5)*1.4,(Math.random()-.5)*.6,Math.random()*6.28,(Math.random()-.5)*.6,2,2,1]);g.add(instL(new T.PlaneGeometry(1,1),BB.leaf,lf));
+ const mound=mesh(new T.SphereGeometry(.55,14,6,0,Math.PI*2,0,Math.PI/2),BB.litter,false);mound.scale.y=.25;g.add(mound);TPLBB.column=g}
+TPLBB.coin=TPL.coin;
+// roll under: a culm bowed over under its own weight, arching across the path
+function bambooSpan(lane,side){const g=new T.Group(),lx=lane*LANE,xt=lx-side*1.15;
+ const c=new T.CatmullRomCurve3([new T.Vector3(side*(W+1.4),0,.4),new T.Vector3(side*(W+.6),2.7,.25),new T.Vector3(side*(W-1.4),2.75,.05),new T.Vector3((side*(W-1.4)+xt)/2,2.45,-.08),new T.Vector3(xt,2.18,-.2)]);
+ g.add(mesh(new T.TubeGeometry(c,48,.075,10),new T.MeshStandardMaterial({color:0x86a845,roughness:.45})));
+ for(let k=1;k<16;k++){const t=k/16,p=c.getPointAt(t),tg=c.getTangentAt(t),n=mesh(new T.TorusGeometry(.078,.012,5,12),BB.pole);n.position.copy(p);n.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),tg);g.add(n)}
+ const lf=[];for(let k=0;k<10;k++){const p=c.getPointAt(.72+k*.028);lf.push([p.x+(Math.random()-.5)*.4,p.y+.25+Math.random()*.3,p.z+(Math.random()-.5)*.6,(Math.random()-.5)*.5,Math.random()*6.28,(Math.random()-.5)*.5,1.1,1.1,1])}
+ g.add(instL(new T.PlaneGeometry(1,1),BB.leaf,lf));return g}
+// platform: a wooden viewing deck with low bamboo rails
+function deckBamboo(L,ramp){const g=new T.Group(),w=LANE*.94;
+ const sk=bbox(w-.08,DH-.1,L-.08,BB.plank,1.2);sk.position.y=(DH-.1)/2;g.add(sk);
+ const top=bbox(w+.08,.1,L+.08,BB.plank,1.2);top.position.y=DH-.05;g.add(top);
+ for(const s of[-1,1]){const n=Math.max(2,Math.round(L/1.5));for(let k=0;k<=n;k++){const p=mesh(new T.CylinderGeometry(.045,.045,.8,8),BB.pole);p.position.set(s*(w/2-.08),DH+.4,-L/2+.1+(L-.2)*k/n);g.add(p)}
+  for(const y of[.45,.8]){const r=mesh(new T.CylinderGeometry(.035,.035,L-.2,8),BB.pole);r.rotation.x=Math.PI/2;r.position.set(s*(w/2-.08),DH+y,0);g.add(r)}}
+ if(ramp){const len=Math.hypot(DR,DH),r=bbox(w-.2,.07,len,BB.plank,1.2);r.position.set(0,DH/2,L/2+DR/2);r.rotation.x=Math.atan2(DH,DR);g.add(r)}
+ return g}
+
+// =================== AQUARIUM TUNNEL ===================
+// a clear acrylic tunnel laid across the floor of a giant tank: sand and coral reefs on both sides, kelp swaying,
+// schools of fish milling around overhead, a shark cruising past, and sunlight rippling down from the surface
+const AQW=W,AQH=1.0,AQR=4.4;
+const aqProf=[];{for(let i=0;i<=4;i++)aqProf.push([AQW,AQH*i/4]);for(let i=1;i<=32;i++){const a=i/32*Math.PI;aqProf.push([AQW*Math.cos(a),AQH+AQR*Math.sin(a)])}for(let i=3;i>=0;i--)aqProf.push([-AQW,AQH*i/4])}
+const causT=(()=>{const n=128,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,n,n);g.strokeStyle='rgba(255,255,255,.55)';
+ const pts=[];for(let i=0;i<22;i++)pts.push([Math.random()*n,Math.random()*n]);
+ const im=g.getImageData(0,0,n,n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){let d1=1e9,d2=1e9;for(const[px,py]of pts)for(const ox of[-n,0,n])for(const oy of[-n,0,n]){const d=Math.hypot(x-px-ox,y-py-oy);if(d<d1){d2=d1;d1=d}else if(d<d2)d2=d}
+  const v=Math.max(0,1-(d2-d1)/4);const i=(y*n+x)*4;im.data[i]=im.data[i+1]=im.data[i+2]=Math.pow(v,2.2)*255;im.data[i+3]=255}g.putImageData(im,0,0);
+ return canvasTex(c,0,0,[1,1])})();
+const sandT=hiTex((g,w,h,k)=>{g.fillStyle='#d8c8a0';g.fillRect(0,0,w,h);for(let i=0;i<9000*k;i++){g.fillStyle=Math.random()<.5?'rgba(120,100,70,.18)':'rgba(255,250,230,.3)';g.fillRect(Math.random()*w,Math.random()*h,1,1)}
+ for(let y=0;y<h;y+=9){g.strokeStyle='rgba(140,115,80,.22)';g.lineWidth=2;g.beginPath();for(let x=0;x<=w;x+=8)g.lineTo(x,y+Math.sin(x*.05+y)*3);g.stroke()}},[90/6,LZ/6]);
+const carpT=hiTex((g,w,h,k)=>{g.fillStyle='#16233a';g.fillRect(0,0,w,h);for(let i=0;i<9000*k;i++){g.fillStyle=`rgba(${Math.random()<.5?'80,120,180':'5,10,20'},${Math.random()*.3})`;g.fillRect(Math.random()*w,Math.random()*h,1,1)}},[2,LZ/2]);
+const beltT=canvasTex(64,64,(g,w,h)=>{g.fillStyle='#1b1d20';g.fillRect(0,0,w,h);for(let x=0;x<w;x+=6){g.fillStyle='#3a3e44';g.fillRect(x,0,3,h)}},[6,1]);
+const AQ={
+ glass:new T.MeshPhysicalMaterial({color:0xd6f3ff,transparent:true,opacity:.1,roughness:.04,clearcoat:1,side:T.DoubleSide,depthWrite:false}),
+ steel:new T.MeshStandardMaterial({color:0x9aa6ae,metalness:.85,roughness:.3}),
+ carpet:new T.MeshStandardMaterial({map:carpT,roughness:1}),
+ led:new T.MeshStandardMaterial({color:0x5ad8ff,emissive:0x3ac8ff,emissiveIntensity:2}),
+ sand:new T.MeshStandardMaterial({map:sandT,roughness:1}),
+ caus:new T.MeshBasicMaterial({map:causT,color:0x9fe8ff,transparent:true,opacity:.2,blending:T.AdditiveBlending,depthWrite:false}),
+ rock:new T.MeshStandardMaterial({map:rockT,normalMap:rockN,color:0x6d6a78,roughness:.9}),
+ coral:new T.MeshStandardMaterial({roughness:.75}),
+ brain:new T.MeshStandardMaterial({roughness:.85,normalMap:rockN,normalScale:new T.Vector2(2,2)}),
+ kelp:new T.MeshStandardMaterial({color:0x6e7a2a,roughness:.7,side:T.DoubleSide}),
+ fish:new T.MeshStandardMaterial({vertexColors:true,roughness:.35,metalness:.35}),
+ shark:new T.MeshStandardMaterial({vertexColors:true,roughness:.6}),
+ ray:new T.MeshBasicMaterial({map:shaftT,color:0xbff0ff,transparent:true,opacity:.07,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}),
+ water:new T.MeshPhysicalMaterial({color:0x3fb6d6,transparent:true,opacity:.35,roughness:.05,depthWrite:false}),
+ jelly:new T.MeshStandardMaterial({color:0xffd6ec,emissive:0xff8ad0,emissiveIntensity:.9,transparent:true,opacity:.7,depthWrite:false}),
+ tankG:new T.MeshBasicMaterial({color:0x1a5cff,transparent:true,opacity:.28,blending:T.AdditiveBlending,depthWrite:false}),
+ black:new T.MeshStandardMaterial({color:0x111418,roughness:.4}),
+ rubber:new T.MeshStandardMaterial({color:0x0e0f10,roughness:.6}),
+ belt:new T.MeshStandardMaterial({map:beltT,roughness:.7})};
+beltT.repeat.set(1,6);
+{const prev=AQ.kelp.onBeforeCompile;AQ.kelp.onBeforeCompile=sh=>{sh.uniforms.uTime=timeU;sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  vec4 kw0=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);float kh=uv.y;transformed.x+=sin(uTime*.9+kw0.z*.3+kh*3.)*.5*kh*kh;transformed.z+=cos(uTime*.7+kw0.x*.4+kh*2.)*.35*kh*kh;`)};AQ.kelp.customProgramCacheKey=()=>'kelp'}
+const aquaG=new T.Group();scene.add(aquaG);aquaG.visible=false;
+const aquaF=new T.Group();scene.add(aquaF);aquaF.visible=false;   // fish: they swim with you, not with the scenery
+const aqSchools=[],aqRays=[];let aqShark=null;
+{// the tunnel shell
+ const nz=Math.round(LZ/1),np=aqProf.length,pos=[],nor=[],idx=[];
+ for(let i=0;i<=nz;i++){const z=Z0-LZ*i/nz;for(const[x,y]of aqProf){pos.push(x,y,z);const nx=Math.abs(x)>=AQW-1e-6&&y<=AQH?Math.sign(x):x/AQW,ny=y<=AQH?0:(y-AQH)/AQR;nor.push(-nx,-ny,0)}}
+ for(let i=0;i<nz;i++)for(let j=0;j<np-1;j++){const a=i*np+j,b=a+np;idx.push(a,b,a+1,b,b+1,a+1)}
+ const tg=new T.BufferGeometry();tg.setAttribute('position',new T.Float32BufferAttribute(pos,3));tg.setAttribute('normal',new T.Float32BufferAttribute(nor,3));tg.setIndex(idx);
+ const shell=new T.Mesh(tg,AQ.glass);shell.renderOrder=3;aquaG.add(shell);
+ const ribC=new T.CatmullRomCurve3(aqProf.map(([x,y])=>new T.Vector3(x,y,0)));const ribs=[];for(let z=Math.ceil(Z1/6)*6;z<Z0;z+=6)ribs.push([0,0,z,0,0,0,1,1,1]);
+ aquaG.add(instL(new T.TubeGeometry(ribC,80,.07,6),AQ.steel,ribs));
+ const fl=mesh(new T.PlaneGeometry(2*AQW,LZ),AQ.carpet,false,true);fl.rotation.x=-Math.PI/2;fl.position.set(0,.002,DZ);aquaG.add(fl);
+ for(const s of[-1,1]){const k=mesh(new T.BoxGeometry(.25,.18,LZ),AQ.steel,false);k.position.set(s*(AQW-.12),.09,DZ);aquaG.add(k);
+  const l=mesh(new T.BoxGeometry(.03,.03,LZ),AQ.led,false);l.position.set(s*(AQW-.26),.17,DZ);aquaG.add(l)}
+ const cf=mesh(new T.PlaneGeometry(2*AQW,LZ),AQ.caus,false,false);cf.rotation.x=-Math.PI/2;cf.position.set(0,.01,DZ);causT.repeat.set(4,LZ/3);aquaG.add(cf);aquaG.userData.cf=cf;
+ // the tank floor outside
+ for(const s of[-1,1]){const sd=mesh(new T.PlaneGeometry(45,LZ),AQ.sand,false,true);sd.rotation.x=-Math.PI/2;sd.position.set(s*(AQW+22.5),-.4,DZ);aquaG.add(sd);
+  const ca=mesh(new T.PlaneGeometry(45,LZ),AQ.caus,false,false);ca.rotation.x=-Math.PI/2;ca.position.set(s*(AQW+22.5),-.38,DZ);aquaG.add(ca)}
+ const RG=rockGeo(3.3,2),rk=[],co=[],br=[],kp=[];
+ const cG=merge((()=>{const P=[];const br=(x,y,z,a,b,l,r,d)=>{const m=TR([x,y,z],[a,0,b]);P.push([new T.CylinderGeometry(r*.7,r,l,6),new T.Matrix4().multiplyMatrices(m,new T.Matrix4().makeTranslation(0,l/2,0)),0xffffff]);
+   if(d>0){const tip=new T.Vector3(0,l,0).applyMatrix4(m);for(const s of[-1,1])br(tip.x,tip.y,tip.z,a+s*.45,b+s*.35,l*.75,r*.75,d-1)}};br(0,0,0,0,0,.35,.06,3);return P})());
+ per72(53,off=>{for(let z0=0;z0<PER;z0+=1.6+rnd()*2)for(const s of[-1,1]){const z=z0+off;if(!inZ(z))continue;
+   const d=AQW+.9+Math.pow(rnd(),1.3)*26,x=s*d,sc=.5+rnd()*1.6;rk.push([x,-.4+sc*.25,z,0,rnd()*6,0,sc*1.3,sc*.8,sc*1.1]);
+   for(let k=0;k<3;k++){const cx=x+(rnd()-.5)*sc*2,cz=z+(rnd()-.5)*sc*2,cs=.8+rnd()*1.4;co.push([cx,-.4+sc*.5*rnd(),cz,(rnd()-.5)*.3,rnd()*6,(rnd()-.5)*.3,cs,cs,cs,new T.Color().setHSL([.02,.08,.9,.13,.55][Math.floor(rnd()*5)],.7,.55).getHex()])}
+   if(rnd()<.5)br.push([x+(rnd()-.5)*2,-.4,z+(rnd()-.5)*2,0,rnd()*6,0,.5+rnd()*.5,.35+rnd()*.3,.5+rnd()*.5,new T.Color().setHSL(.1+rnd()*.25,.5,.5).getHex()]);
+   if(rnd()<.55){const kx=s*(AQW+1.5+rnd()*18);for(let k=0;k<3;k++)kp.push([kx+(rnd()-.5),-.4,z+(rnd()-.5),0,rnd()*6,0,.35,5+rnd()*5,1])}}});
+ aquaG.add(instL(RG,AQ.rock,rk),instL(cG,AQ.coral,co),instL(new T.SphereGeometry(1,16,8,0,Math.PI*2,0,Math.PI/2),AQ.brain,br));
+ const kg=new T.PlaneGeometry(1,1,1,10);kg.translate(0,.5,0);aquaG.add(instL(kg,AQ.kelp,kp));
+ // sunbeams slanting down from the surface
+ const rays=[];per72(61,off=>{for(let z0=0;z0<PER;z0+=5+rnd()*5){const z=z0+off;if(!inZ(z))continue;for(const s of[-1,1])if(rnd()<.6)rays.push([s*(AQW+2+rnd()*12),9,z,0,rnd()*3,s*.25,3+rnd()*3,24,1])}});
+ const rg=new T.PlaneGeometry(1,1);rg.translate(0,-.5,0);const ri=instL(rg,AQ.ray,rays);ri.renderOrder=4;aquaG.add(ri);aquaG.userData.rays=ri;
+ // fish: a few schools milling around, and a shark on patrol above the tunnel
+ const fishG=merge([[new T.SphereGeometry(1,10,7),TR([0,0,0],[0,0,0],[.09,.22,.5]),0xffffff],[new T.ConeGeometry(.2,.3,4),TR([0,0,-.6],[-Math.PI/2,0,0],[.3,1,1.2]),0xd8d8d8],[new T.ConeGeometry(.1,.18,4),TR([0,.2,-.05],[0,0,0],[.2,1,1]),0xd8d8d8]]);
+ const SCH=[{c:[8,2.4,-14],n:60,col:0xffd23a,s:.32,r:2.6},{c:[0,7.6,-26],n:80,col:0xc8d8e8,s:.22,r:3.4},{c:[-9,3.4,-30],n:50,col:0x3a8cff,s:.36,r:2.4},{c:[6,6.8,-44],n:40,col:0xff7a3a,s:.3,r:2.2}];
+ for(const sc of SCH){const im=new T.InstancedMesh(fishG,AQ.fish,sc.n);im.frustumCulled=false;const f=[];
+  for(let i=0;i<sc.n;i++){f.push({a:Math.random()*6.28,r:sc.r*(.35+Math.random()*.65),y:(Math.random()-.5)*sc.r*.7,w:(.35+Math.random()*.25)*(Math.random()<.1?-1:1),ph:Math.random()*6.28});
+   im.setColorAt(i,new T.Color(sc.col).offsetHSL((Math.random()-.5)*.04,0,(Math.random()-.5)*.12))}
+  aquaF.add(im);aqSchools.push({im,f,sc})}
+ const shG=merge([[new T.SphereGeometry(1,16,10),TR([0,0,0],[0,0,0],[.32,.38,1.6]),0x7c8a96],[new T.SphereGeometry(1,12,8),TR([0,-.08,.1],[0,0,0],[.28,.26,1.3]),0xe8ecef],
+  [new T.ConeGeometry(.3,.7,4),TR([0,.48,-.1],[0,0,0],[.12,1,1]),0x6c7a86],[new T.ConeGeometry(.35,.9,4),TR([0,.25,-1.85],[-.9,0,0],[.12,1,1]),0x6c7a86],[new T.ConeGeometry(.25,.6,4),TR([0,-.2,-1.75],[-2.3,0,0],[.12,1,1]),0x6c7a86],
+  [new T.ConeGeometry(.25,.8,4),TR([-.45,-.18,.3],[0,0,1.9],[.1,1,.6]),0x6c7a86],[new T.ConeGeometry(.25,.8,4),TR([.45,-.18,.3],[0,0,-1.9],[.1,1,.6]),0x6c7a86],
+  [new T.SphereGeometry(.03,6,4),TR([-.18,.1,1.15]),0x050505],[new T.SphereGeometry(.03,6,4),TR([.18,.1,1.15]),0x050505]]);
+ aqShark=new T.Mesh(shG,AQ.shark);aquaF.add(aqShark)}
+// bubbles rising from the reef
+const AQBN=300,aqBub=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({map:soft,color:0xe8fbff,size:.12,transparent:true,opacity:.8,depthWrite:false}));
+{const a=new Float32Array(AQBN*3);for(let i=0;i<AQBN;i++){const s=Math.random()<.5?-1:1;a[i*3]=s*(AQW+1+Math.random()*12);a[i*3+1]=Math.random()*10;a[i*3+2]=-60+Math.random()*66}aqBub.geometry.setAttribute('position',new T.BufferAttribute(a,3))}
+aqBub.frustumCulled=false;aquaF.add(aqBub);
+function aquaTick(dt,t){if(!aquaG.visible)return;
+ causT.offset.set(Math.sin(t*.13)*.3,t*.05);causT.rotation=Math.sin(t*.05)*.1;beltT.offset.y=-t*.6;
+ const m=_xm;for(const{im,f,sc}of aqSchools){const cx=sc.c[0]+Math.sin(t*.11+sc.c[2])*3,cy=sc.c[1]+Math.sin(t*.17+sc.c[0])*.8,cz=sc.c[2]+Math.sin(t*.07+sc.c[1])*6;
+  for(let i=0;i<f.length;i++){const q=f[i],a=q.a+t*q.w,x=cx+Math.cos(a)*q.r,z=cz+Math.sin(a)*q.r*1.4,y=cy+q.y+Math.sin(t*.8+q.ph)*.25;
+   const hd=Math.atan2(-Math.sin(a)*q.w,Math.cos(a)*q.w*1.4)+Math.sin(t*9+q.ph)*.12;
+   im.setMatrixAt(i,xform(x,y,z,0,hd,0,sc.s,sc.s,sc.s))}im.instanceMatrix.needsUpdate=true}
+ {const a=t*.09,r=11,x=Math.cos(a)*r,z=-24+Math.sin(a)*r*1.5;aqShark.position.set(x,6.6+Math.sin(t*.3)*.4,z);aqShark.rotation.set(0,Math.atan2(-Math.sin(a)*r,Math.cos(a)*r*1.5)+Math.sin(t*1.6)*.06,Math.sin(t*.4)*.08)}
+ const b=aqBub.geometry.attributes.position,ar=b.array;for(let i=0;i<AQBN;i++){let y=ar[i*3+1]+dt*(.6+(i%5)*.15),z=ar[i*3+2]+(S.run?S.speed*dt:0);if(y>11)y=0;if(z>8)z-=66;ar[i*3+1]=y;ar[i*3+2]=z;ar[i*3]+=Math.sin(t*2+i)*dt*.1}b.needsUpdate=true;
+ AQ.ray.opacity=.06+Math.sin(t*.7)*.015;
+ if(S&&S.obs)for(const o of S.obs){if(o.type!=='star')continue;if(!o.jl){o.jl=[];o.m.traverse(c=>c.userData.jelly&&o.jl.push(c))}
+  o.jl.forEach((j,i)=>{const k=t*1.4+i*1.7;j.position.y=j.userData.y0+Math.sin(k*.5)*.35;const p=1+Math.sin(k*3)*.12;j.scale.set(p,2-p,p)})}}
+const TPLA={};
+// jump: a round touch tank with starfish and anemones
+{const g=new T.Group(),r=.82;const side=mesh(new T.CylinderGeometry(r,r,.72,40,1,true),AQ.glass,false,false);side.position.y=.36;side.renderOrder=3;g.add(side);
+ const bs=mesh(new T.CylinderGeometry(r+.02,r+.04,.16,40),AQ.black);bs.position.y=.08;g.add(bs);
+ const rim=mesh(new T.TorusGeometry(r,.035,8,48),AQ.steel);rim.rotation.x=Math.PI/2;rim.position.y=.72;g.add(rim);
+ const wt=mesh(new T.CylinderGeometry(r-.02,r-.02,.5,40),AQ.water,false,false);wt.position.y=.42;wt.renderOrder=2;g.add(wt);
+ const sd=mesh(new T.CircleGeometry(r-.02,40),AQ.sand);sd.rotation.x=-Math.PI/2;sd.position.y=.17;g.add(sd);
+ const st=new T.Shape();for(let i=0;i<10;i++){const a=i/10*Math.PI*2,rr=i%2?.05:.14;i?st.lineTo(Math.cos(a)*rr,Math.sin(a)*rr):st.moveTo(Math.cos(a)*rr,Math.sin(a)*rr)}
+ const sg=new T.ExtrudeGeometry(st,{depth:.02,bevelEnabled:true,bevelThickness:.015,bevelSize:.015,bevelSegments:2});
+ for(const[x,z,c]of[[-.3,.2,0xff6a2a],[.25,-.3,0xff3a6a],[.35,.3,0xffa02a]]){const s=mesh(sg,new T.MeshStandardMaterial({color:c,roughness:.7}));s.rotation.x=-Math.PI/2;s.position.set(x,.19,z);g.add(s)}
+ for(let k=0;k<12;k++){const a=mesh(new T.CylinderGeometry(.012,.02,.12,5),new T.MeshStandardMaterial({color:0x9a5cff,emissive:0x3a1060}));a.position.set(-.1+(Math.random()-.5)*.16,.23,-.1+(Math.random()-.5)*.16);a.rotation.set((Math.random()-.5)*.8,0,(Math.random()-.5)*.8);g.add(a)}
+ TPLA.ledge=g}
+// dodge: a tall glowing jellyfish column
+{const g=new T.Group(),r=.55,H=2.7;const tank=mesh(new T.CylinderGeometry(r,r,H,40,1,true),AQ.glass,false,false);tank.position.y=.3+H/2;tank.renderOrder=3;g.add(tank);
+ const glow=mesh(new T.CylinderGeometry(r-.02,r-.02,H,32),AQ.tankG,false,false);glow.position.y=.3+H/2;glow.renderOrder=2;g.add(glow);
+ for(const[y,h]of[[.15,.3],[.3+H+.08,.16]]){const c=mesh(new T.CylinderGeometry(r+.06,r+.06,h,40),AQ.black);c.position.y=y;g.add(c)}
+ const ring=mesh(new T.TorusGeometry(r+.06,.02,6,40),AQ.led,false);ring.rotation.x=Math.PI/2;ring.position.y=.31;g.add(ring);
+ const bell=new T.SphereGeometry(.13,16,8,0,Math.PI*2,0,Math.PI/2);
+ for(let i=0;i<4;i++){const j=new T.Group(),y0=.9+i*.5;j.position.set((Math.random()-.5)*.4,y0,(Math.random()-.5)*.4);j.userData={jelly:1,y0};g.add(j);
+  j.add(new T.Mesh(bell,AQ.jelly));const pts=[];for(let k=0;k<8;k++){const a=k/8*Math.PI*2;pts.push(Math.cos(a)*.09,0,Math.sin(a)*.09,Math.cos(a)*.07,-.32-Math.random()*.15,Math.sin(a)*.07)}
+  const lg=new T.BufferGeometry();lg.setAttribute('position',new T.Float32BufferAttribute(pts,3));j.add(new T.LineSegments(lg,new T.LineBasicMaterial({color:0xffc6e6,transparent:true,opacity:.6})))}
+ g.userData.h=99;TPLA.star=g}
+// pillar: a steel support column with blue light rings
+{const g=new T.Group(),c=mesh(new T.CylinderGeometry(.34,.38,5.5,24),AQ.steel);c.position.y=2.75;g.add(c);
+ for(const y of[.6,2.2,3.8]){const r=mesh(new T.TorusGeometry(.37,.025,6,32),AQ.led,false);r.rotation.x=Math.PI/2;r.position.y=y;g.add(r)}
+ const b=mesh(new T.CylinderGeometry(.5,.55,.2,24),AQ.black);b.position.y=.1;g.add(b);TPLA.column=g}
+TPLA.coin=TPL.coin;
+// roll under: a small acrylic crossing tube full of water, with fish in it, bridging over the walkway
+function aquaSpan(lane,side){const g=new T.Group(),[xa,xb]=spanX(lane,side),x0=side>0?xa:xb,x1=side*AQW,len=Math.abs(x1-x0),xc=(x0+x1)/2,cy=2.36,r=.36;
+ const tg=new T.CylinderGeometry(r,r,len,28,1,true);tg.rotateZ(Math.PI/2);const t=mesh(tg,AQ.glass,false,false);t.position.set(xc,cy,0);t.renderOrder=3;g.add(t);
+ const wg=new T.CylinderGeometry(r-.02,r-.02,len,20);wg.rotateZ(Math.PI/2);const w=mesh(wg,AQ.water,false,false);w.position.set(xc,cy,0);w.renderOrder=2;g.add(w);
+ const cap=mesh(new T.CircleGeometry(r,28),AQ.glass,false,false);cap.rotation.y=Math.PI/2;cap.position.set(x0,cy,0);g.add(cap);
+ for(const x of[x0,x1]){const c=mesh(new T.TorusGeometry(r+.02,.05,8,32),AQ.steel);c.rotation.y=Math.PI/2;c.position.set(x,cy,0);g.add(c)}
+ const fg=merge([[new T.SphereGeometry(1,10,7),TR([0,0,0],[0,0,0],[.09,.22,.5]),0xffd23a],[new T.ConeGeometry(.2,.3,4),TR([0,0,-.6],[-Math.PI/2,0,0],[.3,1,1.2]),0xffb020]]);
+ for(let k=0;k<4;k++){const f=mesh(fg,AQ.fish,false);f.scale.setScalar(.28);f.position.set(xc+(k-1.5)*len/5,cy+(Math.random()-.5)*.25,(Math.random()-.5)*.2);f.rotation.y=Math.PI/2*(k%2?1:-1);g.add(f)}
+ for(let x=Math.min(x0,x1)+.5;x<Math.max(x0,x1);x+=1.6){const top=AQH+AQR*Math.sqrt(Math.max(0,1-(x/AQW)**2)),hl=top-cy-r;if(hl<.1)continue;const h=mesh(new T.CylinderGeometry(.015,.015,hl,5),AQ.steel);h.position.set(x,cy+r+hl/2,0);g.add(h)}
+ return g}
+// platform: a moving walkway with glass balustrades and black handrails
+function deckAqua(L,ramp){const g=new T.Group(),w=LANE*.94;
+ const b=mesh(new T.BoxGeometry(w,DH-.06,L),AQ.steel);b.position.y=(DH-.06)/2;g.add(b);
+ const belt=mesh(new T.BoxGeometry(w-.3,.03,L-.1),AQ.belt);belt.position.y=DH-.04;g.add(belt);
+ for(const s of[-1,1]){const sk=mesh(new T.BoxGeometry(.15,.08,L),AQ.steel);sk.position.set(s*(w/2-.075),DH-.02,0);g.add(sk);
+  const gl=mesh(new T.BoxGeometry(.03,.85,L-.2),AQ.glass,false,false);gl.position.set(s*(w/2-.1),DH+.45,0);gl.renderOrder=3;g.add(gl);
+  const hr=mesh(new T.CapsuleGeometry(.04,L-.3,4,8),AQ.rubber);hr.rotation.x=Math.PI/2;hr.position.set(s*(w/2-.1),DH+.9,0);g.add(hr);
+  const ld=mesh(new T.BoxGeometry(.02,.02,L-.2),AQ.led,false);ld.position.set(s*(w/2-.1),DH+.02,0);g.add(ld)}
+ if(ramp){const len=Math.hypot(DR,DH),r=mesh(new T.BoxGeometry(w-.2,.06,len),AQ.steel);r.position.set(0,DH/2,L/2+DR/2);r.rotation.x=Math.atan2(DH,DR);g.add(r);
+  const c=mesh(new T.BoxGeometry(w-.4,.02,len-.1),AQ.belt);c.position.set(0,DH/2+.04,L/2+DR/2);c.rotation.x=r.rotation.x;g.add(c)}
+ return g}
 // ---- per-level obstacle sets ----
-const TP={pool:TPL,back:TPLB,grass:TPLG,jig:TPLJ};
-const SPANF={pool:poolSpan,back:backSpan,grass:grassSpan,jig:jigSpan},SPANC={};
+const TP={pool:TPL,back:TPLB,grass:TPLG,jig:TPLJ,mall:TPLM,bamboo:TPLBB,aqua:TPLA};
+const SPANF={pool:poolSpan,back:backSpan,grass:grassSpan,jig:jigSpan,mall:mallSpan,bamboo:bambooSpan,aqua:aquaSpan},SPANC={};
 const spanTpl=(lane,side)=>{const k=LV+lane+':'+side;return SPANC[k]||(SPANC[k]=SPANF[LV](lane,side))};
-const DECKS={pool:deckPool,back:deckBack,grass:deckGrass,jig:deckJig};
+const DECKS={pool:deckPool,back:deckBack,grass:deckGrass,jig:deckJig,mall:deckMall,bamboo:deckBamboo,aqua:deckAqua};
 const makeDeck=(L,ramp)=>(DECKS[LV]||makeDeckOld)(L,ramp);
 // ---------- the lurker: a hunched heap of wet algae strands with long clawed arms ----------
 const lurk=new T.Group(),lurkBody=new T.Group();lurk.add(lurkBody);scene.add(lurk);lurk.visible=false;
@@ -1398,11 +1767,20 @@ const LEVELS={
   fog:[0xe4ecef,22,105],hemi:[0xeaf4ff,0x8aa860,.95],amb:.16,sun:[0xfff3dc,1.25],exp:1.0,dust:0x9cc56a,lurk:[0xd9dad2,0x7d9a5c,0xff3b2e]},
  jig:{name:'Jigokudani',sub:'Snow on the cedars, steam off the hot springs, and the snow monkeys bathing. Run the valley trail and mind the wildlife.',
   tip:'Jump the rocks where the monkeys sit and the boardwalks, roll under fallen cedars (hold ↓ to keep rolling), dodge cedar trunks and boulders.',
-  fog:[0xcfd7df,18,95],hemi:[0xe2eaf3,0x9ea6ae,.85],amb:.16,sun:[0xf2f5ff,.8],exp:.92,dust:0xffffff,lurk:[0x5a4e44,0x7a6c5e,0xffd75a]}};
-let LV='pool';try{const l=localStorage.getItem('poolrun-level');if(l==='back'||l==='grass'||l==='jig')LV=l}catch(e){}
+  fog:[0xcfd7df,18,95],hemi:[0xe2eaf3,0x9ea6ae,.85],amb:.16,sun:[0xf2f5ff,.8],exp:.92,dust:0xffffff,lurk:[0x5a4e44,0x7a6c5e,0xffd75a]},
+ mall:{name:'Dead Mall',sub:'The mall closed hours ago. The shutters are down, the neon is still on, and the fountain stopped. Something is walking the upper level.',
+  tip:'Jump benches and promo stages, roll under the fallen sale signs (hold ↓ to keep rolling), dodge pillars and the directory kiosks.',
+  fog:[0x1f1a2c,12,72],hemi:[0xfff0ea,0x2c2440,.75],amb:.14,sun:[0xfff2e6,.7],sunP:[0,9,2],exp:1.08,dust:0xff9ad0,lurk:[0x1a1424,0x3a2448,0xff4fa3]},
+ bamboo:{name:'Bamboo Grove',sub:'A gravel path through towering bamboo. The culms creak in the wind and the light comes down green. Keep to the path.',
+  tip:'Jump bundles of cut bamboo and wooden decks, roll under the bowed culms (hold ↓ to keep rolling), dodge bamboo clumps and rickshaws.',
+  fog:[0xd2e2c6,16,80],hemi:[0xf0f8e2,0x4e5e2e,.95],amb:.16,sun:[0xfff1d0,1.35],sunP:[5,12,3],exp:1.0,dust:0xb8d27a,lurk:[0x2c3a1c,0x4e6a2a,0xffe080]},
+ aqua:{name:'Aquarium',sub:'A glass tunnel across the floor of the biggest tank in the world. The fish follow you. So does something bigger.',
+  tip:'Jump touch tanks and moving walkways, roll under the crossing tubes (hold ↓ to keep rolling), dodge support columns and jellyfish tanks.',
+  fog:[0x0b4f73,8,58],hemi:[0x9fe2ff,0x0a2a40,1.0],amb:.2,sun:[0xc6ecff,.95],sunP:[1,14,2],exp:1.05,dust:0xbff4ff,lurk:[0x0c2230,0x1c4a5a,0x7affea]}};
+let LV='pool';try{const l=localStorage.getItem('poolrun-level');if(l&&LEVELS[l])LV=l}catch(e){}
 const bestKey=()=>LV==='pool'?'poolrun-best':'poolrun-best-'+LV;
 function setLevel(lv){LV=lv;const C=LEVELS[lv];try{localStorage.setItem('poolrun-level',lv)}catch(e){}
- const pool=lv==='pool';room.visible=floor.visible=pool;back.visible=lv==='back';grassG.visible=lv==='grass';skyM.visible=pool||lv==='grass';jigG.visible=snowP.visible=lv==='jig';
+ const LG={pool:[room,floor],back:[back],grass:[grassG],jig:[jigG,snowP],mall:[mallG],bamboo:[bambooG],aqua:[aquaG,aquaF]};for(const k in LG)for(const o of LG[k])o.visible=k===lv;skyM.visible=lv==='pool'||lv==='grass'||lv==='bamboo';
  scene.fog.color.set(C.fog[0]);scene.fog.near=C.fog[1];scene.fog.far=C.fog[2];scene.background.set(C.fog[0]);
  hemi.color.set(C.hemi[0]);hemi.groundColor.set(C.hemi[1]);hemi.intensity=C.hemi[2];amb.intensity=C.amb;
  sun.color.set(C.sun[0]);sun.intensity=C.sun[1];R.toneMappingExposure=C.exp;
@@ -1590,7 +1968,7 @@ function frame(now){
  shieldB.visible=S.pw.shield>0;if(shieldB.visible){shieldB.scale.setScalar(1+Math.sin(t*5)*.03);shieldM.opacity=.18+(S.pw.shield<2?Math.sin(t*20)*.1:0)}
  bot.head.rotation.y=Math.sin(t*1.3)*.08;}
  // ---- world ----
- const o0=S.dist%PER;room.position.z=floor.position.z=back.position.z=grassG.position.z=jigG.position.z=o0;jigTick(dt,t);
+ const o0=S.dist%PER;room.position.z=floor.position.z=back.position.z=grassG.position.z=jigG.position.z=mallG.position.z=bambooG.position.z=aquaG.position.z=o0;jigTick(dt,t);mallTick(t);aquaTick(dt,t);
  if(S.dead){player.scale.set(1,1,1);shieldB.visible=false;player.visible=true}
  {const f=Math.sin(t*37)+Math.sin(t*13.7)>1.55||(Math.sin(t*2.3)>.97);B.flick.emissiveIntensity=f?.15:1.5}
   for(const o of S.obs){
@@ -1624,7 +2002,7 @@ function frame(now){
   else if(tr==='leaves')fx(x,y+.4,.3,{c:new T.Color().setHSL(.25+Math.random()*.08,.6,.42),vy:.6,g:2,vx:(Math.random()-.5)*1.5,l:.9,s0:.18,s1:.12,map:leafT,spin:4});
   else fx(x,y,.3,{c:new T.Color().setHSL((S.t*.6)%1,.9,.6),vy:.4,l:.55,s0:.32,s1:.08,a:.9,map:soft})}}
  skyM.position.copy(cam.position);
- LV==='jig'?sun.position.set(p.x+4,12,4):LV==='pool'?sun.position.set(p.x+7,9,3):LV==='grass'?sun.position.set(p.x+GSUN[0],GSUN[1],GSUN[2]-2):sun.position.set(p.x+1.5,10,1.5);sun.target.position.set(p.x,0,-2);
+ LEVELS[LV].sunP?sun.position.set(p.x+LEVELS[LV].sunP[0],LEVELS[LV].sunP[1],LEVELS[LV].sunP[2]):LV==='jig'?sun.position.set(p.x+4,12,4):LV==='pool'?sun.position.set(p.x+7,9,3):LV==='grass'?sun.position.set(p.x+GSUN[0],GSUN[1],GSUN[2]-2):sun.position.set(p.x+1.5,10,1.5);sun.target.position.set(p.x,0,-2);
  hudTick();if(saveDirty&&!S.run)save();
  timeU.value=t;flumeN[1].offset.x=t*1.2;flumeN[-1].offset.x=-t*1.2;
  mcam.projectionMatrix.copy(cam.projectionMatrix);mcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
