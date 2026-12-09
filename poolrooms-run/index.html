@@ -543,7 +543,7 @@ const MIS=[{k:'tok',t:'Collect {n} tokens in one run',n:[15,30,50,80,120,170,230
 const DAILY=[50,80,120,160,220,300,500];
 const SAVE=(()=>{const d={bank:0,xp:0,lvl:1,mult:1,set:0,mis:null,own:{char:['agent'],suit:['hazmat'],visor:['smoke'],trail:['none']},eq:{char:'agent',suit:'hazmat',visor:'smoke',trail:'none'},up:{mag:0,x2:0,jump:0,shield:0,rocket:0,ghost:0,slow:0},day:'',streak:0,snd:true};
  let o={};try{o=JSON.parse(localStorage.getItem('poolrun-save'))||{}}catch(e){}
- const r=Object.assign(d,o);r.own=Object.assign(d.own,o.own||{});r.eq=Object.assign({char:'agent',suit:'hazmat',visor:'smoke',trail:'none'},o.eq||{});r.up=Object.assign({mag:0,x2:0,jump:0,shield:0,rocket:0,ghost:0,slow:0},o.up||{});return r})();
+ const r=Object.assign(d,o);r.own=Object.assign({char:['agent'],suit:['hazmat'],visor:['smoke'],trail:['none']},o.own||{});r.eq=Object.assign({char:'agent',suit:'hazmat',visor:'smoke',trail:'none'},o.eq||{});r.up=Object.assign({mag:0,x2:0,jump:0,shield:0,rocket:0,ghost:0,slow:0},o.up||{});return r})();
 let saveDirty=false;
 function save(){saveDirty=false;try{localStorage.setItem('poolrun-save',JSON.stringify(SAVE))}catch(e){}}
 const misT=m=>MIS.find(q=>q.k===m.k).n[Math.min(SAVE.set,6)];
