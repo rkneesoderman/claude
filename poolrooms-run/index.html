@@ -131,7 +131,7 @@ kbd{font:600 13px Fredoka,sans-serif;border:1.5px solid currentColor;border-radi
     <section id="sMenu">
      <h2 id="ovT">Ready to run?</h2>
      <p id="ovP">Jump sun loungers and inflatable rafts, roll under the diving boards (hold ↓ to keep rolling), dodge columns and lifeguard towers.</p>
-     <div class="lv" role="group" aria-label="Level"><button type="button" data-lv="pool">Poolrooms</button><button type="button" data-lv="back">Backrooms</button><button type="button" data-lv="grass">Grassrooms</button><button type="button" data-lv="jig">Jigokudani</button><button type="button" data-lv="mall">Dead Mall</button><button type="button" data-lv="bamboo">Bamboo Grove</button><button type="button" data-lv="aqua">Aquarium</button><button type="button" data-lv="lv1">Habitable Zone</button><button type="button" data-lv="lv2">Pipe Dreams</button><button type="button" data-lv="lv4">Abandoned Office</button><button type="button" data-lv="hotel">Endless Hotel</button><button type="button" data-lv="run">Run For Your Life</button><button type="button" data-lv="fun">Level Fun</button><button type="button" data-lv="ryokan">Kōrakukan</button></div>
+     <div class="lv" role="group" aria-label="Level"><button type="button" data-lv="pool">Poolrooms</button><button type="button" data-lv="back">Backrooms</button><button type="button" data-lv="grass">Grassrooms</button><button type="button" data-lv="jig">Jigokudani</button><button type="button" data-lv="mall">Dead Mall</button><button type="button" data-lv="bamboo">Bamboo Grove</button><button type="button" data-lv="aqua">Aquarium</button><button type="button" data-lv="lv1">Habitable Zone</button><button type="button" data-lv="lv2">Pipe Dreams</button><button type="button" data-lv="lv4">Abandoned Office</button><button type="button" data-lv="hotel">Endless Hotel</button><button type="button" data-lv="run">Run For Your Life</button><button type="button" data-lv="fun">Level Fun</button><button type="button" data-lv="ryokan">Kōrakukan</button><button type="button" data-lv="aero">Frutiger Aero</button></div>
      <button id="go" disabled>Loading 3D…</button>
      <div class="menu3"><button type="button" id="lockB">Locker</button><button type="button" id="misB">Missions</button><button type="button" id="upB">Upgrades</button></div>
      <div class="chips"><button class="chip" id="hd" type="button">Mobile mode</button><button class="chip" id="vb" type="button">VHS on</button><button class="chip" id="sndB" type="button">Sound on</button><button class="chip" id="devC" type="button">Dev off</button></div>
@@ -1149,8 +1149,8 @@ function sunPatches(mat,inst){const prev=mat.onBeforeCompile;
    .replace('#include <project_vertex>','#include <project_vertex>\n'+(inst?' vGP=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz-vec3(0.,0.,uScroll);':' vGP=(modelMatrix*vec4(transformed,1.)).xyz-vec3(0.,0.,uScroll);'));
   sh.fragmentShader=`uniform float uScroll;varying vec3 vGP;varying float vGH;
   float winLit(vec3 q){float t=(${W.toFixed(2)}-q.x)/${GSUN[0]}.;float y=q.y+${GSUN[1]}.*t,z=q.z+${GSUN[2]}.*t,s=.04+t*.025;
-   float zz=mod(z,6.)-3.;float a=smoothstep(1.62+s,1.62-s,abs(zz))*smoothstep(.04,.04+s*2.,abs(zz));
-   float b=smoothstep(.92-s,.92+s,y)*smoothstep(4.78+s,4.78-s,y)*smoothstep(.04,.04+s*2.,abs(y-2.85));return a*b;}
+   float zz=mod(z,6.)-3.;float a=smoothstep(1.62+s,1.62-s,abs(zz));
+   float b=smoothstep(.92-s,.92+s,y)*smoothstep(4.78+s,4.78-s,y);return a*b;}
   `+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float wl=winLit(vGP);diffuseColor.rgb*=mix(.3,1.,vGH)*(.62+wl*1.05);`)};
  mat.customProgramCacheKey=()=>inst?'grassI':'grassG'}
@@ -1183,9 +1183,7 @@ const skyM=new T.Mesh(new T.SphereGeometry(190,48,24),G.sky);skyM.rotation.y=Mat
  const box=new T.BoxGeometry(1,1,1),parts=[];
  for(let z=Math.ceil((Z1-3)/6)*6+3;z<Z0;z+=6){
   parts.push([W,2.85,z+3,.3,3.86,2.76,G.wall]);                                    // pier between windows
-  parts.push([W-.16,.92,z,.36,.08,3.5,G.trim],[W-.06,4.8,z,.18,.1,3.4,G.trim]);    // sill, head
-  for(const k of[-1,1])parts.push([W-.06,2.85,z+k*1.66,.18,3.9,.1,G.trim]);         // jambs
-  parts.push([W-.04,2.85,z,.08,3.86,.07,G.trim],[W-.04,2.85,z,.08,.07,3.3,G.trim]);// mullion + transom
+  parts.push([W,.46,z,.3,.92,6,G.wall],[W,(4.78+CEIL)/2,z,.3,CEIL-4.78,6,G.wall]);  // the wall's thickness above and below the hole
   parts.push([0,CEIL-.02,z,1.6,.04,1.6,G.lamp])}                                   // flush ceiling light
  const byMat=new Map();for(const p of parts){if(!byMat.has(p[6]))byMat.set(p[6],[]);byMat.get(p[6]).push(p)}
  for(const[m,list]of byMat){const ins=new T.InstancedMesh(box,m,list.length);list.forEach((p,i)=>{m4.compose(v.set(p[0],p[1],p[2]),q.identity(),sc.set(p[3],p[4],p[5]));ins.setMatrixAt(i,m4)});ins.receiveShadow=true;ins.frustumCulled=false;grassG.add(ins)}
@@ -2527,6 +2525,108 @@ const reg=(id,G,tpl,span,deck,tick,extra=[])=>{XL[id]={G,vis:[G,...extra],tpl,sp
  // in the inn a snow monkey wanders across the corridor
  SWEEP.ryokan=()=>{const g=new T.Group(),m=macaqueLo();m.scale.setScalar(1.7);g.add(m);g.userData.face=1;return g}}
 
+
+// =================== FRUTIGER AERO: the endless field ===================
+// a mid-2000s desktop wallpaper you can run through: shiny rolling green hills lit from above, a perfect blue sky with
+// puffy clouds and sun rays, a crystal-clear lake with fish, glossy round trees, white wind turbines turning on the ridges,
+// glass orbs in the grass and iridescent bubbles drifting up everywhere.
+{const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ss=(a,b,x)=>{const t=cl((x-a)/(b-a));return t*t*(3-2*t)};
+ const AE={
+ grass:new T.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:0}),
+ path:new T.MeshStandardMaterial({map:canvasTex(64,256,(g,w,h)=>{for(let i=0;i<8;i++){g.fillStyle=i%2?'#4aa820':'#5cbc28';g.fillRect(0,i*32,w,32)}for(let i=0;i<900;i++){g.fillStyle=`rgba(${Math.random()<.5?'30,90,10':'200,255,140'},.18)`;g.fillRect(Math.random()*w,Math.random()*h,1,3)}},[1,LZ/16]),roughness:.5}),
+ water:new T.MeshPhysicalMaterial({color:0x6fdcf0,transparent:true,opacity:.62,roughness:.03,metalness:.1,clearcoat:1,depthWrite:false}),
+ bed:xm(0xd8e6b8,{roughness:.9}),
+ white:new T.MeshPhysicalMaterial({color:0xffffff,roughness:.12,clearcoat:1,clearcoatRoughness:.05}),
+ trunk:xm(0x8a5a32,{roughness:.6}),
+ leaf:new T.MeshPhysicalMaterial({color:0xffffff,roughness:.25,clearcoat:1,clearcoatRoughness:.1}),
+ bubble:new T.MeshPhysicalMaterial({color:0xeaf8ff,transparent:true,opacity:.28,roughness:0,metalness:0,iridescence:1,iridescenceIOR:1.3,clearcoat:1,depthWrite:false}),
+ orb:new T.MeshPhysicalMaterial({color:0x9fe8ff,transparent:true,opacity:.5,roughness:0,clearcoat:1,iridescence:.6,depthWrite:false}),
+ glass:new T.MeshPhysicalMaterial({color:0xd8f6ff,transparent:true,opacity:.25,roughness:0,clearcoat:1,depthWrite:false}),
+ tankW:new T.MeshStandardMaterial({color:0x4fd0ea,transparent:true,opacity:.5,roughness:.05,depthWrite:false}),
+ fish:new T.MeshPhysicalMaterial({color:0xff8a1a,roughness:.25,clearcoat:1}),
+ chrome:xm(0xe8eef2,{metalness:.9,roughness:.15}),
+ flower:xm(0xffffff,{roughness:.6}),
+ top:xm(0x6ccc36,{roughness:.45}),
+ shine:new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthWrite:false})};
+ const G=new T.Group();scene.add(G);G.visible=false;
+ // ---- sky dome: deep blue overhead fading to white at the horizon, sun rays, fat white clouds ----
+ const skyT=canvasTex(2048,1024,(g,w,h)=>{const hz=h*.5,gr=g.createLinearGradient(0,0,0,hz);gr.addColorStop(0,'#0b5cd6');gr.addColorStop(.45,'#2f93ee');gr.addColorStop(.85,'#9fd6fb');gr.addColorStop(1,'#eaf8ff');g.fillStyle=gr;g.fillRect(0,0,w,hz);g.fillStyle='#eaf8ff';g.fillRect(0,hz,w,h-hz);
+  const sx=w*.38,sy=h*.2;for(let i=0;i<14;i++){const a=i/14*Math.PI*2;g.save();g.translate(sx,sy);g.rotate(a);const rg=g.createLinearGradient(0,0,w*.3,0);rg.addColorStop(0,'rgba(255,255,240,.22)');rg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=rg;g.beginPath();g.moveTo(0,0);g.lineTo(w*.3,-18);g.lineTo(w*.3,18);g.fill();g.restore()}
+  const sg=g.createRadialGradient(sx,sy,0,sx,sy,170);sg.addColorStop(0,'rgba(255,255,255,1)');sg.addColorStop(.12,'rgba(255,255,235,.95)');sg.addColorStop(.4,'rgba(255,250,210,.35)');sg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=sg;g.fillRect(sx-180,sy-180,360,360);
+  const puff=(x,y,r)=>{const p=g.createRadialGradient(x,y-r*.35,r*.1,x,y,r);p.addColorStop(0,'rgba(255,255,255,1)');p.addColorStop(.7,'rgba(246,251,255,.95)');p.addColorStop(1,'rgba(210,230,250,0)');g.fillStyle=p;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+  for(let c=0;c<34;c++){const cx=Math.random()*w,cy=h*(.18+Math.random()*.28),s=.35+Math.random()*.55;for(let k=0;k<14;k++)puff(cx+(Math.random()-.5)*170*s,cy+(Math.random()-.3)*30*s,(14+Math.random()*22)*s)}});
+ const dome=new T.Mesh(new T.SphereGeometry(180,48,24),new T.MeshBasicMaterial({map:skyT,side:T.BackSide,fog:false,toneMapped:false,depthWrite:false}));dome.rotation.y=-.6;dome.renderOrder=-2;dome.frustumCulled=false;dome.visible=false;scene.add(dome);
+ // ---- the land: flat mown field where you run, rolling glossy hills either side, a long clear lake on the left ----
+ const TAU=Math.PI*2,P=72;
+ const fh=(x,z)=>{const d=Math.max(0,Math.abs(x)-(W+1.2)),k=1-Math.exp(-d/9);
+  let h=k*(2.2+1.8*Math.sin(z*TAU/P*2+x*.045)+1.2*Math.sin(z*TAU/P*3-x*.07+1.3)+.6*Math.sin(z*TAU/P*5+x*.13+.4))+Math.max(0,d-45)*.22;
+  if(x<0){const l=ss(16,8,Math.abs(x+40));h=h*(1-l)+(-2.2)*l}return h};
+ {const NX=120,z0=Z1-70,z1=Z0+24,NZ=Math.round((z1-z0)/2),pos=[],col=[],idx=[],c=new T.Color(),deep=new T.Color(0x2a8a1c),lite=new T.Color(0x8ee02e),sand=new T.Color(0xe8f0c0);
+  const xs=[];for(let i=0;i<=NX;i++){const u=i/NX*2-1;xs.push(Math.sign(u)*(W+1.2)*Math.min(1,Math.abs(u)*6)+Math.sign(u)*Math.max(0,Math.abs(u)-1/6)/(5/6)*220)}
+  for(let j=0;j<=NZ;j++){const z=z0+j*(z1-z0)/NZ;for(const x of xs){const y=fh(x,z);pos.push(x,y,z);
+   const top=cl((y-fh(x,z-6)*.5-fh(x,z+6)*.5)*.6+.5);c.copy(deep).lerp(lite,cl(y/7+.35)*.75+top*.25);if(y<-.6)c.lerp(sand,cl((-.6-y)/1.2));c.convertSRGBToLinear();col.push(c.r,c.g,c.b)}}
+  for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const a=j*(NX+1)+i,b=a+NX+1;idx.push(a,b,a+1,a+1,b,b+1)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
+  G.add(mesh(g,AE.grass,false,true));
+  const pth=mesh(new T.PlaneGeometry(2*(W+1.2),LZ),AE.path,false,true);pth.rotation.x=-Math.PI/2;pth.position.set(0,.012,DZ);G.add(pth);
+  const wt=mesh(new T.PlaneGeometry(30,z1-z0),AE.water,false,false);wt.rotation.x=-Math.PI/2;wt.position.set(-40,-.9,(z0+z1)/2);wt.renderOrder=2;G.add(wt)}
+ // fish gliding in the lake, flowers in the grass, glossy round trees, glass orbs resting on the slopes
+ const fishG=merge([[new T.SphereGeometry(1,12,8),TR([0,0,0],[0,0,0],[.12,.14,.32]),0xff8a1a],[new T.ConeGeometry(.12,.2,4),TR([0,0,-.38],[-Math.PI/2,0,0],[1,.3,1]),0xffb04a]]);
+ const fish=[];for(let i=0;i<26;i++)fish.push({x:-40+(Math.random()-.5)*18,z:Z1+Math.random()*LZ,y:-1.25-Math.random()*.5,s:.6+Math.random()*.8,ph:Math.random()*6,c:[0xff8a1a,0xffc020,0xff5a3a,0x3ab0ff][i%4]});
+ const fishM=new T.InstancedMesh(fishG,new T.MeshPhysicalMaterial({color:0xffffff,roughness:.25,clearcoat:1}),fish.length);const fc=new T.Color();fish.forEach((f,i)=>fishM.setColorAt(i,fc.set(f.c)));fishM.frustumCulled=false;G.add(fishM);
+ const fl=[];per72(1501,o=>{for(let i=0;i<140;i++){const z=o+rnd()*P,s=rnd()<.5?-1:1,x=s*(W+1.4+rnd()*22);if(inZ(z)&&!(x<-22&&x>-58))fl.push([x,fh(x,z)+.05,z,0,0,0,1,1,1,[0xffffff,0xfff06a,0xffb0d8][(rnd()*3)|0]])}});addI(G,new T.SphereGeometry(.07,6,4),AE.flower,fl);
+ const tr=[],cn=[],cn2=[];per72(1502,o=>{for(let i=0;i<14;i++){const z=o+rnd()*P,s=rnd()<.6?1:-1,x=s*(W+7+rnd()*60);if(!inZ(z)||(x<-20&&x>-60))continue;const y=fh(x,z),H=1+rnd()*.8;
+  tr.push([x,y+1.1*H,z,0,0,0,H,H,H]);const c=new T.Color().setHSL(.25+rnd()*.07,.75,.4+rnd()*.12).convertSRGBToLinear().getHex();cn.push([x,y+2.9*H,z,0,rnd()*6,0,1.7*H,1.5*H,1.7*H,c]);cn2.push([x+.5*H,y+3.6*H,z-.3*H,0,0,0,1.1*H,1*H,1.1*H,new T.Color(c).offsetHSL(0,0,.06).getHex()])}});
+ addI(G,new T.CylinderGeometry(.16,.24,2.2,10),AE.trunk,tr,true);addI(G,new T.SphereGeometry(1,24,16),AE.leaf,cn,true);addI(G,new T.SphereGeometry(1,20,14),AE.leaf,cn2,true);
+ const orbs=[];per72(1503,o=>{for(let i=0;i<6;i++){const z=o+rnd()*P,s=rnd()<.5?-1:1,x=s*(W+2.5+rnd()*8),r=.4+rnd()*.7;if(inZ(z)&&!(x<-22&&x>-58))orbs.push([x,fh(x,z)+r*.9,z,0,0,0,r,r,r])}});addI(G,new T.SphereGeometry(1,28,20),AE.orb,orbs);
+ // wind turbines on the ridges, turning slowly
+ const rotors=[];per72(1504,o=>{for(let i=0;i<3;i++){const z=o+rnd()*P,x=(i===1?-1:1)*(70+rnd()*60);if(!inZ(z))continue;const t=new T.Group();t.position.set(x,fh(x,z)-.5,z);t.rotation.y=Math.PI/2*(x>0?-1:1);G.add(t);
+  const tw=mesh(new T.CylinderGeometry(.5,1.1,26,16),AE.white,false);tw.position.y=13;t.add(tw);const nc=mesh(new T.CapsuleGeometry(.9,2.2,6,12),AE.white,false);nc.rotation.x=Math.PI/2;nc.position.set(0,26.3,-.6);t.add(nc);
+  const r=new T.Group();r.position.set(0,26.3,1.4);t.add(r);r.add(mesh(new T.SphereGeometry(.8,16,12),AE.white,false));for(let b=0;b<3;b++){const bl=mesh(new T.BoxGeometry(1.1,14,.25),AE.white,false);bl.geometry.translate(0,7.4,0);bl.rotation.z=b/3*TAU;r.add(bl)}
+  r.rotation.z=rnd()*TAU;r.userData.sp=.5+rnd()*.4;rotors.push(r)}});
+ // iridescent bubbles drifting up across the whole field
+ const NB=80,bub=[];for(let i=0;i<NB;i++)bub.push({x:(Math.random()-.5)*36,y:Math.random()*14,z:Z1+Math.random()*(LZ-20),r:.12+Math.random()*.45,v:.4+Math.random()*.7,ph:Math.random()*6});
+ const bubM=new T.InstancedMesh(new T.SphereGeometry(1,20,14),AE.bubble,NB);bubM.frustumCulled=false;bubM.renderOrder=3;G.add(bubM);
+ const m4=new T.Matrix4(),q=new T.Quaternion(),v3=new T.Vector3(),s3=new T.Vector3(),eu=new T.Euler();
+ const tick=(dt,t)=>{dome.position.set(cam.position.x,-8,cam.position.z);
+  for(const r of rotors)r.rotation.z+=dt*r.userData.sp;
+  bub.forEach((b,i)=>{b.y+=b.v*dt;if(b.y>15){b.y=.3;b.x=(Math.random()-.5)*36}m4.compose(v3.set(b.x+Math.sin(t*.7+b.ph)*.6,b.y,b.z+Math.cos(t*.5+b.ph)*.4),q.identity(),s3.setScalar(b.r));bubM.setMatrixAt(i,m4)});bubM.instanceMatrix.needsUpdate=true;
+  fish.forEach((f,i)=>{const a=t*.4*f.s+f.ph;m4.compose(v3.set(f.x+Math.sin(a)*4,f.y+Math.sin(t*2+f.ph)*.05,f.z+Math.cos(a)*4),q.setFromEuler(eu.set(0,a+Math.PI,Math.sin(t*6+f.ph)*.15)),s3.setScalar(f.s));fishM.setMatrixAt(i,m4)});fishM.instanceMatrix.needsUpdate=true};
+ const TA={};
+ // jump: a low glass fish tank with clear water, white gravel and two goldfish
+ {const g=new T.Group(),w=LANE*.78,h=.7,d=.62;const wa=mesh(new T.BoxGeometry(w-.06,h-.16,d-.06),AE.tankW,false,false);wa.position.y=.08+(h-.16)/2+.02;wa.renderOrder=2;g.add(wa);
+  const gl=mesh(new T.BoxGeometry(w,h,d),AE.glass,false,false);gl.position.y=h/2;gl.renderOrder=3;g.add(gl);const gv=mesh(new T.BoxGeometry(w-.06,.08,d-.06),xm(0xf2f0e6,{roughness:.9}));gv.position.y=.08;g.add(gv);
+  for(const y of[.02,h])for(const z of[-d/2,d/2]){const rr=mesh(new T.BoxGeometry(w+.02,.04,.04),AE.chrome);rr.position.set(0,y,z);g.add(rr)}
+  for(const[x,y,r]of[[-.3,.36,.4],[.35,.48,-.3]]){const f=mesh(fishG,AE.fish);f.position.set(x,y,0);f.rotation.y=Math.PI/2+r;f.scale.setScalar(.8);g.add(f)}
+  const pl=mesh(new T.ConeGeometry(.05,.45,6),xm(0x3ab83a));pl.position.set(.6,.33,.1);g.add(pl);TA.ledge=g}
+ // dodge: a giant glossy water droplet standing in the grass
+ {const g=new T.Group(),pts=[];for(let i=0;i<=32;i++){const t=i/32,r=t<.35?.75*Math.sqrt(Math.max(0,1-((.35-t)/.35)**2)):.75*Math.pow(1-(t-.35)/.65,1.5);pts.push(new T.Vector2(r,.06+t*2.3))}
+  const dg=new T.LatheGeometry(pts,40);const dr=mesh(dg,AE.orb,false,false);dr.renderOrder=3;g.add(dr);
+  const core=mesh(new T.SphereGeometry(.5,24,16),new T.MeshStandardMaterial({color:0x8ff0ff,emissive:0x2ab8e0,emissiveIntensity:.5,transparent:true,opacity:.45,depthWrite:false}),false,false);core.position.y=.78;g.add(core);
+  const hl=new T.Mesh(new T.SphereGeometry(.12,12,8),AE.shine);hl.scale.set(1,2.2,.4);hl.position.set(-.38,1.2,.5);hl.rotation.z=.5;g.add(hl);
+  const pd=mesh(new T.CylinderGeometry(.6,.7,.08,32),AE.white);pd.position.y=.02;g.add(pd);g.userData.h=99;TA.star=g}
+ // pillar: a white turbine tower, its rotor high overhead
+ {const g=new T.Group(),tw=mesh(new T.CylinderGeometry(.26,.42,7.5,24),AE.white);tw.position.y=3.75;g.add(tw);const nc=mesh(new T.CapsuleGeometry(.3,.8,6,12),AE.white);nc.rotation.x=Math.PI/2;nc.position.set(0,7.6,0);g.add(nc);
+  const r=new T.Group();r.position.set(0,7.6,.6);g.add(r);for(let b=0;b<3;b++){const bl=mesh(new T.BoxGeometry(.35,3.2,.08),AE.white);bl.geometry.translate(0,1.7,0);bl.rotation.z=b/3*TAU+.3;r.add(bl)}
+  const band=mesh(new T.CylinderGeometry(.41,.43,.18,24),new T.MeshStandardMaterial({color:0x6fe05a,emissive:0x3ab02a,emissiveIntensity:.6}));band.position.y=1.0;g.add(band);TA.column=g}TA.coin=TPL.coin;
+ // roll under: a frosted aqua glass sign on glossy white posts, beaded with water drops
+ const signT=canvasTex(512,128,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'rgba(220,250,255,.95)');gr.addColorStop(.5,'rgba(90,200,240,.8)');gr.addColorStop(1,'rgba(30,150,210,.85)');g.fillStyle=gr;g.fillRect(0,0,w,h);
+  g.fillStyle='rgba(255,255,255,.5)';g.beginPath();g.ellipse(w*.5,0,w*.6,h*.42,0,0,Math.PI);g.fill();g.strokeStyle='rgba(120,230,90,.9)';g.lineWidth=7;g.beginPath();g.moveTo(20,h*.8);g.bezierCurveTo(w*.3,h*.3,w*.6,h*1.1,w-20,h*.45);g.stroke();
+  for(let i=0;i<40;i++){const x=Math.random()*w,y=Math.random()*h,r=2+Math.random()*6;g.fillStyle='rgba(0,80,140,.25)';g.beginPath();g.arc(x+1,y+1.5,r,0,7);g.fill();g.fillStyle='rgba(255,255,255,.75)';g.beginPath();g.arc(x,y,r,0,7);g.fill()}});
+ const signM=new T.MeshPhysicalMaterial({map:signT,transparent:true,roughness:.05,clearcoat:1,side:T.DoubleSide,depthWrite:false});
+ const span=(lane,side)=>{const g=new T.Group(),[xa,xb]=spanX(lane,side),w=xb-xa,xc=(xa+xb)/2;const p=new T.Mesh(new T.BoxGeometry(w,.55,.06),signM);p.position.set(xc,2.3,0);p.renderOrder=3;g.add(p);
+  for(const y of[2.02,2.58]){const r=mesh(new T.CylinderGeometry(.03,.03,w,10),AE.chrome);r.rotation.z=Math.PI/2;r.position.set(xc,y,0);g.add(r)}
+  for(const x of[xa,xb]){const po=mesh(new T.CylinderGeometry(.07,.09,2.7,16),AE.white);po.position.set(x,1.35,0);g.add(po);const cp=mesh(new T.SphereGeometry(.12,16,12),AE.orb);cp.position.set(x,2.75,0);g.add(cp)}return g};
+ // platform: a raised grassy plinth with a glossy white rim and a grass ramp
+ const deck=(L,ramp)=>{const g=deckShell(L,ramp,AE.white,AE.top,AE.top);for(const s of[-1,1]){const r=mesh(new T.BoxGeometry(.08,.06,L),AE.chrome);r.position.set(s*(LANE*.47),DH,0);g.add(r)}return g};
+ reg('aero',G,TA,span,deck,tick,[dome]);
+ ROLLERS.aero=()=>rollerG(r=>{const b=mesh(new T.SphereGeometry(.6,32,24),AE.bubble,false,false);b.renderOrder=3;r.add(b);const h=new T.Mesh(new T.SphereGeometry(.09,10,8),AE.shine);h.scale.set(1,1.8,.4);h.position.set(-.28,.3,.45);r.add(h)},.62);
+ SWEEP.aero=()=>{const g=new T.Group(),b=mesh(new T.SphereGeometry(.42,32,24),AE.white);b.scale.y=.85;b.position.y=.75;g.add(b);
+  const vz=mesh(new T.SphereGeometry(.3,24,16,0,Math.PI*2,0,Math.PI/2.4),new T.MeshStandardMaterial({color:0x103040,roughness:.1,metalness:.3}));vz.rotation.x=Math.PI/2;vz.position.set(0,.8,.2);g.add(vz);
+  for(const x of[-.1,.1]){const e=mesh(new T.SphereGeometry(.05,10,8),new T.MeshStandardMaterial({color:0x6fffea,emissive:0x2affd0,emissiveIntensity:2}),false);e.position.set(x,.84,.47);g.add(e)}
+  const gl=new T.Mesh(new T.PlaneGeometry(1.1,1.1),glowP(0x7affea,.35));gl.rotation.x=-Math.PI/2;gl.position.y=.02;g.add(gl);return g};
+}
+
 // ---- per-level obstacle sets ----
 const TP={pool:TPL,back:TPLB,grass:TPLG,jig:TPLJ,mall:TPLM,bamboo:TPLBB,aqua:TPLA};
 for(const k in XL)TP[k]=XL[k].tpl;
@@ -2631,7 +2731,20 @@ MONS.aqua=(G,L)=>{const sk=new T.MeshPhysicalMaterial({color:0x2a3a4e,roughness:
  for(const s of[-1,1]){monArm(G,L,s,1.1,2.4,-.2,.95,.15,sk,sk,(h)=>{const fin=mesh(new T.SphereGeometry(.4,16,10),bel);fin.scale.set(.2,1,.7);fin.position.y=-.3;h.add(fin);for(let k=0;k<3;k++){const c=mesh(new T.ConeGeometry(.04,.35,6),tooth);c.position.set(0,-.65,(k-1)*.15);c.rotation.x=Math.PI;h.add(c)}});
   const l=cap(.28,.5,sk);l.position.set(s*.55,.5,0);G.add(l)}};
 const MONV={};
-const KILL={pool:'grab',back:'lift',grass:'grab',jig:'pounce',mall:'lift',bamboo:'grab',aqua:'chomp',lv1:'pounce',lv2:'engulf',lv4:'grab',hotel:'lift',run:'chomp',fun:'lift',ryokan:'pounce'};
+// frutiger aero: the droplet, a towering figure of clear water with a goldfish turning inside it and long liquid arms
+MONS.aero=(G,L)=>{const wat=new T.MeshPhysicalMaterial({color:0x7fe0ff,transparent:true,opacity:.55,roughness:0,clearcoat:1,iridescence:.5,depthWrite:false}),
+  wat2=new T.MeshPhysicalMaterial({color:0x4fc8f0,transparent:true,opacity:.7,roughness:0,clearcoat:1,depthWrite:false}),dk=new T.MeshStandardMaterial({color:0x02141c,roughness:.1});
+ const pts=[];for(let i=0;i<=32;i++){const t=i/32,r=t<.3?1.1*Math.sqrt(Math.max(0,1-((.3-t)/.3)**2)):1.1*(1-.55*((t-.3)/.7)**1.2);pts.push(new T.Vector2(Math.max(.001,r),t*3.1))}
+ const bod=mesh(new T.LatheGeometry(pts,40),wat,false,false);bod.renderOrder=3;G.add(bod);
+ const fish=new T.Group();fish.position.set(0,1.3,0);G.add(fish);const fb=mesh(new T.SphereGeometry(.22,16,12),new T.MeshPhysicalMaterial({color:0xff8a1a,clearcoat:1,roughness:.2}));fb.scale.set(1,1,2);fish.add(fb);
+ const tl=mesh(new T.ConeGeometry(.2,.35,4),new T.MeshPhysicalMaterial({color:0xffb04a,clearcoat:1}));tl.rotation.x=-Math.PI/2;tl.position.z=-.55;tl.scale.y=.4;fish.add(tl);fish.userData.ph=0;L.strands.push(fish);
+ const head=new T.Group();head.position.set(0,3.35,-.15);G.add(head);L.head=head;const hd=mesh(new T.SphereGeometry(.62,32,24),wat2,false,false);hd.scale.set(1,1.15,.95);hd.renderOrder=4;head.add(hd);
+ for(const s of[-1,1]){const e=mesh(new T.SphereGeometry(.13,16,12),dk);e.scale.set(.8,1.3,.5);e.position.set(s*.22,.12,-.56);head.add(e);const h=new T.Mesh(new T.SphereGeometry(.03,8,6),new T.MeshBasicMaterial({color:0xffffff}));h.position.set(s*.22-.04,.2,-.62);head.add(h)}
+ const mouth=new T.Group();mouth.position.set(0,-.25,-.55);head.add(mouth);L.mouth=mouth;const mo=mesh(new T.SphereGeometry(.14,16,12),dk);mo.scale.set(1.3,.5,.4);mouth.add(mo);
+ hang(G,L,26,[wat2],drip(0,0,.75,.6,2.2));
+ for(const s of[-1,1])monArm(G,L,s,.85,2.65,-.1,1.15,.14,wat2,wat2,h=>{const b=mesh(new T.SphereGeometry(.22,16,12),wat2,false,false);b.scale.set(1,1.2,.8);h.add(b)});
+ L.kill='lift'};
+const KILL={pool:'grab',back:'lift',grass:'grab',jig:'pounce',mall:'lift',bamboo:'grab',aqua:'chomp',lv1:'pounce',lv2:'engulf',lv4:'grab',hotel:'lift',run:'chomp',fun:'lift',ryokan:'pounce',aero:'lift'};
 function setMonster(lv){if(!MONV[lv]){const G=new T.Group(),L={arms:[],strands:[]};(MONS[lv]||MONS.pool)(G,L);lurkBody.add(G);MONV[lv]={G,L}}
  for(const k in MONV)MONV[k].G.visible=k===lv;const L=MONV[lv].L;lk.head=L.head;lk.mouth=L.mouth;lk.arms=L.arms;lk.strands=L.strands;lk.kill=L.kill||KILL[lv]||'grab';lk.dark=L.dark||null;lk.jerk=lv==='mall'}
 
@@ -2747,6 +2860,9 @@ Object.assign(LEVELS,{
  ryokan:{name:'Kōrakukan',sub:'Inside the old wooden inn by the monkey park: creaky corridors, windows onto the snow and the outdoor baths, guest rooms with kotatsu and an old TV, the square indoor bath, a dusty games room.',
   tip:'Jump low tea tables, roll under the noren curtains (hold ↓ to keep rolling), dodge folding screens and wooden posts, hop over the monkeys.',
   fog:[0x1e1610,14,70],hemi:[0xffd8a0,0x4a3018,1.0],amb:.2,sun:[0xffd090,1.0],sunP:[1,9,2],exp:1.05,dust:0xc8a070}});
+LEVELS.aero={name:'Frutiger Aero',sub:'A glossy 2000s wallpaper you can run through: an endless field of shiny green hills, a perfect blue sky, a crystal-clear lake, wind turbines, bubbles drifting up forever.',
+ tip:'Jump the fish tanks, roll under the glass signs (hold ↓ to keep rolling), dodge giant water drops and turbine towers, run up the grassy plinths.',
+ fog:[0xcdeaff,60,215],hemi:[0xeef9ff,0x4f9e2a,.8],amb:.15,sun:[0xfff6e0,1.6],sunP:[-5,11,4],exp:.95,dust:0xffffff};
 let LV='pool';try{const l=localStorage.getItem('poolrun-level');if(l&&LEVELS[l])LV=l}catch(e){}
 const bestKey=()=>LV==='pool'?'poolrun-best':'poolrun-best-'+LV;
 function setLevel(lv){LV=lv;const C=LEVELS[lv];try{localStorage.setItem('poolrun-level',lv)}catch(e){}
