@@ -40,6 +40,8 @@ PATH_WAYS = {
     "geyser_path": ["1329409956", "1329409957"],
 }
 CANAL_WAYS = ["1329563818"]
+# OSM river ways, upstream (east) to downstream (west)
+RIVER_WAYS = ["60251257", "779777511", "60245324", "60247079"]
 
 # Points from OSM nodes, Wikipedia and the aerial photo (design doc, "Points" table)
 POINTS = {
@@ -121,4 +123,5 @@ def load_features(raw_dir):
     top = paths["trailhead_steps"][-1]
     if math.dist(t[-1], top) < math.dist(t[0], top):
         paths["trail"] = t[::-1]
-    return {"buildings": buildings, "paths": paths, "canal": _poly(CANAL_WAYS, nodes, ways), "points": dict(POINTS)}
+    return {"buildings": buildings, "paths": paths, "canal": _poly(CANAL_WAYS, nodes, ways), "points": dict(POINTS),
+            "river_osm": _poly(RIVER_WAYS, nodes, ways)}
