@@ -24,3 +24,14 @@ def test_fake_runs_an_existing_level_script_helpers():
     import pool2_common as pc
     pc.box("B", "F", (0, 0, 0), (100, 100, 100), None)
     assert fu.REC.actors[-1].label == "B"
+
+
+MATS = ["MR_Varnish", "MR_InnWood", "MR_WhiteWall", "MR_Mortar", "MR_RoofGrey", "MR_RoofGreen", "MR_SteelRust",
+        "MR_Galv", "MR_YellowClamp", "MR_Banner", "MR_SignBrown", "MR_Gravel", "MR_Trail", "MR_IceBlue"]
+
+
+def test_smoke_materials():
+    rec = fu.run_script("build_jigoku_real_materials.py")
+    for m in MATS:
+        assert "/Game/Gorillooms/Materials/JigokuReal/" + m in rec.saved, m
+    assert not rec.missing
