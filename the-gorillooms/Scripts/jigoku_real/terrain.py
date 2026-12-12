@@ -13,7 +13,9 @@ SCALE_M = 0.02        # heights.bin unit: 2 cm (the ring reaches 1,400 m, beyond
 
 PATH_WIDTH = {"trailhead_steps": 2.6, "trail": 2.8, "ramp": 2.2, "pool_path": 2.2, "riverbed_path": 1.8,
               "geyser_path": 1.8, "pool_far": 1.6, "inn_path": 2.4,
-              "steps55": 2.0, "inn_steps": 1.6, "pool_steps": 1.4}
+              "steps55": 2.0, "inn_steps": 1.6, "pool_steps": 1.4,
+              "pool_bridge_w": 1.8, "pool_bridge_stair": 1.4, "pool_bridge_e": 1.8, "west_bridge": 1.5,
+              "main_bridge": 1.8, "canal_bridge": 1.2}
 STEPS = ("steps55", "inn_steps", "pool_steps")
 WALK_ORDER = ("trail", "trailhead_steps", "ramp", "geyser_path", "pool_path", "pool_far", "riverbed_path", "inn_path")
 FLAT_EXTRA = 0.8      # flat shoulder beyond the half width (small: switchback legs run 3 m apart)
