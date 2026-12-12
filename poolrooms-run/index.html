@@ -18,11 +18,11 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,system-ui,sans-serif;overflow-x:clip;
  background-image:linear-gradient(var(--tile) 1.5px,transparent 1.5px),linear-gradient(90deg,var(--tile) 1.5px,transparent 1.5px);background-size:22px 22px}
-.wrap{max-width:620px;margin:0 auto;padding:18px 14px 28px}
+.wrap{width:100%;height:100svh;min-height:300px;margin:0 auto;padding:12px 14px;display:flex;flex-direction:column}
 h1{font-size:clamp(32px,7vw,46px);line-height:1.05;margin:0 0 4px;font-weight:700}
 .sub{margin:0 0 14px;opacity:.8}
-.box{position:relative;border-radius:22px;padding:10px;background:light-dark(#fbfaf1,#123832);box-shadow:0 2px 0 light-dark(#d6d3b8,#061512),0 18px 40px -18px #2f5a50}
-#stage{position:relative;width:100%;height:min(82svh,780px);min-height:460px;border-radius:14px;overflow:hidden;background:#e9e8d2;touch-action:none}
+.box{flex:1;min-height:0;display:flex;flex-direction:column;position:relative;border-radius:22px;padding:10px;background:light-dark(#fbfaf1,#123832);box-shadow:0 2px 0 light-dark(#d6d3b8,#061512),0 18px 40px -18px #2f5a50}
+#stage{position:relative;width:100%;flex:1;min-height:0;border-radius:14px;overflow:hidden;background:#e9e8d2;touch-action:none}
 #stage canvas{display:block;width:100%;height:100%}
 .vhs{position:absolute;inset:0;z-index:2;pointer-events:none;font:30px/1 VT323,ui-monospace,monospace;color:#f4f4ee;letter-spacing:1px;text-shadow:2px 0 rgba(255,40,60,.55),-2px 0 rgba(40,120,255,.55),0 0 6px rgba(255,255,255,.35)}
 .vhs[hidden]{display:none}
@@ -41,7 +41,7 @@ h1{font-size:clamp(32px,7vw,46px);line-height:1.05;margin:0 0 4px;font-weight:70
 .pw u{display:block;width:54px;height:5px;border-radius:9px;background:rgba(255,255,255,.25);overflow:hidden}.pw u s{display:block;height:100%;background:#fff;text-decoration:none}
 .pause{position:absolute;z-index:3;right:12px;top:12px;width:48px;height:48px;min-height:0;padding:0;font-size:16px;background:rgba(20,70,60,.72);box-shadow:none}
 .pause[hidden]{display:none}
-.ov{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:64px 18px 18px;background:linear-gradient(rgba(18,64,56,.25),rgba(18,64,56,.62));color:#fff;backdrop-filter:blur(2px);overflow:auto}
+.ov{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;text-align:center;padding:64px 18px 18px;background:linear-gradient(rgba(18,64,56,.25),rgba(18,64,56,.62));color:#fff;backdrop-filter:blur(2px);overflow:auto}
 .ov[hidden],.ov section[hidden]{display:none}
 .ov section{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}
 .topbar{position:absolute;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;gap:8px}
@@ -87,7 +87,7 @@ h1{font-size:clamp(32px,7vw,46px);line-height:1.05;margin:0 0 4px;font-weight:70
 .toast{background:rgba(255,255,255,.95);color:#1d4a40;border-radius:99px;padding:6px 16px;font-weight:700;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.2);animation:tin .3s ease-out}
 .toast.gold{background:#ffc24a;color:#4a2c00}
 @keyframes tin{from{transform:translateY(-12px) scale(.9);opacity:0}}
-@media (max-width:560px){.wrap{padding:8px 8px 20px}h1{font-size:26px}.sub{display:none}.box{padding:0;border-radius:16px}#stage{height:calc(100svh - 70px)}}
+@media (max-width:560px){.wrap{padding:8px 8px 20px}h1{font-size:26px}.sub{display:none}.box{padding:0;border-radius:16px}#stage{min-height:0}.keys{display:none}}
 .lv{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px;width:100%;max-width:400px;margin:0 auto}
 .lv button{background:rgba(255,255,255,.16);box-shadow:none;font-size:14px;min-height:40px;padding:0 8px;border:1.5px solid rgba(255,255,255,.5)}
 .lv button[aria-pressed=true]{background:#fff;color:#1d4a40;border-color:#fff}
@@ -97,8 +97,20 @@ button{font:600 18px Fredoka,sans-serif;min-height:48px;padding:0 26px;border-ra
 button:disabled{opacity:.6;cursor:wait}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 button:active{transform:translateY(2px);box-shadow:0 2px 0 #a5523a}
-.keys{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;font-size:15px}
+.keys{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:14px}
+@media (max-height:820px){.sub{display:none}}
+@media (max-height:640px){.keys{display:none}h1{font-size:24px}.wrap{padding:6px 8px}.box{padding:4px}}
+@media (max-width:560px){.keys{display:none}}
+@media (max-height:500px){h1{display:none}}
 kbd{font:600 13px Fredoka,sans-serif;border:1.5px solid currentColor;border-radius:6px;padding:1px 6px;opacity:.85}
+.devB{position:absolute;z-index:7;left:12px;bottom:12px;font:700 12px Fredoka,sans-serif;padding:5px 12px;border-radius:99px;border:1px solid #7affb066;background:rgba(10,16,14,.8);color:#7affb0;cursor:pointer}
+.dev{position:absolute;z-index:7;left:12px;bottom:46px;width:min(310px,calc(100% - 24px));max-height:calc(100% - 120px);overflow:auto;padding:8px 10px 10px;border-radius:12px;background:rgba(10,16,14,.9);color:#e8fff2;font:12px/1.3 Fredoka,sans-serif}
+.dev h4{margin:8px 0 4px;font:700 10px Fredoka,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#7affb0}
+.dev .r{display:flex;flex-wrap:wrap;gap:4px}
+.dev button{font:12px Fredoka,sans-serif;padding:3px 8px;border-radius:7px;border:1px solid #7affb044;background:#1e2e28;color:#e8fff2;cursor:pointer;min-height:0;width:auto;margin:0;box-shadow:none}
+.dev button.on{background:#2f9e6a;border-color:#7affb0}
+.dev .st{white-space:pre;color:#bfe;font:11px/1.4 ui-monospace,monospace;margin-top:4px}
+.dev[hidden],.devB[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -112,6 +124,8 @@ kbd{font:600 13px Fredoka,sans-serif;border:1.5px solid currentColor;border-radi
    <div class="pws" id="pws"></div>
    <button class="pause" id="pauseB" type="button" aria-label="Pause" hidden>&#10074;&#10074;</button>
    <div class="toasts" id="toasts" aria-live="polite"></div>
+   <button class="devB" id="devB" type="button" hidden>DEV</button>
+   <div class="dev" id="dev" hidden></div>
    <div class="ov" id="ov">
     <div class="topbar"><span class="pill coin" id="bankP">0</span><span class="pill" id="lvlP">Lv 1 <i><u id="xpB"></u></i></span></div>
     <section id="sMenu">
@@ -120,7 +134,7 @@ kbd{font:600 13px Fredoka,sans-serif;border:1.5px solid currentColor;border-radi
      <div class="lv" role="group" aria-label="Level"><button type="button" data-lv="pool">Poolrooms</button><button type="button" data-lv="back">Backrooms</button><button type="button" data-lv="grass">Grassrooms</button><button type="button" data-lv="jig">Jigokudani</button><button type="button" data-lv="mall">Dead Mall</button><button type="button" data-lv="bamboo">Bamboo Grove</button><button type="button" data-lv="aqua">Aquarium</button><button type="button" data-lv="lv1">Habitable Zone</button><button type="button" data-lv="lv2">Pipe Dreams</button><button type="button" data-lv="lv4">Abandoned Office</button><button type="button" data-lv="hotel">Endless Hotel</button><button type="button" data-lv="run">Run For Your Life</button><button type="button" data-lv="fun">Level Fun</button><button type="button" data-lv="ryokan">Kōrakukan</button></div>
      <button id="go" disabled>Loading 3D…</button>
      <div class="menu3"><button type="button" id="lockB">Locker</button><button type="button" id="misB">Missions</button><button type="button" id="upB">Upgrades</button></div>
-     <div class="chips"><button class="chip" id="hd" type="button">Mobile mode</button><button class="chip" id="vb" type="button">VHS on</button><button class="chip" id="sndB" type="button">Sound on</button></div>
+     <div class="chips"><button class="chip" id="hd" type="button">Mobile mode</button><button class="chip" id="vb" type="button">VHS on</button><button class="chip" id="sndB" type="button">Sound on</button><button class="chip" id="devC" type="button">Dev off</button></div>
     </section>
     <section id="sOver" hidden>
      <h2 id="oT">Run terminated</h2>
@@ -188,7 +202,7 @@ const rtS=new T.WebGLRenderTarget(256,256,{type:T.HalfFloatType,samples:hq?4:0})
 const vhsU={tD:{value:rtS.texture},uT:{value:0},uRes:{value:new T.Vector2(1,1)}};
 const refOn={value:0},mcam=new T.PerspectiveCamera(),texMat=new T.Matrix4(),timeU={value:0},clipUp=[new T.Plane(new T.Vector3(0,1,0),.004)];
 let camFov=60;
-function resize(){const w=stage.clientWidth,h=stage.clientHeight,d=R.getPixelRatio();R.setSize(w,h,false);cam.aspect=w/h;camFov=w/h<.75?68:58;cam.fov=camFov;cam.updateProjectionMatrix();const rs=hq?1:.6;rt.setSize(Math.round(w*d*rs),Math.round(h*d*rs));rtS.setSize(Math.round(w*d),Math.round(h*d));vhsU.uRes.value.set(w*d,h*d)}
+function resize(){const w=stage.clientWidth,h=stage.clientHeight,d=R.getPixelRatio();R.setSize(w,h,false);cam.aspect=w/h;camFov=w/h<.75?68:Math.max(48,62-(w/h-.75)*8);cam.fov=camFov;cam.updateProjectionMatrix();const rs=hq?1:.6;rt.setSize(Math.round(w*d*rs),Math.round(h*d*rs));rtS.setSize(Math.round(w*d),Math.round(h*d));vhsU.uRes.value.set(w*d,h*d)}
 const ro=new ResizeObserver(resize);ro.observe(stage);
 const hdB=$('hd'),vB=$('vb'),vhsEl=$('vhs');
 function applyMode(){R.setPixelRatio(hq?Math.min(1.75,devicePixelRatio||1):1);refOn.value=hq?1:0;
@@ -2866,7 +2880,7 @@ function update(dt){
  for(const o of S.obs){if((o.type!=='coin'&&o.type!=='gem')||o.got)continue;if(!o.mag&&S.pw.mag>0&&o.z>-24&&o.z<3){o.mag=true;o.sp=5}
   if(o.mag){const m=o.m.position,dx=p.x-m.x,dy=p.y+1-m.y,dz=.3-m.z,d=Math.hypot(dx,dy,dz);o.sp+=dt*70;const st=Math.min(d,o.sp*dt);m.x+=dx/d*st;m.y+=dy/d*st;m.z+=dz/d*st;o.z=m.z;if(d<.7)collect(o)}}
  S.obs=S.obs.filter(o=>{if(o.z-(o.L?o.L/2:0)>9||o.got){scene.remove(o.m);return false}return true});
- if(S.dist>=S.next){spawnRow(SPAWN);S.next+=Math.max(14,27-S.dist*.002)+Math.random()*8}
+ if(S.dist>=S.next){if(!(DEV.on&&DEV.nospawn))spawnRow(SPAWN);S.next+=Math.max(14,27-S.dist*.002)+Math.random()*8}
  p.x+=(p.lane*LANE-p.x)*Math.min(1,dt*14);
   const pl0=Math.round(p.x/LANE);let gy=0;
  for(const o of S.obs){if(o.type!=='deck'||o.lane!==pl0)continue;const s=o.z+o.L/2+o.R;   // how far the ramp foot / front face has passed us
@@ -2902,7 +2916,7 @@ function grabPow(o){o.got=true;const id=o.kind;S.pw[id]=dur(id);bump('pow',1);SF
  // the jetpack clears tall things out of the sky ahead
  if(id==='rocket'){for(const q of S.obs)if(!q.got&&q.z<-1&&(q.type==='column'||q.type==='slide'||(q.type==='star'&&(q.h||9)>2.4))){const c=q.m.position;burst(q.type==='slide'?S.p.x:c.x,2.2,c.z,10,0xff9a3a,6);scene.remove(q.m);q.got=true}S.p.rolling=false}}
 // a hit: the shield soaks it and the obstacle pops; otherwise the run ends
-function hit(o){if(S.inv>0||S.pw.ghost>0||S.pw.rocket>0)return false;
+function hit(o){if(DEV.on&&DEV.god)return false;if(S.inv>0||S.pw.ghost>0||S.pw.rocket>0)return false;
  if(S.boost>0||S.pw.giant>0){S.shake=.25;buzz(20);const c=new T.Vector3(o.type==='slide'?S.p.x:o.m.position.x,1.2,Math.min(0,o.m.position.z));poof(c,6,1.6);burst(c.x,c.y,c.z,16,0x29f0ff,7);scene.remove(o.m);o.got=true;SFX.shield();return false}
  if(S.pw.shield>0){S.pw.shield=0;S.inv=1;S.shake=.3;SFX.shield();buzz(30);const c=new T.Vector3(o.type==='slide'?S.p.x:o.m.position.x,1.2,Math.min(0,o.m.position.z));poof(c,8,1.8);burst(c.x,c.y,c.z,20,0x9fd8ff,7);scene.remove(o.m);o.got=true;toast('Shield popped!');return false}
  end();return true}
@@ -2912,7 +2926,7 @@ const lerp=(a,b,k)=>a+(b-a)*k,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)},sstep5=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10)};
 let last=performance.now(),lastStep=0;
 function frame(now){
- const dt=Math.min(.05,(now-last)/1000);last=now;S.t+=dt;
+ const dt=Math.min(.05,(now-last)/1000)*(DEV.on?DEV.ts:1);last=now;S.t+=dt;R.info.reset();
  if(S.run)update(dt);S.shake=Math.max(0,S.shake-dt);
  const p=S.p,t=S.t,onGround=p.gnd,running=S.run&&onGround;
  if(S.dead)deathAnim(dt,t);else{
@@ -3002,6 +3016,7 @@ function frame(now){
   const d=new Date(),hh=d.getHours(),ts=`${hh%12||12}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')} ${hh<12?'AM':'PM'}\n${MON[d.getMonth()]}. ${String(d.getDate()).padStart(2,'0')} 1996`;
   if(ts!==tsLast){tsLast=ts;tsEl.textContent=ts;tsEl.style.whiteSpace='pre'}}
  else R.render(scene,cam);
+ if(DEV.stat)DEV.stat(dt);
  requestAnimationFrame(frame)}
 // ---------- VHS: tape warble, a rolling tracking band, chroma bleed, scanlines, grain, vignette ----------
 const postCam=new T.OrthographicCamera(-1,1,1,-1,0,1),post=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:vhsU,depthTest:false,depthWrite:false,toneMapped:false,   // the scene pass is already tone-mapped
@@ -3101,14 +3116,14 @@ function deathAnim(dt,t){const D=S.dead;D.t+=dt;const u=D.t;if(u>3.9&&D.done){D.
   dizzy.visible=u>.5&&!D.gone;const hp=bot.head.getWorldPosition(new T.Vector3());dizzy.position.copy(hp).add(new T.Vector3(0,.45,0));
   dizzy.children.forEach(st=>{const a=st.userData.a+u*5;st.position.set(Math.cos(a)*.45,Math.sin(u*7+st.userData.a)*.06,Math.sin(a)*.45);st.rotation.y=u*6})}
  // the monster arrives from behind the camera; each one finishes the job its own way
- const K=lk.kill||'grab';lurk.visible=u>.9;
+ const K=lk.kill||'grab';lurk.visible=u>(K==='engulf'?.3:.9);
  let arrive=sstep(1.0,2.25,u);if(lk.jerk)arrive=Math.floor(arrive*7)/7;   // the mannequin only moves in jumps
  const grab=sstep(2.15,2.45,u),pull=sstep(2.5,2.8,u),leap=K==='pounce'?sstep(1.95,2.4,u):0;
- const lz=K==='pounce'?lerp(lerp(14,5.6,sstep(1.0,1.95,u)),3.3,leap):K==='engulf'?lerp(14,2.9,arrive):lerp(14,3.8,arrive);
+ const lz=K==='pounce'?lerp(lerp(14,5.6,sstep(1.0,1.95,u)),3.3,leap):K==='engulf'?lerp(20,3.4,sstep(.3,2.6,u)):lerp(14,3.8,arrive);
  lurk.position.set(D.x,0,lz);lurk.rotation.y=0;
- const lurch=lk.jerk?0:Math.sin(u*9)*(1-arrive);
+ const lurch=lk.jerk||K==='engulf'?0:Math.sin(u*9)*(1-arrive);
  lurkBody.position.y=Math.abs(lurch)*.25+Math.sin(leap*Math.PI)*1.3;
- const sw=K==='engulf'?lerp(1,1.6,sstep(2.1,2.7,u)):1;
+ const sw=1;
  lurkBody.scale.set(sw,sw*(1+Math.sin(u*2.2)*.025*arrive),sw);lurkBody.rotation.z=lurch*.08;
  lurkBody.rotation.x=K==='engulf'?0:K==='chomp'?lerp(.1,-.55,sstep(2.1,2.45,u))+sstep(2.6,2.75,u)*.4:K==='pounce'?lerp(.1,-.5,leap):lerp(.1,-.3,sstep(2.2,2.5,u));
  // arms reach forward and close inward, never up over the head
@@ -3122,12 +3137,14 @@ function deathAnim(dt,t){const D=S.dead;D.t+=dt;const u=D.t;if(u>3.9&&D.done){D.
  else{lk.head.rotation.x=lerp(.2,-.35,grab)+Math.sin(u*30)*.05*pull;
   lk.mouth.scale.y=1+(K==='chomp'?sstep(2.15,2.45,u)*1.6*(1-sstep(2.6,2.7,u))+Math.max(0,Math.sin(u*14))*.25*sstep(2.7,2.9,u):pull*.8)}
  lk.strands.forEach(st=>st.rotation.z=Math.sin(u*3+st.userData.ph)*.05);
- if(lk.dark)lk.dark.forEach(sp=>{const d=sp.userData,b=d.b*(1+.1*Math.sin(u*2.5+d.ph));sp.scale.set(b,b,1);sp.position.set(d.p0.x+Math.sin(u*1.3+d.ph)*.15,d.p0.y+Math.cos(u*1.1+d.ph)*.12,d.p0.z)});
+ if(lk.dark){const fa=sstep(.3,1.5,u),gr=1+sstep(2.0,3.3,u)*1.1;lk.head.children.forEach(c=>{if(c.material)c.material.opacity=fa});
+  lk.dark.forEach(sp=>{const d=sp.userData,b=d.b*gr*(1+.1*Math.sin(u*2.5+d.ph));sp.scale.set(b,b,1);sp.material.opacity=.92*fa;
+   sp.position.set((d.p0.x+Math.sin(u*1.3+d.ph)*.15)*gr,2+(d.p0.y-2+Math.cos(u*1.1+d.ph)*.12)*gr,d.p0.z-(gr-1)*1.6)})}
  // what happens to the agent
  if(!D.ripped&&(K==='grab'||K==='lift')){const k=K==='lift'?sstep(2.45,2.85,u):pull;if(k>0)player.position.set(D.x,lerp(0,K==='lift'?1.7:.8,k)+Math.sin(u*40)*.03*k,lerp(2.4,lz-(K==='lift'?1.6:1.2),k))}
  if(K==='chomp'&&!D.gone){const k=sstep(2.4,2.62,u);if(k>0){const mp=lk.mouth.getWorldPosition(new T.Vector3());mp.y-=.6;player.position.lerpVectors(new T.Vector3(D.x,0,2.4),mp,k);D.ps=1-k*.8}
   if(u>2.62){D.gone=true;dizzy.visible=false;S.shake=.5;poof(lk.mouth.getWorldPosition(new T.Vector3()),6,1.2)}}
- if(K==='engulf'&&u>2.55&&!D.gone){D.gone=true;dizzy.visible=false;S.shake=.4}
+ if(K==='engulf'&&u>2.75&&!D.gone){D.gone=true;dizzy.visible=false;S.shake=.4}
  // 4) rip apart: every part pops off with a cartoon poof
  if(u>(K==='pounce'?2.55:2.95)&&!D.ripped&&!D.gone){D.ripped=true;dizzy.visible=false;S.shake=.6;
   const c=core.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.4,0));poof(c,10,2.2);
@@ -3137,6 +3154,39 @@ function deathAnim(dt,t){const D=S.dead;D.t+=dt;const u=D.t;if(u>3.9&&D.done){D.
  if(D.ripped)for(const r of parts){const o=r.o;r.v.y-=26*dt;o.position.addScaledVector(r.v,dt);o.rotation.x+=r.w.x*dt;o.rotation.y+=r.w.y*dt;o.rotation.z+=r.w.z*dt;
   if(o.position.y<.08&&r.v.y<0){o.position.y=.08;r.v.y*=-.35;r.v.x*=.6;r.v.z*=.6;r.w.multiplyScalar(.5);if(!r.hit){r.hit=true;splash(o.position.x,o.position.z,1)}}}
  for(const q of poofs){if(q.t>=1){q.s.visible=false;continue}q.t=Math.min(1,q.t+dt*1.6);const k=q.t;q.s.position.copy(q.base).add(new T.Vector3(0,k*.8,0));q.s.scale.setScalar(q.size*(.4+k));q.s.material.opacity=.95*(1-k*k)}}
+// ---------- dev mode: a test panel (Dev chip on the menu, the ` key, or ?dev in the address) ----------
+const DEV={on:false,god:false,ts:1,nospawn:false,stat:null};R.info.autoReset=false;
+{const devB=$('devB'),dv=$('dev'),chip=$('devC');
+ let on=false;try{on=localStorage.getItem('poolrun-dev')==='1'||/[?&]dev\b/.test(location.search)}catch(e){}
+ const setOn=v=>{DEV.on=v;devB.hidden=!v;if(!v)dv.hidden=true;chip.textContent=v?'Dev on':'Dev off';try{localStorage.setItem('poolrun-dev',v?'1':'0')}catch(e){}};
+ chip.addEventListener('click',()=>{SFX.click();setOn(!DEV.on);if(DEV.on)dv.hidden=false});
+ addEventListener('keydown',e=>{if(e.key==='`'){if(!DEV.on)setOn(true);dv.hidden=!dv.hidden}});
+ devB.addEventListener('click',e=>{e.stopPropagation();dv.hidden=!dv.hidden});
+ ['pointerdown','touchstart','keydown'].forEach(ev=>dv.addEventListener(ev,e=>e.stopPropagation(),{passive:true}));
+ const sec=t=>{const h=document.createElement('h4');h.textContent=t;const r=document.createElement('div');r.className='r';dv.append(h,r);return r};
+ const btn=(r,t,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.addEventListener('click',e=>{e.stopPropagation();fn(b);b.blur()});r.append(b);return b};
+ const need=()=>{if(!S.run){toast('Start a run first');return false}return true};
+ const Z=-34;
+ let r=sec('Cheats');
+ btn(r,'God mode',b=>{DEV.god=!DEV.god;b.classList.toggle('on',DEV.god)});
+ btn(r,'No spawns',b=>{DEV.nospawn=!DEV.nospawn;b.classList.toggle('on',DEV.nospawn);if(DEV.nospawn)for(const o of S.obs)if(o.type!=='coin'){scene.remove(o.m);o.got=true}});
+ btn(r,'+1000 tokens',()=>{SAVE.bank+=1000;saveDirty=true;refreshTop();toast('+1000 tokens','gold')});
+ btn(r,'Unlock all',()=>{const L={char:CHARS,hat:HATS,suit:SUITS,visor:VISORS,trail:TRAILS};for(const k in L)SAVE.own[k]=L[k].map(q=>q.id);saveDirty=true;save();refreshTop();toast('Everything unlocked')});
+ btn(r,'+500 m',()=>{if(need()){S.dist+=500;S.next=S.dist+4}});
+ r=sec('Game speed');
+ const sb=[];[.1,.25,.5,1,1.5,2].forEach(v=>{const b=btn(r,'×'+v,()=>{DEV.ts=v;sb.forEach(q=>q.classList.toggle('on',q===b))});sb.push(b);if(v===1)b.classList.add('on')});
+ r=sec('Spawn ahead in your lane');
+ for(const t of['ledge','slide','column','star','deck','roller','mover','pad','gem','coins'])btn(r,t,()=>{if(!need())return;const l=S.p.lane;
+  if(t==='deck')addDeck(l,Z);else if(t==='mover')add('mover',0,Z);else if(t==='coins'){for(let k=0;k<6;k++)add('coin',l,Z-k*2,.9)}else if(t==='gem')add('gem',l,Z,1.1);else add(t,l,Z)});
+ r=sec('Powers');
+ for(const q of POWS)btn(r,q.n,()=>{if(!need())return;S.pw[q.id]=dur(q.id);toast(q.n+'!')});
+ r=sec('Monster');
+ btn(r,'Die now',()=>{if(!need())return;S.inv=0;S.pw.shield=0;end()});
+ btn(r,'Die in slow motion',()=>{if(!need())return;S.inv=0;S.pw.shield=0;DEV.ts=.35;sb.forEach(q=>q.classList.toggle('on',q.textContent==='×0.35'));end()});
+ const st=document.createElement('div');st.className='st';sec('Stats').replaceWith(st);
+ let ft=0,fn=0;DEV.stat=dt=>{if(dv.hidden)return;ft+=dt/(DEV.on?DEV.ts:1);fn++;if(ft<.5)return;const i=R.info.render;
+  st.textContent=`fps ${(fn/ft).toFixed(0)}   draw calls ${i.calls}   tris ${(i.triangles/1000).toFixed(0)}k\nlevel ${LV}   dist ${S.dist|0} m   speed ${(S.speed||0).toFixed(1)}\nobjects ${S.obs.length}   god ${DEV.god?'on':'off'}   time ×${DEV.ts}`;ft=0;fn=0};
+ setOn(on)}
 requestAnimationFrame(frame);
 goB.disabled=false;goB.textContent='Play';refreshTop();if(!checkDaily())show('sMenu');setInterval(()=>{if(saveDirty)save()},3000);
 }
