@@ -14,6 +14,7 @@ A found-footage style Backrooms exploration game made in **Unreal Engine 5.8** w
 - **Ocean Pool**: a blue-tiled pool with pink coping and a lone chair, open to the sea.
 - **Lap Hall**: a long, quiet hallway lap pool that glows cyan at the far end.
 - **Jigokudani**: a snowy monkey park with steaming hot springs and a walk-in wooden inn with a two-storey bath.
+- **Jigokudani (Real)**: the real walk, laid out 1:1 from map and elevation data. You start at the Kanbayashi trailhead and walk the 1.6 km Yumichi forest trail, past its lettered boards and the shelter. The trail arrives opposite the Korakukan inn and climbs the 55 steps and the cliff ramp. Then you go through the park building to the monkey pool, with the geyser and the footbridges along the way.
 
 ## Collectibles
 
@@ -38,5 +39,34 @@ From the title menu, hover over a level to see its photo. For Level 37 and the G
 - `Content/`: maps, materials, meshes, blueprints and UI.
 - `Config/`: project settings.
 - `Scripts/`: the Unreal Editor Python scripts that build each level procedurally (`build_*.py`).
+
+## Building Jigokudani (Real)
+
+The level isn't in `Content/` yet: you build it in the editor from the scripts. Open the project, then run these scripts in this order (Tools > Execute Python Script). The first five are already done if you've built the older Jigokudani:
+
+1. `Scripts/build_jigokudani_materials.py`
+2. `Scripts/build_jigokudani_steam.py`
+3. `Scripts/build_jigokudani_meshes.py`
+4. `Scripts/build_bp_monkey.py`
+5. `Scripts/build_collectibles.py`
+6. `Scripts/build_jigoku_real_materials.py`
+7. `Scripts/build_jigoku_real_meshes.py`. This one takes a while: it makes the terrain tiles and over 32,000 trees.
+8. `Scripts/build_jigoku_real.py`. This saves `Maps/L_JigokudaniReal`.
+
+The title menu is a hand-made widget, so the button has to be added by hand. In `UI/WBP_Menu`, duplicate the Jigokudani button, change its text, and point its Open Level at `L_JigokudaniReal`.
+
+The level's data is in `Scripts/jigoku_real_data/`. It comes from the raw map and elevation extracts in `Scripts/jigoku_real_raw/`. To rebuild it, run this from `Scripts/` (Python 3 with numpy and Pillow):
+
+```
+python -m jigoku_real.prep
+```
+
+The tests are in `tests/jigoku_real/`. Run them with `python -m pytest tests/jigoku_real`. They also run the editor scripts against a stand-in for Unreal's Python module.
+
+The design and the reference maps are in `docs/`.
+
+Data credits:
+- Map data © OpenStreetMap contributors, under the ODbL (openstreetmap.org/copyright).
+- Elevation and aerial photos: 国土地理院, the Geospatial Information Authority of Japan.
 
 Unreal regenerates `Binaries`, `Intermediate`, `Saved` and `DerivedDataCache` itself, so they aren't included.
