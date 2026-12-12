@@ -1,0 +1,10 @@
+{
+ "x0": -1950.0,
+ "y0": -730.0,
+ "d": 2.0,
+ "nx": 1241,
+ "ny": 656,
+ "base_m": 690.0,
+ "scale_m": 0.02,
+ "rows": "row 0 = southmost (y0); little-endian uint16, height = base_m + value * scale_m"
+}
