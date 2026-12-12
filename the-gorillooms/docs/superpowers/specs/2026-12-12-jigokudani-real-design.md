@@ -250,6 +250,7 @@ The facts come from the reference photos. Numbers marked ≈ are Claude's estima
   where they go, and the paths stay clear.
 - **Data prep:** the height grid and the layout table are generated in the cloud session from the cached
   survey data and committed as plain data files next to the scripts.
+- **Edges of the level:** steep slopes and invisible walls keep the player inside the playable box.
 - **Lighting and mood:** overcast winter light and fog, using the existing VHS post settings.
 - **Snacks:** where the three snacks go.
 - **Menu:** the menu entry and its photo.
