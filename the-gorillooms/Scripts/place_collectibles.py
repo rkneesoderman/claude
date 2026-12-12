@@ -6,6 +6,7 @@ Run inside the Unreal Editor after build_collectibles.py. Pass map names to do o
 import unreal, math, sys
 from collections import deque
 
+# L_JigokudaniReal is not listed: build_jigoku_real.py places its own snacks along the 1.6 km walk (MAXR here is 60 m).
 MAPS = ["L_Level0", "L_Level1", "L_Level37", "L_Grassrooms", "L_NightSpa", "L_PalmRiver", "L_OceanPool", "L_LapHall", "L_Jigokudani"]
 if len(sys.argv) > 1: MAPS = sys.argv[1:]
 ITEMS = [("SM_Cryman", 0.6, 40.0, "You found the CRYMAN BALL!"),

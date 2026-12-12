@@ -20,6 +20,7 @@ class Recorder:
         self.created = set()     # /Game asset paths created by the scripts run so far
         self.missing = []        # /Game asset paths loaded but never created
         self.saved = []
+        self.meshes = {}         # asset path -> DynamicMesh saved there (its vertex list, where the fake knows it)
 
 
 REC = Recorder()
@@ -52,6 +53,9 @@ class Stub:
 
     def __iter__(self):
         return iter(())
+
+    def __getitem__(self, k):
+        return Stub(self._name + "[]")
 
     def __len__(self):
         return 0
@@ -157,6 +161,12 @@ class FakeObj(metaclass=_Meta):
         return self._props.get(k, Stub(self._name + "." + k))
 
 
+class DynamicMesh(FakeObj):
+    def __init__(self, *a, **kw):
+        super().__init__()
+        self.verts = []
+
+
 class Actor(FakeObj):
     def __init__(self, cls_name, loc, rot):
         super().__init__()
@@ -186,9 +196,23 @@ def _static(name):
         tail = name.rsplit(".", 1)[-1]
         if tail == "create_new_static_mesh_asset_from_mesh":
             REC.created.add(a[1])
+            REC.meshes[a[1]] = a[0]
             return FakeObj(), Stub("outcome")
+        if tail == "append_rectangle_xy":                 # (dm, opts, xf, w, h, nx, ny)
+            dm, w, h, nx, ny = a[0], a[3], a[4], a[5], a[6]
+            dm.verts += [Vector(-w / 2 + w * i / nx, -h / 2 + h * j / ny, 0) for j in range(ny + 1) for i in range(nx + 1)]
+            return dm
+        if tail == "get_all_vertex_positions":
+            return a[0], list(a[0].verts)
+        if tail in ("convert_vector_list_to_array", "convert_array_to_vector_list"):
+            return list(a[0]) if isinstance(a[0], list) else a[0]
+        if tail == "set_all_mesh_vertex_positions":
+            a[0].verts = list(a[1])
+            return a[0]
         if tail == "create_new_volume_from_mesh":
-            return Actor("Volume", Vector(), Rotator())
+            v = Actor("Volume", Vector(), Rotator())
+            REC.actors.append(v)
+            return v
         if tail == "does_asset_exist":
             return a[0] in REC.created
         if tail in ("save_asset",):
@@ -229,7 +253,7 @@ _classes = {}
 
 def _module():
     m = types.ModuleType("unreal")
-    for c in (Vector, Vector2D, IntVector, Rotator, Transform, LinearColor, Color):
+    for c in (Vector, Vector2D, IntVector, Rotator, Transform, LinearColor, Color, DynamicMesh):
         setattr(m, c.__name__, c)
     eas = _EAS()
 

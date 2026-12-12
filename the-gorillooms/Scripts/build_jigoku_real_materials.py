@@ -54,4 +54,14 @@ float m = smoothstep(0.45, 0.75, FBM(WP / 120.0 + 3.0));
 return lerp(snow, trod, m * 0.7);""", "return lerp(0.25, 0.6, FBM(WP / 80.0));", spec=0.5)
 # the geyser's ice dome: blue-white, glassy
 proc("MR_IceBlue", "return float3(0.62, 0.74, 0.82) * lerp(0.85, 1.05, FBM(WP / 30.0));", "return 0.12;", spec=0.8)
+# the valley ground: like M3_SnowRock (snow on everything flatter than ~45 deg, dark rock on the steep faces) but
+# without its height bands, which assume the old level's river at z = 0
+proc("MR_Valley", """
+float n = FBM(WP / 140.0);
+float k = smoothstep(0.50, 0.72, N.z + (n - 0.5) * 0.35);
+float3 rock = float3(0.20, 0.19, 0.18) * lerp(0.55, 1.25, FBM(WP / 60.0)) * lerp(0.8, 1.1, VN3(WP / 9.0));
+float3 grass = float3(0.23, 0.20, 0.13) * lerp(0.7, 1.2, VN3(WP / 30.0));
+rock = lerp(rock, grass, smoothstep(0.62, 0.8, FBM(WP / 400.0 + 3.0)) * 0.5);
+float3 snow = float3(0.86, 0.89, 0.95) * lerp(0.92, 1.04, FBM(WP / 90.0));
+return lerp(rock, snow, k);""", "float k = smoothstep(0.50, 0.72, N.z); return lerp(0.35, 0.62, k);", spec=0.35)
 print("Jigokudani (Real) materials done")

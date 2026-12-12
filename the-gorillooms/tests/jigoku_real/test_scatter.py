@@ -142,3 +142,8 @@ def test_signs_stand_beside_not_on_the_trail(world):
 def test_same_seed_same_world(world):
     feats, river, grid, s = world
     assert scatter.scatter(grid, feats, river, seed=7) == s
+
+
+def test_sign_text_is_ascii(world):
+    for g in world[3]["signs"]:
+        assert g["text"].isascii(), g["name"]

@@ -19,13 +19,13 @@ BOARDS = [  # (name, metres from the entrance, text)
     ("Board_D", 900, "D  Jigokudani Yaen-koen 0.7 km / from entrance 0.9 km"),
     ("Board_E", 1300, "E  ALMOST THERE / from entrance 1.3 km"),
 ]
-SIGNPOSTS = [  # (name, point key or (x, y), text)
+SIGNPOSTS = [  # (name, point key or (x, y), text) - ASCII: the editor's default font has no Japanese
     ("Sign_AlmostThere", (-445.0, 45.0), "ALMOST THERE  1.3 km"),
     ("Sign_Shelter", "shelter_board", "A day in the life of a snow monkey"),
     ("Sign_History", "history_board", "Yumichi: the old road to the hot springs"),
-    ("Sign_Post07", "signpost_07", "地獄谷温泉・噴泉・野猿公苑 0.8km  /  上林温泉 0.9km"),
+    ("Sign_Post07", "signpost_07", "Jigokudani hot spring / geyser / Monkey Park 0.8 km  |  Kanbayashi 0.9 km"),
     ("Sign_Map", "map_board", "120 m to the hot spring (monkey pool)"),
-    ("Sign_Ticket", "ticket", "野猿公苑 Snow Monkey Park  入苑料 Admission"),
+    ("Sign_Ticket", "ticket", "Snow Monkey Park  -  Admission"),
 ]
 
 
