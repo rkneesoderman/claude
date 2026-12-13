@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poolrooms physics lab</title>
+<meta name="claude:search" content="Four interactive physics simulations set in a tiled poolroom: a FLIP/PIC water simulation in a tank with a draggable rubber duck, wobbly soft-body jelly cubes, a 3D pool towel blowing on a clothesline that can be cut, and a hydraulic press that squashes jelly, ducks, beach balls and ceramic tiles. Fluid sandbox, soft body physics, cloth sim, press crushing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9f6f8,#06232a);--panel:light-dark(#ffffff,#0b313a);--ink:light-dark(#06303a,#e3f8fc);--soft:light-dark(#46717b,#97c9d3);--line:light-dark(#c4e3e8,#1d5160);--accent:#ffcc2e;--accentd:#c99500;--teal:#1aa6bd}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:22px;line-height:1.05;margin:0;font-weight:800}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:500}
+nav a[aria-current]{background:var(--teal);color:#fff}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:0}
+#stage{position:relative;min-height:0;overflow:hidden;background:#cfe9ee;touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:16px;overflow-y:auto}
+aside h2{font-size:20px;margin:0 0 6px}
+aside p{margin:0 0 14px;color:var(--soft);font-size:15px}
+.ctl{margin:0 0 14px}
+.ctl label{display:flex;justify-content:space-between;font-size:14px;font-weight:500;margin-bottom:4px}
+.ctl label span{color:var(--soft);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--teal);min-height:32px}
+select{width:100%;font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--ink)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+button{font:inherit;font-weight:700;font-size:15px;min-height:44px;padding:0 14px;border:0;border-radius:10px;cursor:pointer;background:var(--accent);color:#2a2000;box-shadow:0 3px 0 var(--accentd)}
+button.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+button[aria-pressed=true]{background:var(--teal);color:#fff;box-shadow:0 3px 0 #0d7183}
+button:active{transform:translateY(2px);box-shadow:none}
+.readout{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+.readout div{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--soft)}
+.readout b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+.hint{font-size:14px;color:var(--soft);border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+@media(max-width:820px){body{overflow:auto}main{grid-template-columns:1fr;grid-template-rows:62vh auto}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Poolrooms physics lab</h1>
+  <nav aria-label="Simulations">
+    <a href="#water">Water</a><a href="#jelly">Jelly</a><a href="#cloth">Cloth</a><a href="#press">Hydraulic press</a>
+  </nav>
+</header>
+<main>
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <aside id="panel"><h2>Loading…</h2></aside>
+</main>
+<script>
+{
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), stage = document.getElementById('stage'), panel = document.getElementById('panel');
+let W = 0, H = 0, DPR = 1;
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- shared: tiled poolroom backdrop ---------- */
+let tileBg = null;
+function makeTiles(waterline) {
+  const c = document.createElement('canvas'); c.width = W * DPR; c.height = H * DPR;
+  const g = c.getContext('2d'); g.scale(DPR, DPR);
+  const sz = 34;
+  const grad = g.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#f4fbfc'); grad.addColorStop(1, '#d9eef2');
+  g.fillStyle = grad; g.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += sz) for (let x = 0; x < W; x += sz) {
+    const v = Math.random() * 10;
+    g.fillStyle = `rgb(${236 - v},${246 - v},${248 - v})`;
+    g.fillRect(x + 1.5, y + 1.5, sz - 3, sz - 3);
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(x + 2, y + 2, sz - 4, 3);
+  }
+  g.strokeStyle = '#a9cdd4'; g.lineWidth = 1.5; g.beginPath();
+  for (let x = 0; x <= W; x += sz) { g.moveTo(x, 0); g.lineTo(x, H); }
+  for (let y = 0; y <= H; y += sz) { g.moveTo(0, y); g.lineTo(W, y); }
+  g.stroke();
+  if (waterline != null) { g.fillStyle = 'rgba(40,130,180,.85)'; g.fillRect(0, waterline, W, sz * .6); }
+  const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .8);
+  v.addColorStop(0, 'rgba(0,40,60,0)'); v.addColorStop(1, 'rgba(0,40,60,.28)');
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+  return c;
+}
+function drawBg() { ctx.drawImage(tileBg, 0, 0, W, H); }
+
+function drawDuck(x, y, r, ang = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  ctx.fillStyle = '#ffcc1a'; ctx.strokeStyle = '#c98f00'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, r * .15, r, r * .7, 0, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(r * .45, -r * .55, r * .48, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ff7a12'; ctx.beginPath(); ctx.ellipse(r * .98, -r * .48, r * .3, r * .13, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#1b1b1b'; ctx.beginPath(); ctx.arc(r * .6, -r * .68, r * .08, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-r * .3, -r * .1, r * .35, r * .15, -.4, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+/* =====================================================================
+   WATER — FLIP/PIC on a staggered MAC grid (after Matthias Müller's
+   "Ten Minute Physics" FLIP fluid). World units are metres, y points up.
+   ===================================================================== */
+const FLUID = 0, AIR = 1, SOLID = 2;
+class FlipFluid {
+  constructor(density, width, height, spacing, pr, maxP) {
+    this.density = density;
+    this.nX = Math.floor(width / spacing) + 1; this.nY = Math.floor(height / spacing) + 1;
+    this.h = Math.max(width / this.nX, height / this.nY); this.inv = 1 / this.h;
+    const N = this.nC = this.nX * this.nY;
+    this.u = new Float32Array(N); this.v = new Float32Array(N); this.du = new Float32Array(N); this.dv = new Float32Array(N);
+    this.pu = new Float32Array(N); this.pv = new Float32Array(N); this.p = new Float32Array(N); this.s = new Float32Array(N);
+    this.type = new Int32Array(N); this.dens = new Float32Array(N); this.rest = 0;
+    this.maxP = maxP; this.pos = new Float32Array(2 * maxP); this.vel = new Float32Array(2 * maxP); this.n = 0;
+    this.r = pr; this.pInv = 1 / (2.2 * pr);
+    this.pnX = Math.floor(width * this.pInv) + 1; this.pnY = Math.floor(height * this.pInv) + 1;
+    this.pN = this.pnX * this.pnY;
+    this.cnt = new Int32Array(this.pN); this.first = new Int32Array(this.pN + 1); this.ids = new Int32Array(maxP);
+  }
+  integrate(dt, gx, gy) {
+    const p = this.pos, v = this.vel;
+    for (let i = 0; i < this.n; i++) { v[2*i] += dt * gx; v[2*i+1] += dt * gy; p[2*i] += v[2*i] * dt; p[2*i+1] += v[2*i+1] * dt; }
+  }
+  pushApart(iters) {
+    const p = this.pos, { pInv, pnX, pnY, cnt, first, ids } = this;
+    cnt.fill(0);
+    for (let i = 0; i < this.n; i++) {
+      const xi = clamp(Math.floor(p[2*i] * pInv), 0, pnX - 1), yi = clamp(Math.floor(p[2*i+1] * pInv), 0, pnY - 1);
+      cnt[xi * pnY + yi]++;
+    }
+    let f = 0;
+    for (let i = 0; i < this.pN; i++) { f += cnt[i]; first[i] = f; }
+    first[this.pN] = f;
+    for (let i = 0; i < this.n; i++) {
+      const xi = clamp(Math.floor(p[2*i] * pInv), 0, pnX - 1), yi = clamp(Math.floor(p[2*i+1] * pInv), 0, pnY - 1);
+      ids[--first[xi * pnY + yi]] = i;
+    }
+    const md = 2 * this.r, md2 = md * md;
+    for (let it = 0; it < iters; it++) for (let i = 0; i < this.n; i++) {
+      const px = p[2*i], py = p[2*i+1];
+      const pxi = Math.floor(px * pInv), pyi = Math.floor(py * pInv);
+      const x0 = Math.max(pxi - 1, 0), y0 = Math.max(pyi - 1, 0), x1 = Math.min(pxi + 1, pnX - 1), y1 = Math.min(pyi + 1, pnY - 1);
+      for (let xi = x0; xi <= x1; xi++) for (let yi = y0; yi <= y1; yi++) {
+        const c = xi * pnY + yi;
+        for (let j = first[c]; j < first[c + 1]; j++) {
+          const id = ids[j]; if (id === i) continue;
+          let dx = p[2*id] - px, dy = p[2*id+1] - py; const d2 = dx * dx + dy * dy;
+          if (d2 > md2 || d2 === 0) continue;
+          const d = Math.sqrt(d2), s = .5 * (md - d) / d; dx *= s; dy *= s;
+          p[2*i] -= dx; p[2*i+1] -= dy; p[2*id] += dx; p[2*id+1] += dy;
+        }
+      }
+    }
+  }
+  collide(ox, oy, orad, ovx, ovy) {
+    const p = this.pos, v = this.vel, h = this.h, r = this.r, md = orad + r, md2 = md * md;
+    const minX = h + r, maxX = (this.nX - 1) * h - r, minY = h + r, maxY = (this.nY - 1) * h - r;
+    for (let i = 0; i < this.n; i++) {
+      let x = p[2*i], y = p[2*i+1];
+      const dx = x - ox, dy = y - oy, d2 = dx * dx + dy * dy;
+      if (d2 < md2 && d2 > 0) { const d = Math.sqrt(d2); x = ox + dx / d * md; y = oy + dy / d * md; v[2*i] = ovx; v[2*i+1] = ovy; }
+      if (x < minX) { x = minX; v[2*i] = 0; } if (x > maxX) { x = maxX; v[2*i] = 0; }
+      if (y < minY) { y = minY; v[2*i+1] = 0; } if (y > maxY) { y = maxY; v[2*i+1] = 0; }
+      p[2*i] = x; p[2*i+1] = y;
+    }
+  }
+  setObstacle(ox, oy, r, vx, vy) {
+    const n = this.nY, h = this.h;
+    for (let i = 1; i < this.nX - 2; i++) for (let j = 1; j < this.nY - 2; j++) {
+      this.s[i*n+j] = 1;
+      const dx = (i + .5) * h - ox, dy = (j + .5) * h - oy;
+      if (dx * dx + dy * dy < r * r) {
+        this.s[i*n+j] = 0; this.u[i*n+j] = vx; this.u[(i+1)*n+j] = vx; this.v[i*n+j] = vy; this.v[i*n+j+1] = vy;
+      }
+    }
+  }
+  density_() {
+    const n = this.nY, h = this.h, h1 = this.inv, h2 = .5 * h, d = this.dens, p = this.pos;
+    d.fill(0);
+    for (let i = 0; i < this.n; i++) {
+      const x = clamp(p[2*i], h, (this.nX - 1) * h), y = clamp(p[2*i+1], h, (this.nY - 1) * h);
+      const x0 = Math.floor((x - h2) * h1), tx = ((x - h2) - x0 * h) * h1, x1 = Math.min(x0 + 1, this.nX - 2);
+      const y0 = Math.floor((y - h2) * h1), ty = ((y - h2) - y0 * h) * h1, y1 = Math.min(y0 + 1, this.nY - 2);
+      const sx = 1 - tx, sy = 1 - ty;
+      if (x0 < this.nX && y0 < this.nY) d[x0*n+y0] += sx * sy;
+      if (x1 < this.nX && y0 < this.nY) d[x1*n+y0] += tx * sy;
+      if (x1 < this.nX && y1 < this.nY) d[x1*n+y1] += tx * ty;
+      if (x0 < this.nX && y1 < this.nY) d[x0*n+y1] += sx * ty;
+    }
+    if (this.rest === 0) {
+      let sum = 0, c = 0;
+      for (let i = 0; i < this.nC; i++) if (this.type[i] === FLUID) { sum += d[i]; c++; }
+      if (c > 0) this.rest = sum / c;
+    }
+  }
+  transfer(toGrid, flip) {
+    const n = this.nY, h = this.h, h1 = this.inv, h2 = .5 * h, p = this.pos, vel = this.vel, T = this.type;
+    if (toGrid) {
+      this.pu.set(this.u); this.pv.set(this.v);
+      this.du.fill(0); this.dv.fill(0); this.u.fill(0); this.v.fill(0);
+      for (let i = 0; i < this.nC; i++) T[i] = this.s[i] === 0 ? SOLID : AIR;
+      for (let i = 0; i < this.n; i++) {
+        const xi = clamp(Math.floor(p[2*i] * h1), 0, this.nX - 1), yi = clamp(Math.floor(p[2*i+1] * h1), 0, this.nY - 1);
+        const c = xi * n + yi; if (T[c] === AIR) T[c] = FLUID;
+      }
+    }
+    for (let comp = 0; comp < 2; comp++) {
+      const dx = comp === 0 ? 0 : h2, dy = comp === 0 ? h2 : 0;
+      const f = comp === 0 ? this.u : this.v, pf = comp === 0 ? this.pu : this.pv, d = comp === 0 ? this.du : this.dv;
+      for (let i = 0; i < this.n; i++) {
+        const x = clamp(p[2*i], h, (this.nX - 1) * h), y = clamp(p[2*i+1], h, (this.nY - 1) * h);
+        const x0 = Math.min(Math.floor((x - dx) * h1), this.nX - 2), tx = ((x - dx) - x0 * h) * h1, x1 = Math.min(x0 + 1, this.nX - 2);
+        const y0 = Math.min(Math.floor((y - dy) * h1), this.nY - 2), ty = ((y - dy) - y0 * h) * h1, y1 = Math.min(y0 + 1, this.nY - 2);
+        const sx = 1 - tx, sy = 1 - ty, d0 = sx * sy, d1 = tx * sy, d2 = tx * ty, d3 = sx * ty;
+        const n0 = x0*n+y0, n1 = x1*n+y0, n2 = x1*n+y1, n3 = x0*n+y1;
+        if (toGrid) {
+          const pv = vel[2*i+comp];
+          f[n0] += pv * d0; d[n0] += d0; f[n1] += pv * d1; d[n1] += d1; f[n2] += pv * d2; d[n2] += d2; f[n3] += pv * d3; d[n3] += d3;
+        } else {
+          const off = comp === 0 ? n : 1;
+          const v0 = T[n0] !== AIR || T[n0 - off] !== AIR ? 1 : 0, v1 = T[n1] !== AIR || T[n1 - off] !== AIR ? 1 : 0;
+          const v2 = T[n2] !== AIR || T[n2 - off] !== AIR ? 1 : 0, v3 = T[n3] !== AIR || T[n3 - off] !== AIR ? 1 : 0;
+          const ds = v0 * d0 + v1 * d1 + v2 * d2 + v3 * d3;
+          if (ds > 0) {
+            const pic = (v0*d0*f[n0] + v1*d1*f[n1] + v2*d2*f[n2] + v3*d3*f[n3]) / ds;
+            const corr = (v0*d0*(f[n0]-pf[n0]) + v1*d1*(f[n1]-pf[n1]) + v2*d2*(f[n2]-pf[n2]) + v3*d3*(f[n3]-pf[n3])) / ds;
+            vel[2*i+comp] = (1 - flip) * pic + flip * (vel[2*i+comp] + corr);
+          }
+        }
+      }
+      if (toGrid) {
+        for (let i = 0; i < f.length; i++) if (d[i] > 0) f[i] /= d[i];
+        for (let i = 0; i < this.nX; i++) for (let j = 0; j < this.nY; j++) {
+          const solid = T[i*n+j] === SOLID;
+          if (solid || (i > 0 && T[(i-1)*n+j] === SOLID)) this.u[i*n+j] = this.pu[i*n+j];
+          if (solid || (j > 0 && T[i*n+j-1] === SOLID)) this.v[i*n+j] = this.pv[i*n+j];
+        }
+      }
+    }
+  }
+  solve(iters, dt, over) {
+    const n = this.nY, cp = this.density * this.h / dt, { u, v, s } = this;
+    this.p.fill(0); this.pu.set(u); this.pv.set(v);
+    for (let it = 0; it < iters; it++) for (let i = 1; i < this.nX - 1; i++) for (let j = 1; j < this.nY - 1; j++) {
+      const c = i*n+j; if (this.type[c] !== FLUID) continue;
+      const l = (i-1)*n+j, r = (i+1)*n+j, b = c - 1, t = c + 1;
+      const ss = s[l] + s[r] + s[b] + s[t]; if (ss === 0) continue;
+      let div = u[r] - u[c] + v[t] - v[c];
+      if (this.rest > 0) { const k = this.dens[c] - this.rest; if (k > 0) div -= k; }   // drift compensation
+      const pp = -div / ss * over;
+      this.p[c] += cp * pp;
+      u[c] -= s[l] * pp; u[r] += s[r] * pp; v[c] -= s[b] * pp; v[t] += s[t] * pp;
+    }
+  }
+  step(dt, gx, gy, flip, ob) {
+    this.integrate(dt, gx, gy);
+    this.pushApart(2);
+    this.collide(ob.x, ob.y, ob.r, ob.vx, ob.vy);
+    this.transfer(true);
+    this.density_();
+    this.solve(40, dt, 1.9);
+    this.transfer(false, flip);
+  }
+}
+
+const water = {
+  title: 'Water', blurb: 'A FLIP/PIC fluid: particles carry the water, and a grid works out the pressure that keeps it from compressing. Drag the rubber duck through it.',
+  flip: .9, gx: 0, slosh: 0, show: 'speed',
+  init() {
+    this.simH = 3; this.sc = H / this.simH; this.simW = W / this.sc;
+    const res = W * H > 700000 ? 80 : 64;
+    const h = this.simH / res, r = .3 * h, dx = 2 * r, dy = Math.sqrt(3) / 2 * dx;
+    const nx = Math.floor((.55 * this.simW - 2 * h - 2 * r) / dx), ny = Math.floor((.75 * this.simH - 2 * h - 2 * r) / dy);
+    const f = this.f = new FlipFluid(1000, this.simW, this.simH, h, r, nx * ny);
+    f.n = nx * ny; let k = 0;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { f.pos[k++] = h + r + dx * i + (j % 2 ? r : 0); f.pos[k++] = h + r + dy * j; }
+    const n = f.nY;
+    for (let i = 0; i < f.nX; i++) for (let j = 0; j < f.nY; j++) f.s[i*n+j] = (i === 0 || i === f.nX - 1 || j === 0) ? 0 : 1;
+    this.ob = { x: this.simW * .78, y: this.simH * .82, r: .2, vx: 0, vy: 0 };
+    this.off = document.createElement('canvas'); this.off.width = Math.ceil(W); this.off.height = Math.ceil(H);
+    this.og = this.off.getContext('2d'); this.img = this.og.createImageData(this.off.width, this.off.height);
+    this.buf = new Uint32Array(this.img.data.buffer);
+    const rr = Math.max(1.6, r * this.sc * 1.15); this.disk = [];
+    for (let y = -Math.ceil(rr); y <= Math.ceil(rr); y++) for (let x = -Math.ceil(rr); x <= Math.ceil(rr); x++) if (x*x + y*y <= rr*rr) this.disk.push(x, y);
+    tileBg = makeTiles(null);
+  },
+  panel() {
+    return `<h2>Water</h2><p>${this.blurb}</p>
+      <div class="ctl"><label for="flip">FLIP ratio <span id="flipv"></span></label><input id="flip" type="range" min="0" max="1" step=".01" value="${this.flip}"></div>
+      <p>0 is pure PIC: smooth and syrupy. 1 is pure FLIP: lively and splashy, but noisy.</p>
+      <div class="ctl"><label for="show">Colour by</label><select id="show"><option value="speed">Speed</option><option value="foam">Foam (low density)</option><option value="plain">Plain water</option></select></div>
+      <div class="btns"><button id="slosh">Slosh the tank</button><button id="reset" class="alt">Refill</button></div>
+      <div class="readout"><div><b id="np">0</b>particles</div><div><b id="grid">0</b>grid cells</div></div>
+      <p class="hint">Drag the duck to stir. Fast flicks throw spray.</p>`;
+  },
+  bind() {
+    const lab = () => document.getElementById('flipv').textContent = this.flip < .05 ? 'PIC' : this.flip > .95 ? 'FLIP' : this.flip.toFixed(2);
+    lab();
+    document.getElementById('flip').oninput = e => { this.flip = +e.target.value; lab(); };
+    document.getElementById('show').value = this.show;
+    document.getElementById('show').onchange = e => this.show = e.target.value;
+    document.getElementById('slosh').onclick = () => { this.slosh = 1.2; };
+    document.getElementById('reset').onclick = () => this.init();
+    document.getElementById('np').textContent = this.f.n.toLocaleString();
+    document.getElementById('grid').textContent = (this.f.nX * this.f.nY).toLocaleString();
+  },
+  step(dt) {
+    if (this.slosh > 0) { this.slosh -= dt; this.gx = Math.sin(this.slosh * 7) * 7; } else this.gx = 0;
+    const o = this.ob;
+    if (!this.drag) { o.vx = 0; o.vy = 0; }
+    this.f.setObstacle(o.x, o.y, o.r, o.vx, o.vy);
+    this.f.step(dt, this.gx, -9.81, this.flip, o);
+  },
+  draw() {
+    drawBg();
+    const f = this.f, sc = this.sc, buf = this.buf, w = this.off.width, hh = this.off.height, d = this.disk;
+    buf.fill(0);
+    const n = f.nY, h1 = f.inv, rest = f.rest || 1;
+    for (let i = 0; i < f.n; i++) {
+      const x = f.pos[2*i], y = f.pos[2*i+1];
+      const px = Math.round(x * sc), py = Math.round(H - y * sc);
+      let r, g, b;
+      if (this.show === 'plain') { r = 70; g = 175; b = 215; }
+      else if (this.show === 'foam') {
+        const c = clamp(Math.floor(x * h1), 0, f.nX - 1) * n + clamp(Math.floor(y * h1), 0, f.nY - 1);
+        const t = clamp(1 - f.dens[c] / rest, 0, 1) * 1.6;
+        r = 40 + 215 * Math.min(1, t); g = 150 + 105 * Math.min(1, t); b = 200 + 55 * Math.min(1, t);
+      } else {
+        const sp = Math.hypot(f.vel[2*i], f.vel[2*i+1]), t = Math.min(1, sp / 3.5);
+        r = 25 + 210 * t * t; g = 120 + 125 * t; b = 185 + 70 * t;
+      }
+      const col = (225 << 24) | (b << 16) | (g << 8) | r;
+      for (let k = 0; k < d.length; k += 2) {
+        const X = px + d[k], Y = py + d[k+1];
+        if (X >= 0 && X < w && Y >= 0 && Y < hh) buf[Y * w + X] = col;
+      }
+    }
+    this.og.putImageData(this.img, 0, 0);
+    ctx.drawImage(this.off, 0, 0, w, hh);
+    const o = this.ob;
+    drawDuck(o.x * sc, H - o.y * sc, o.r * sc * .95, clamp(o.vx * -.05, -.5, .5));
+  },
+  down(x, y) {
+    const o = this.ob, wx = x / this.sc, wy = (H - y) / this.sc;
+    if (Math.hypot(wx - o.x, wy - o.y) < o.r * 2.2) { this.drag = true; this.last = [wx, wy, performance.now()]; }
+  },
+  move(x, y) {
+    if (!this.drag) return;
+    const o = this.ob, wx = clamp(x / this.sc, o.r + .1, this.simW - o.r - .1), wy = clamp((H - y) / this.sc, o.r + .1, this.simH - o.r);
+    const t = performance.now(), dt = Math.max(.008, (t - this.last[2]) / 1000);
+    o.vx = (wx - o.x) / dt; o.vy = (wy - o.y) / dt; o.x = wx; o.y = wy; this.last = [wx, wy, t];
+  },
+  up() { this.drag = false; }
+};
+
+/* =====================================================================
+   SOFT BODIES — XPBD particles and distance constraints (jelly + press)
+   ===================================================================== */
+class SoftWorld {
+  constructor() { this.P = []; this.C = []; this.B = []; this.g = 1500; this.plate = null; this.force = 0; }
+  addParticle(x, y, body, m = 1) { this.P.push({ x, y, px: x, py: y, vx: 0, vy: 0, w: 1 / m, body }); return this.P.length - 1; }
+  addCon(a, b, comp, brk) {
+    const A = this.P[a], B = this.P[b];
+    this.C.push({ a, b, L: Math.hypot(A.x - B.x, A.y - B.y), comp, brk, broken: false });
+    return this.C.length - 1;
+  }
+  // a body built from grid cells that pass mask(i,j); colour(i,j) per cell
+  grid(x0, y0, cols, rows, sp, mask, comp, brk, color, extra = {}) {
+    const body = { kind: 'grid', tris: [], ...extra }; this.B.push(body); const bi = this.B.length - 1;
+    const id = [];
+    for (let i = 0; i <= cols; i++) { id[i] = []; for (let j = 0; j <= rows; j++) {
+      const near = [[i,j],[i-1,j],[i,j-1],[i-1,j-1]].some(([a, b]) => a >= 0 && b >= 0 && a < cols && b < rows && mask(a, b));
+      id[i][j] = near ? this.addParticle(x0 + i * sp, y0 + j * sp, bi) : -1;
+    } }
+    const key = new Map(), con = (a, b) => { const k = a < b ? a * 1e5 + b : b * 1e5 + a; if (!key.has(k)) key.set(k, this.addCon(a, b, comp, brk)); return key.get(k); };
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      if (!mask(i, j)) continue;
+      const a = id[i][j], b = id[i+1][j], c = id[i][j+1], d = id[i+1][j+1];
+      const ab = con(a, b), cd = con(c, d), ac = con(a, c), bd = con(b, d), ad = con(a, d); con(b, c);
+      const col = color(i, j);
+      body.tris.push([a, b, d, ab, bd, ad, col, sp * sp / 2], [a, d, c, ad, cd, ac, col, sp * sp / 2]);
+    }
+    body.parts = id.flat().filter(v => v >= 0);
+    return body;
+  }
+  // a pressurised ring (beach ball)
+  ball(cx, cy, R, n, comp, press, extra = {}) {
+    const body = { kind: 'ball', ring: [], press, popped: false, ...extra }; this.B.push(body); const bi = this.B.length - 1;
+    for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; body.ring.push(this.addParticle(cx + Math.cos(a) * R, cy + Math.sin(a) * R, bi, .6)); }
+    body.cons = body.ring.map((p, k) => this.addCon(p, body.ring[(k + 1) % n], comp, 1.9));
+    body.A0 = this.area(body.ring); body.parts = body.ring;
+    return body;
+  }
+  area(ring) { let A = 0; for (let k = 0; k < ring.length; k++) { const p = this.P[ring[k]], q = this.P[ring[(k + 1) % ring.length]]; A += p.x * q.y - q.x * p.y; } return A / 2; }
+  step(dt, sub, W, H, floor) {
+    const sdt = dt / sub, P = this.P, C = this.C, r = this.rad;
+    this.force = 0;
+    for (let s = 0; s < sub; s++) {
+      for (const p of P) { if (p.w === 0) continue; p.vy += this.g * sdt; p.px = p.x; p.py = p.y; p.x += p.vx * sdt; p.y += p.vy * sdt; }
+      if (this.grab) { const p = P[this.grab.i]; p.x += (this.grab.x - p.x) * .5; p.y += (this.grab.y - p.y) * .5; }
+      const pl0 = this.plate;
+      if (pl0) {
+        pl0.y0 = pl0.y;
+        if (pl0.mode === 'down') { pl0.vy = Math.min(pl0.vy + pl0.F / pl0.M * sdt, pl0.speed); pl0.y += pl0.vy * sdt; }
+        else { pl0.vy = 0; if (pl0.mode === 'up') pl0.y = Math.max(pl0.y - pl0.speed * 2 * sdt, pl0.top); }
+      }
+      const a2 = 1 / (sdt * sdt);
+      for (const c of C) {
+        if (c.broken) continue;
+        const A = P[c.a], B = P[c.b]; let dx = B.x - A.x, dy = B.y - A.y; const d = Math.hypot(dx, dy) || 1e-6;
+        if (d / c.L > c.brk) { c.broken = true; continue; }
+        const ws = A.w + B.w; if (ws === 0) continue;
+        const l = -(d - c.L) / (ws + c.comp * a2);
+        dx /= d; dy /= d;
+        A.x -= A.w * l * dx; A.y -= A.w * l * dy; B.x += B.w * l * dx; B.y += B.w * l * dy;
+      }
+      for (const b of this.B) if (b.kind === 'ball' && !b.popped) this.pressure(b, sdt); else if (b.kind === 'grid') this.areas(b, sdt);
+      this.collideBodies();
+      const pl = this.plate;
+      for (const p of P) {
+        if (p.w === 0) continue;
+        if (p.y > floor - r) { p.y = floor - r; p.x -= (p.x - p.px) * .6; }
+        const wl = this.walls ? this.walls[0] : 0, wr = this.walls ? this.walls[1] : W;
+        if (p.x < wl + r) p.x = wl + r; if (p.x > wr - r) p.x = wr - r;
+        if (p.y < r - 400) p.y = r - 400;
+        if (pl && p.y < pl.y + r && p.x > pl.x0 && p.x < pl.x1 && p.py >= pl.y0 - 30) {
+          const pen = pl.y + r - p.y;
+          // the ram is pushed back by what it presses on, in proportion to the masses; locked when holding
+          const share = pl.mode === 'down' ? p.w / (p.w + 1 / pl.M) : 1;
+          p.y += pen * share; pl.y -= pen * (1 - share);
+          this.force += (pl.mode === 'down' ? pen * (1 - share) * pl.M : pen / p.w) * a2 / sub;
+          p.x -= (p.x - p.px) * .5;
+        }
+      }
+      for (const p of P) { if (p.w === 0) continue; p.vx = (p.x - p.px) / sdt * .9995; p.vy = (p.y - p.py) / sdt * .9995; }
+      if (pl) { pl.y = Math.min(pl.y, floor - 6); if (pl.mode === 'down') pl.vy = Math.min((pl.y - pl.y0) / sdt, pl.speed); }
+    }
+    for (const b of this.B) if (b.kind === 'ball' && !b.popped) {
+      const ratio = this.area(b.ring) / b.A0;
+      if (ratio < (b.popAt ?? .42) || b.cons.some(i => C[i].broken)) this.pop(b);
+    }
+  }
+  // keep each triangle's area, so jelly can squash and bulge but never fold flat or turn inside out
+  areas(b, sdt) {
+    const P = this.P, C = this.C, alpha = (b.areaComp ?? 1e-6) / (sdt * sdt);
+    for (const t of b.tris) {
+      if (C[t[3]].broken || C[t[4]].broken || C[t[5]].broken) continue;
+      const A = P[t[0]], B = P[t[1]], D = P[t[2]];
+      const area = .5 * ((B.x - A.x) * (D.y - A.y) - (B.y - A.y) * (D.x - A.x));
+      const gax = .5 * (B.y - D.y), gay = .5 * (D.x - B.x), gbx = .5 * (D.y - A.y), gby = .5 * (A.x - D.x), gdx = .5 * (A.y - B.y), gdy = .5 * (B.x - A.x);
+      const den = A.w * (gax * gax + gay * gay) + B.w * (gbx * gbx + gby * gby) + D.w * (gdx * gdx + gdy * gdy);
+      if (den < 1e-9) continue;
+      const l = -(area - t[7]) / (den + alpha);
+      A.x += A.w * l * gax; A.y += A.w * l * gay; B.x += B.w * l * gbx; B.y += B.w * l * gby; D.x += D.w * l * gdx; D.y += D.w * l * gdy;
+    }
+  }
+  pressure(b, sdt) {
+    const P = this.P, ring = b.ring, n = ring.length;
+    const C0 = this.area(ring) - b.press * b.A0;
+    const comp = b.gas ?? 1e-7;
+    let den = 0; const g = [];
+    for (let k = 0; k < n; k++) {
+      const nx = P[ring[(k + 1) % n]], pv = P[ring[(k - 1 + n) % n]];
+      const gx = .5 * (nx.y - pv.y), gy = .5 * (pv.x - nx.x); g.push(gx, gy);
+      den += P[ring[k]].w * (gx * gx + gy * gy);
+    }
+    if (den < 1e-9) return;
+    const l = -C0 / (den + comp / (sdt * sdt));
+    for (let k = 0; k < n; k++) { const p = P[ring[k]]; p.x += p.w * l * g[2*k]; p.y += p.w * l * g[2*k+1]; }
+  }
+  pop(b) {
+    b.popped = true; b.poppedAt = performance.now();
+    const P = this.P; let cx = 0, cy = 0; for (const i of b.ring) { cx += P[i].x; cy += P[i].y; } cx /= b.ring.length; cy /= b.ring.length;
+    for (const i of b.ring) { const p = P[i], dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy) || 1; p.vx += dx / d * 500; p.vy += dy / d * 500 - 200; }
+    this.C[b.cons[(Math.random() * b.cons.length) | 0]].broken = true;
+    b.cons.forEach(i => this.C[i].comp = 1e-4);
+  }
+  collideBodies() {
+    const P = this.P, r = this.rad, cs = 2 * r, n = P.length;
+    if (!this.hash || this.hash.cap < n) this.hash = { cap: n * 2, ids: new Int32Array(n * 2), map: new Map() };
+    const map = this.hash.map; map.clear();
+    for (let i = 0; i < n; i++) {
+      const k = Math.floor(P[i].x / cs) * 73856 + Math.floor(P[i].y / cs);
+      let a = map.get(k); if (!a) map.set(k, a = []); a.push(i);
+    }
+    const md2 = cs * cs;
+    for (let i = 0; i < n; i++) {
+      const p = P[i], gx = Math.floor(p.x / cs), gy = Math.floor(p.y / cs);
+      for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+        const a = map.get((gx + ox) * 73856 + gy + oy); if (!a) continue;
+        for (const j of a) {
+          if (j <= i) continue; const q = P[j];
+          const dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy;
+          const same = q.body === p.body, lim = same ? cs * .45 : cs;   // same body: only stop clumping
+          if (d2 >= lim * lim || d2 === 0) continue;
+          const d = Math.sqrt(d2), ws = p.w + q.w; if (ws === 0) continue;
+          const s = (lim - d) / d / ws;
+          p.x -= dx * s * p.w; p.y -= dy * s * p.w; q.x += dx * s * q.w; q.y += dy * s * q.w;
+        }
+      }
+    }
+  }
+  nearest(x, y, maxd) {
+    let best = -1, bd = maxd * maxd;
+    this.P.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd && p.w > 0) { bd = d; best = i; } });
+    return best;
+  }
+  draw(ctx) {
+    const P = this.P, C = this.C;
+    for (const b of this.B) {
+      if (b.kind === 'ball') { this.drawBall(ctx, b); continue; }
+      const paths = new Map(), whole = new Path2D();
+      let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+      for (const t of b.tris) {
+        if (C[t[3]].broken || C[t[4]].broken || C[t[5]].broken) continue;
+        const A = P[t[0]], B = P[t[1]], D = P[t[2]];
+        let path = paths.get(t[6]); if (!path) paths.set(t[6], path = new Path2D());
+        for (const pp of [path, whole]) { pp.moveTo(A.x, A.y); pp.lineTo(B.x, B.y); pp.lineTo(D.x, D.y); pp.closePath(); }
+        minx = Math.min(minx, A.x); maxx = Math.max(maxx, A.x); miny = Math.min(miny, A.y); maxy = Math.max(maxy, A.y);
+      }
+      ctx.fillStyle = b.dot || [...paths.keys()][0] || '#ccc';
+      ctx.globalAlpha = b.alpha || 1;
+      for (const i of b.parts) { const p = P[i]; ctx.beginPath(); ctx.arc(p.x, p.y, this.rad * .95, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = 1;
+      if (minx > maxx) continue;
+      ctx.save();
+      ctx.globalAlpha = b.alpha || 1;
+      ctx.lineJoin = 'round';
+      for (const [col, path] of paths) { ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.fill(path); ctx.stroke(path); }
+      ctx.globalAlpha = 1;
+      if (b.shine) {
+        ctx.clip(whole);
+        const gr = ctx.createRadialGradient(minx + (maxx - minx) * .3, miny + (maxy - miny) * .2, 2, minx + (maxx - minx) * .3, miny + (maxy - miny) * .2, Math.max(maxx - minx, maxy - miny) * .8);
+        gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(.35, 'rgba(255,255,255,.08)'); gr.addColorStop(1, 'rgba(0,0,0,.18)');
+        ctx.fillStyle = gr; ctx.fillRect(minx - 10, miny - 10, maxx - minx + 20, maxy - miny + 20);
+      }
+      ctx.restore();
+      if (b.eye != null) { const e = P[b.eye]; ctx.fillStyle = '#161616'; ctx.beginPath(); ctx.arc(e.x, e.y, 3.2, 0, 7); ctx.fill(); }
+    }
+  }
+  drawBall(ctx, b) {
+    const P = this.P, ring = b.ring, n = ring.length;
+    let cx = 0, cy = 0; for (const i of ring) { cx += P[i].x; cy += P[i].y; } cx /= n; cy /= n;
+    if (b.popped) {
+      ctx.strokeStyle = '#e84a3a'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.beginPath();
+      ring.forEach((i, k) => { if (k === 0 || this.C[b.cons[k - 1]].broken) ctx.moveTo(P[i].x, P[i].y); else ctx.lineTo(P[i].x, P[i].y); });
+      ctx.stroke();
+      const age = (performance.now() - b.poppedAt) / 1000;
+      if (age < 1) { ctx.fillStyle = `rgba(20,40,50,${1 - age})`; ctx.font = '800 34px Rubik, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('POP!', cx, cy - 40 - age * 40); }
+      return;
+    }
+    const cols = ['#e84a3a', '#ffffff', '#2f7de1', '#ffffff', '#ffcc1a', '#ffffff'];
+    const seg = n / 6;
+    for (let s = 0; s < 6; s++) {
+      ctx.fillStyle = cols[s]; ctx.beginPath(); ctx.moveTo(cx, cy);
+      for (let k = Math.floor(s * seg); k <= Math.ceil((s + 1) * seg); k++) { const p = P[ring[k % n]]; ctx.lineTo(p.x, p.y); }
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.5; ctx.beginPath();
+    ring.forEach((i, k) => k ? ctx.lineTo(P[i].x, P[i].y) : ctx.moveTo(P[i].x, P[i].y)); ctx.closePath(); ctx.stroke();
+    const R = Math.sqrt(Math.abs(this.area(ring)) / Math.PI);
+    const gr = ctx.createRadialGradient(cx - R * .35, cy - R * .4, 2, cx, cy, R * 1.1);
+    gr.addColorStop(0, 'rgba(255,255,255,.7)'); gr.addColorStop(.3, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.25)');
+    ctx.save(); ctx.clip(); ctx.fillStyle = gr; ctx.fillRect(cx - R * 2, cy - R * 2, R * 4, R * 4); ctx.restore();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 7); ctx.fill();
+  }
+}
+
+const JELLY_COLS = ['#ff4f7b', '#3fd17c', '#ffb02e', '#8a5cff', '#2ec5e8', '#ff6a3d'];
+function addJelly(w, x, y, size, comp, col, o = {}) {
+  const sp = 12, n = Math.max(3, Math.round(size / sp));
+  return w.grid(x, y, n, n, sp, () => true, comp, o.brk ?? 2.8, () => col, { shine: true, alpha: .88, ...o });
+}
+function addDuck(w, x, y, comp, o = {}) {
+  const sp = 11, cols = 14, rows = 11;
+  const inBody = (i, j) => ((i + .5 - 6) / 6.2) ** 2 + ((j + .5 - 7.6) / 3.4) ** 2 <= 1;
+  const inHead = (i, j) => ((i + .5 - 9) ** 2 + (j + .5 - 3.4) ** 2) <= 3.3 ** 2;
+  const inBeak = (i, j) => i >= 12 && i <= 13 && j >= 3 && j <= 4;
+  const body = w.grid(x, y, cols, rows, sp, (i, j) => inBody(i, j) || inHead(i, j) || inBeak(i, j), comp, o.brk ?? 2.5,
+    (i, j) => inBeak(i, j) && !inHead(i, j) ? '#ff7a12' : '#ffcc1a', { shine: true, dot: '#ffcc1a', ...o });
+  body.eye = w.nearest(x + 10 * sp, y + 2.8 * sp, 20);
+  return body;
+}
+function addTiles(w, x, y, comp) {
+  const sp = 10, cols = 12, rows = 3;
+  for (let k = 0; k < 3; k++)
+    w.grid(x, y + k * (rows * sp + 12), cols, rows, sp, () => true, 4e-8, 1.035, (i, j) => (i + j) % 2 ? '#eaf6f8' : '#7fcbdc', { shine: true, dot: '#b9e2ea' });
+}
+
+function softSim(title, blurb) {
+  return {
+    title, blurb, comp: 2e-5,
+    floorY() { return H - 30; },
+    initWorld() { this.w = new SoftWorld(); this.w.rad = 5; tileBg = makeTiles(this.floorY()); },
+    step(dt) { this.w.step(dt, 8, W, H, this.floorY()); },
+    down(x, y) { const i = this.w.nearest(x, y, 40); if (i >= 0) this.w.grab = { i, x, y }; },
+    move(x, y) { if (this.w.grab) { this.w.grab.x = x; this.w.grab.y = y; } },
+    up() { this.w.grab = null; }
+  };
+}
+
+const jelly = Object.assign(softSim('Jelly', 'Soft bodies made of particles held together by springs (XPBD). Grab a jelly and fling it; pull hard enough and it tears.'), {
+  init() {
+    this.initWorld();
+    const n = Math.max(3, Math.floor(W / 190));
+    for (let k = 0; k < n; k++) addJelly(this.w, 40 + k * (W - 120) / n, 40 + (k % 2) * 60, 70 + (k % 3) * 18, this.comp, JELLY_COLS[k % JELLY_COLS.length]);
+    addDuck(this.w, W * .5 - 70, -120, this.comp * .5);
+  },
+  panel() {
+    return `<h2>Jelly</h2><p>${this.blurb}</p>
+      <div class="ctl"><label for="wob">Wobbliness <span id="wobv"></span></label><input id="wob" type="range" min="0" max="1" step=".01" value="${Math.log10(this.comp / 1e-7) / 4}"></div>
+      <div class="ctl"><label for="grav">Gravity <span id="gv"></span></label><input id="grav" type="range" min="-1" max="1" step=".05" value="1"></div>
+      <div class="btns"><button id="drop">Drop a jelly</button><button id="duck" class="alt">Drop a duck</button><button id="shake" class="alt">Shake</button><button id="clear" class="alt">Reset</button></div>
+      <div class="readout"><div><b id="np">0</b>particles</div><div><b id="nc">0</b>springs</div></div>
+      <p class="hint">Drag to grab. Set gravity below zero to float everything to the ceiling.</p>`;
+  },
+  bind() {
+    const $ = id => document.getElementById(id);
+    const show = () => { $('wobv').textContent = this.comp < 1e-6 ? 'firm' : this.comp < 3e-5 ? 'wobbly' : 'very wobbly'; $('gv').textContent = (this.w.g / 1500).toFixed(2) + ' g'; };
+    show();
+    $('wob').oninput = e => { this.comp = 1e-7 * 10 ** (+e.target.value * 4); this.w.C.forEach(c => { if (c.brk > 1.5) c.comp = this.comp; }); show(); };
+    $('grav').oninput = e => { this.w.g = 1500 * +e.target.value; show(); };
+    $('drop').onclick = () => addJelly(this.w, 30 + Math.random() * (W - 140), -100, 60 + Math.random() * 50, this.comp, JELLY_COLS[(Math.random() * 6) | 0]);
+    $('duck').onclick = () => addDuck(this.w, 30 + Math.random() * (W - 200), -140, this.comp * .5);
+    $('shake').onclick = () => this.w.P.forEach(p => { p.vx += (Math.random() - .5) * 900; p.vy -= 500 + Math.random() * 500; });
+    $('clear').onclick = () => { const g = this.w.g; this.init(); this.w.g = g; };
+  },
+  step(dt) {
+    this.w.step(dt, 8, W, H, this.floorY());
+    const np = document.getElementById('np'); if (np) { np.textContent = this.w.P.length.toLocaleString(); document.getElementById('nc').textContent = this.w.C.filter(c => !c.broken).length.toLocaleString(); }
+  },
+  draw() { drawBg(); this.w.draw(ctx); }
+});
+
+/* ---------- hydraulic press ---------- */
+const press = Object.assign(softSim('Hydraulic press', 'A ram pushes the platen down at a steady speed until the load reaches the press’s limit. Put something on the bed and crush it.'), {
+  maxT: 12, speed: 130, mode: 'hold',
+  floorY() { return H - 70; },
+  init() {
+    this.initWorld();
+    const w = this.w, self = this;
+    this.top = 70; this.cx = W / 2; this.half = Math.min(W * .32, 240);
+    w.plate = { y: this.top + 40, top: this.top + 40, vy: 0, M: 60, F: 0, speed: 0, mode: 'hold', x0: this.cx - this.half, x1: this.cx + this.half };
+    this.syncPlate();
+    w.lastForce = 0; w.walls = [this.cx - this.half - 26, this.cx + this.half + 26];
+    this.place('jelly');
+  },
+  K: 40000,          // simulation force units per tonne
+  syncPlate() { const pl = this.w.plate; pl.F = this.maxT * this.K; pl.speed = this.speed; pl.mode = this.mode; },
+  place(kind) {
+    const w = this.w, x = this.cx, fy = this.floorY();
+    if (w.plate.y > w.plate.top + 1) { w.plate.y = w.plate.top; w.plate.vy = 0; this.mode = 'hold'; this.sync && this.sync(); }   // raise the ram before loading
+    if (kind === 'jelly') addJelly(w, x - 55, fy - 118, 110, 1.2e-4, JELLY_COLS[(Math.random() * 6) | 0], { areaComp: 1e-3, brk: 1.6 });
+    if (kind === 'duck') addDuck(w, x - 75, fy - 11 * 11 - 6, 6e-5, { areaComp: 6e-4, brk: 1.55 });
+    if (kind === 'ball') w.ball(x, fy - 64, 60, 40, 1e-6, 1.0, { gas: .15, popAt: .88 });
+    if (kind === 'tiles') addTiles(w, x - 60, fy - 3 * 42 - 4);
+  },
+  panel() {
+    return `<h2>Hydraulic press</h2><p>${this.blurb}</p>
+      <div class="btns"><button id="dn" aria-pressed="false">Press down</button><button id="upb" class="alt" aria-pressed="false">Raise</button></div>
+      <div class="ctl"><label for="spd">Ram speed <span id="spdv"></span></label><input id="spd" type="range" min="20" max="200" step="5" value="${this.speed}"></div>
+      <div class="ctl"><label for="maxf">Force limit <span id="maxv"></span></label><input id="maxf" type="range" min="1" max="60" step="1" value="${this.maxT}"></div>
+      <div class="readout"><div><b id="load">0.0 t</b>load on platen</div><div><b id="gap">0 cm</b>platen gap</div></div>
+      <p style="margin-bottom:6px;font-weight:500;color:inherit">Put on the bed</p>
+      <div class="btns"><button class="alt" data-k="jelly">Jelly</button><button class="alt" data-k="duck">Rubber duck</button><button class="alt" data-k="ball">Beach ball</button><button class="alt" data-k="tiles">Tile stack</button></div>
+      <div class="btns"><button id="clr" class="alt">Clear the bed</button></div>
+      <p class="hint">The jelly squashes and springs back, the duck flattens, the ball pops, and the tiles crack. You can also drag things around.</p>`;
+  },
+  bind() {
+    const $ = id => document.getElementById(id);
+    const sync = () => { this.syncPlate(); $('dn').setAttribute('aria-pressed', this.mode === 'down'); $('upb').setAttribute('aria-pressed', this.mode === 'up');
+      $('spdv').textContent = this.speed + ' mm/s'; $('maxv').textContent = this.maxT + ' t'; };
+    sync();
+    $('dn').onclick = () => { this.mode = this.mode === 'down' ? 'hold' : 'down'; sync(); };
+    $('upb').onclick = () => { this.mode = this.mode === 'up' ? 'hold' : 'up'; sync(); };
+    $('spd').oninput = e => { this.speed = +e.target.value; sync(); };
+    $('maxf').oninput = e => { this.maxT = +e.target.value; sync(); };
+    panel.querySelectorAll('[data-k]').forEach(b => b.onclick = () => this.place(b.dataset.k));
+    $('clr').onclick = () => { const pl = this.w.plate.y, m = this.mode; this.init(); this.mode = m; this.w.P.length = 0; this.w.C.length = 0; this.w.B.length = 0; this.w.plate.y = pl; this.sync(); };
+    this.sync = sync;
+  },
+  step(dt) {
+    this.w.step(dt, 10, W, H, this.floorY());
+    this.w.lastForce = this.w.lastForce * .8 + this.w.force * .2;
+    const t = this.w.lastForce / this.K, pl = this.w.plate;
+    if (this.mode === 'up' && pl.y <= pl.top + 1) { this.mode = 'hold'; this.sync && this.sync(); }
+    const L = document.getElementById('load');
+    if (L) { L.textContent = t.toFixed(1) + ' t'; document.getElementById('gap').textContent = Math.max(0, Math.round((this.floorY() - pl.y) / 4)) + ' cm'; }
+  },
+  draw() {
+    drawBg();
+    const pl = this.w.plate, fy = this.floorY(), cx = this.cx, hw = this.half;
+    // frame
+    const steel = (x, y, w, h, dark) => { const g = ctx.createLinearGradient(x, 0, x + w, 0);
+      g.addColorStop(0, dark ? '#3a4448' : '#6d7b80'); g.addColorStop(.45, dark ? '#8a989c' : '#c9d4d7'); g.addColorStop(1, dark ? '#2b3336' : '#55636a');
+      ctx.fillStyle = g; ctx.fillRect(x, y, w, h); };
+    steel(cx - hw - 70, 20, 44, fy + 40, true); steel(cx + hw + 26, 20, 44, fy + 40, true);
+    steel(cx - hw - 80, 10, hw * 2 + 160, 60, false);
+    steel(cx - 50, 60, 100, 26, false);
+    steel(cx - 22, 80, 44, Math.max(0, pl.y - 98), false);                                  // ram
+    steel(cx - hw - 80, fy, hw * 2 + 160, H - fy, true);                                    // bed
+    // platen with hazard stripes
+    steel(pl.x0 - 10, pl.y - 22, pl.x1 - pl.x0 + 20, 22, false);
+    ctx.save(); ctx.beginPath(); ctx.rect(pl.x0 - 10, pl.y - 30, pl.x1 - pl.x0 + 20, 8); ctx.clip();
+    for (let x = pl.x0 - 30; x < pl.x1 + 30; x += 20) { ctx.fillStyle = '#ffcc1a'; ctx.fillRect(x, pl.y - 30, 10, 8); ctx.fillStyle = '#1b1b1b'; ctx.fillRect(x + 10, pl.y - 30, 10, 8); }
+    ctx.restore();
+    // pressure gauge
+    const t = this.w.lastForce / this.K, gx = cx + hw + 48, gy = 120;
+    ctx.fillStyle = '#f4f7f7'; ctx.strokeStyle = '#3a4448'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(gx, gy, 30, 0, 7); ctx.fill(); ctx.stroke();
+    const a = Math.PI * .75 + Math.min(1, t / 60) * Math.PI * 1.5;
+    ctx.strokeStyle = t > this.maxT * .97 ? '#e23b2e' : '#1b1b1b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(a) * 24, gy + Math.sin(a) * 24); ctx.stroke();
+    this.w.draw(ctx);
+  }
+});
+
+/* =====================================================================
+   CLOTH — 3D Verlet towel with wind, drawn with painter's sort
+   ===================================================================== */
+const cloth = {
+  title: 'Cloth', wind: .5, pins: 'line', cut: false,
+  init() {
+    tileBg = makeTiles(H - 40);
+    const NX = this.NX = W < 600 ? 24 : 34, NY = this.NY = W < 600 ? 20 : 26;
+    const sp = this.sp = Math.min(W * .6 / NX, H * .55 / NY);
+    this.f = Math.max(W, H) * 1.1;
+    const x0 = -NX * sp / 2, y0 = -H * .36;
+    this.P = []; this.C = [];
+    for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+      const x = x0 + i * sp, y = y0 + j * sp, z = (Math.random() - .5) * 2;
+      const pinned = j === 0 && (this.pins === 'line' ? true : this.pins === 'corners' ? (i === 0 || i === NX) : false);
+      this.P.push({ x, y, z, ox: x, oy: y, oz: z, pin: pinned, px: x, py: y });
+    }
+    const id = (i, j) => j * (NX + 1) + i;
+    const con = (a, b, k) => { const A = this.P[a], B = this.P[b]; this.C.push({ a, b, L: Math.hypot(A.x - B.x, A.y - B.y, A.z - B.z), k, cut: false }); };
+    this.edge = new Map();
+    for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+      if (i < NX) { this.edge.set(`h${i},${j}`, this.C.length); con(id(i, j), id(i + 1, j), 1); }
+      if (j < NY) { this.edge.set(`v${i},${j}`, this.C.length); con(id(i, j), id(i, j + 1), 1); }
+      if (i < NX && j < NY) { con(id(i, j), id(i + 1, j + 1), .6); con(id(i + 1, j), id(i, j + 1), .6); }
+      if (i < NX - 1) con(id(i, j), id(i + 2, j), .15);
+      if (j < NY - 1) con(id(i, j), id(i, j + 2), .15);
+    }
+    this.t = 0;
+  },
+  proj(p) { const s = this.f / (this.f + p.z); return [W / 2 + p.x * s, H / 2 + p.y * s, s]; },
+  panel() {
+    return `<h2>Cloth</h2><p>A pool towel on a line: a grid of particles joined by stretch, shear and bend springs, integrated with Verlet steps. Wind pushes on each triangle according to how squarely it faces the breeze.</p>
+      <div class="ctl"><label for="wind">Wind <span id="windv"></span></label><input id="wind" type="range" min="0" max="1.5" step=".05" value="${this.wind}"></div>
+      <div class="ctl"><label for="pins">Hanging</label><select id="pins"><option value="line">Pegged all along the line</option><option value="corners">Pegged at the corners</option><option value="none">Let it fall</option></select></div>
+      <div class="btns"><button id="scis" aria-pressed="${this.cut}">Scissors</button><button id="rst" class="alt">New towel</button></div>
+      <p class="hint">Drag the towel to pull it. Turn on scissors and drag across it to cut.</p>`;
+  },
+  bind() {
+    const $ = id => document.getElementById(id);
+    const show = () => $('windv').textContent = this.wind < .05 ? 'still' : this.wind < .6 ? 'breezy' : this.wind < 1.1 ? 'gusty' : 'gale';
+    show();
+    $('wind').oninput = e => { this.wind = +e.target.value; show(); };
+    $('pins').value = this.pins; $('pins').onchange = e => { this.pins = e.target.value; this.init(); };
+    $('scis').onclick = e => { this.cut = !this.cut; e.target.setAttribute('aria-pressed', this.cut); };
+    $('rst').onclick = () => this.init();
+  },
+  step(dt) {
+    this.t += dt;
+    const P = this.P, sub = 2, sdt = dt / sub, g = 900 * sdt * sdt, NX = this.NX, NY = this.NY;
+    const gust = this.wind * (.65 + .35 * Math.sin(this.t * 1.3) + .25 * Math.sin(this.t * 3.7 + 1));
+    const wx = gust * 5000, wz = gust * 14000;
+    for (let s = 0; s < sub; s++) {
+      // wind force per triangle, from the face normal
+      const F = new Float32Array(P.length * 3);
+      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+        const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1;
+        const A = P[a], B = P[b], Cc = P[c];
+        const ux = B.x - A.x, uy = B.y - A.y, uz = B.z - A.z, vx = Cc.x - A.x, vy = Cc.y - A.y, vz = Cc.z - A.z;
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
+        nx /= l; ny /= l; nz /= l;
+        const k = (nx * wx + nz * wz + Math.sin(this.t * 2.3 + i * .35 + j * .25) * 5000 * this.wind) * .33;
+        for (const q of [a, b, c]) { F[3*q] += nx * k; F[3*q+1] += ny * k; F[3*q+2] += nz * k; }
+      }
+      P.forEach((p, q) => {
+        if (p.pin || p.grab) return;
+        const vx = (p.x - p.ox) * .995, vy = (p.y - p.oy) * .995, vz = (p.z - p.oz) * .995;
+        p.ox = p.x; p.oy = p.y; p.oz = p.z;
+        p.x += vx + F[3*q] * sdt * sdt; p.y += vy + g + F[3*q+1] * sdt * sdt; p.z += vz + F[3*q+2] * sdt * sdt;
+      });
+      for (let it = 0; it < 6; it++) for (const c of this.C) {
+        if (c.cut) continue;
+        const A = P[c.a], B = P[c.b];
+        const dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6;
+        if (d > c.L * 4 && c.k === 1) { c.cut = true; continue; }
+        const diff = (d - c.L) / d * .5 * c.k;
+        const wa = A.pin || A.grab ? 0 : 1, wb = B.pin || B.grab ? 0 : 1, ws = wa + wb; if (!ws) continue;
+        const sx = dx * diff * 2 / ws, sy = dy * diff * 2 / ws, sz = dz * diff * 2 / ws;
+        A.x += sx * wa; A.y += sy * wa; A.z += sz * wa; B.x -= sx * wb; B.y -= sy * wb; B.z -= sz * wb;
+      }
+      const floor = H * .5 - 40;
+      for (const p of P) if (p.y > floor) { p.y = floor; p.ox = p.x; p.oz = p.z; }
+    }
+  },
+  draw() {
+    drawBg();
+    const P = this.P, NX = this.NX, NY = this.NY, E = this.edge, C = this.C;
+    // clothesline and posts
+    const ly = P[0].oy !== undefined ? this.proj({ x: 0, y: -H * .36, z: 0 })[1] : 0;
+    ctx.strokeStyle = '#6b5a45'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, ly - 2); ctx.quadraticCurveTo(W / 2, ly + 4, W, ly - 2); ctx.stroke();
+    const scr = P.map(p => this.proj(p));
+    const tris = [];
+    const L = [-.4, -.6, -.7], ll = Math.hypot(...L);
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      const top = E.get(`h${i},${j}`), bot = E.get(`h${i},${j+1}`), lef = E.get(`v${i},${j}`), rig = E.get(`v${i+1},${j}`);
+      const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1;
+      const band = j < 2 || j > NY - 3 ? 2 : Math.floor(j / 3) % 3;
+      const base = [[26, 166, 189], [245, 250, 250], [255, 204, 46]][band];
+      for (const [x, y, z, e1, e2] of [[a, b, d, top, rig], [a, d, c, bot, lef]]) {
+        if (C[e1].cut || C[e2].cut) continue;
+        const A = P[x], B = P[y], D = P[z];
+        const ux = B.x - A.x, uy = B.y - A.y, uz = B.z - A.z, vx = D.x - A.x, vy = D.y - A.y, vz = D.z - A.z;
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const nl = Math.hypot(nx, ny, nz) || 1;
+        const dot = (nx * L[0] + ny * L[1] + nz * L[2]) / nl / ll;
+        const sh = .38 + .62 * Math.abs(dot) * (dot < 0 ? .8 : 1);
+        tris.push([(A.z + B.z + D.z) / 3, x, y, z, `rgb(${base[0] * sh | 0},${base[1] * sh | 0},${base[2] * sh | 0})`]);
+      }
+    }
+    tris.sort((p, q) => q[0] - p[0]);
+    ctx.lineJoin = 'round'; ctx.lineWidth = 1;
+    for (const t of tris) {
+      const A = scr[t[1]], B = scr[t[2]], D = scr[t[3]];
+      ctx.fillStyle = ctx.strokeStyle = t[4];
+      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.lineTo(D[0], D[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    // pegs
+    ctx.fillStyle = '#d9b46a';
+    P.forEach((p, i) => { if (p.pin && i % 4 === 0) { const s = scr[i]; ctx.fillRect(s[0] - 3, s[1] - 10, 6, 16); } });
+    if (this.cut && this.cursor) { ctx.strokeStyle = '#e23b2e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(this.cursor[0], this.cursor[1], 10, 0, 7); ctx.stroke(); }
+  },
+  nearest(x, y) {
+    let best = -1, bd = 40 * 40;
+    this.P.forEach((p, i) => { const s = this.proj(p), d = (s[0] - x) ** 2 + (s[1] - y) ** 2; if (d < bd) { bd = d; best = i; } });
+    return best;
+  },
+  cutAt(x, y) {
+    for (const c of this.C) {
+      if (c.cut) continue;
+      const A = this.proj(this.P[c.a]), B = this.proj(this.P[c.b]);
+      if (((A[0] + B[0]) / 2 - x) ** 2 + ((A[1] + B[1]) / 2 - y) ** 2 < 100) c.cut = true;
+    }
+  },
+  down(x, y) {
+    this.cursor = [x, y];
+    if (this.cut) { this.cutting = true; this.cutAt(x, y); return; }
+    const i = this.nearest(x, y); if (i < 0) return;
+    this.grabbed = this.P[i]; this.grabbed.grab = true; this.move(x, y);
+  },
+  move(x, y) {
+    this.cursor = [x, y];
+    if (this.cutting) return this.cutAt(x, y);
+    const p = this.grabbed; if (!p) return;
+    const s = (this.f + p.z) / this.f;
+    p.x = p.ox = (x - W / 2) * s; p.y = p.oy = (y - H / 2) * s;
+  },
+  up() { this.cutting = false; if (this.grabbed) { this.grabbed.grab = false; this.grabbed = null; } }
+};
+
+/* =====================================================================
+   shell: routing, sizing, input, loop
+   ===================================================================== */
+const SIMS = { water, jelly, cloth, press };
+window.__lab = SIMS;   // handy for poking at the sims from the console
+let cur = null, name = '';
+function resize() {
+  const r = stage.getBoundingClientRect();
+  W = r.width; H = r.height; DPR = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+function route() {
+  const h = location.hash.slice(1);
+  const n = SIMS[h] ? h : 'water';
+  document.querySelectorAll('nav a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + n));
+  if (n === name && cur) return;
+  name = n; cur = SIMS[n];
+  resize(); cur.init(); panel.innerHTML = cur.panel(); cur.bind();
+}
+let rt;
+addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { resize(); cur.init(); cur.bind(); }, 200); });
+addEventListener('hashchange', route);
+const pt = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); cur.down(...pt(e)); });
+cv.addEventListener('pointermove', e => cur.move(...pt(e)));
+cv.addEventListener('pointerup', () => cur.up());
+cv.addEventListener('pointercancel', () => cur.up());
+
+route();
+let last = performance.now();
+function frame(now) {
+  const dt = 1 / 60;
+  if (now - last > 8) { cur.step(reduce ? dt * .5 : dt); last = now; }
+  cur.draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
