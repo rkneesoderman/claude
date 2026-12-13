@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poolrooms Dive</title>
+<meta name="claude:search" content="A rare-answer trivia game in the style of Krillion, set in the Poolrooms: answer seven prompts in 25 seconds each, and the rarer your valid answer, the deeper you sink. A real-time rendered backdrop of an endless tiled pool hall with rippling water, reflections, caustics and soft shadows dims as you descend. Liminal space, backrooms, daily trivia game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--card:light-dark(rgba(250,254,255,.82),rgba(6,30,38,.78));--ink:light-dark(#06303a,#e6fbff);--soft:light-dark(#3d6e79,#9fd3de);--line:light-dark(#b7dde4,#1f5866);--duck:#ffcc2e;--duckd:#c99500;--bad:light-dark(#b8322a,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow:hidden;background:#7fd0dc linear-gradient(#eaf8fa 0 52%,#5ec2d3 52%,#127c91)}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+main{position:relative;z-index:1;height:100%;display:grid;place-items:center;padding:16px 84px 16px 16px;overflow-y:auto}
+.card{width:min(620px,100%);background:var(--card);border:1px solid rgba(255,255,255,.55);border-radius:18px;padding:28px;box-shadow:0 30px 60px -20px rgba(0,40,55,.55);backdrop-filter:blur(10px) saturate(1.3);-webkit-backdrop-filter:blur(10px) saturate(1.3)}
+h1{font-size:clamp(34px,6vw,50px);line-height:1.05;margin:0 0 10px;font-weight:800}
+h2{font-size:clamp(24px,4vw,32px);line-height:1.1;margin:4px 0 16px}
+p{margin:0 0 14px}
+.soft{color:var(--soft)}
+.lvl{font-size:14px;color:var(--soft);font-weight:500}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-weight:700;font-size:17px;min-height:48px;padding:0 22px;border:0;border-radius:12px;cursor:pointer;background:var(--duck);color:#2a2000;box-shadow:0 4px 0 var(--duckd)}
+button.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 var(--duckd)}
+button:focus-visible,input:focus-visible{outline:3px solid #1aa6bd;outline-offset:2px}
+form{display:flex;gap:10px}
+input{flex:1;font:inherit;font-size:19px;min-height:52px;padding:0 14px;border:2px solid var(--line);border-radius:12px;background:light-dark(#fff,#052229);color:var(--ink)}
+.timer{height:8px;background:var(--line);border-radius:4px;margin:16px 0 6px;overflow:hidden}
+.timer i{display:block;height:100%;width:100%;background:#1aa6bd}
+.meta{display:flex;justify-content:space-between;font-size:14px;color:var(--soft)}
+.big{font-size:clamp(40px,8vw,60px);font-weight:800;line-height:1;margin:6px 0 10px}
+.bad{color:var(--bad)}
+.ans{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 16px;margin:6px 0 16px;padding:0;list-style:none;font-size:15px}
+.ans li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:3px 0}
+.ans b{font-weight:500}
+.ans span{color:var(--soft);font-variant-numeric:tabular-nums}
+.ans .me{color:#0a8aa0;font-weight:700}
+.sub{font-size:14px;font-weight:700;margin:10px 0 2px}
+table{width:100%;border-collapse:collapse;margin:8px 0 18px;font-size:15px}
+td{padding:6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font-weight:700;white-space:nowrap;padding-left:12px}
+.stats{display:flex;gap:22px;flex-wrap:wrap;margin:0 0 18px;font-size:14px;color:var(--soft)}
+.stats b{display:block;font-size:22px;color:var(--ink)}
+#gauge{position:fixed;z-index:1;right:18px;top:50%;transform:translateY(-50%);width:46px;height:72vh;border-radius:23px;background:rgba(255,255,255,.35);border:1px solid rgba(255,255,255,.7);overflow:hidden;backdrop-filter:blur(6px)}
+#gauge i{position:absolute;inset:0 0 auto;height:0;background:linear-gradient(#8fe3ee,#0a4a5c);transition:height 1.2s cubic-bezier(.2,.8,.2,1)}
+#gauge span{position:absolute;bottom:10px;width:100%;text-align:center;font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000}
+@media(max-width:600px){main{padding-right:54px}#gauge{right:8px;width:34px}.card{padding:20px}}
+@media(prefers-reduced-motion:reduce){#gauge i{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="gauge"><i></i><span>0m</span></div>
+<main><div class="card" id="scr"><h1>Poolrooms Dive</h1><p class="soft">Filling the pools…</p></div></main>
+<script src="words.js"></script>
+<script>
+{
+/* ================= WebGL poolroom ================= */
+const cv = document.getElementById('gl');
+const gl = cv.getContext('webgl', {antialias:false, powerPreference:'high-performance'});
+let depthNow = 0, depthTarget = 0, mouse = [0,0];
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const FS = `
+precision highp float;
+uniform vec2 R; uniform float T; uniform float D; uniform vec2 M;
+const float HW=2.0, SW=5.6, CEIL=2.5, FLO=-1.15;
+
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+
+float caustic(vec2 uv,float t){
+  vec2 p=mod(uv*6.2831,6.2831)-250.0; vec2 i=p; float c=1.0;
+  for(int n=0;n<4;n++){
+    float tt=t*(1.0-3.5/float(n+1));
+    i=p+vec2(cos(tt-i.x)+sin(tt+i.y),sin(tt-i.y)+cos(tt+i.x));
+    c+=1.0/length(vec2(p.x/(sin(i.x+tt)/.005),p.y/(cos(i.y+tt)/.005)));
+  }
+  c/=4.0; c=1.17-pow(max(c,0.),1.4); return min(pow(abs(c),8.0),4.0);
+}
+
+float wh(vec2 p,float t){
+  return .011*sin(p.x*3.1+t*1.3)+.009*sin(p.y*2.3-t*1.1+p.x*.7)
+        +.005*sin((p.x+p.y)*7.0+t*2.1)+.0035*sin((p.x-p.y)*11.0-t*2.7)
+        +.002*sin(p.y*19.0+t*3.3)+.0015*sin(p.x*27.0-p.y*13.0+t*4.0);
+}
+vec3 waterN(vec2 p,float t,float dist){
+  float e=.01; float h=wh(p,t);
+  vec3 n=normalize(vec3(h-wh(p+vec2(e,0.),t),e,h-wh(p+vec2(0.,e),t)));
+  return normalize(mix(n,vec3(0,1,0),clamp(dist/30.0,0.,.85)));
+}
+
+// does a corridor wall have a doorway here?
+bool door(vec3 p){ float z=mod(p.z,12.0); return z>4.6&&z<7.6&&p.y<1.85; }
+
+// id: 0 wall, 1 ceiling, 2 pool floor, 3 water surface
+float box(vec3 ro,vec3 rd,float hw,bool below,out vec3 n,out float id){
+  float t=1e5;
+  float tx=(sign(rd.x)*hw-ro.x)/rd.x; if(tx>0.&&tx<t){t=tx;n=vec3(-sign(rd.x),0,0);id=0.;}
+  if(rd.y>0.){float ty=(CEIL-ro.y)/rd.y; if(ty<t){t=ty;n=vec3(0,-1,0);id=1.;}}
+  else { float ty=((below?FLO:0.)-ro.y)/rd.y; if(ty<t){t=ty;n=vec3(0,1,0);id=below?2.:3.;}}
+  return t;
+}
+float trace(vec3 ro,vec3 rd,bool below,out vec3 n,out float id,out float side){
+  if(abs(ro.x)>HW-.001){ side=1.; return box(ro,rd,SW,below,n,id); }
+  side=0.;
+  float t=box(ro,rd,HW,below,n,id);
+  if(id==0.&&door(ro+rd*t)){ t=box(ro,rd,SW,below,n,id); side=1.; }
+  return t;
+}
+
+float tiles(vec2 uv,float sz,out float g){
+  vec2 q=uv/sz; vec2 f=fract(q); float e=min(min(f.x,1.-f.x),min(f.y,1.-f.y));
+  g=1.0-smoothstep(.025,.06,e);
+  return (.93+.07*hash(floor(q)))*(.9+.1*smoothstep(0.,.25,e));
+}
+
+vec3 lights(vec3 p,vec3 n,float lx,float lv){
+  vec3 L=vec3(0); float zc=floor(p.z/5.0+.5)*5.0;
+  for(int k=-2;k<=2;k++){
+    vec3 lp=vec3(lx,CEIL-.08,zc+float(k)*5.0); vec3 d=lp-p; float r2=dot(d,d);
+    L+=max(dot(n,d*inversesqrt(r2)),0.)*5.5/(r2+1.2);
+  }
+  return L*vec3(1.,.97,.9)*lv+vec3(.16,.22,.24)*(.4+.6*lv);
+}
+
+vec3 shade(vec3 p,vec3 n,float id,float side,bool below,float lv){
+  float hw=side>.5?SW:HW;
+  float lx=side>.5?sign(p.x)*3.8:0.;
+  vec3 base=vec3(.86,.9,.9); float g; float k;
+  vec2 uv = id==0.? vec2(p.z,p.y) : vec2(p.x,p.z);
+  k=tiles(uv,.25,g);
+  vec3 col;
+  if(id==2.){ base=vec3(.45,.78,.85); }                       // aqua pool floor
+  if(id==0.&&p.y<.55&&p.y>-.05) base=mix(base,vec3(.25,.62,.78),step(.25,p.y)*step(p.y,.5));   // band of blue tiles
+  col=base*k; col=mix(col,base*.55,g*.85);
+  // ambient occlusion / contact shadows in the room's corners and edges
+  float dWall=hw-abs(p.x), dTop=CEIL-p.y, dBot=p.y-(below?FLO:0.);
+  float dm = id==0.? min(dTop,dBot) : id==1.? dWall : dWall;
+  float ao=1.0-.55*exp(-dm*3.0);
+  if(side>.5) ao*=.55;                                          // side halls sit in shadow
+  vec3 L=lights(p,n,lx,lv);
+  col*=L*ao;
+  // emissive ceiling panels
+  if(id==1.){
+    float dz=abs(p.z-floor(p.z/5.0+.5)*5.0), dx=abs(p.x-lx);
+    float pan=(1.0-smoothstep(.36,.42,dx))*(1.0-smoothstep(.62,.68,dz));
+    col=mix(col,vec3(4.2,4.0,3.6)*lv,pan);
+  }
+  // rippling light thrown up from the water onto walls and ceiling
+  if(!below){
+    float fade = id==0.? exp(-p.y*1.4) : .25;
+    vec2 cuv = id==0.? vec2(p.z*.45,p.y*.9-T*.05) : p.xz*.35;
+    col+=vec3(.55,.85,.9)*caustic(cuv,T*.55)*fade*.55*lv;
+    if(id==0.) col*=.75+.25*smoothstep(0.,.06,p.y);             // wet line
+  } else {
+    float c=caustic(p.xz*.42+vec2(0.,T*.02),T*.7);
+    if(id==0.) c=caustic(vec2(p.z,p.y)*.42,T*.7)*smoothstep(FLO,0.,p.y);
+    col+=vec3(.75,1.,1.)*c*1.3*lv*ao;
+  }
+  return col;
+}
+
+vec3 fogc(float lv){ return mix(vec3(.05,.17,.2),vec3(.8,.93,.95),lv); }
+
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
+  float lv=mix(1.0,.18,D);
+  float t=T;
+  vec3 ro=vec3(sin(t*.07)*.7,mix(.95,.32,D),t*.45);
+  float yaw=sin(t*.05)*.22+M.x*.35, pit=-.13+M.y*.12-D*.04;
+  vec3 fw=normalize(vec3(sin(yaw)*cos(pit),sin(pit),cos(yaw)*cos(pit)));
+  vec3 rt=normalize(cross(vec3(0,1,0),fw)), up=cross(fw,rt);
+  vec3 rd=normalize(fw*1.15+uv.x*rt+uv.y*up);
+
+  vec3 n; float id, side;
+  float tt=trace(ro,rd,false,n,id,side);
+  vec3 p=ro+rd*tt; vec3 col;
+  if(id==3.){
+    vec3 wn=waterN(p.xz,t,tt);
+    float F=.02+.98*pow(1.0-max(dot(-rd,wn),0.),5.0);
+    // reflection
+    vec3 r=reflect(rd,wn); r.y=abs(r.y);
+    vec3 n2; float id2, s2; float t2=trace(p+r*.002,r,false,n2,id2,s2);
+    vec3 refl=shade(p+r*t2,n2,id2,s2,false,lv);
+    refl=mix(refl,fogc(lv),1.0-exp(-t2*.045));
+    // refraction into the pool
+    vec3 f=refract(rd,wn,1.0/1.333);
+    vec3 n3; float id3, s3; float t3=trace(p,f,true,n3,id3,s3);
+    vec3 refr=shade(p+f*t3,n3,id3,s3,true,lv);
+    vec3 absorb=exp(-t3*vec3(.55,.13,.09)*(1.0+D*1.5));
+    vec3 deep=mix(vec3(.01,.12,.16),vec3(.1,.5,.58),lv);
+    refr=refr*absorb+deep*(1.0-absorb);
+    col=mix(refr,refl,F);
+    // a little sparkle on wave crests
+    col+=vec3(1.)*pow(max(dot(r,normalize(vec3(0,1,.35))),0.),180.)*1.5*lv;
+  } else {
+    col=shade(p,n,id,side,false,lv);
+  }
+  col=mix(col,fogc(lv),1.0-exp(-tt*.045));
+  // filmic tone map + vignette
+  col=max(col,0.);
+  col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);
+  col=pow(clamp(col,0.,1.),vec3(1./2.2));
+  col*=1.0-.35*dot(uv,uv);
+  col+=(hash(gl_FragCoord.xy+fract(T))-.5)/255.;
+  gl_FragColor=vec4(col,1.);
+}`;
+
+if (gl) {
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  try {
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(pr); gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const U = n => gl.getUniformLocation(pr, n);
+    const uR = U('R'), uT = U('T'), uD = U('D'), uM = U('M');
+    let scale = .6, last = performance.now(), slow = 0, mx = [0,0];
+    const size = () => { cv.width = Math.round(innerWidth * scale); cv.height = Math.round(innerHeight * scale); gl.viewport(0,0,cv.width,cv.height); };
+    addEventListener('resize', size); size();
+    addEventListener('pointermove', e => { mouse = [e.clientX/innerWidth - .5, .5 - e.clientY/innerHeight]; });
+    const frame = now => {
+      const dt = now - last; last = now;
+      // drop resolution on slow devices
+      if (dt > 40) slow++; else slow = Math.max(0, slow - 1);
+      if (slow > 30 && scale > .3) { scale -= .1; slow = 0; size(); }
+      depthNow += (depthTarget - depthNow) * .02;
+      mx[0] += (mouse[0] - mx[0]) * .04; mx[1] += (mouse[1] - mx[1]) * .04;
+      gl.uniform2f(uR, cv.width, cv.height);
+      gl.uniform1f(uT, (now / 1000) * (reduce ? .25 : 1) + 20);
+      gl.uniform1f(uD, depthNow);
+      gl.uniform2f(uM, mx[0], mx[1]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  } catch (e) { console.warn('Poolroom shader failed, using flat background', e); cv.remove(); }
+} else cv.remove();
+
+/* ================= word bank ================= */
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
+const PROMPTS = (window.WORDS || []).map(([q, list]) => {
+  const seen = new Set(), a = [];
+  for (const raw of list.split(',')) {
+    const forms = raw.split('|').map(s => s.trim()).filter(Boolean);
+    if (!forms.length || seen.has(norm(forms[0]))) continue;
+    forms.forEach(f => seen.add(norm(f)));
+    a.push({ name: forms[0], forms: forms.map(norm) });
+  }
+  // estimated share of divers per answer: a Zipf curve over the list order
+  const w = a.map((_, i) => 1 / Math.pow(i + 2, 1.08)), sum = w.reduce((x, y) => x + y, 0);
+  a.forEach((x, i) => x.pct = w[i] / sum * 92);
+  return { q, a };
+});
+
+const sing = s => s.replace(/(ies)$/,'y').replace(/(es|s)$/,'');
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({length: b.length + 1}, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j-1] + 1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function match(text, a) {
+  const n = norm(text); if (!n) return null;
+  let best = null, bd = 9;
+  for (const x of a) for (const f of x.forms) {
+    if (f === n || sing(f) === sing(n)) return x;
+    const allow = f.length >= 9 ? 2 : f.length >= 5 ? 1 : 0, d = lev(f, n);
+    if (d <= allow && d < bd) { best = x; bd = d; }
+  }
+  return best;
+}
+const metres = pct => Math.round(1000 * Math.exp(-pct / 6));
+const pctL = p => p < .1 ? '<0.1%' : p < 10 ? p.toFixed(1) + '%' : Math.round(p) + '%';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ================= sound ================= */
+let ac;
+function tone(f1, f2, dur, vol = .1, type = 'sine') {
+  try {
+    ac = ac || new AudioContext();
+    const o = ac.createOscillator(), g = ac.createGain(), dl = ac.createDelay(), fb = ac.createGain(), lp = ac.createBiquadFilter();
+    const n = ac.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f1, n); o.frequency.exponentialRampToValueAtTime(f2, n + dur);
+    g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(.001, n + dur);
+    dl.delayTime.value = .21; fb.gain.value = .5; lp.frequency.value = 1800;
+    o.connect(g); g.connect(ac.destination); g.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); fb.connect(ac.destination);
+    o.start(n); o.stop(n + dur + .05);
+  } catch (e) {}
+}
+const drip = () => tone(1500, 480, .18);
+const sink = deep => tone(420 - deep * .25, 70, .7, .09, 'triangle');
+
+/* ================= game ================= */
+const ROUNDS = 7, SECS = 25;
+const LEVELS = ['The shallow end','Tiled corridors','The warm halls','Endless lanes','The deep end','Drowned atrium','The bottom drain'];
+const scr = document.getElementById('scr'), $ = s => scr.querySelector(s);
+const store = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e) { return null; } },
+                set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} } };
+const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
+let S = null;
+
+function rng(seed) { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function pick(r) { const a = [...PROMPTS]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, ROUNDS); }
+
+function gauge(m) {
+  document.querySelector('#gauge i').style.height = Math.min(100, m / (ROUNDS * 10)) + '%';
+  document.querySelector('#gauge span').textContent = m.toLocaleString() + 'm';
+}
+
+function title() {
+  S = null; depthTarget = 0; gauge(0);
+  const best = store.get('pd-best') || 0, daily = store.get('pd-daily');
+  const words = PROMPTS.reduce((n, p) => n + p.a.length, 0);
+  scr.innerHTML = `
+    <h1>Poolrooms Dive</h1>
+    <p>You noclipped into an endless hall of warm, humming pools. The only way out is down.</p>
+    <p class="soft">${ROUNDS} prompts, ${SECS} seconds each. Give an answer that's valid but rare: the fewer divers who said it, the deeper you sink. Answers not in the bank score 0m.</p>
+    <div class="stats"><div><b>${PROMPTS.length}</b>prompts</div><div><b>${words.toLocaleString()}</b>answers</div><div><b>${best.toLocaleString()}m</b>your best</div></div>
+    <div class="row">
+      <button id="daily">${daily && daily.date === today ? `Today's dive: ${daily.m.toLocaleString()}m` : "Today's dive"}</button>
+      <button id="free" class="alt">Endless dive</button>
+    </div>`;
+  const dd = daily && daily.date === today;
+  $('#daily').onclick = () => dd ? showDaily(daily) : start(true);
+  $('#free').onclick = () => start(false);
+}
+
+function showDaily(d) {
+  scr.innerHTML = `<p class="lvl">Today's dive, ${today}</p><div class="big">${d.m.toLocaleString()}m</div>
+    <p class="soft">You've already made today's dive. A new one opens at midnight.</p>
+    <div class="row"><button id="free">Endless dive</button><button id="back" class="alt">Back</button></div>`;
+  $('#free').onclick = () => start(false); $('#back').onclick = title;
+}
+
+function start(daily) {
+  S = { daily, qs: pick(daily ? rng('pool-' + today) : Math.random), round: 0, total: 0, log: [] };
+  drip(); ask();
+}
+
+function ask() {
+  const it = S.qs[S.round];
+  scr.innerHTML = `
+    <p class="lvl">Level ${S.round + 1} of ${ROUNDS} · ${LEVELS[S.round]}</p>
+    <h2>${esc(it.q)}</h2>
+    <form id="f" autocomplete="off"><input id="in" placeholder="Your rarest answer" maxlength="48" aria-label="Your answer" enterkeyhint="go" autocapitalize="off" spellcheck="false"><button>Dive</button></form>
+    <div class="timer"><i id="bar"></i></div>
+    <div class="meta"><span id="sec">${SECS}s</span><span>Depth ${S.total.toLocaleString()}m</span></div>`;
+  const inp = $('#in'); inp.focus();
+  const t0 = performance.now();
+  const tick = () => {
+    const left = SECS - (performance.now() - t0) / 1000;
+    if (left <= 0) return answer('');
+    $('#bar').style.width = left / SECS * 100 + '%';
+    $('#sec').textContent = Math.ceil(left) + 's';
+    S.raf = requestAnimationFrame(tick);
+  };
+  S.raf = requestAnimationFrame(tick);
+  $('#f').onsubmit = e => { e.preventDefault(); if (inp.value.trim()) answer(inp.value.trim()); };
+}
+
+function answer(text) {
+  cancelAnimationFrame(S.raf);
+  const it = S.qs[S.round], hit = text ? match(text, it.a) : null, m = hit ? metres(hit.pct) : 0;
+  S.total += m; S.log.push({ q: it.q, text, hit, m }); S.round++;
+  depthTarget = S.round / ROUNDS * .55 + Math.min(1, S.total / 6000) * .45;
+  hit ? sink(m) : drip(); gauge(S.total);
+
+  const top = it.a.slice(0, 6);
+  const tail = it.a.slice(Math.floor(it.a.length * .6));
+  const deep = [...tail].sort(() => Math.random() - .5).slice(0, 4).sort((a, b) => b.pct - a.pct);
+  const li = x => `<li class="${x === hit ? 'me' : ''}"><b>${esc(x.name)}</b><span>${pctL(x.pct)}</span></li>`;
+  scr.innerHTML = `
+    <p class="lvl">${esc(it.q)}</p>
+    ${hit ? `<p>You said <b>${esc(hit.name)}</b>. About ${pctL(hit.pct)} of divers said that too.</p><div class="big">+${m}m</div>`
+          : `<div class="big bad">${text ? 'Not in the bank' : 'Time’s up'}</div><p>${text ? `“${esc(text)}” didn't match any of the ${it.a.length} answers.` : 'You drifted in place.'} +0m</p>`}
+    <p class="sub">Most common</p><ul class="ans">${top.map(li).join('')}</ul>
+    <p class="sub">Some deep answers</p><ul class="ans">${deep.map(li).join('')}</ul>
+    <button id="nx">${S.round < ROUNDS ? 'Keep sinking' : 'See your depth'}</button>`;
+  $('#nx').onclick = S.round < ROUNDS ? ask : end; $('#nx').focus();
+}
+
+function end() {
+  const t = S.total;
+  if (t > (store.get('pd-best') || 0)) store.set('pd-best', t);
+  if (S.daily) store.set('pd-daily', { date: today, m: t });
+  const rank = t >= 6000 ? 'Abyssal. You found the drain at the bottom of everything.'
+             : t >= 4500 ? 'Deep end dweller. The tiles have started to hum.'
+             : t >= 3000 ? 'Lane wanderer. The water is getting colder.'
+             : t >= 1500 ? 'Wader. You can still see the shallow end.'
+             : 'Floater. You never really left the steps.';
+  scr.innerHTML = `
+    <p class="lvl">${S.daily ? `Today's dive, ${today}` : 'Endless dive'}</p>
+    <div class="big">${t.toLocaleString()}m</div><p>${rank}</p>
+    <table>${S.log.map(r => `<tr><td>${esc(r.q)}<br><span class="soft">${r.hit ? esc(r.hit.name) : r.text ? `“${esc(r.text)}”, not in the bank` : 'no answer'}</span></td><td>${r.m}m</td></tr>`).join('')}</table>
+    <div class="row"><button id="ag">Dive again</button><button id="cp" class="alt">Copy result</button><button id="hm" class="alt">Menu</button></div>`;
+  $('#ag').onclick = () => start(false); $('#hm').onclick = title;
+  $('#cp').onclick = async () => {
+    const txt = `Poolrooms Dive ${S.daily ? today : '(endless)'}: ${t.toLocaleString()}m\n` + S.log.map(r => r.m >= 900 ? '🟦' : r.m >= 500 ? '🟩' : r.m > 0 ? '🟨' : '⬜').join('');
+    try { await navigator.clipboard.writeText(txt); $('#cp').textContent = 'Copied'; } catch (e) { $('#cp').textContent = 'Copy blocked'; }
+  };
+}
+
+PROMPTS.length ? title() : (scr.innerHTML = '<h1>Poolrooms Dive</h1><p class="bad">The answer bank failed to load.</p>');
+}
+</script>
+</body>
+</html>
