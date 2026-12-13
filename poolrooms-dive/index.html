@@ -64,10 +64,9 @@ const gl = cv.getContext('webgl', {antialias:false, powerPreference:'high-perfor
 let depthNow = 0, depthTarget = 0, mouse = [0,0];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const FS = `
-precision highp float;
+const FS = `precision highp float;
 uniform vec2 R; uniform float T; uniform float D; uniform vec2 M;
-const float HW=2.0, SW=5.6, CEIL=2.5, FLO=-1.15;
+const float FLO=-1.3, DECK=.18;
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 
@@ -92,115 +91,197 @@ vec3 waterN(vec2 p,float t,float dist){
   return normalize(mix(n,vec3(0,1,0),clamp(dist/30.0,0.,.85)));
 }
 
-// does a corridor wall have a doorway here?
-bool door(vec3 p){ float z=mod(p.z,12.0); return z>4.6&&z<7.6&&p.y<1.85; }
+float sdBox2(vec2 p,vec2 b){vec2 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,q.y),0.);}
+float sdBox(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
+float sdCap(vec3 p,vec3 a,vec3 b,float r){vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h)-r;}
+float sdEll(vec3 p,vec3 r){float k0=length(p/r);float k1=length(p/(r*r));return k0*(k0-1.)/k1;}
 
-// id: 0 wall, 1 ceiling, 2 pool floor, 3 water surface
-float box(vec3 ro,vec3 rd,float hw,bool below,out vec3 n,out float id){
-  float t=1e5;
-  float tx=(sign(rd.x)*hw-ro.x)/rd.x; if(tx>0.&&tx<t){t=tx;n=vec3(-sign(rd.x),0,0);id=0.;}
-  if(rd.y>0.){float ty=(CEIL-ro.y)/rd.y; if(ty<t){t=ty;n=vec3(0,-1,0);id=1.;}}
-  else { float ty=((below?FLO:0.)-ro.y)/rd.y; if(ty<t){t=ty;n=vec3(0,1,0);id=below?2.:3.;}}
-  return t;
-}
-float trace(vec3 ro,vec3 rd,bool below,out vec3 n,out float id,out float side){
-  if(abs(ro.x)>HW-.001){ side=1.; return box(ro,rd,SW,below,n,id); }
-  side=0.;
-  float t=box(ro,rd,HW,below,n,id);
-  if(id==0.&&door(ro+rd*t)){ t=box(ro,rd,SW,below,n,id); side=1.; }
-  return t;
+// materials: 0 tile, 2 chrome, 3 lifebuoy, 4 duck, 5 beak
+vec2 map(vec3 p){
+  float ax=abs(p.x);
+  // ---- air: the hall, its barrel vault, flooded side halls and arched doorways
+  float hall=sdBox2(vec2(ax,p.y-(FLO+2.2)*.5),vec2(4.5,(2.2-FLO)*.5));
+  float vault=(length(vec2(ax/4.5,(p.y-2.2)/1.7))-1.)*1.7;
+  float side=sdBox2(vec2(ax-7.7,p.y-.55),vec2(2.7,1.85));
+  float zd=mod(p.z+4.,16.)-8.;
+  float a2=min(sdBox2(vec2(zd,p.y+.05),vec2(1.,1.35)),length(vec2(zd,p.y-1.3))-1.);
+  float door=max(a2,abs(ax-4.8)-.36);
+  vec2 d=vec2(-min(min(hall,vault),min(side,door)),0.);
+  // ---- arcade: a slab every 8m with a big arch over the pool and small ones over the walkways
+  float a8=mod(p.z+4.,8.)-4.;
+  float c1=length(vec2(p.x,max(p.y-1.6,0.)))-2.05;
+  float c2=length(vec2(ax-3.62,max(p.y-1.6,0.)))-.84;
+  d.x=min(d.x,max(max(abs(a8)-.26,-c1),-c2));
+  // square piers
+  d.x=min(d.x,sdBox(vec3(ax-2.41,p.y-.4,a8),vec3(.36,2.,.36))-.03);
+  // raised walkways with a rounded pool coping
+  d.x=min(d.x,sdBox2(vec2(ax-3.72,p.y-(FLO+DECK)*.5),vec2(.82,(DECK-FLO)*.5))-.01);
+  d.x=min(d.x,length(vec2(ax-2.9,p.y-DECK+.03))-.075);
+  // side-hall piers
+  d.x=min(d.x,sdBox(vec3(ax-7.7,p.y,a8),vec3(.3,3.,.3)));
+  // pool ladders
+  float zl=mod(p.z+4.,16.)-8.-6.;
+  vec3 q=vec3(ax,p.y,abs(zl)-.26);
+  float r=sdCap(q,vec3(2.8,-1.,0.),vec3(2.8,.62,0.),.024);
+  r=min(r,sdCap(q,vec3(2.8,.62,0.),vec3(3.16,.62,0.),.024));
+  r=min(r,sdCap(q,vec3(3.16,.62,0.),vec3(3.16,DECK,0.),.024));
+  vec3 qr=vec3(ax,p.y,zl);
+  r=min(r,sdCap(qr,vec3(2.83,-.3,-.26),vec3(2.83,-.3,.26),.018));
+  r=min(r,sdCap(qr,vec3(2.83,-.7,-.26),vec3(2.83,-.7,.26),.018));
+  if(r<d.x) d=vec2(r,2.);
+  // lifebuoy hung on the wall
+  vec3 lb=vec3(ax-4.43,p.y-1.15,zl+12.);
+  float tor=length(vec2(length(lb.yz)-.26,lb.x))-.065;
+  if(tor<d.x) d=vec2(tor,3.);
+  // a rubber duck drifting down the pool
+  float zk=mod(p.z-T*.12+10.,36.)-18.;
+  vec3 dp=vec3(p.x-.8-.25*sin(T*.21),p.y-.03-.012*sin(T*1.7),zk);
+  float duck=min(sdEll(dp,vec3(.16,.1,.21)),length(dp-vec3(0.,.15,.11))-.085);
+  if(duck<d.x) d=vec2(duck,4.);
+  float beak=sdEll(dp-vec3(0.,.14,.2),vec3(.045,.018,.05));
+  if(beak<d.x) d=vec2(beak,5.);
+  return d;
 }
 
-float tiles(vec2 uv,float sz,out float g){
-  vec2 q=uv/sz; vec2 f=fract(q); float e=min(min(f.x,1.-f.x),min(f.y,1.-f.y));
-  g=1.0-smoothstep(.025,.06,e);
-  return (.93+.07*hash(floor(q)))*(.9+.1*smoothstep(0.,.25,e));
+vec3 nor(vec3 p){
+  vec2 e=vec2(.0015,-.0015);
+  return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);
 }
 
-vec3 lights(vec3 p,vec3 n,float lx,float lv){
-  vec3 L=vec3(0); float zc=floor(p.z/5.0+.5)*5.0;
-  for(int k=-2;k<=2;k++){
-    vec3 lp=vec3(lx,CEIL-.08,zc+float(k)*5.0); vec3 d=lp-p; float r2=dot(d,d);
-    L+=max(dot(n,d*inversesqrt(r2)),0.)*5.5/(r2+1.2);
+float march(vec3 ro,vec3 rd,float tmax,out float m){
+  float t=.002; m=-1.;
+  for(int i=0;i<150;i++){
+    vec2 h=map(ro+rd*t);
+    if(h.x<.0008+.0012*t){ m=h.y; return t; }
+    t+=h.x*.92;
+    if(t>tmax) break;
   }
-  return L*vec3(1.,.97,.9)*lv+vec3(.16,.22,.24)*(.4+.6*lv);
+  return tmax;
 }
 
-vec3 shade(vec3 p,vec3 n,float id,float side,bool below,float lv){
-  float hw=side>.5?SW:HW;
-  float lx=side>.5?sign(p.x)*3.8:0.;
-  vec3 base=vec3(.86,.9,.9); float g; float k;
-  vec2 uv = id==0.? vec2(p.z,p.y) : vec2(p.x,p.z);
-  k=tiles(uv,.25,g);
+float shadow(vec3 ro,vec3 rd,float tmax){
+  float res=1.,t=.05;
+  for(int i=0;i<28;i++){
+    float h=map(ro+rd*t).x;
+    res=min(res,9.*h/t);
+    t+=clamp(h,.04,.6);
+    if(res<.02||t>tmax) break;
+  }
+  return clamp(res,0.,1.);
+}
+
+float ao(vec3 p,vec3 n){
+  float o=0.,s=1.;
+  for(int i=1;i<=5;i++){ float h=.04+.13*float(i); o+=(h-map(p+n*h).x)*s; s*=.75; }
+  return clamp(1.-1.4*o,0.,1.);
+}
+
+vec3 shade(vec3 p,vec3 n,vec3 rd,float m,bool below,bool hq,float lv,float dist){
+  float near=clamp(1.-dist/16.,0.,1.);
+  float ax=abs(p.x);
+  vec3 alb=vec3(.88,.9,.9); float gloss=1.;
+  vec3 an=abs(n);
+  bool onX=an.x>an.y&&an.x>an.z, onY=!onX&&an.y>an.z;
+  vec2 uv=onX?p.zy:onY?p.xz:p.xy;
+  vec3 tu=onX?vec3(0,0,1):vec3(1,0,0), tv=onX?vec3(0,1,0):onY?vec3(0,0,1):vec3(0,1,0);
+  float sz=.2;
+  if(p.y<-.03){ alb=vec3(.42,.76,.84); }
+  else if(p.y<.3&&p.y>-.03&&!onY) alb=vec3(.2,.52,.74);
+  if(onY&&n.y>0.&&p.y>DECK-.05&&p.y<DECK+.05){ alb=vec3(.9,.89,.85); sz=.3; }
+  if(p.y<FLO+.05&&ax<.13) alb=vec3(.06,.18,.42);                     // lane line
+  if(m>1.5){ sz=0.; gloss=0.; }
   vec3 col;
-  if(id==2.){ base=vec3(.45,.78,.85); }                       // aqua pool floor
-  if(id==0.&&p.y<.55&&p.y>-.05) base=mix(base,vec3(.25,.62,.78),step(.25,p.y)*step(p.y,.5));   // band of blue tiles
-  col=base*k; col=mix(col,base*.55,g*.85);
-  // ambient occlusion / contact shadows in the room's corners and edges
-  float dWall=hw-abs(p.x), dTop=CEIL-p.y, dBot=p.y-(below?FLO:0.);
-  float dm = id==0.? min(dTop,dBot) : id==1.? dWall : dWall;
-  float ao=1.0-.55*exp(-dm*3.0);
-  if(side>.5) ao*=.55;                                          // side halls sit in shadow
-  vec3 L=lights(p,n,lx,lv);
-  col*=L*ao;
-  // emissive ceiling panels
-  if(id==1.){
-    float dz=abs(p.z-floor(p.z/5.0+.5)*5.0), dx=abs(p.x-lx);
-    float pan=(1.0-smoothstep(.36,.42,dx))*(1.0-smoothstep(.62,.68,dz));
-    col=mix(col,vec3(4.2,4.0,3.6)*lv,pan);
+  if(sz>0.){
+    vec2 g=uv/sz; vec2 f=fract(g)-.5; vec2 id=floor(g);
+    float e=.5-max(abs(f.x),abs(f.y));
+    vec2 gd=abs(f.x)>abs(f.y)?vec2(sign(f.x),0.):vec2(0.,sign(f.y));
+    float bev=(1.-smoothstep(.02,.1,e))*near;
+    vec2 jit=vec2(hash(id),hash(id+7.3))-.5;
+    n=normalize(n+(tu*gd.x+tv*gd.y)*bev*.6+(tu*jit.x+tv*jit.y)*.05);   // raised, slightly uneven tiles
+    float grout=(1.-smoothstep(.012,.028+.03*(1.-near),e))*(.5+.5*near);
+    alb*=.94+.08*hash(id+1.7);
+    alb=mix(alb,vec3(.5,.55,.55)*(below?vec3(.6,.9,.95):vec3(1)),grout);
+    gloss*=1.-grout;
   }
-  // rippling light thrown up from the water onto walls and ceiling
+  if(m>3.5) alb=m>4.5?vec3(1.,.42,.05):vec3(1.,.78,.08);
+  if(m>2.5&&m<3.5){ float a=atan(p.y-1.15,mod(p.z+4.,16.)-2.); alb=mod(floor(a/.785),2.)<.5?vec3(.85,.08,.05):vec3(.95); }
+
+  // lights: panels down the middle of the vault; in the side halls, their own row
+  float lz=floor(p.z/8.)*8.+4.;
+  bool inSide=ax>4.55;
+  vec3 L=vec3(0.), S=vec3(0.);
+  for(int k=-1;k<=1;k++){
+    vec3 lp=inSide?vec3(sign(p.x)*7.7,2.3,lz+float(k)*8.):vec3(0.,3.75,lz+float(k)*8.);
+    vec3 dl=lp-p; float r2=dot(dl,dl); vec3 l=dl*inversesqrt(r2);
+    float I=(inSide?6.:13.)/(r2+1.2);
+    float sh=1.;
+    if(hq&&k==0) sh=shadow(p+n*.02,l,sqrt(r2)-.2);
+    float dif=max(dot(n,l),0.)*sh;
+    L+=dif*I;
+    S+=pow(max(dot(n,normalize(l-rd)),0.),90.)*I*sh*1.6;
+  }
+  float o=ao(p,n);
+  vec3 lc=vec3(1.,.96,.88)*lv;
+  vec3 amb=vec3(.07,.12,.14)*(.35+.65*lv)*o;
+  amb+=vec3(.1,.3,.33)*max(-n.y,0.)*lv*o;                              // light bounced off the water
+  col=alb*(L*lc+amb)+S*lc*gloss*.35;
+  if(m>1.5&&m<2.5){                                                     // chrome
+    vec3 rf=reflect(rd,n);
+    col=mix(vec3(.04,.09,.1),vec3(1.,1.,.98),smoothstep(-.3,.9,rf.y))*(.3+.7*lv)+S*lc;
+  }
+  // emissive ceiling panels
+  float l8=mod(p.z,8.)-4.;
+  if(!inSide&&p.y>3.45&&ax<.55&&abs(l8)<1.1) col=vec3(4.5,4.3,3.9)*lv;
+  if(inSide&&p.y>2.36&&abs(ax-7.7)<.45&&abs(l8)<.8) col=vec3(3.5,3.4,3.)*lv;
+  // dancing light from the water
   if(!below){
-    float fade = id==0.? exp(-p.y*1.4) : .25;
-    vec2 cuv = id==0.? vec2(p.z*.45,p.y*.9-T*.05) : p.xz*.35;
-    col+=vec3(.55,.85,.9)*caustic(cuv,T*.55)*fade*.55*lv;
-    if(id==0.) col*=.75+.25*smoothstep(0.,.06,p.y);             // wet line
+    if(m<1.5){
+      vec2 cuv=onY?p.xz*.35:vec2((onX?p.z:p.x)*.45,p.y*.9-T*.05);
+      col+=vec3(.55,.85,.9)*caustic(cuv,T*.55)*exp(-max(p.y,0.)*1.3)*.45*lv*o;
+    }
   } else {
-    float c=caustic(p.xz*.42+vec2(0.,T*.02),T*.7);
-    if(id==0.) c=caustic(vec2(p.z,p.y)*.42,T*.7)*smoothstep(FLO,0.,p.y);
-    col+=vec3(.75,1.,1.)*c*1.3*lv*ao;
+    float c=onY?caustic(p.xz*.42+vec2(0.,T*.02),T*.7):caustic(vec2(onX?p.z:p.x,p.y)*.42,T*.7)*smoothstep(FLO,0.,p.y);
+    col+=vec3(.75,1.,1.)*c*1.2*lv*o;
   }
   return col;
 }
 
-vec3 fogc(float lv){ return mix(vec3(.05,.17,.2),vec3(.8,.93,.95),lv); }
+vec3 fogc(float lv){ return mix(vec3(.03,.12,.15),vec3(.55,.74,.78),lv); }
 
 void main(){
   vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
-  float lv=mix(1.0,.18,D);
+  float lv=mix(1.0,.2,D);
   float t=T;
-  vec3 ro=vec3(sin(t*.07)*.7,mix(.95,.32,D),t*.45);
-  float yaw=sin(t*.05)*.22+M.x*.35, pit=-.13+M.y*.12-D*.04;
+  vec3 ro=vec3(sin(t*.08)*.85,mix(1.0,.42,D),t*.5);
+  float yaw=sin(t*.05)*.3+M.x*.5, pit=-.06+M.y*.15-D*.05;
   vec3 fw=normalize(vec3(sin(yaw)*cos(pit),sin(pit),cos(yaw)*cos(pit)));
   vec3 rt=normalize(cross(vec3(0,1,0),fw)), up=cross(fw,rt);
-  vec3 rd=normalize(fw*1.15+uv.x*rt+uv.y*up);
+  vec3 rd=normalize(fw*1.1+uv.x*rt+uv.y*up);
 
-  vec3 n; float id, side;
-  float tt=trace(ro,rd,false,n,id,side);
-  vec3 p=ro+rd*tt; vec3 col;
-  if(id==3.){
-    vec3 wn=waterN(p.xz,t,tt);
+  float tw=rd.y<0.?-ro.y/rd.y:1e5;
+  float m; float tt=march(ro,rd,min(tw,70.),m);
+  vec3 col; float dist=tt;
+  if(m<0.&&tw<70.){
+    vec3 p=ro+rd*tw; dist=tw;
+    vec3 wn=waterN(p.xz,t,tw);
     float F=.02+.98*pow(1.0-max(dot(-rd,wn),0.),5.0);
-    // reflection
     vec3 r=reflect(rd,wn); r.y=abs(r.y);
-    vec3 n2; float id2, s2; float t2=trace(p+r*.002,r,false,n2,id2,s2);
-    vec3 refl=shade(p+r*t2,n2,id2,s2,false,lv);
-    refl=mix(refl,fogc(lv),1.0-exp(-t2*.045));
-    // refraction into the pool
-    vec3 f=refract(rd,wn,1.0/1.333);
-    vec3 n3; float id3, s3; float t3=trace(p,f,true,n3,id3,s3);
-    vec3 refr=shade(p+f*t3,n3,id3,s3,true,lv);
-    vec3 absorb=exp(-t3*vec3(.55,.13,.09)*(1.0+D*1.5));
-    vec3 deep=mix(vec3(.01,.12,.16),vec3(.1,.5,.58),lv);
-    refr=refr*absorb+deep*(1.0-absorb);
+    float m2; float t2=march(p,r,45.,m2);
+    vec3 refl=fogc(lv);
+    if(m2>=0.){ vec3 q=p+r*t2; refl=mix(shade(q,nor(q),r,m2,false,false,lv,t2+tw),fogc(lv),1.-exp(-t2*.04)); }
+    vec3 f=refract(rd,wn,1./1.333);
+    float m3; float t3=march(p,f,14.,m3);
+    vec3 q3=p+f*t3;
+    vec3 refr=m3>=0.?shade(q3,nor(q3),f,m3,true,false,lv,t3+tw):vec3(0.);
+    vec3 ab=exp(-t3*vec3(.55,.13,.09)*(1.+D*1.5));
+    refr=refr*ab+mix(vec3(.01,.1,.14),vec3(.1,.48,.56),lv)*(1.-ab);
     col=mix(refr,refl,F);
-    // a little sparkle on wave crests
-    col+=vec3(1.)*pow(max(dot(r,normalize(vec3(0,1,.35))),0.),180.)*1.5*lv;
-  } else {
-    col=shade(p,n,id,side,false,lv);
-  }
-  col=mix(col,fogc(lv),1.0-exp(-tt*.045));
-  // filmic tone map + vignette
+    col+=pow(max(dot(r,normalize(vec3(0.,1.,.3))),0.),200.)*1.4*lv;
+  } else if(m>=0.){
+    vec3 p=ro+rd*tt;
+    col=shade(p,nor(p),rd,m,false,true,lv,tt);
+  } else col=fogc(lv);
+  col=mix(col,fogc(lv),1.0-exp(-dist*.026));
   col=max(col,0.);
   col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);
   col=pow(clamp(col,0.,1.),vec3(1./2.2));
@@ -222,7 +303,7 @@ if (gl) {
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const U = n => gl.getUniformLocation(pr, n);
     const uR = U('R'), uT = U('T'), uD = U('D'), uM = U('M');
-    let scale = .6, last = performance.now(), slow = 0, mx = [0,0];
+    let scale = .5, last = performance.now(), slow = 0, mx = [0,0];
     const size = () => { cv.width = Math.round(innerWidth * scale); cv.height = Math.round(innerHeight * scale); gl.viewport(0,0,cv.width,cv.height); };
     addEventListener('resize', size); size();
     addEventListener('pointermove', e => { mouse = [e.clientX/innerWidth - .5, .5 - e.clientY/innerHeight]; });
