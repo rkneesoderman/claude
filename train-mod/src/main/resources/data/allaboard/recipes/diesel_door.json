@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "BB",
+    "BB",
+    "BB"
+  ],
+  "key": {
+    "B": {
+      "item": "allaboard:diesel_body"
+    }
+  },
+  "result": {
+    "item": "allaboard:diesel_door",
+    "count": 3
+  }
+}

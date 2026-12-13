@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:light_rail_body"
+  },
+  "result": "allaboard:light_rail_roof",
+  "count": 1
+}

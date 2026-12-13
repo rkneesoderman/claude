@@ -1,0 +1,43 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "allaboard:block/light_housing",
+    "housing": "allaboard:block/light_housing",
+    "lens": "allaboard:block/taillight_lens"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        4,
+        0
+      ],
+      "to": [
+        12,
+        12,
+        3
+      ],
+      "faces": {
+        "north": {
+          "texture": "#housing",
+          "cullface": "north"
+        },
+        "east": {
+          "texture": "#housing"
+        },
+        "south": {
+          "texture": "#lens"
+        },
+        "west": {
+          "texture": "#housing"
+        },
+        "up": {
+          "texture": "#housing"
+        },
+        "down": {
+          "texture": "#housing"
+        }
+      }
+    }
+  ]
+}

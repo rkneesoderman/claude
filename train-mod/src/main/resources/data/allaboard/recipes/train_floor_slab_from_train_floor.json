@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:train_floor"
+  },
+  "result": "allaboard:train_floor_slab",
+  "count": 2
+}

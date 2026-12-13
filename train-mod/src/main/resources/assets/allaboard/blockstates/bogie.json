@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "allaboard:block/bogie"
+    },
+    "facing=east": {
+      "model": "allaboard:block/bogie",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "allaboard:block/bogie",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "allaboard:block/bogie",
+      "y": 270
+    }
+  }
+}

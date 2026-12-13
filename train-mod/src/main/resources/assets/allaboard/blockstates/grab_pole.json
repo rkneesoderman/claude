@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "allaboard:block/grab_pole"
+    },
+    "axis=z": {
+      "model": "allaboard:block/grab_pole",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "allaboard:block/grab_pole",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:diesel_body_plain"
+  },
+  "result": "allaboard:diesel_body",
+  "count": 1
+}

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "allaboard:freight_body_plain"
+    }
+  },
+  "result": {
+    "item": "allaboard:freight_body_slab",
+    "count": 6
+  }
+}

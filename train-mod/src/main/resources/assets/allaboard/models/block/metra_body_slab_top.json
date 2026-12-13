@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "allaboard:block/metra_body_plain",
+    "top": "allaboard:block/metra_body_plain",
+    "side": "allaboard:block/metra_body_plain"
+  }
+}

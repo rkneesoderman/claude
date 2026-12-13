@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:shinkansen_body_plain"
+  },
+  "result": "allaboard:shinkansen_body",
+  "count": 1
+}

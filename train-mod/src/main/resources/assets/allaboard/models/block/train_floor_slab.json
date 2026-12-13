@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "allaboard:block/train_floor",
+    "top": "allaboard:block/train_floor",
+    "side": "allaboard:block/train_floor"
+  }
+}

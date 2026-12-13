@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "allaboard:block/metra_seat"
+    },
+    "facing=east": {
+      "model": "allaboard:block/metra_seat",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "allaboard:block/metra_seat",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "allaboard:block/metra_seat",
+      "y": 270
+    }
+  }
+}

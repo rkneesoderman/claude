@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "allaboard:block/steel_handrail"
+    },
+    "axis=z": {
+      "model": "allaboard:block/steel_handrail",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "allaboard:block/steel_handrail",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

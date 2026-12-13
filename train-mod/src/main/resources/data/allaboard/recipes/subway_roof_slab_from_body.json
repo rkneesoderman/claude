@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:subway_body"
+  },
+  "result": "allaboard:subway_roof_slab",
+  "count": 2
+}

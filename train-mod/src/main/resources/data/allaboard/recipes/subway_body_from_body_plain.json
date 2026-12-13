@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:subway_body_plain"
+  },
+  "result": "allaboard:subway_body",
+  "count": 1
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "BB",
+    "BB",
+    "BB"
+  ],
+  "key": {
+    "B": {
+      "item": "allaboard:shinkansen_body"
+    }
+  },
+  "result": {
+    "item": "allaboard:shinkansen_door",
+    "count": 3
+  }
+}

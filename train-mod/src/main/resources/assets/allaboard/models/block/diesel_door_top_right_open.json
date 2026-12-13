@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/door_top_right_open",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "bottom": "allaboard:block/diesel_door_bottom",
+    "top": "allaboard:block/diesel_door_top"
+  }
+}

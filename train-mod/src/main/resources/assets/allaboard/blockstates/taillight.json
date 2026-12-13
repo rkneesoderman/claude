@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "allaboard:block/taillight"
+    },
+    "facing=east": {
+      "model": "allaboard:block/taillight",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "allaboard:block/taillight",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "allaboard:block/taillight",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:metra_body"
+  },
+  "result": "allaboard:metra_nose",
+  "count": 1
+}

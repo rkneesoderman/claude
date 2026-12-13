@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:diesel_body"
+  },
+  "result": "allaboard:diesel_roof_slab",
+  "count": 2
+}

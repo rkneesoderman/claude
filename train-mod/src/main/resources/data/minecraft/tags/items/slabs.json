@@ -1,0 +1,26 @@
+{
+  "replace": false,
+  "values": [
+    "allaboard:shinkansen_body_slab",
+    "allaboard:shinkansen_roof_slab",
+    "allaboard:streetcar_body_slab",
+    "allaboard:streetcar_roof_slab",
+    "allaboard:metra_body_slab",
+    "allaboard:metra_roof_slab",
+    "allaboard:amtrak_body_slab",
+    "allaboard:amtrak_roof_slab",
+    "allaboard:subway_body_slab",
+    "allaboard:subway_roof_slab",
+    "allaboard:light_rail_body_slab",
+    "allaboard:light_rail_roof_slab",
+    "allaboard:heritage_body_slab",
+    "allaboard:heritage_roof_slab",
+    "allaboard:freight_body_slab",
+    "allaboard:freight_roof_slab",
+    "allaboard:diesel_body_slab",
+    "allaboard:diesel_roof_slab",
+    "allaboard:monorail_body_slab",
+    "allaboard:monorail_roof_slab",
+    "allaboard:train_floor_slab"
+  ]
+}

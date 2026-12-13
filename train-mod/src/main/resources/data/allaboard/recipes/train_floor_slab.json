@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "FFF"
+  ],
+  "key": {
+    "F": {
+      "item": "allaboard:train_floor"
+    }
+  },
+  "result": {
+    "item": "allaboard:train_floor_slab",
+    "count": 6
+  }
+}

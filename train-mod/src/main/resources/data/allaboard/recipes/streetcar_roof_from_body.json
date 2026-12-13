@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:streetcar_body"
+  },
+  "result": "allaboard:streetcar_roof",
+  "count": 1
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "allaboard:block/headlight"
+    },
+    "facing=east": {
+      "model": "allaboard:block/headlight",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "allaboard:block/headlight",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "allaboard:block/headlight",
+      "y": 270
+    }
+  }
+}

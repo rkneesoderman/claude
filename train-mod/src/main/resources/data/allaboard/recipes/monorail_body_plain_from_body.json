@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:monorail_body"
+  },
+  "result": "allaboard:monorail_body_plain",
+  "count": 1
+}

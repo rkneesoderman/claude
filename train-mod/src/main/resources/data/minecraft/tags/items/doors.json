@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "allaboard:shinkansen_door",
+    "allaboard:streetcar_door",
+    "allaboard:metra_door",
+    "allaboard:amtrak_door",
+    "allaboard:subway_door",
+    "allaboard:light_rail_door",
+    "allaboard:heritage_door",
+    "allaboard:freight_door",
+    "allaboard:diesel_door",
+    "allaboard:monorail_door"
+  ]
+}

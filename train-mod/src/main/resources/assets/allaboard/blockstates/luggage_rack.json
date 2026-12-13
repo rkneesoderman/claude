@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "allaboard:block/luggage_rack"
+    },
+    "facing=east": {
+      "model": "allaboard:block/luggage_rack",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "allaboard:block/luggage_rack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "allaboard:block/luggage_rack",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "allaboard:block/heritage_roof",
+    "top": "allaboard:block/heritage_roof",
+    "side": "allaboard:block/heritage_roof"
+  }
+}

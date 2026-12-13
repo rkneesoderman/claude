@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "allaboard:metra_body_plain"
+    }
+  },
+  "result": {
+    "item": "allaboard:metra_body_slab",
+    "count": 6
+  }
+}

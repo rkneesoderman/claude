@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "allaboard:block/catenary_wire"
+    },
+    "axis=z": {
+      "model": "allaboard:block/catenary_wire",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "allaboard:block/catenary_wire",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

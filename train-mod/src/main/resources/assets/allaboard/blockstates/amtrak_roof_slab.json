@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "allaboard:block/amtrak_roof_slab"
+    },
+    "type=top": {
+      "model": "allaboard:block/amtrak_roof_slab_top"
+    },
+    "type=double": {
+      "model": "allaboard:block/amtrak_roof"
+    }
+  }
+}

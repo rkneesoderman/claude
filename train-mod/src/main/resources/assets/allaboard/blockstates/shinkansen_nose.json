@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "allaboard:block/shinkansen_nose"
+    },
+    "facing=east": {
+      "model": "allaboard:block/shinkansen_nose",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "allaboard:block/shinkansen_nose",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "allaboard:block/shinkansen_nose",
+      "y": 270
+    }
+  }
+}

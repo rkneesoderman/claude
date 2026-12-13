@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "allaboard:block/freight_roof",
+    "top": "allaboard:block/freight_roof",
+    "side": "allaboard:block/freight_roof"
+  }
+}

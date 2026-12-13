@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "allaboard:shinkansen_seat",
+    "allaboard:streetcar_seat",
+    "allaboard:metra_seat",
+    "allaboard:amtrak_seat",
+    "allaboard:subway_seat",
+    "allaboard:light_rail_seat",
+    "allaboard:heritage_seat",
+    "allaboard:freight_seat",
+    "allaboard:diesel_seat",
+    "allaboard:monorail_seat"
+  ]
+}
