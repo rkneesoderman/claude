@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Poolrooms Dive</title>
-<meta name="claude:search" content="A rare-answer trivia game in the style of Krillion, set in the Poolrooms: answer seven prompts in 25 seconds each, and the rarer your valid answer, the deeper you sink. A real-time rendered backdrop of an endless tiled pool hall with rippling water, reflections, caustics and soft shadows dims as you descend. Liminal space, backrooms, daily trivia game.">
+<meta name="claude:search" content="A rare-answer trivia and word game in the style of Krillion, set in the Poolrooms: answer seven prompts in 25 seconds each, from trivia categories and word puzzles checked against a 57,000-word dictionary, and the rarer your valid answer, the deeper you sink. A real-time 3D backdrop drifts through tiled pool rooms: an arched colonnade, a narrow hallway, a water-slide hall, a deep end with diving boards and a domed rotunda. Liminal space, backrooms, daily word game.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -64,9 +64,10 @@ const gl = cv.getContext('webgl', {antialias:false, powerPreference:'high-perfor
 let depthNow = 0, depthTarget = 0, mouse = [0,0];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const FS = `precision highp float;
+const FS = `
+precision highp float;
 uniform vec2 R; uniform float T; uniform float D; uniform vec2 M;
-const float FLO=-1.3, DECK=.18;
+const float FLO=-1.3, DECK=.18, SEG=32.;
 
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 
@@ -95,11 +96,19 @@ float sdBox2(vec2 p,vec2 b){vec2 q=abs(p)-b;return length(max(q,0.))+min(max(q.x
 float sdBox(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
 float sdCap(vec3 p,vec3 a,vec3 b,float r){vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);return length(pa-ba*h)-r;}
 float sdEll(vec3 p,vec3 r){float k0=length(p/r);float k1=length(p/(r*r));return k0*(k0-1.)/k1;}
+// open-topped tube: a slide trough from a to b
+float trough(vec3 p,vec3 a,vec3 b,float r){
+  vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);vec3 v=pa-ba*h;
+  return max(abs(length(v)-r)-.035,v.y-.06);
+}
+void U(inout vec2 d,float x,float m){ if(x<d.x) d=vec2(x,m); }
 
-// materials: 0 tile, 2 chrome, 3 lifebuoy, 4 duck, 5 beak
-vec2 map(vec3 p){
+// room types along the dive: 0 colonnade, 1 narrow hallway, 2 slide hall, 3 deep end, 4 rotunda
+float roomType(float z){ return mod(floor(z/SEG),5.); }
+
+// materials: 0 tile, 2 chrome, 3 lifebuoy, 4 duck, 5 beak, 6 slide, 7 lane rope, 8 diving board, 9 inner tube, 10 pipe
+vec2 room0(vec3 p,float lz){
   float ax=abs(p.x);
-  // ---- air: the hall, its barrel vault, flooded side halls and arched doorways
   float hall=sdBox2(vec2(ax,p.y-(FLO+2.2)*.5),vec2(4.5,(2.2-FLO)*.5));
   float vault=(length(vec2(ax/4.5,(p.y-2.2)/1.7))-1.)*1.7;
   float side=sdBox2(vec2(ax-7.7,p.y-.55),vec2(2.7,1.85));
@@ -107,20 +116,15 @@ vec2 map(vec3 p){
   float a2=min(sdBox2(vec2(zd,p.y+.05),vec2(1.,1.35)),length(vec2(zd,p.y-1.3))-1.);
   float door=max(a2,abs(ax-4.8)-.36);
   vec2 d=vec2(-min(min(hall,vault),min(side,door)),0.);
-  // ---- arcade: a slab every 8m with a big arch over the pool and small ones over the walkways
   float a8=mod(p.z+4.,8.)-4.;
   float c1=length(vec2(p.x,max(p.y-1.6,0.)))-2.05;
   float c2=length(vec2(ax-3.62,max(p.y-1.6,0.)))-.84;
   d.x=min(d.x,max(max(abs(a8)-.26,-c1),-c2));
-  // square piers
   d.x=min(d.x,sdBox(vec3(ax-2.41,p.y-.4,a8),vec3(.36,2.,.36))-.03);
-  // raised walkways with a rounded pool coping
   d.x=min(d.x,sdBox2(vec2(ax-3.72,p.y-(FLO+DECK)*.5),vec2(.82,(DECK-FLO)*.5))-.01);
   d.x=min(d.x,length(vec2(ax-2.9,p.y-DECK+.03))-.075);
-  // side-hall piers
   d.x=min(d.x,sdBox(vec3(ax-7.7,p.y,a8),vec3(.3,3.,.3)));
-  // pool ladders
-  float zl=mod(p.z+4.,16.)-8.-6.;
+  float zl=zd-6.;
   vec3 q=vec3(ax,p.y,abs(zl)-.26);
   float r=sdCap(q,vec3(2.8,-1.,0.),vec3(2.8,.62,0.),.024);
   r=min(r,sdCap(q,vec3(2.8,.62,0.),vec3(3.16,.62,0.),.024));
@@ -128,18 +132,116 @@ vec2 map(vec3 p){
   vec3 qr=vec3(ax,p.y,zl);
   r=min(r,sdCap(qr,vec3(2.83,-.3,-.26),vec3(2.83,-.3,.26),.018));
   r=min(r,sdCap(qr,vec3(2.83,-.7,-.26),vec3(2.83,-.7,.26),.018));
-  if(r<d.x) d=vec2(r,2.);
-  // lifebuoy hung on the wall
+  U(d,r,2.);
   vec3 lb=vec3(ax-4.43,p.y-1.15,zl+12.);
-  float tor=length(vec2(length(lb.yz)-.26,lb.x))-.065;
-  if(tor<d.x) d=vec2(tor,3.);
-  // a rubber duck drifting down the pool
-  float zk=mod(p.z-T*.12+10.,36.)-18.;
-  vec3 dp=vec3(p.x-.8-.25*sin(T*.21),p.y-.03-.012*sin(T*1.7),zk);
-  float duck=min(sdEll(dp,vec3(.16,.1,.21)),length(dp-vec3(0.,.15,.11))-.085);
-  if(duck<d.x) d=vec2(duck,4.);
-  float beak=sdEll(dp-vec3(0.,.14,.2),vec3(.045,.018,.05));
-  if(beak<d.x) d=vec2(beak,5.);
+  U(d,length(vec2(length(lb.yz)-.26,lb.x))-.065,3.);
+  return d;
+}
+
+vec2 room1(vec3 p,float lz){            // a long, low, slightly too-quiet hallway
+  float ax=abs(p.x); const float F=-.9, C=2.6;
+  float air=sdBox2(vec2(ax,p.y-(F+C)*.5),vec2(1.5,(C-F)*.5));
+  float a4=mod(lz,4.)-2.;
+  air=min(air,sdBox(vec3(ax-1.8,p.y-1.05,a4),vec3(.32,.72,.62)));            // alcoves
+  float cz=min(abs(lz-10.),abs(lz-22.));
+  air=min(air,sdBox2(vec2(cz,p.y-(F+2.2)*.5),vec2(.8,(2.2-F)*.5)));           // side passages into the dark
+  vec2 d=vec2(-air,0.);
+  U(d,length(vec2(ax-1.3,p.y-2.42))-.07,10.);                                 // pipes
+  U(d,length(vec2(ax-1.36,p.y-2.24))-.04,10.);
+  U(d,sdBox(vec3(ax-1.28,p.y-2.33,mod(lz,2.)-1.),vec3(.12,.18,.03)),10.);     // pipe brackets
+  return d;
+}
+
+vec2 room2(vec3 p,float lz){            // the slide hall
+  float ax=abs(p.x); const float F=-1.6, C=7.;
+  vec2 d=vec2(-sdBox2(vec2(ax,p.y-(F+C)*.5),vec2(6.5,(C-F)*.5)),0.);
+  d.x=min(d.x,sdBox2(vec2(p.x+5.35,p.y-(F+DECK)*.5),vec2(1.15,(DECK-F)*.5)));      // left walkway
+  d.x=min(d.x,length(vec2(p.x+4.2,p.y-DECK+.03))-.075);
+  d.x=min(d.x,sdBox(vec3(p.x-5.1,p.y-(F+5.6)*.5,lz-6.8),vec3(.95,(5.6-F)*.5,1.3))-.02); // slide tower
+  d.x=min(d.x,sdBox(vec3(p.x-5.75,p.y-(F+DECK)*.5,lz-16.),vec3(.75,(DECK-F)*.5,16.)));   // right ledge
+  // the slide: a straight drop, a banked turn, and a long run over the pool
+  float s=trough(p,vec3(5.1,6.05,8.),vec3(5.1,3.8,16.5),.46);
+  vec3 tq=p-vec3(2.6,3.8,16.5);
+  vec2 rr=vec2(length(tq.xz)-2.5,tq.y);
+  s=min(s,max(max(abs(length(rr)-.46)-.035,rr.y-.06),max(-tq.x,-tq.z)));
+  s=min(s,trough(p,vec3(2.6,3.8,19.),vec3(-3.7,1.15,19.),.46));
+  U(d,s,6.);
+  float sp=sdCap(p,vec3(5.1,F,12.5),vec3(5.1,4.35,12.5),.09);
+  sp=min(sp,sdCap(p,vec3(4.37,F,18.27),vec3(4.37,3.3,18.27),.09));
+  sp=min(sp,sdCap(p,vec3(1.3,F,19.),vec3(1.3,2.8,19.),.09));
+  sp=min(sp,sdCap(p,vec3(-2.4,F,19.),vec3(-2.4,1.25,19.),.09));
+  // tower railing
+  sp=min(sp,sdCap(vec3(p.x,p.y,abs(lz-6.8)),vec3(4.2,6.4,1.25),vec3(6.,6.4,1.25),.03));
+  sp=min(sp,sdCap(p,vec3(6.,6.4,5.55),vec3(6.,6.4,8.05),.03));
+  U(d,sp,2.);
+  // inner tubes drifting
+  vec3 it=p-vec3(-2.2+.3*sin(T*.13),.0,25.+.4*cos(T*.11));
+  U(d,length(vec2(length(it.xz)-.38,it.y))-.13,9.);
+  it=p-vec3(2.6+.3*cos(T*.1),.0,27.5);
+  U(d,length(vec2(length(it.xz)-.38,it.y))-.13,9.);
+  return d;
+}
+
+vec2 room3(vec3 p,float lz){            // the deep end
+  float ax=abs(p.x); const float C=6.5;
+  float fy=mix(-1.3,-7.,smoothstep(3.,12.,lz));
+  vec2 d=vec2(-max(max(ax-7.,p.y-C),(fy-p.y)*.75),0.);
+  d.x=min(d.x,sdBox(vec3(0.,p.y-6.2,mod(lz,4.)-2.),vec3(8.,.3,.18)));                 // ceiling beams
+  d.x=min(d.x,sdBox2(vec2(p.y-(-7.+DECK)*.5,lz-30.6),vec2((DECK+7.)*.5,1.1)));       // far deck
+  // diving: two 1m boards, a 3m and a 5m platform
+  float b=sdBox(vec3(ax-3.3,p.y-.95,lz-27.6),vec3(.3,.045,2.4))-.02;
+  b=min(b,sdBox(vec3(p.x-5.5,p.y-3.05,lz-27.3),vec3(.8,.07,2.6)));
+  b=min(b,sdBox(vec3(p.x+5.5,p.y-5.05,lz-27.)  ,vec3(.9,.08,2.9)));
+  U(d,b,8.);
+  U(d,sdBox(vec3(ax-3.3,p.y-.55,lz-30.3),vec3(.32,.4,.5)),0.);
+  U(d,sdBox(vec3(p.x-5.5,p.y-(-7.+3.)*.5,lz-30.4),vec3(.8,5.,1.3)),0.);
+  U(d,sdBox(vec3(p.x+5.5,p.y-(-7.+5.)*.5,lz-30.4),vec3(.9,6.,1.3)),0.);
+  float rl=sdCap(vec3(abs(p.x+5.5),p.y,lz),vec3(.88,5.65,24.5),vec3(.88,5.65,29.),.03);
+  rl=min(rl,sdCap(vec3(abs(p.x+5.5),p.y,lz),vec3(.88,5.1,24.5),vec3(.88,5.65,24.5),.03));
+  // pool ladders on the long walls
+  vec3 q=vec3(ax,p.y,abs(lz-6.)-.26);
+  rl=min(rl,sdCap(q,vec3(6.93,-2.,0.),vec3(6.93,.7,0.),.024));
+  U(d,rl,2.);
+  // lane ropes
+  float lr=(length(vec2(ax-2.4,p.y-.02))-(.055+.025*abs(sin(lz*9.))))*.8;
+  lr=max(lr,abs(lz-15.)-14.);
+  U(d,lr,7.);
+  return d;
+}
+
+vec2 room4(vec3 p,float lz){            // the rotunda
+  vec2 c=vec2(p.x,lz-16.); float rr=length(c);
+  float air=max(max(rr-9.,p.y-3.5),-2.5-p.y);
+  air=min(air,(length(vec3(p.x/9.,(p.y-3.5)/5.5,c.y/9.))-1.)*5.5);
+  air=min(air,sdBox2(vec2(p.x,p.y-1.),vec2(1.6,2.3)));
+  vec2 d=vec2(-air,0.);
+  d.x=min(d.x,max(5.-rr,p.y+.6));                                              // shallow ring around the deep centre
+  d.x=min(d.x,length(vec2(rr-5.,p.y+.6))-.07);
+  float sec=6.2832/10.; float a=mod(atan(c.y,p.x)+sec*.5,sec)-sec*.5;
+  vec2 q2=vec2(cos(a),sin(a))*rr;
+  d.x=min(d.x,max(length(q2-vec2(6.8,0.))-.38,p.y-3.8));
+  d.x=min(d.x,max(abs(rr-6.8)-.45,abs(p.y-3.85)-.3));
+  // a fountain basin in the middle of the deep pool
+  vec2 fc=c-vec2(-3.,0.); float fr=length(fc);
+  float f=max(fr-.9,p.y-.35);
+  f=min(f,sdCap(p,vec3(-3.,-2.5,16.),vec3(-3.,1.2,16.),.16));
+  f=min(f,max(abs(length(vec2(fr,p.y-1.2))-.55)-.04,p.y-1.2));
+  d.x=min(d.x,f);
+  return d;
+}
+
+vec2 map(vec3 p){
+  float lz=mod(p.z,SEG), ty=roomType(p.z);
+  vec2 d;
+  vec3 pl=vec3(p.x,p.y,lz);
+  if(ty<.5) d=room0(pl,lz); else if(ty<1.5) d=room1(pl,lz); else if(ty<2.5) d=room2(pl,lz); else if(ty<3.5) d=room3(pl,lz); else d=room4(pl,lz);
+  // every room ends in a thick wall with an arched portal to the next
+  float pt=min(sdBox2(vec2(p.x,p.y+.05),vec2(1.4,1.25)),length(vec2(p.x,p.y-1.2))-1.4);
+  U(d,max(min(lz,SEG-lz)-.3,-pt),0.);
+  // a rubber duck in every room
+  vec3 dp=vec3(p.x-.75-.2*sin(T*.21),p.y-.03-.012*sin(T*1.7),lz-14.-6.*sin(T*.05));
+  U(d,min(sdEll(dp,vec3(.16,.1,.21)),length(dp-vec3(0.,.15,.11))-.085),4.);
+  U(d,sdEll(dp-vec3(0.,.14,.2),vec3(.045,.018,.05)),5.);
   return d;
 }
 
@@ -148,12 +250,19 @@ vec3 nor(vec3 p){
   return normalize(e.xyy*map(p+e.xyy).x+e.yyx*map(p+e.yyx).x+e.yxy*map(p+e.yxy).x+e.xxx*map(p+e.xxx).x);
 }
 
+// never step past a room boundary, where the next room's shapes take over
+float bstep(vec3 p,vec3 rd){
+  float lz=mod(p.z,SEG);
+  return (rd.z>0.?SEG-lz:lz)/max(abs(rd.z),1e-3)+.01;
+}
+
 float march(vec3 ro,vec3 rd,float tmax,out float m){
   float t=.002; m=-1.;
-  for(int i=0;i<150;i++){
-    vec2 h=map(ro+rd*t);
+  for(int i=0;i<170;i++){
+    vec3 p=ro+rd*t;
+    vec2 h=map(p);
     if(h.x<.0008+.0012*t){ m=h.y; return t; }
-    t+=h.x*.92;
+    t+=min(h.x*.92,bstep(p,rd));
     if(t>tmax) break;
   }
   return tmax;
@@ -161,10 +270,11 @@ float march(vec3 ro,vec3 rd,float tmax,out float m){
 
 float shadow(vec3 ro,vec3 rd,float tmax){
   float res=1.,t=.05;
-  for(int i=0;i<28;i++){
-    float h=map(ro+rd*t).x;
+  for(int i=0;i<30;i++){
+    vec3 p=ro+rd*t;
+    float h=map(p).x;
     res=min(res,9.*h/t);
-    t+=clamp(h,.04,.6);
+    t+=min(clamp(h,.04,.6),bstep(p,rd));
     if(res<.02||t>tmax) break;
   }
   return clamp(res,0.,1.);
@@ -176,72 +286,104 @@ float ao(vec3 p,vec3 n){
   return clamp(1.-1.4*o,0.,1.);
 }
 
+// light k (-1,0,1) nearest to p, with its strength in .w
+vec4 lightAt(vec3 p,float ty,float lz,int k){
+  float fk=float(k); float base=p.z-lz;
+  float ax=abs(p.x);
+  if(ty<.5){
+    float z=floor(p.z/8.)*8.+4.+fk*8.;
+    return ax>4.55?vec4(sign(p.x)*7.7,2.3,z,6.):vec4(0.,3.75,z,13.);
+  }
+  if(ty<1.5){
+    float z=floor((lz-2.)/4.+.5)*4.+2.+fk*4.;
+    float id=floor(base/SEG)*13.+z;
+    float flick=hash(vec2(id,3.))>.75?.25+.75*step(.35,hash(vec2(floor(T*9.),id))):1.;
+    return vec4(0.,2.45,base+z,5.*flick);
+  }
+  if(ty<2.5) return vec4(fk==0.?0.:fk*3.,6.6,base+clamp(floor(lz/8.)*8.+4.,4.,28.),20.);
+  if(ty<3.5) return vec4(fk==0.?0.:fk*3.5,5.7,base+clamp(floor(lz/8.)*8.+4.,4.,28.),22.);
+  return fk==0.?vec4(0.,8.4,base+16.,34.):vec4(fk*5.,3.2,base+16.,9.);
+}
+
 vec3 shade(vec3 p,vec3 n,vec3 rd,float m,bool below,bool hq,float lv,float dist){
   float near=clamp(1.-dist/16.,0.,1.);
-  float ax=abs(p.x);
+  float ax=abs(p.x), lz=mod(p.z,SEG), ty=roomType(p.z);
   vec3 alb=vec3(.88,.9,.9); float gloss=1.;
+  if(ty>.5&&ty<1.5) alb=vec3(.8,.86,.8);                      // older, greener tiles in the hallway
   vec3 an=abs(n);
   bool onX=an.x>an.y&&an.x>an.z, onY=!onX&&an.y>an.z;
   vec2 uv=onX?p.zy:onY?p.xz:p.xy;
   vec3 tu=onX?vec3(0,0,1):vec3(1,0,0), tv=onX?vec3(0,1,0):onY?vec3(0,0,1):vec3(0,1,0);
   float sz=.2;
-  if(p.y<-.03){ alb=vec3(.42,.76,.84); }
-  else if(p.y<.3&&p.y>-.03&&!onY) alb=vec3(.2,.52,.74);
-  if(onY&&n.y>0.&&p.y>DECK-.05&&p.y<DECK+.05){ alb=vec3(.9,.89,.85); sz=.3; }
-  if(p.y<FLO+.05&&ax<.13) alb=vec3(.06,.18,.42);                     // lane line
-  if(m>1.5){ sz=0.; gloss=0.; }
-  vec3 col;
+  if(p.y<-.03) alb=mix(vec3(.12,.36,.55),vec3(.42,.76,.84),smoothstep(-6.,-1.5,p.y));
+  else if(p.y<.3&&!onY) alb=vec3(.2,.52,.74);
+  if(onY&&n.y>0.&&abs(p.y-DECK)<.05){ alb=vec3(.9,.89,.85); sz=.3; }
+  if(onY&&n.y>0.&&p.y<-.5&&ax<.13&&ty<3.5) alb=vec3(.06,.18,.42);          // lane line
+  if(ty>3.5&&onY&&p.y<-2.4){ float rr=length(vec2(p.x,lz-16.)); alb=mix(vec3(.08,.3,.6),vec3(.9),step(.5,fract(rr*.9))); }
+  if(ty>2.5&&ty<3.5&&!onY&&p.y>4.&&p.y<4.4) alb=vec3(.08,.2,.4);           // navy band in the deep end
+  if(m>1.5){ sz=0.; }
   if(sz>0.){
     vec2 g=uv/sz; vec2 f=fract(g)-.5; vec2 id=floor(g);
     float e=.5-max(abs(f.x),abs(f.y));
     vec2 gd=abs(f.x)>abs(f.y)?vec2(sign(f.x),0.):vec2(0.,sign(f.y));
     float bev=(1.-smoothstep(.02,.1,e))*near;
     vec2 jit=vec2(hash(id),hash(id+7.3))-.5;
-    n=normalize(n+(tu*gd.x+tv*gd.y)*bev*.6+(tu*jit.x+tv*jit.y)*.05);   // raised, slightly uneven tiles
+    n=normalize(n+(tu*gd.x+tv*gd.y)*bev*.6+(tu*jit.x+tv*jit.y)*.05);
     float grout=(1.-smoothstep(.012,.028+.03*(1.-near),e))*(.5+.5*near);
     alb*=.94+.08*hash(id+1.7);
     alb=mix(alb,vec3(.5,.55,.55)*(below?vec3(.6,.9,.95):vec3(1)),grout);
     gloss*=1.-grout;
   }
-  if(m>3.5) alb=m>4.5?vec3(1.,.42,.05):vec3(1.,.78,.08);
+  if(m>3.5&&m<5.5) alb=m>4.5?vec3(1.,.42,.05):vec3(1.,.78,.08);
   if(m>2.5&&m<3.5){ float a=atan(p.y-1.15,mod(p.z+4.,16.)-2.); alb=mod(floor(a/.785),2.)<.5?vec3(.85,.08,.05):vec3(.95); }
+  if(m>5.5&&m<6.5){ alb=vec3(1.,.22,.02); gloss=1.5; }
+  if(m>6.5&&m<7.5){ float b=mod(floor(lz*2.86),3.); alb=b<.5?vec3(.9,.1,.08):b<1.5?vec3(.95):vec3(.08,.25,.8); }
+  if(m>7.5&&m<8.5){ alb=vec3(.12,.38,.7); gloss=.4; }
+  if(m>8.5&&m<9.5){ alb=vec3(1.,.35,.55); gloss=1.2; }
+  if(m>9.5){ alb=vec3(.42,.44,.43); gloss=.6; }
 
-  // lights: panels down the middle of the vault; in the side halls, their own row
-  float lz=floor(p.z/8.)*8.+4.;
-  bool inSide=ax>4.55;
   vec3 L=vec3(0.), S=vec3(0.);
   for(int k=-1;k<=1;k++){
-    vec3 lp=inSide?vec3(sign(p.x)*7.7,2.3,lz+float(k)*8.):vec3(0.,3.75,lz+float(k)*8.);
-    vec3 dl=lp-p; float r2=dot(dl,dl); vec3 l=dl*inversesqrt(r2);
-    float I=(inSide?6.:13.)/(r2+1.2);
+    vec4 li=lightAt(p,ty,lz,k);
+    vec3 dl=li.xyz-p; float r2=dot(dl,dl); vec3 l=dl*inversesqrt(r2);
+    float I=li.w/(r2+1.2);
     float sh=1.;
     if(hq&&k==0) sh=shadow(p+n*.02,l,sqrt(r2)-.2);
-    float dif=max(dot(n,l),0.)*sh;
-    L+=dif*I;
+    L+=max(dot(n,l),0.)*sh*I;
     S+=pow(max(dot(n,normalize(l-rd)),0.),90.)*I*sh*1.6;
   }
   float o=ao(p,n);
   vec3 lc=vec3(1.,.96,.88)*lv;
   vec3 amb=vec3(.07,.12,.14)*(.35+.65*lv)*o;
-  amb+=vec3(.1,.3,.33)*max(-n.y,0.)*lv*o;                              // light bounced off the water
-  col=alb*(L*lc+amb)+S*lc*gloss*.35;
-  if(m>1.5&&m<2.5){                                                     // chrome
+  amb+=vec3(.1,.3,.33)*max(-n.y,0.)*lv*o;
+  vec3 col=alb*(L*lc+amb)+S*lc*gloss*.35;
+  if(m>1.5&&m<2.5){
     vec3 rf=reflect(rd,n);
     col=mix(vec3(.04,.09,.1),vec3(1.,1.,.98),smoothstep(-.3,.9,rf.y))*(.3+.7*lv)+S*lc;
   }
-  // emissive ceiling panels
+  // light fittings
   float l8=mod(p.z,8.)-4.;
-  if(!inSide&&p.y>3.45&&ax<.55&&abs(l8)<1.1) col=vec3(4.5,4.3,3.9)*lv;
-  if(inSide&&p.y>2.36&&abs(ax-7.7)<.45&&abs(l8)<.8) col=vec3(3.5,3.4,3.)*lv;
-  // dancing light from the water
+  if(ty<.5){
+    if(ax<4.55&&p.y>3.45&&ax<.55&&abs(l8)<1.1) col=vec3(4.5,4.3,3.9)*lv;
+    if(ax>4.55&&p.y>2.36&&abs(ax-7.7)<.45&&abs(l8)<.8) col=vec3(3.5,3.4,3.)*lv;
+  } else if(ty<1.5){
+    vec4 li=lightAt(p,ty,lz,0);
+    if(p.y>2.57&&ax<.25&&abs(p.z-li.z)<.45) col=vec3(3.6,3.7,3.2)*lv*li.w/5.;
+  } else if(ty<2.5){
+    if(p.y>6.95&&abs(mod(p.x+1.5,3.)-1.5)<1.1&&abs(l8)<1.6) col=vec3(4.,4.1,4.)*lv;
+  } else if(ty<3.5){
+    if(p.y>6.45&&abs(mod(p.x+1.75,3.5)-1.75)<1.2&&abs(mod(lz,4.)-2.)<1.4) col=vec3(4.,3.9,3.6)*lv;
+  } else {
+    if(p.y>8.6&&length(vec2(p.x,lz-16.))<1.8) col=vec3(6.,6.,5.6)*lv;
+  }
   if(!below){
     if(m<1.5){
       vec2 cuv=onY?p.xz*.35:vec2((onX?p.z:p.x)*.45,p.y*.9-T*.05);
       col+=vec3(.55,.85,.9)*caustic(cuv,T*.55)*exp(-max(p.y,0.)*1.3)*.45*lv*o;
     }
   } else {
-    float c=onY?caustic(p.xz*.42+vec2(0.,T*.02),T*.7):caustic(vec2(onX?p.z:p.x,p.y)*.42,T*.7)*smoothstep(FLO,0.,p.y);
-    col+=vec3(.75,1.,1.)*c*1.2*lv*o;
+    float c=onY?caustic(p.xz*.42+vec2(0.,T*.02),T*.7):caustic(vec2(onX?p.z:p.x,p.y)*.42,T*.7)*smoothstep(-7.,0.,p.y);
+    col+=vec3(.75,1.,1.)*c*1.2*lv*o*smoothstep(-8.,-1.,p.y);
   }
   return col;
 }
@@ -252,8 +394,8 @@ void main(){
   vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
   float lv=mix(1.0,.2,D);
   float t=T;
-  vec3 ro=vec3(sin(t*.08)*.85,mix(1.0,.42,D),t*.5);
-  float yaw=sin(t*.05)*.3+M.x*.5, pit=-.06+M.y*.15-D*.05;
+  vec3 ro=vec3(sin(t*.08)*.55,mix(1.0,.42,D),t*.55);
+  float yaw=sin(t*.05)*.3+M.x*.5, pit=-.04+M.y*.15-D*.05+.06*sin(t*.031);
   vec3 fw=normalize(vec3(sin(yaw)*cos(pit),sin(pit),cos(yaw)*cos(pit)));
   vec3 rt=normalize(cross(vec3(0,1,0),fw)), up=cross(fw,rt);
   vec3 rd=normalize(fw*1.1+uv.x*rt+uv.y*up);
@@ -270,7 +412,7 @@ void main(){
     vec3 refl=fogc(lv);
     if(m2>=0.){ vec3 q=p+r*t2; refl=mix(shade(q,nor(q),r,m2,false,false,lv,t2+tw),fogc(lv),1.-exp(-t2*.04)); }
     vec3 f=refract(rd,wn,1./1.333);
-    float m3; float t3=march(p,f,14.,m3);
+    float m3; float t3=march(p,f,16.,m3);
     vec3 q3=p+f*t3;
     vec3 refr=m3>=0.?shade(q3,nor(q3),f,m3,true,false,lv,t3+tw):vec3(0.);
     vec3 ab=exp(-t3*vec3(.55,.13,.09)*(1.+D*1.5));
@@ -341,6 +483,36 @@ const PROMPTS = (window.WORDS || []).map(([q, list]) => {
   return { q, a };
 });
 
+/* word-puzzle prompts, checked against the frequency-ordered dictionary (dictionary.txt) */
+let DICT = null;
+const WORD_RULES = [];
+const Q = s => `“${s.toUpperCase()}”`;
+const rule = (q, test, min = 40) => WORD_RULES.push({ q, test, min, word: true });
+'ch sh th st tr br cr gr pl bl sp sw wh qu ph kn wr sn sl fl fr gl dr pr sc sk sm tw ex un over under out mis pre anti po ma ca ba mo wa li ho fi ra sa ta pe go bu du gu ju vi ze zo ya'
+  .split(' ').forEach(p => rule(`Name a word that starts with ${Q(p)}`, w => w.startsWith(p) && w.length > p.length + 1));
+'ing tion ness ful less ous ish ight ool ash ump ink ock ell ack ate ble ment ant ive oom ip ow ain ice age ism ist ward some ship hood dom ery ology phobia scape zz ff x k oo ure ly ic al ar or en'
+  .split(' ').forEach(e => rule(`Name a word that ends with ${Q(e)}`, w => w.endsWith(e) && w.length > e.length + 1));
+'oo ee ll ss tt pp mm rr pool water ice sun cat dog ant ear end man age ink one ten rat pin tea pea cap zz'
+  .split(' ').forEach(m => rule(`Name a word containing ${Q(m)}`, w => w.includes(m) && w !== m));
+'x q z j v k w'.split(' ').forEach(m => rule(`Name a word containing the letter ${Q(m)} (not first or last)`, w => w.slice(1, -1).includes(m)));
+[4,5,6,7,8].forEach(n => 'bcdfgmprstw'.split('').forEach(L => rule(`Name ${n === 8 ? 'an' : 'a'} ${n}-letter word starting with ${Q(L)}`, w => w.length === n && w[0] === L)));
+rule('Name a word with two pairs of double letters', w => (w.match(/(.)\1/g) || []).length >= 2);
+rule('Name a word with no vowels except Y', w => /^[^aeiou]+$/.test(w) && w.includes('y'), 20);
+rule('Name a word with all five vowels', w => [...'aeiou'].every(v => w.includes(v)), 20);
+rule('Name a word that starts and ends with the same letter', w => w[0] === w[w.length - 1]);
+rule('Name a palindrome', w => w === [...w].reverse().join(''), 10);
+rule('Name a word of 12 or more letters', w => w.length >= 12);
+rule('Name a word with three of the same letter', w => [...new Set(w)].some(c => w.split(c).length > 3));
+rule('Name a word whose letters are in alphabetical order', w => w.length >= 4 && [...w].sort().join('') === w, 20);
+[['poolrooms','poolrms'],['swimming','swiming'],['lifeguard','lifeguard'],['chlorine','chlorine'],['waterslide','waterslid'],['deep end','depnd']]
+  .forEach(([word, set]) => rule(`Name a word made only from the letters in ${Q(word)}`, w => [...w].every(c => set.includes(c)), 15));
+
+function wordPrompt(r) {
+  const m = DICT.filter(r.test);
+  const w = m.map((_, i) => 1 / Math.pow(i + 3, 1.45)), sum = w.reduce((x, y) => x + y, 0);
+  return { q: r.q, word: true, a: m.map((x, i) => ({ name: x, forms: [x], pct: w[i] / sum * 92 })) };
+}
+
 const sing = s => s.replace(/(ies)$/,'y').replace(/(es|s)$/,'');
 function lev(a, b) {
   if (Math.abs(a.length - b.length) > 2) return 9;
@@ -352,8 +524,9 @@ function lev(a, b) {
   }
   return prev[b.length];
 }
-function match(text, a) {
+function match(text, a, strict) {
   const n = norm(text); if (!n) return null;
+  if (strict) return a.find(x => x.name === n) || null;
   let best = null, bd = 9;
   for (const x of a) for (const f of x.forms) {
     if (f === n || sing(f) === sing(n)) return x;
@@ -394,7 +567,12 @@ let S = null;
 
 function rng(seed) { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function pick(r) { const a = [...PROMPTS]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, ROUNDS); }
+function shuffle(a, r) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function pick(r) {
+  const nw = DICT ? 3 : 0;
+  const qs = [...shuffle(PROMPTS, r).slice(0, ROUNDS - nw), ...shuffle(WORD_RULES, r).slice(0, nw).map(wordPrompt)];
+  return shuffle(qs, r);
+}
 
 function gauge(m) {
   document.querySelector('#gauge i').style.height = Math.min(100, m / (ROUNDS * 10)) + '%';
@@ -404,12 +582,13 @@ function gauge(m) {
 function title() {
   S = null; depthTarget = 0; gauge(0);
   const best = store.get('pd-best') || 0, daily = store.get('pd-daily');
-  const words = PROMPTS.reduce((n, p) => n + p.a.length, 0);
+  const words = PROMPTS.reduce((n, p) => n + p.a.length, 0) + (DICT ? DICT.length : 0);
+  const nq = PROMPTS.length + (DICT ? WORD_RULES.length : 0);
   scr.innerHTML = `
     <h1>Poolrooms Dive</h1>
     <p>You noclipped into an endless hall of warm, humming pools. The only way out is down.</p>
-    <p class="soft">${ROUNDS} prompts, ${SECS} seconds each. Give an answer that's valid but rare: the fewer divers who said it, the deeper you sink. Answers not in the bank score 0m.</p>
-    <div class="stats"><div><b>${PROMPTS.length}</b>prompts</div><div><b>${words.toLocaleString()}</b>answers</div><div><b>${best.toLocaleString()}m</b>your best</div></div>
+    <p class="soft">${ROUNDS} prompts, ${SECS} seconds each. Give an answer that's valid but rare: the fewer divers who said it, the deeper you sink. Trivia answers not in the bank score 0m; word puzzles accept any real English word that fits.</p>
+    <div class="stats"><div><b>${nq}</b>prompts</div><div><b>${words.toLocaleString()}</b>answers</div><div><b>${best.toLocaleString()}m</b>your best</div></div>
     <div class="row">
       <button id="daily">${daily && daily.date === today ? `Today's dive: ${daily.m.toLocaleString()}m` : "Today's dive"}</button>
       <button id="free" class="alt">Endless dive</button>
@@ -454,7 +633,7 @@ function ask() {
 
 function answer(text) {
   cancelAnimationFrame(S.raf);
-  const it = S.qs[S.round], hit = text ? match(text, it.a) : null, m = hit ? metres(hit.pct) : 0;
+  const it = S.qs[S.round], hit = text ? match(text, it.a, it.word) : null, m = hit ? metres(hit.pct) : 0;
   S.total += m; S.log.push({ q: it.q, text, hit, m }); S.round++;
   depthTarget = S.round / ROUNDS * .55 + Math.min(1, S.total / 6000) * .45;
   hit ? sink(m) : drip(); gauge(S.total);
@@ -466,7 +645,7 @@ function answer(text) {
   scr.innerHTML = `
     <p class="lvl">${esc(it.q)}</p>
     ${hit ? `<p>You said <b>${esc(hit.name)}</b>. About ${pctL(hit.pct)} of divers said that too.</p><div class="big">+${m}m</div>`
-          : `<div class="big bad">${text ? 'Not in the bank' : 'Time’s up'}</div><p>${text ? `“${esc(text)}” didn't match any of the ${it.a.length} answers.` : 'You drifted in place.'} +0m</p>`}
+          : `<div class="big bad">${text ? 'Not in the bank' : 'Time’s up'}</div><p>${text ? `“${esc(text)}” ${it.word ? 'isn\'t a word in our dictionary that fits.' : `didn't match any of the ${it.a.length} answers.`}` : 'You drifted in place.'} +0m</p>`}
     <p class="sub">Most common</p><ul class="ans">${top.map(li).join('')}</ul>
     <p class="sub">Some deep answers</p><ul class="ans">${deep.map(li).join('')}</ul>
     <button id="nx">${S.round < ROUNDS ? 'Keep sinking' : 'See your depth'}</button>`;
@@ -494,7 +673,27 @@ function end() {
   };
 }
 
-PROMPTS.length ? title() : (scr.innerHTML = '<h1>Poolrooms Dive</h1><p class="bad">The answer bank failed to load.</p>');
+async function load() {
+  const msg = scr.querySelector('p');
+  try {
+    const res = await fetch('dictionary.txt');
+    if (!res.ok) throw new Error(res.status);
+    const reader = res.body.getReader(), parts = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      parts.push(value); got += value.length;
+      msg.textContent = `Filling the pools… ${Math.round(got / 1024)} KB of words`;
+    }
+    const text = new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+    DICT = text.split('\n').filter(Boolean);
+    for (let i = WORD_RULES.length - 1; i >= 0; i--) {             // drop puzzles with too few answers
+      let n = 0; for (const w of DICT) if (WORD_RULES[i].test(w) && ++n >= WORD_RULES[i].min) break;
+      if (n < WORD_RULES[i].min) WORD_RULES.splice(i, 1);
+    }
+  } catch (e) { console.warn('Dictionary failed to load; trivia prompts only', e); DICT = null; }
+  PROMPTS.length ? title() : (scr.innerHTML = '<h1>Poolrooms Dive</h1><p class="bad">The answer bank failed to load.</p>');
+}
+load();
 }
 </script>
 </body>
