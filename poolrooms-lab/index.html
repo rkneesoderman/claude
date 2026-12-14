@@ -392,13 +392,30 @@ class SoftWorld {
     body.A0 = this.area(body.ring); body.parts = body.ring;
     return body;
   }
+  // the hand is a damped spring: it pulls a small patch around the grabbed point toward the cursor,
+  // so heavy things lag behind, overshoot and wobble instead of snapping to the pointer
+  grabAt(i, x, y) {
+    const P = this.P, c = P[i], set = [];
+    P.forEach((p, k) => { if (p.body !== c.body || p.w === 0) return; const dx = p.x - c.x, dy = p.y - c.y, d = Math.hypot(dx, dy);
+      if (d < 32) set.push([k, dx, dy, k === i ? 2.5 : 1 - d / 42]); });
+    this.grab = { i, x, y, set };
+  }
+  pull(sdt) {
+    const g = this.grab, P = this.P, k = 900, damp = 24, cap = 150000;
+    for (const [i, ox, oy, wt] of g.set) {
+      const p = P[i]; if (!p) continue;
+      let ax = ((g.x + ox - p.x) * k - p.vx * damp) * wt, ay = ((g.y + oy - p.y) * k - p.vy * damp) * wt;
+      const m = Math.hypot(ax, ay), lim = i === g.i ? cap * 5 : cap; if (m > lim) { ax *= lim / m; ay *= lim / m; }   // the fingertip grips hardest, so a big yank can rip a piece off
+      p.vx += ax * sdt; p.vy += ay * sdt;
+    }
+  }
   area(ring) { let A = 0; for (let k = 0; k < ring.length; k++) { const p = this.P[ring[k]], q = this.P[ring[(k + 1) % ring.length]]; A += p.x * q.y - q.x * p.y; } return A / 2; }
   step(dt, sub, W, H, floor) {
     const sdt = dt / sub, P = this.P, C = this.C, r = this.rad;
     this.force = 0;
     for (let s = 0; s < sub; s++) {
+      if (this.grab) this.pull(sdt);
       for (const p of P) { if (p.w === 0) continue; p.vy += this.g * sdt; p.px = p.x; p.py = p.y; p.x += p.vx * sdt; p.y += p.vy * sdt; }
-      if (this.grab) { const p = P[this.grab.i]; p.x += (this.grab.x - p.x) * .5; p.y += (this.grab.y - p.y) * .5; }
       const pl0 = this.plate;
       if (pl0) {
         pl0.y0 = pl0.y;
@@ -507,6 +524,20 @@ class SoftWorld {
     return best;
   }
   draw(ctx) {
+    this.drawBody(ctx);
+    const g = this.grab, p = g && this.P[g.i];
+    if (p) {   // rubber band from the hand to the grabbed point: longer and redder = harder pull
+      const d = Math.hypot(g.x - p.x, g.y - p.y), t = Math.min(1, d / 160);
+      ctx.save(); ctx.lineCap = 'round';
+      ctx.strokeStyle = `rgba(${40 + 200 * t | 0},${60 - 20 * t | 0},${70 - 30 * t | 0},.8)`; ctx.lineWidth = Math.max(1.5, 4 - 2.5 * t);
+      ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(g.x, g.y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(g.x, g.y, 6, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, 7); ctx.fillStyle = '#1b1b1b'; ctx.fill();
+      ctx.restore();
+    }
+  }
+  drawBody(ctx) {
     const P = this.P, C = this.C;
     for (const b of this.B) {
       if (b.kind === 'ball') { this.drawBall(ctx, b); continue; }
@@ -594,7 +625,7 @@ function softSim(title, blurb) {
     floorY() { return H - 30; },
     initWorld() { this.w = new SoftWorld(); this.w.rad = 5; tileBg = makeTiles(this.floorY()); },
     step(dt) { this.w.step(dt, 8, W, H, this.floorY()); },
-    down(x, y) { const i = this.w.nearest(x, y, 40); if (i >= 0) this.w.grab = { i, x, y }; },
+    down(x, y) { const i = this.w.nearest(x, y, 40); if (i >= 0) this.w.grabAt(i, x, y); },
     move(x, y) { if (this.w.grab) { this.w.grab.x = x; this.w.grab.y = y; } },
     up() { this.w.grab = null; }
   };
@@ -616,7 +647,7 @@ const jelly = Object.assign(softSim('Jelly', 'Soft bodies made of particles held
       <div class="btns"><button id="drop">Drop a jelly</button><button id="duck" class="alt">Drop a duck</button><button id="shake" class="alt">Shake</button><button id="clear" class="alt">Reset</button><button id="empty" class="alt">Clear all</button></div>
       <div class="btns"><button id="unb" class="alt" aria-pressed="${this.unbreakable}">Unbreakable</button></div>
       <div class="readout"><div><b id="np">0</b>particles</div><div><b id="nc">0</b>springs</div></div>
-      <p class="hint">Drag to grab. Clear all empties the room so you can drop in just what you want. Turn on Unbreakable and the jelly stretches as far as you pull without tearing. Set gravity below zero to float everything to the ceiling.</p>`;
+      <p class="hint">Drag to pull: your hand is a spring, so things lag behind, swing and wobble rather than snapping to the pointer, and the dashed band shows how hard you’re pulling. Clear all empties the room so you can drop in just what you want. Turn on Unbreakable and the jelly stretches as far as you pull without tearing. Set gravity below zero to float everything to the ceiling.</p>`;
   },
   bind() {
     const $ = id => document.getElementById(id);
