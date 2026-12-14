@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Poolrooms physics lab</title>
-<meta name="claude:search" content="Four interactive physics simulations set in a tiled poolroom: a FLIP/PIC water simulation in a tank with a draggable rubber duck, wobbly soft-body jelly cubes, a 3D pool towel blowing on a clothesline that can be cut, and a hydraulic press that squashes jelly, ducks, beach balls and ceramic tiles. Fluid sandbox, soft body physics, cloth sim, press crushing.">
+<meta name="claude:search" content="Four interactive physics simulations set in a tiled poolroom: a FLIP/PIC water simulation in a tank with a draggable rubber duck, wobbly soft-body jelly cubes (tearable or unbreakable), a 3D pool towel blowing on a clothesline that can be cut, and a hydraulic press that squashes jelly, ducks, beach balls and ceramic tiles. Fluid sandbox, soft body physics, cloth sim, press crushing.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -409,7 +409,7 @@ class SoftWorld {
       for (const c of C) {
         if (c.broken) continue;
         const A = P[c.a], B = P[c.b]; let dx = B.x - A.x, dy = B.y - A.y; const d = Math.hypot(dx, dy) || 1e-6;
-        if (d / c.L > c.brk) { c.broken = true; continue; }
+        if (d / c.L > c.brk && !this.unbreakable && !c.keep) { c.broken = true; continue; }
         const ws = A.w + B.w; if (ws === 0) continue;
         const l = -(d - c.L) / (ws + c.comp * a2);
         dx /= d; dy /= d;
@@ -601,8 +601,10 @@ function softSim(title, blurb) {
 }
 
 const jelly = Object.assign(softSim('Jelly', 'Soft bodies made of particles held together by springs (XPBD). Grab a jelly and fling it; pull hard enough and it tears.'), {
+  unbreakable: false,
   init() {
     this.initWorld();
+    this.w.unbreakable = this.unbreakable;
     const n = Math.max(3, Math.floor(W / 190));
     for (let k = 0; k < n; k++) addJelly(this.w, 40 + k * (W - 120) / n, 40 + (k % 2) * 60, 70 + (k % 3) * 18, this.comp, JELLY_COLS[k % JELLY_COLS.length]);
     addDuck(this.w, W * .5 - 70, -120, this.comp * .5);
@@ -612,8 +614,9 @@ const jelly = Object.assign(softSim('Jelly', 'Soft bodies made of particles held
       <div class="ctl"><label for="wob">Wobbliness <span id="wobv"></span></label><input id="wob" type="range" min="0" max="1" step=".01" value="${Math.log10(this.comp / 1e-7) / 4}"></div>
       <div class="ctl"><label for="grav">Gravity <span id="gv"></span></label><input id="grav" type="range" min="-1" max="1" step=".05" value="1"></div>
       <div class="btns"><button id="drop">Drop a jelly</button><button id="duck" class="alt">Drop a duck</button><button id="shake" class="alt">Shake</button><button id="clear" class="alt">Reset</button></div>
+      <div class="btns"><button id="unb" class="alt" aria-pressed="${this.unbreakable}">Unbreakable</button></div>
       <div class="readout"><div><b id="np">0</b>particles</div><div><b id="nc">0</b>springs</div></div>
-      <p class="hint">Drag to grab. Set gravity below zero to float everything to the ceiling.</p>`;
+      <p class="hint">Drag to grab. Turn on Unbreakable and the jelly stretches as far as you pull without tearing. Set gravity below zero to float everything to the ceiling.</p>`;
   },
   bind() {
     const $ = id => document.getElementById(id);
@@ -625,6 +628,7 @@ const jelly = Object.assign(softSim('Jelly', 'Soft bodies made of particles held
     $('duck').onclick = () => addDuck(this.w, 30 + Math.random() * (W - 200), -140, this.comp * .5);
     $('shake').onclick = () => this.w.P.forEach(p => { p.vx += (Math.random() - .5) * 900; p.vy -= 500 + Math.random() * 500; });
     $('clear').onclick = () => { const g = this.w.g; this.init(); this.w.g = g; };
+    $('unb').onclick = e => { this.unbreakable = this.w.unbreakable = !this.unbreakable; e.target.setAttribute('aria-pressed', this.unbreakable); };
   },
   step(dt) {
     this.w.step(dt, 8, W, H, this.floorY());
@@ -635,7 +639,7 @@ const jelly = Object.assign(softSim('Jelly', 'Soft bodies made of particles held
 
 /* ---------- hydraulic press ---------- */
 const press = Object.assign(softSim('Hydraulic press', 'A ram pushes the platen down at a steady speed until the load reaches the press’s limit. Put something on the bed and crush it.'), {
-  maxT: 12, speed: 130, mode: 'hold',
+  maxT: 12, speed: 130, mode: 'hold', toughJelly: false,
   floorY() { return H - 70; },
   init() {
     this.initWorld();
@@ -651,7 +655,7 @@ const press = Object.assign(softSim('Hydraulic press', 'A ram pushes the platen 
   place(kind) {
     const w = this.w, x = this.cx, fy = this.floorY();
     if (w.plate.y > w.plate.top + 1) { w.plate.y = w.plate.top; w.plate.vy = 0; this.mode = 'hold'; this.sync && this.sync(); }   // raise the ram before loading
-    if (kind === 'jelly') addJelly(w, x - 55, fy - 118, 110, 1.2e-4, JELLY_COLS[(Math.random() * 6) | 0], { areaComp: 1e-3, brk: 1.6 });
+    if (kind === 'jelly') { const b = addJelly(w, x - 55, fy - 118, 110, 1.2e-4, JELLY_COLS[(Math.random() * 6) | 0], { areaComp: 1e-3, brk: 1.6 }); b.unbreakable = this.toughJelly; if (this.toughJelly) w.C.forEach(c => { if (b.parts.includes(c.a)) c.keep = true; }); }
     if (kind === 'duck') addDuck(w, x - 75, fy - 11 * 11 - 6, 6e-5, { areaComp: 6e-4, brk: 1.55 });
     if (kind === 'ball') w.ball(x, fy - 64, 60, 40, 1e-6, 1.0, { gas: .15, popAt: .88 });
     if (kind === 'tiles') addTiles(w, x - 60, fy - 3 * 42 - 4);
@@ -664,6 +668,7 @@ const press = Object.assign(softSim('Hydraulic press', 'A ram pushes the platen 
       <div class="readout"><div><b id="load">0.0 t</b>load on platen</div><div><b id="gap">0 cm</b>platen gap</div></div>
       <p style="margin-bottom:6px;font-weight:500;color:inherit">Put on the bed</p>
       <div class="btns"><button class="alt" data-k="jelly">Jelly</button><button class="alt" data-k="duck">Rubber duck</button><button class="alt" data-k="ball">Beach ball</button><button class="alt" data-k="tiles">Tile stack</button></div>
+      <div class="btns"><button id="tough" class="alt" aria-pressed="${this.toughJelly}">Unbreakable jelly</button></div>
       <div class="btns"><button id="clr" class="alt">Clear the bed</button></div>
       <p class="hint">The jelly squashes and springs back, the duck flattens, the ball pops, and the tiles crack. You can also drag things around.</p>`;
   },
@@ -676,6 +681,8 @@ const press = Object.assign(softSim('Hydraulic press', 'A ram pushes the platen 
     $('upb').onclick = () => { this.mode = this.mode === 'up' ? 'hold' : 'up'; sync(); };
     $('spd').oninput = e => { this.speed = +e.target.value; sync(); };
     $('maxf').oninput = e => { this.maxT = +e.target.value; sync(); };
+    $('tough').onclick = e => { this.toughJelly = !this.toughJelly; e.target.setAttribute('aria-pressed', this.toughJelly);
+      this.w.B.forEach(b => { if (b.unbreakable !== undefined) { b.unbreakable = this.toughJelly; const set = new Set(b.parts); this.w.C.forEach(c => { if (set.has(c.a)) c.keep = this.toughJelly; }); } }); };
     panel.querySelectorAll('[data-k]').forEach(b => b.onclick = () => this.place(b.dataset.k));
     $('clr').onclick = () => { const pl = this.w.plate.y, m = this.mode; this.init(); this.mode = m; this.w.P.length = 0; this.w.C.length = 0; this.w.B.length = 0; this.w.plate.y = pl; this.sync(); };
     this.sync = sync;
