@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Poolrooms physics lab</title>
-<meta name="claude:search" content="Four interactive physics simulations set in a tiled poolroom: a FLIP/PIC water simulation in a tank with a draggable rubber duck, wobbly soft-body jelly cubes (tearable or unbreakable), a 3D pool towel blowing on a clothesline that can be cut, and a hydraulic press that squashes jelly, ducks, beach balls and ceramic tiles. Fluid sandbox, soft body physics, cloth sim, press crushing.">
+<meta name="claude:search" content="Five interactive physics simulations set in a tiled poolroom: a FLIP/PIC water simulation in a tank with a draggable rubber duck, wobbly soft-body jelly cubes (tearable or unbreakable), a 3D pool towel blowing on a clothesline that can be cut, a destructible voxel poolroom you can wreck with a wrecking ball, bombs, a cannon or a chisel, and a hydraulic press that squashes jelly, ducks, beach balls and ceramic tiles. Fluid sandbox, soft body physics, cloth sim, press crushing.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -46,7 +46,7 @@ button:active{transform:translateY(2px);box-shadow:none}
 <header>
   <h1>Poolrooms physics lab</h1>
   <nav aria-label="Simulations">
-    <a href="#water">Water</a><a href="#jelly">Jelly</a><a href="#cloth">Cloth</a><a href="#press">Hydraulic press</a>
+    <a href="#water">Water</a><a href="#jelly">Jelly</a><a href="#cloth">Cloth</a><a href="#press">Hydraulic press</a><a href="#voxels">Voxels</a>
   </nav>
 </header>
 <main>
@@ -901,9 +901,463 @@ const cloth = {
 };
 
 /* =====================================================================
+   VOXELS — a destructible poolroom: knocked-out voxels fly as debris and
+   pile up; anything cut off from the ground falls as a chunk and shatters
+   ===================================================================== */
+// hp: how hard a voxel is to knock out; brk: landing speed (px/s) at which a falling piece starts to shatter
+const VMAT = [null,
+  { name: 'tile', hp: 1, brk: 560 },
+  { name: 'concrete', hp: 2.4, brk: 820 },
+  { name: 'glass', hp: .3, brk: 240, alpha: .72 },
+  { name: 'wood', hp: 1.5, brk: 680 },
+  { name: 'bed', hp: Infinity, brk: Infinity }];
+function rgbJ(hex, j) {
+  const n = parseInt(hex.slice(1), 16), d = (Math.random() - .5) * j;
+  return `rgb(${clamp((n >> 16) + d, 0, 255) | 0},${clamp((n >> 8 & 255) + d, 0, 255) | 0},${clamp((n & 255) + d, 0, 255) | 0})`;
+}
+const VHINT = {
+  ball: 'Drag to haul the wrecking ball: the trolley follows you along the rail and the chain pays out to reach the pointer. Let go to swing it.',
+  bomb: 'Click to set off a charge. The dashed ring shows its reach.',
+  cannon: 'Click to fire at the pointer; hold to keep firing.',
+  chisel: 'Hold and drag to chip voxels away. Undercut something and watch it drop.'
+};
+
+const voxels = {
+  title: 'Voxels', tool: 'ball', blast: .5,
+  init() {
+    tileBg = makeTiles(null);
+    const cs = this.cs = Math.max(5, Math.round(Math.min(W, H) / 105));
+    const C = this.C = Math.ceil(W / cs), R = this.R = Math.ceil(H / cs);
+    this.m = new Uint8Array(C * R); this.col = new Array(C * R).fill(null);
+    this.layer = document.createElement('canvas'); this.layer.width = Math.round(W * DPR); this.layer.height = Math.round(H * DPR);
+    this.lg = this.layer.getContext('2d'); this.lg.setTransform(DPR, 0, 0, DPR, 0, 0);
+    this.chunks = []; this.debris = []; this.balls = []; this.booms = [];
+    this.gy = R - 4;                       // first bedrock row
+    this.build();
+    for (let k = 0; k < C * R; k++) this.drawCell(k);
+    this.dirty = true; this.frame = 0; this.hold = false; this.mx = W / 2; this.my = H / 2; this.reload = 0;
+    const L = this.gy * cs * .6;
+    this.crane = { x: W * .49, y: 16, L };
+    this.wb = { x: this.crane.x, y: this.crane.y + L, vx: 0, vy: 0, px: 0, py: 0, r: cs * 3.4, mass: 70 };
+  },
+  build() {
+    const { C, R, gy } = this;
+    const set = (i, j, mt, c) => { if (i >= 0 && j >= 0 && i < C && j < R) { const k = j * C + i; this.m[k] = mt; this.col[k] = c; } };
+    const box = (x0, y0, w, h, mt, f) => { for (let i = x0; i < x0 + w; i++) for (let j = y0; j < y0 + h; j++) set(i, j, mt, f(i, j)); };
+    const tileC = (i, j, accent) => rgbJ(accent ? (((i >> 1) + (j >> 1)) % 2 ? '#4fb2c8' : '#7fcbdc') : (((i >> 1) + (j >> 1)) % 2 ? '#f6fcfd' : '#ddeff3'), 7);
+    const conc = () => rgbJ('#b4bcc0', 12), glass = (i, j) => rgbJ((i + j) % 2 ? '#bfe9f5' : '#a3dcee', 6);
+    const wood = (i, j) => rgbJ(j % 2 ? '#c98a4b' : '#b97b3e', 10);
+    box(0, gy, C, R - gy, 5, (i, j) => rgbJ(j === gy ? '#3a93bb' : '#2a7aa3', 8));
+    // colonnade: tiled pillars with teal bands, a concrete beam, a stepped pediment and a glass-block window
+    const pw = Math.max(3, Math.round(C * .035)), ph = Math.round(gy * .5), top = gy - ph;
+    const xs = [.03, .14, .25, .36].map(f => Math.round(C * f));
+    for (const x of xs) box(x, top, pw, ph, 1, (i, j) => tileC(i, j, (gy - j) % 16 < 2));
+    const bx0 = xs[0] - 2, bx1 = xs[3] + pw + 2;
+    box(bx0, top - 4, bx1 - bx0, 4, 2, conc);
+    for (let k = 0; k < 9; k++) { const w = bx1 - bx0 - 6 - k * 6; if (w < 4) break; box(bx0 + 3 + k * 3, top - 5 - k, w, 1, 1, (i, j) => tileC(i, j, k % 3 === 2)); }
+    box(xs[1] + pw, top, xs[2] - xs[1] - pw, ph, 3, glass);
+    box(xs[2] + pw, gy - Math.round(ph * .28), xs[3] - xs[2] - pw, Math.round(ph * .28), 1, (i, j) => tileC(i, j, j === gy - 1));
+    // diving tower: concrete column, platform, a high board and a low board
+    const tx = Math.round(C * .57), tw = Math.max(4, Math.round(C * .05)), th = Math.round(gy * .66), tt = gy - th;
+    box(tx, tt, tw, th, 2, conc);
+    box(tx - 2, tt - 2, tw + 4, 2, 2, conc);
+    box(tx + tw + 2, tt - 2, Math.round(C * .15), 2, 4, wood);
+    box(tx + tw, gy - Math.round(th * .45), Math.round(C * .09), 2, 4, wood);
+    for (let j = tt + 3; j < gy; j += 4) set(tx - 1, j, 2, conc());   // ladder rungs
+    // tiled wall with an arched doorway and a glass-block clerestory
+    const ax = Math.round(C * .79), aw = C - 3 - ax, ah = Math.round(gy * .42), at = gy - ah;
+    const cx = ax + aw / 2, dw = aw * .27, dh = ah * .58;
+    box(ax, at, aw, ah, 1, (i, j) => tileC(i, j, j < at + 2 || j > gy - 3));
+    for (let i = ax; i < ax + aw; i++) for (let j = at; j < gy; j++) {
+      const u = i + .5 - cx, v = gy - j - .5;
+      if (Math.abs(u) < dw && (v < dh - dw || u * u + (v - (dh - dw)) ** 2 < dw * dw)) set(i, j, 0, null);
+    }
+    box(ax + 3, at - 6, aw - 6, 6, 3, glass);
+  },
+
+  /* ---------- grid ---------- */
+  paint(g, x, y, mt, col, open) {          // open: bitmask of faces that see air (L1 R2 T4 B8)
+    const cs = this.cs;
+    g.globalAlpha = VMAT[mt].alpha || 1; g.fillStyle = col; g.fillRect(x, y, cs, cs); g.globalAlpha = 1;
+    g.fillStyle = 'rgba(255,255,255,.32)'; g.fillRect(x, y, cs, 1);
+    g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x, y + cs - 1, cs, 1);
+    if (open) {
+      g.fillStyle = 'rgba(8,45,58,.55)';
+      if (open & 1) g.fillRect(x, y, 1, cs); if (open & 2) g.fillRect(x + cs - 1, y, 1, cs);
+      if (open & 4) g.fillRect(x, y, cs, 1); if (open & 8) g.fillRect(x, y + cs - 1, cs, 1);
+    }
+  },
+  drawCell(k) {
+    const { cs, C, R, m } = this, i = k % C, j = (k / C) | 0, x = i * cs, y = j * cs;
+    this.lg.clearRect(x, y, cs, cs);
+    if (!m[k]) return;
+    const open = (i > 0 && !m[k - 1] ? 1 : 0) | (i < C - 1 && !m[k + 1] ? 2 : 0) | (j > 0 && !m[k - C] ? 4 : 0) | (j < R - 1 && !m[k + C] ? 8 : 0);
+    this.paint(this.lg, x, y, m[k], this.col[k], open);
+  },
+  touch(i, j) {
+    for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < this.C && y < this.R) this.drawCell(y * this.C + x);
+    }
+  },
+  setCell(i, j, mt, c) { const k = j * this.C + i; this.m[k] = mt; this.col[k] = c; this.touch(i, j); this.dirty = true; },
+  at(x, y) {                              // material at a pixel; the room's sides and floor count as solid
+    const i = Math.floor(x / this.cs), j = Math.floor(y / this.cs);
+    if (i < 0 || i >= this.C || j >= this.R) return 5;
+    return j < 0 ? 0 : this.m[j * this.C + i];
+  },
+  knock(i, j, vx, vy) {                   // turn a voxel into flying debris
+    const k = j * this.C + i, mt = this.m[k]; if (!mt || mt === 5) return false;
+    const cs = this.cs, x = (i + .5) * cs, y = (j + .5) * cs;
+    if (mt === 3) for (let s = 0; s < 3; s++) this.spawn(x, y, vx + (Math.random() - .5) * 160, vy + (Math.random() - .5) * 160, mt, this.col[k], .5);
+    else this.spawn(x, y, vx + (Math.random() - .5) * 90, vy + (Math.random() - .5) * 90, mt, this.col[k], 1);
+    this.setCell(i, j, 0, null);
+    return true;
+  },
+  spawn(x, y, vx, vy, mt, col, s = 1) { this.debris.push({ x, y, vx, vy, mt, col, s, rest: 0, a: Math.random() * 6, w: (Math.random() - .5) * 20 }); },
+
+  /* ---------- structure: whatever no longer reaches the ground comes loose ---------- */
+  findLoose() {
+    const { C, R, m } = this, N = C * R, seen = new Uint8Array(N), q = new Int32Array(N);
+    let h = 0, t = 0;
+    const visit = k => { const i = k % C;
+      if (k >= C && !seen[k - C] && m[k - C]) { seen[k - C] = 1; q[t++] = k - C; }
+      if (k < N - C && !seen[k + C] && m[k + C]) { seen[k + C] = 1; q[t++] = k + C; }
+      if (i > 0 && !seen[k - 1] && m[k - 1]) { seen[k - 1] = 1; q[t++] = k - 1; }
+      if (i < C - 1 && !seen[k + 1] && m[k + 1]) { seen[k + 1] = 1; q[t++] = k + 1; } };
+    for (let i = 0; i < C; i++) { const k = (R - 1) * C + i; seen[k] = 1; q[t++] = k; }
+    while (h < t) visit(q[h++]);
+    for (let k = 0; k < N; k++) if (m[k] && !seen[k]) {
+      const start = t; seen[k] = 1; q[t++] = k; h = start;
+      while (h < t) visit(q[h++]);
+      this.makeChunk(Array.from(q.subarray(start, t)));
+    }
+  },
+  makeChunk(keys) {
+    const C = this.C, cs = this.cs;
+    let i0 = 1e9, j0 = 1e9, i1 = -1, j1 = -1;
+    const cells = keys.map(k => { const i = k % C, j = (k / C) | 0;
+      i0 = Math.min(i0, i); j0 = Math.min(j0, j); i1 = Math.max(i1, i); j1 = Math.max(j1, j);
+      return [i, j, this.m[k], this.col[k]]; });
+    for (const k of keys) { this.m[k] = 0; this.col[k] = null; }
+    for (const [i, j] of cells) this.touch(i, j);
+    const ch = { cells, i0, j0, w: (i1 - i0 + 1) * cs, h: (j1 - j0 + 1) * cs, x: i0 * cs, y: j0 * cs, vx: 0, vy: 0, slide: 0 };
+    ch.img = document.createElement('canvas'); ch.img.width = Math.ceil(ch.w * DPR); ch.img.height = Math.ceil(ch.h * DPR);
+    this.sprite(ch); this.chunks.push(ch);
+  },
+  sprite(ch) {
+    const g = ch.img.getContext('2d'), cs = this.cs, has = new Set(ch.cells.map(c => c[0] + ',' + c[1]));
+    g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, ch.w, ch.h);
+    for (const [i, j, mt, col] of ch.cells) {
+      const open = (has.has(i - 1 + ',' + j) ? 0 : 1) | (has.has(i + 1 + ',' + j) ? 0 : 2) | (has.has(i + ',' + (j - 1)) ? 0 : 4) | (has.has(i + ',' + (j + 1)) ? 0 : 8);
+      this.paint(g, (i - ch.i0) * cs, (j - ch.j0) * cs, mt, col, open);
+    }
+  },
+  hits(ch, x, y) {
+    const cs = this.cs;
+    for (const c of ch.cells) {
+      const px = x + (c[0] - ch.i0) * cs, py = y + (c[1] - ch.j0) * cs;
+      if (this.at(px + 1, py + 1) || this.at(px + cs - 1, py + 1) || this.at(px + 1, py + cs - 1) || this.at(px + cs - 1, py + cs - 1)) return true;
+    }
+    return false;
+  },
+  stepChunks(dt) {
+    const cs = this.cs;
+    for (let n = this.chunks.length - 1; n >= 0; n--) {
+      const ch = this.chunks[n];
+      if (!ch.cells.length) { this.chunks.splice(n, 1); continue; }
+      ch.vy += 1500 * dt;
+      const steps = Math.min(14, Math.ceil(Math.max(Math.abs(ch.vx), Math.abs(ch.vy)) * dt / (cs * .5)) || 1), h = dt / steps;
+      let landed = false, xblock = false;
+      for (let s = 0; s < steps && !landed; s++) {
+        const nx = ch.x + ch.vx * h;
+        if (this.hits(ch, nx, ch.y)) { ch.vx *= -.15; xblock = true; } else ch.x = nx;
+        const ny = ch.y + ch.vy * h;
+        if (this.hits(ch, ch.x, ny)) { if (ch.vy < 0) ch.vy = 0; else landed = true; } else ch.y = ny;
+      }
+      if (!landed) continue;
+      // resting on an edge with its weight hanging over? let it tip off sideways instead of sticking
+      if (ch.vy < 400 && ch.slide < 90 && !xblock) {
+        let lo = 1e9, hi = -1e9, sx = 0;
+        for (const c of ch.cells) {
+          const px = ch.x + (c[0] - ch.i0 + .5) * cs, py = ch.y + (c[1] - ch.j0 + 1) * cs; sx += px;
+          if (this.at(px, py + 1)) { lo = Math.min(lo, px); hi = Math.max(hi, px); }
+        }
+        const com = sx / ch.cells.length;
+        if (hi >= lo && (com < lo - cs * .5 || com > hi + cs * .5)) { ch.vx = (com < lo ? -1 : 1) * 140; ch.vy = 0; ch.slide++; continue; }
+      }
+      this.land(ch); this.chunks.splice(n, 1);
+    }
+  },
+  land(ch) {
+    const cs = this.cs, v = Math.hypot(ch.vx, ch.vy), rows = ch.h / cs;
+    for (const [i, j, mt, c] of ch.cells) {
+      const px = ch.x + (i - ch.i0) * cs, py = ch.y + (j - ch.j0) * cs, brk = VMAT[mt].brk;
+      const f = clamp((v - brk * .5) / brk, 0, 1), low = (j - ch.j0 + 1) / rows;   // the bottom of a piece takes the blow
+      if (Math.random() < f * (.4 + .6 * low)) {
+        const s = mt === 3 ? .5 : 1;
+        for (let k = 0; k < (mt === 3 ? 3 : 1); k++)
+          this.spawn(px + cs / 2, py + cs / 2, ch.vx * .5 + (Math.random() - .5) * v * .6, -Math.random() * v * .4, mt, c, s);
+        continue;
+      }
+      const gi = Math.round(px / cs), gj = Math.round(py / cs);
+      if (gi >= 0 && gi < this.C && gj >= 0 && gj < this.R && !this.m[gj * this.C + gi]) this.setCell(gi, gj, mt, c);
+      else this.spawn(px + cs / 2, py + cs / 2, ch.vx, -40, mt, c);
+    }
+  },
+
+  /* ---------- debris: flies, bounces, then settles into a pile like sand ---------- */
+  stepDebris(dt) {
+    const cs = this.cs, D = this.debris;
+    for (let n = D.length - 1; n >= 0; n--) {
+      const d = D[n];
+      if (this.at(d.x, d.y)) d.y -= cs;              // buried by something that landed on it
+      d.vy += 1500 * dt; d.a += d.w * dt;
+      const steps = Math.min(6, Math.ceil(Math.max(Math.abs(d.vx), Math.abs(d.vy)) * dt / (cs * .5)) || 1), h = dt / steps;
+      let ground = false;
+      for (let s = 0; s < steps; s++) {
+        const nx = d.x + d.vx * h; if (this.at(nx, d.y)) d.vx *= -.3; else d.x = nx;
+        const ny = d.y + d.vy * h;
+        if (this.at(d.x, ny)) { if (d.vy > 0) { ground = true; d.vx *= .8; d.w *= .7; } d.vy *= -.25; } else d.y = ny;
+      }
+      if (ground && Math.abs(d.vx) + Math.abs(d.vy) < 70) d.rest++; else d.rest = Math.max(0, d.rest - 1);
+      if (d.rest > (d.s < 1 ? 50 : 8)) { this.settle(d); D[n] = D[D.length - 1]; D.pop(); }
+    }
+    while (D.length > 4000) this.settle(D.shift());
+  },
+  settle(d) {
+    if (d.s < 1) return;                            // glass shards just vanish
+    const { C, R, m } = this;
+    let i = clamp(Math.floor(d.x / this.cs), 0, C - 1), j = Math.floor(d.y / this.cs);
+    while (j >= 0 && j < R && m[j * C + i]) j--;     // find air
+    if (j < 0) return;
+    for (let t = 0; t < 40; t++) {                  // topple down the pile
+      if (j + 1 < R && !m[(j + 1) * C + i]) { j++; continue; }
+      const dir = Math.random() < .5 ? -1 : 1;
+      if (this.free(i + dir, j) && this.free(i + dir, j + 1)) { i += dir; j++; continue; }
+      if (this.free(i - dir, j) && this.free(i - dir, j + 1)) { i -= dir; j++; continue; }
+      break;
+    }
+    this.setCell(i, j, d.mt, d.col);
+  },
+  free(i, j) { return i >= 0 && i < this.C && j >= 0 && j < this.R && !this.m[j * this.C + i]; },
+
+  /* ---------- heavy things: wrecking ball and cannonballs ---------- */
+  smash(b) {
+    const cs = this.cs, r = b.r, rr = (r + cs * .35) ** 2;
+    let nx = 0, ny = 0, blocked = false;
+    for (let j = Math.floor((b.y - r) / cs); j <= Math.floor((b.y + r) / cs); j++)
+      for (let i = Math.floor((b.x - r) / cs); i <= Math.floor((b.x + r) / cs); i++) {
+        const cx = (i + .5) * cs, cy = (j + .5) * cs, dx = b.x - cx, dy = b.y - cy;
+        if (dx * dx + dy * dy > rr) continue;
+        const mt = (i < 0 || i >= this.C || j >= this.R) ? 5 : j < 0 ? 0 : this.m[j * this.C + i];
+        if (!mt) continue;
+        const hp = VMAT[mt].hp, sp = Math.hypot(b.vx, b.vy);
+        if (sp > 110 + hp * 150 && this.knock(i, j, b.vx * .55, b.vy * .55 - 60)) { const k = 1 - hp * .9 / b.mass; b.vx *= k; b.vy *= k; }
+        else { blocked = true; nx += dx; ny += dy; }
+      }
+    for (const ch of this.chunks) {
+      if (b.x + r < ch.x || b.x - r > ch.x + ch.w || b.y + r < ch.y || b.y - r > ch.y + ch.h) continue;
+      const sp = Math.hypot(b.vx - ch.vx, b.vy - ch.vy); let hit = false, touch = false;
+      ch.cells = ch.cells.filter(c => {
+        const cx = ch.x + (c[0] - ch.i0 + .5) * cs, cy = ch.y + (c[1] - ch.j0 + .5) * cs;
+        if ((b.x - cx) ** 2 + (b.y - cy) ** 2 > rr) return true;
+        touch = true;
+        if (sp > 110 + VMAT[c[2]].hp * 150) { this.spawn(cx, cy, b.vx * .55, b.vy * .55 - 60, c[2], c[3], c[2] === 3 ? .5 : 1); hit = true; return false; }
+        return true;
+      });
+      if (hit) this.sprite(ch);
+      if (touch && !hit) {   // too slow to break it: trade momentum by mass, and the ball bounces off
+        const k = b.mass / (b.mass + ch.cells.length), rx = b.vx - ch.vx, ry = b.vy - ch.vy;
+        ch.vx += rx * k; ch.vy += Math.min(0, ry) * k;
+        const dx = b.x - (ch.x + ch.w / 2), dy = b.y - (ch.y + ch.h / 2);
+        if (rx * dx + ry * dy < 0) { blocked = true; nx += dx; ny += dy; }
+      }
+    }
+    if (blocked) {
+      b.x = b.px; b.y = b.py;
+      const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+      const vn = b.vx * nx + b.vy * ny;
+      if (vn < 0) { b.vx -= 1.25 * vn * nx; b.vy -= 1.25 * vn * ny; b.vx *= .96; b.vy *= .96; }
+      if (this.at(b.x, b.y)) { b.x += nx * 2; b.y += ny * 2; }
+    }
+  },
+  stepBall(dt) {
+    const b = this.wb, cr = this.crane, holding = this.hold && this.tool === 'ball';
+    if (holding) {
+      cr.x += clamp(this.mx - cr.x, -340 * dt, 340 * dt);
+      const want = clamp(Math.hypot(this.mx - cr.x, this.my - cr.y), 60, this.gy * this.cs - cr.y - b.r - 4);
+      cr.L += clamp(want - cr.L, -420 * dt, 420 * dt);
+    }
+    cr.x = clamp(cr.x, 30, W - 30);
+    const steps = Math.min(12, Math.ceil(Math.hypot(b.vx, b.vy) * dt / (this.cs * .4)) + 1), h = dt / steps;
+    for (let s = 0; s < steps; s++) {
+      b.vy += 1500 * h;
+      if (holding) {   // a heavy thing on a spring: it lags and swings, it doesn't teleport
+        let ax = (this.mx - b.x) * 55 - b.vx * 4.5, ay = (this.my - b.y) * 55 - b.vy * 4.5;
+        const m = Math.hypot(ax, ay), cap = 9000; if (m > cap) { ax *= cap / m; ay *= cap / m; }
+        b.vx += ax * h; b.vy += ay * h;
+      }
+      b.vx *= .9997; b.vy *= .9997;
+      b.px = b.x; b.py = b.y; b.x += b.vx * h; b.y += b.vy * h;
+      const dx = b.x - cr.x, dy = b.y - cr.y, d = Math.hypot(dx, dy);   // chain: it can go slack, never stretch
+      if (d > cr.L) { const ux = dx / d, uy = dy / d; b.x = cr.x + ux * cr.L; b.y = cr.y + uy * cr.L; const vr = b.vx * ux + b.vy * uy; if (vr > 0) { b.vx -= vr * ux; b.vy -= vr * uy; } }
+      this.smash(b);
+    }
+  },
+  fire() {
+    if (this.balls.length > 8) this.balls.shift();
+    const ox = 40, oy = this.gy * this.cs - 30, dx = this.mx - ox, dy = this.my - oy, l = Math.hypot(dx, dy) || 1, sp = 1500;
+    this.balls.push({ x: ox + dx / l * 30, y: oy + dy / l * 30, vx: dx / l * sp, vy: dy / l * sp, r: this.cs * 1.7, mass: 16, life: 4 });
+    this.kick = .12;
+  },
+  stepBalls(dt) {
+    for (const b of this.balls) {
+      b.life -= dt;
+      const steps = Math.min(16, Math.ceil(Math.hypot(b.vx, b.vy) * dt / (this.cs * .4)) + 1), h = dt / steps;
+      for (let s = 0; s < steps; s++) { b.vy += 1500 * h; b.px = b.x; b.py = b.y; b.x += b.vx * h; b.y += b.vy * h; this.smash(b); }
+      if (Math.hypot(b.vx, b.vy) < 40) b.life -= dt * 3;
+    }
+    this.balls = this.balls.filter(b => b.life > 0 && b.y < H + 50);
+  },
+
+  /* ---------- bomb and chisel ---------- */
+  explode(x, y) {
+    const cs = this.cs, r = cs * (6 + 10 * this.blast), P = 1.4 + 2.6 * this.blast;
+    for (let j = Math.floor((y - r) / cs); j <= Math.floor((y + r) / cs); j++)
+      for (let i = Math.floor((x - r) / cs); i <= Math.floor((x + r) / cs); i++) {
+        if (i < 0 || j < 0 || i >= this.C || j >= this.R) continue;
+        const mt = this.m[j * this.C + i]; if (!mt || mt === 5) continue;
+        const dx = (i + .5) * cs - x, dy = (j + .5) * cs - y, d = Math.hypot(dx, dy) || 1, f = 1 - d / r;
+        if (f <= 0 || P * f < VMAT[mt].hp * .45 + Math.random() * .35) continue;
+        const sp = 250 + 1300 * f * (.5 + this.blast);
+        this.knock(i, j, dx / d * sp, dy / d * sp - 160);
+      }
+    for (const ch of this.chunks) {
+      let hit = false;
+      ch.cells = ch.cells.filter(c => {
+        const cx = ch.x + (c[0] - ch.i0 + .5) * cs, cy = ch.y + (c[1] - ch.j0 + .5) * cs, dx = cx - x, dy = cy - y, d = Math.hypot(dx, dy) || 1, f = 1 - d / r;
+        if (f <= 0 || P * f < VMAT[c[2]].hp * .45) return true;
+        const sp = 250 + 1300 * f; this.spawn(cx, cy, dx / d * sp, dy / d * sp - 160, c[2], c[3], c[2] === 3 ? .5 : 1); hit = true; return false;
+      });
+      if (hit) this.sprite(ch);
+      const dx = ch.x + ch.w / 2 - x, dy = ch.y + ch.h / 2 - y, d = Math.hypot(dx, dy) || 1;
+      if (d < r * 2) { const k = (1 - d / (r * 2)) * 900 * P / Math.sqrt(ch.cells.length + 1); ch.vx += dx / d * k; ch.vy += dy / d * k - k * .3; }
+    }
+    for (const dd of this.debris) { const dx = dd.x - x, dy = dd.y - y, d = Math.hypot(dx, dy) || 1; if (d < r * 2.2) { const k = (1 - d / (r * 2.2)) * 1100; dd.vx += dx / d * k; dd.vy += dy / d * k - 200; dd.rest = 0; } }
+    const b = this.wb, dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) || 1;
+    if (d < r * 2) { const k = (1 - d / (r * 2)) * 1200; b.vx += dx / d * k; b.vy += dy / d * k; }
+    this.booms.push({ x, y, r, t: 0 });
+  },
+  chip() {
+    const cs = this.cs, r = cs * 2.4;
+    for (let j = Math.floor((this.my - r) / cs); j <= Math.floor((this.my + r) / cs); j++)
+      for (let i = Math.floor((this.mx - r) / cs); i <= Math.floor((this.mx + r) / cs); i++) {
+        if (i < 0 || j < 0 || i >= this.C || j >= this.R) continue;
+        const dx = (i + .5) * cs - this.mx, dy = (j + .5) * cs - this.my;
+        if (dx * dx + dy * dy > r * r) continue;
+        const mt = this.m[j * this.C + i];
+        if (mt && mt !== 5 && Math.random() < .3 / VMAT[mt].hp) this.knock(i, j, dx * 4, -40 - Math.random() * 60);
+      }
+  },
+
+  /* ---------- sim plumbing ---------- */
+  panel() {
+    const t = (k, l) => `<button class="alt" data-tool="${k}" aria-pressed="${this.tool === k}">${l}</button>`;
+    return `<h2>Voxels</h2><p>The poolroom is built from little blocks. Knock some out: loose voxels fly as debris and pile up, and anything cut off from the ground falls as a chunk and shatters if it lands hard enough. Glass is fragile, concrete is tough.</p>
+      <div class="btns" role="group" aria-label="Tool">${t('ball', 'Wrecking ball')}${t('bomb', 'Bomb')}${t('cannon', 'Cannon')}${t('chisel', 'Chisel')}</div>
+      <div class="ctl"><label for="blast">Blast size <span id="blv"></span></label><input id="blast" type="range" min="0" max="1" step=".05" value="${this.blast}"></div>
+      <div class="readout"><div><b id="vs">0</b>voxels in place</div><div><b id="vd">0</b>pieces in the air</div></div>
+      <div class="btns"><button id="rebuild">Rebuild</button></div>
+      <p class="hint" id="vhint">${VHINT[this.tool]}</p>`;
+  },
+  bind() {
+    const $ = id => document.getElementById(id);
+    const show = () => { $('blv').textContent = this.blast < .3 ? 'small' : this.blast < .7 ? 'medium' : 'huge'; };
+    show();
+    panel.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => {
+      this.tool = b.dataset.tool;
+      panel.querySelectorAll('[data-tool]').forEach(o => o.setAttribute('aria-pressed', o === b));
+      $('vhint').textContent = VHINT[this.tool];
+    });
+    $('blast').oninput = e => { this.blast = +e.target.value; show(); };
+    $('rebuild').onclick = () => this.init();
+  },
+  down(x, y) {
+    this.mx = x; this.my = y; this.hold = true;
+    if (this.tool === 'bomb') this.explode(x, y);
+    if (this.tool === 'cannon') { this.fire(); this.reload = .22; }
+  },
+  move(x, y) { this.mx = x; this.my = y; },
+  up() { this.hold = false; },
+  step(dt) {
+    this.frame++;
+    if (this.tool === 'ball') this.stepBall(dt);
+    if (this.hold && this.tool === 'chisel') this.chip();
+    if (this.hold && this.tool === 'cannon' && (this.reload -= dt) <= 0) { this.fire(); this.reload = .16; }
+    this.kick = Math.max(0, (this.kick || 0) - dt);
+    this.stepBalls(dt); this.stepChunks(dt); this.stepDebris(dt);
+    if (this.dirty && this.frame % 2 === 0) { this.dirty = false; this.findLoose(); }
+    for (const b of this.booms) b.t += dt;
+    this.booms = this.booms.filter(b => b.t < .55);
+    if (this.frame % 15 === 0) {
+      const vs = document.getElementById('vs');
+      if (vs) {
+        let n = 0; for (let k = 0; k < this.gy * this.C; k++) if (this.m[k]) n++;
+        vs.textContent = n.toLocaleString();
+        document.getElementById('vd').textContent = (this.debris.length + this.chunks.reduce((a, c) => a + c.cells.length, 0)).toLocaleString();
+      }
+    }
+  },
+  draw() {
+    const cs = this.cs;
+    drawBg();
+    ctx.drawImage(this.layer, 0, 0, W, H);
+    for (const ch of this.chunks) ctx.drawImage(ch.img, ch.x, ch.y, ch.w, ch.h);
+    for (const d of this.debris) {
+      const s = cs * d.s;
+      ctx.globalAlpha = d.mt === 3 ? .8 : 1; ctx.fillStyle = d.col;
+      ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.a); ctx.fillRect(-s / 2, -s / 2, s, s); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    if (this.tool === 'ball') {
+      const cr = this.crane, b = this.wb;
+      ctx.fillStyle = '#5b6468'; ctx.fillRect(0, cr.y - 5, W, 6);
+      ctx.fillStyle = '#ffcc2e'; ctx.fillRect(cr.x - 18, cr.y - 9, 36, 14);
+      ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 2; ctx.strokeRect(cr.x - 18, cr.y - 9, 36, 14);
+      const dx = b.x - cr.x, dy = b.y - cr.y, d = Math.hypot(dx, dy), n = Math.max(2, Math.floor(d / 9));
+      ctx.strokeStyle = '#3d4447'; ctx.lineWidth = 2.5;
+      for (let k = 0; k < n; k++) { const t = (k + .5) / n, x = cr.x + dx * t, y = cr.y + dy * t; ctx.beginPath(); ctx.ellipse(x, y, k % 2 ? 2 : 4, 4.5, Math.atan2(dy, dx) + Math.PI / 2, 0, 7); ctx.stroke(); }
+      const g = ctx.createRadialGradient(b.x - b.r * .35, b.y - b.r * .4, b.r * .1, b.x, b.y, b.r);
+      g.addColorStop(0, '#8d979b'); g.addColorStop(.6, '#3a4246'); g.addColorStop(1, '#15191b');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill();
+      if (this.hold) { ctx.strokeStyle = 'rgba(30,60,70,.6)'; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(this.mx, this.my); ctx.stroke(); ctx.setLineDash([]); }
+    }
+    if (this.tool === 'cannon' || this.balls.length) {
+      const ox = 40, oy = this.gy * cs - 30, a = Math.atan2(this.my - oy, this.mx - ox), k = (this.kick || 0) * 60;
+      ctx.save(); ctx.translate(ox, oy); ctx.rotate(a);
+      ctx.fillStyle = '#2b3236'; ctx.fillRect(-12 - k, -9, 46, 18); ctx.fillStyle = '#4a5459'; ctx.fillRect(28 - k, -11, 8, 22);
+      ctx.restore();
+      ctx.fillStyle = '#7a4a26'; ctx.beginPath(); ctx.arc(ox, oy + 10, 14, Math.PI, 0); ctx.fill();
+      for (const b of this.balls) { ctx.fillStyle = '#1e2427'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(b.x - b.r * .3, b.y - b.r * .3, b.r * .3, 0, 7); ctx.fill(); }
+    }
+    for (const b of this.booms) {
+      const t = b.t / .55, rr = b.r * (.5 + t * 1.4);
+      const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, rr);
+      g.addColorStop(0, `rgba(255,244,200,${.95 * (1 - t)})`); g.addColorStop(.4, `rgba(255,150,40,${.7 * (1 - t)})`); g.addColorStop(1, 'rgba(120,120,120,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, rr, 0, 7); ctx.fill();
+    }
+    if (this.tool === 'bomb' || this.tool === 'chisel') {
+      const r = this.tool === 'bomb' ? cs * (6 + 10 * this.blast) : cs * 2.4;
+      ctx.strokeStyle = this.tool === 'bomb' ? 'rgba(226,59,46,.8)' : 'rgba(20,50,60,.7)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.arc(this.mx, this.my, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+};
+
+/* =====================================================================
    shell: routing, sizing, input, loop
    ===================================================================== */
-const SIMS = { water, jelly, cloth, press };
+const SIMS = { water, jelly, cloth, press, voxels };
 window.__lab = SIMS;   // handy for poking at the sims from the console
 let cur = null, name = '';
 function resize() {
