@@ -613,10 +613,10 @@ const jelly = Object.assign(softSim('Jelly', 'Soft bodies made of particles held
     return `<h2>Jelly</h2><p>${this.blurb}</p>
       <div class="ctl"><label for="wob">Wobbliness <span id="wobv"></span></label><input id="wob" type="range" min="0" max="1" step=".01" value="${Math.log10(this.comp / 1e-7) / 4}"></div>
       <div class="ctl"><label for="grav">Gravity <span id="gv"></span></label><input id="grav" type="range" min="-1" max="1" step=".05" value="1"></div>
-      <div class="btns"><button id="drop">Drop a jelly</button><button id="duck" class="alt">Drop a duck</button><button id="shake" class="alt">Shake</button><button id="clear" class="alt">Reset</button></div>
+      <div class="btns"><button id="drop">Drop a jelly</button><button id="duck" class="alt">Drop a duck</button><button id="shake" class="alt">Shake</button><button id="clear" class="alt">Reset</button><button id="empty" class="alt">Clear all</button></div>
       <div class="btns"><button id="unb" class="alt" aria-pressed="${this.unbreakable}">Unbreakable</button></div>
       <div class="readout"><div><b id="np">0</b>particles</div><div><b id="nc">0</b>springs</div></div>
-      <p class="hint">Drag to grab. Turn on Unbreakable and the jelly stretches as far as you pull without tearing. Set gravity below zero to float everything to the ceiling.</p>`;
+      <p class="hint">Drag to grab. Clear all empties the room so you can drop in just what you want. Turn on Unbreakable and the jelly stretches as far as you pull without tearing. Set gravity below zero to float everything to the ceiling.</p>`;
   },
   bind() {
     const $ = id => document.getElementById(id);
@@ -628,6 +628,7 @@ const jelly = Object.assign(softSim('Jelly', 'Soft bodies made of particles held
     $('duck').onclick = () => addDuck(this.w, 30 + Math.random() * (W - 200), -140, this.comp * .5);
     $('shake').onclick = () => this.w.P.forEach(p => { p.vx += (Math.random() - .5) * 900; p.vy -= 500 + Math.random() * 500; });
     $('clear').onclick = () => { const g = this.w.g; this.init(); this.w.g = g; };
+    $('empty').onclick = () => { const w = this.w; w.grab = null; w.P.length = 0; w.C.length = 0; w.B.length = 0; };
     $('unb').onclick = e => { this.unbreakable = this.w.unbreakable = !this.unbreakable; e.target.setAttribute('aria-pressed', this.unbreakable); };
   },
   step(dt) {
