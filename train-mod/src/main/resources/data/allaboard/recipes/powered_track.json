@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "allaboard:track"
+    },
+    {
+      "item": "allaboard:track"
+    },
+    {
+      "item": "allaboard:track"
+    },
+    {
+      "item": "allaboard:track"
+    },
+    {
+      "item": "minecraft:gold_ingot"
+    },
+    {
+      "item": "minecraft:redstone"
+    }
+  ],
+  "result": {
+    "item": "allaboard:powered_track",
+    "count": 4
+  }
+}

@@ -1,0 +1,224 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "allaboard:block/street_paving",
+    "bed": "allaboard:block/street_paving",
+    "rail": "allaboard:block/rail_steel",
+    "pad": "allaboard:block/rail_pad",
+    "insulator": "allaboard:block/insulator",
+    "cover": "allaboard:block/third_rail_cover",
+    "tie": "allaboard:block/rail_pad"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        8.5,
+        0
+      ],
+      "to": [
+        16,
+        11.0,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#bed"
+        },
+        "east": {
+          "texture": "#bed"
+        },
+        "south": {
+          "texture": "#bed"
+        },
+        "west": {
+          "texture": "#bed"
+        },
+        "up": {
+          "texture": "#bed"
+        },
+        "down": {
+          "texture": "#bed"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          8.5,
+          8
+        ],
+        "axis": "x",
+        "angle": 45,
+        "rescale": true
+      }
+    },
+    {
+      "from": [
+        3.0,
+        9.5,
+        0
+      ],
+      "to": [
+        4.5,
+        11.0,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rail"
+        },
+        "east": {
+          "texture": "#rail"
+        },
+        "south": {
+          "texture": "#rail"
+        },
+        "west": {
+          "texture": "#rail"
+        },
+        "up": {
+          "texture": "#rail"
+        },
+        "down": {
+          "texture": "#rail"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          8.5,
+          8
+        ],
+        "axis": "x",
+        "angle": 45,
+        "rescale": true
+      }
+    },
+    {
+      "from": [
+        4.5,
+        10.0,
+        0
+      ],
+      "to": [
+        5.25,
+        11.01,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tie"
+        },
+        "east": {
+          "texture": "#tie"
+        },
+        "south": {
+          "texture": "#tie"
+        },
+        "west": {
+          "texture": "#tie"
+        },
+        "up": {
+          "texture": "#tie"
+        },
+        "down": {
+          "texture": "#tie"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          8.5,
+          8
+        ],
+        "axis": "x",
+        "angle": 45,
+        "rescale": true
+      }
+    },
+    {
+      "from": [
+        11.5,
+        9.5,
+        0
+      ],
+      "to": [
+        13.0,
+        11.0,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rail"
+        },
+        "east": {
+          "texture": "#rail"
+        },
+        "south": {
+          "texture": "#rail"
+        },
+        "west": {
+          "texture": "#rail"
+        },
+        "up": {
+          "texture": "#rail"
+        },
+        "down": {
+          "texture": "#rail"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          8.5,
+          8
+        ],
+        "axis": "x",
+        "angle": 45,
+        "rescale": true
+      }
+    },
+    {
+      "from": [
+        13.0,
+        10.0,
+        0
+      ],
+      "to": [
+        13.75,
+        11.01,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tie"
+        },
+        "east": {
+          "texture": "#tie"
+        },
+        "south": {
+          "texture": "#tie"
+        },
+        "west": {
+          "texture": "#tie"
+        },
+        "up": {
+          "texture": "#tie"
+        },
+        "down": {
+          "texture": "#tie"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          8.5,
+          8
+        ],
+        "axis": "x",
+        "angle": 45,
+        "rescale": true
+      }
+    }
+  ]
+}

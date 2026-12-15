@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "allaboard:street_track"
+    },
+    {
+      "item": "allaboard:street_track"
+    },
+    {
+      "item": "allaboard:street_track"
+    },
+    {
+      "item": "allaboard:street_track"
+    },
+    {
+      "item": "minecraft:gold_ingot"
+    },
+    {
+      "item": "minecraft:redstone"
+    }
+  ],
+  "result": {
+    "item": "allaboard:powered_street_track",
+    "count": 4
+  }
+}

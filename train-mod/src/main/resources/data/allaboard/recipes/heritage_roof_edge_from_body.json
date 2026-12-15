@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:heritage_body"
+  },
+  "result": "allaboard:heritage_roof_edge",
+  "count": 1
+}

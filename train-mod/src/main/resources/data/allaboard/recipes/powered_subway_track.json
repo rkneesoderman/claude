@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "allaboard:subway_track"
+    },
+    {
+      "item": "allaboard:subway_track"
+    },
+    {
+      "item": "allaboard:subway_track"
+    },
+    {
+      "item": "allaboard:subway_track"
+    },
+    {
+      "item": "minecraft:gold_ingot"
+    },
+    {
+      "item": "minecraft:redstone"
+    }
+  ],
+  "result": {
+    "item": "allaboard:powered_subway_track",
+    "count": 4
+  }
+}

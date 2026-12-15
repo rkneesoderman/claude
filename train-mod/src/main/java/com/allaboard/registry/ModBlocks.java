@@ -2,6 +2,9 @@ package com.allaboard.registry;
 
 import com.allaboard.AllAboard;
 import com.allaboard.Livery;
+import com.allaboard.TrackStyle;
+import com.allaboard.block.PoweredTrackBlock;
+import com.allaboard.block.TrackBlock;
 import com.allaboard.block.ConnectingPoleBlock;
 import com.allaboard.block.FacingShapeBlock;
 import com.allaboard.block.PoleBlock;
@@ -52,7 +55,8 @@ public final class ModBlocks {
     /** One full set of blocks for a livery. */
     public record LiverySet(
             RegistryObject<Block> body, RegistryObject<Block> bodyPlain, RegistryObject<Block> bodySlab,
-            RegistryObject<Block> roof, RegistryObject<Block> roofSlab, RegistryObject<Block> window,
+            RegistryObject<Block> roof, RegistryObject<Block> roofSlab, RegistryObject<Block> roofEdge,
+            RegistryObject<Block> window,
             RegistryObject<Block> ribbonWindow, RegistryObject<Block> windowPane,
             RegistryObject<Block> door, RegistryObject<Block> slidingDoor, RegistryObject<Block> nose,
             RegistryObject<Block> seat, RegistryObject<Block> bench) {}
@@ -76,6 +80,7 @@ public final class ModBlocks {
                     block(id + "_body_slab", () -> new SlabBlock(metal.get())),
                     block(id + "_roof", () -> new Block(metal.get())),
                     block(id + "_roof_slab", () -> new SlabBlock(metal.get())),
+                    block(id + "_roof_edge", () -> new SlopeBlock.RoundedEdge(metal.get().noOcclusion())),
                     block(id + "_window", () -> new WindowBlock(glass.get())),
                     block(id + "_ribbon_window", () -> new WindowBlock(glass.get())),
                     block(id + "_window_pane", () -> new IronBarsBlock(glass.get())),
@@ -86,6 +91,22 @@ public final class ModBlocks {
                     block(id + "_nose", () -> new SlopeBlock(metal.get().noOcclusion())),
                     block(id + "_seat", () -> new SeatBlock(cushion.get())),
                     block(id + "_bench", () -> SeatBlock.bench(cushion.get()))));
+        }
+    }
+
+    // ---- Railway tracks ----
+
+    public record TrackSet(RegistryObject<Block> track, RegistryObject<Block> powered) {}
+
+    public static final Map<TrackStyle, TrackSet> TRACKS = new EnumMap<>(TrackStyle.class);
+
+    static {
+        for (TrackStyle style : TrackStyle.values()) {
+            Supplier<Properties> rail = () -> Properties.of().mapColor(MapColor.METAL).noCollission()
+                    .strength(0.7f).sound(SoundType.METAL);
+            TRACKS.put(style, new TrackSet(
+                    block(style.id(), () -> new TrackBlock(rail.get(), style.maxSpeed())),
+                    block("powered_" + style.id(), () -> new PoweredTrackBlock(rail.get(), style.maxSpeed()))));
         }
     }
 

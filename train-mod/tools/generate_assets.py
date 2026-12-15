@@ -7,6 +7,7 @@ Keep LIVERIES in sync with src/main/java/com/allaboard/Livery.java.
 """
 import gzip
 import json
+import math
 import struct
 import random
 import shutil
@@ -624,23 +625,28 @@ def element(frm, to, face_dict, rotation=None):
     return e
 
 
-def slope_model(name, side_tex, top_tex):
+SLOPE = [2, 4, 6, 8, 10, 12, 14, 16]          # keep in sync with SlopeBlock.SLOPE
+ROUNDED = [5.5, 9.5, 11.5, 13, 14.5, 15, 15.5, 16]  # keep in sync with SlopeBlock.ROUNDED
+
+
+def slope_model(name, side_tex, top_tex, heights=SLOPE):
+    """Columns two pixels deep, rising from the front (z=0) to the back of the block."""
     elements = []
-    for i in range(4):
-        lo, hi = 4 * i, 4 * i + 4
+    for i, h in enumerate(heights):
         fd = {
             "east": {"texture": "#side", "cullface": "east"},
             "west": {"texture": "#side", "cullface": "west"},
-            "south": {"texture": "#side", "cullface": "south"},
             "north": {"texture": "#top"},
             "up": {"texture": "#top"},
+            "down": {"texture": "#top", "cullface": "down"},
         }
-        if i == 3:
+        if h == 16:
             fd["up"]["cullface"] = "up"
         if i == 0:
-            fd["down"] = {"texture": "#top", "cullface": "down"}
             fd["north"]["cullface"] = "north"
-        elements.append(element([0, lo, lo], [16, hi, 16], fd))
+        if i == len(heights) - 1:
+            fd["south"] = {"texture": "#side", "cullface": "south"}
+        elements.append(element([0, 0, 2 * i], [16, h, 2 * i + 2], fd))
     block_model(name, {
         "parent": "minecraft:block/block",
         "textures": {"particle": side_tex, "side": side_tex, "top": top_tex},
@@ -944,7 +950,8 @@ SHARED_NAMES = {
 }
 
 LIVERY_PARTS = [("body", "Body Panel"), ("body_plain", "Plain Body Panel"), ("body_slab", "Body Slab"),
-                ("roof", "Roof"), ("roof_slab", "Roof Slab"), ("window", "Window"),
+                ("roof", "Roof"), ("roof_slab", "Roof Slab"),
+                ("roof_edge", "Rounded Roof Edge"), ("window", "Window"),
                 ("ribbon_window", "Ribbon Window"), ("window_pane", "Window Pane"), ("door", "Door"),
                 ("sliding_door", "Sliding Door"), ("nose", "Nose Slope"), ("seat", "Seat"), ("bench", "Bench")]
 
@@ -981,6 +988,8 @@ def livery_assets(key, lv):
     simple_blockstate(f"{key}_window")
     door_assets(f"{key}_door", tx(f"{key}_door_bottom"), tx(f"{key}_door_top"))
     slope_model(f"{key}_nose", tx(f"{key}_body"), tx(f"{key}_body_plain"))
+    slope_model(f"{key}_roof_edge", tx(f"{key}_roof"), tx(f"{key}_roof"), ROUNDED)
+    facing_blockstate(f"{key}_roof_edge")
     facing_blockstate(f"{key}_nose")
     seat_model(f"{key}_seat", tx(f"{key}_seat"), lv["seat"] in CLASSIC_SEATS)
     facing_blockstate(f"{key}_seat")
@@ -1138,6 +1147,7 @@ def livery_data(key, lv):
     stonecut(f"{key}_roof_from_body", m(f"{key}_body"), m(f"{key}_roof"))
     stonecut(f"{key}_roof_slab_from_body", m(f"{key}_body"), m(f"{key}_roof_slab"), 2)
     stonecut(f"{key}_nose_from_body", m(f"{key}_body"), m(f"{key}_nose"))
+    stonecut(f"{key}_roof_edge_from_body", m(f"{key}_body"), m(f"{key}_roof_edge"))
     shaped(f"{key}_body_slab", ["PPP"], {"P": m(f"{key}_body_plain")}, m(f"{key}_body_slab"), 6)
     shaped(f"{key}_roof_slab", ["RRR"], {"R": m(f"{key}_roof")}, m(f"{key}_roof_slab"), 6)
     shapeless(f"{key}_window", [m(f"{key}_body"), "minecraft:glass"], m(f"{key}_window"), 2)
@@ -1190,6 +1200,238 @@ def shared_data():
               m("gangway"), 4)
 
 
+# ---------------------------------------------------------------- tracks
+# Keep in sync with src/main/java/com/allaboard/TrackStyle.java.
+TRACKS = {
+    "track": dict(name="Standard Track", bed=("gravel_ballast", 0.5), ties=("wood_tie", 2.0, 1.5),
+                  rail_y=1.5, recipe="minecraft:gravel"),
+    "concrete_track": dict(name="Concrete Sleeper Track", bed=("gravel_ballast", 0.5),
+                           ties=("concrete_tie", 1.5, 1.75), rail_y=1.75, recipe="minecraft:smooth_stone"),
+    "slab_track": dict(name="High-Speed Slab Track", bed=("slab_concrete", 1.5), pads=True, rail_y=2.0,
+                       recipe="minecraft:polished_andesite"),
+    "street_track": dict(name="Street Track", bed=("street_paving", 2.5), rail_y=1.0, grooved=True,
+                         recipe="minecraft:stone_bricks"),
+    "subway_track": dict(name="Subway Track", bed=("subway_bed", 0.5), ties=("dark_wood_tie", 2.0, 1.5),
+                         rail_y=1.5, third_rail=True, recipe="minecraft:copper_ingot"),
+}
+RAIL_H = 1.5        # rail height in pixels
+RAIL_W = 1.5        # rail width in pixels
+RAIL_X = (3.75, 12.25)   # centres of the two rails on a straight track (gauge 8.5px)
+
+
+def track_textures():
+    rng = random.Random("tracks")
+    tex = {}
+
+    def noise(name, color, amount, fn=None):
+        img = new_img()
+        px = img.load()
+        for y in range(16):
+            for x in range(16):
+                c = jitter(rng, color, amount)
+                if fn:
+                    c = fn(x, y, c)
+                px[x, y] = c + (255,)
+        tex[name] = img
+
+    noise("gravel_ballast", (118, 110, 100), 22)
+    noise("wood_tie", (96, 64, 40), 6, lambda x, y, c: shade(c, 0.8) if (x * 5 + y) % 9 == 0 else c)
+    noise("dark_wood_tie", (58, 44, 34), 5, lambda x, y, c: shade(c, 0.8) if (x * 5 + y) % 9 == 0 else c)
+    noise("concrete_tie", (176, 174, 168), 6)
+    noise("slab_concrete", (164, 164, 160), 5, lambda x, y, c: shade(c, 0.85) if y == 15 else c)
+    noise("street_paving", (70, 70, 74), 8)
+    noise("subway_bed", (52, 52, 56), 6)
+    noise("rail_steel", (110, 96, 86), 6, lambda x, y, c: (196, 200, 206) if y < 3 else c)
+    noise("rail_pad", (40, 40, 42), 3)
+    noise("third_rail_cover", (226, 190, 40), 5)
+    noise("insulator", (200, 120, 60), 5)
+    noise("track_power_off", (70, 40, 30), 4, lambda x, y, c: (110, 30, 30) if x % 4 == 1 else c)
+    noise("track_power_on", (255, 200, 60), 4, lambda x, y, c: (255, 250, 200) if x % 4 == 1 else c)
+    return tex
+
+
+def track_icon(key, t):
+    """Top-down inventory icon."""
+    img = new_img()
+    d = ImageDraw.Draw(img)
+    colors = {"gravel_ballast": (118, 110, 100), "slab_concrete": (164, 164, 160),
+              "street_paving": (70, 70, 74), "subway_bed": (52, 52, 56)}
+    d.rectangle((1, 0, 14, 15), fill=colors[t["bed"][0]] + (255,))
+    if "ties" in t:
+        tie = {"wood_tie": (96, 64, 40), "dark_wood_tie": (58, 44, 34), "concrete_tie": (176, 174, 168)}[t["ties"][0]]
+        for z in (1, 5, 9, 13):
+            d.rectangle((0, z, 15, z + 1), fill=tie + (255,))
+    for x in (3, 11):
+        if t.get("grooved"):
+            d.rectangle((x, 0, x + 1, 15), fill=(40, 40, 42, 255))
+        d.rectangle((x + (1 if t.get("grooved") else 0), 0, x + 1, 15), fill=(196, 200, 206, 255))
+    if t.get("third_rail"):
+        d.rectangle((14, 0, 15, 15), fill=(226, 190, 40, 255))
+    return img
+
+
+def straight_track_elements(t, powered=None):
+    """Track running north-south."""
+    bed_tex, bed_h = t["bed"]
+    els = [element([0, 0, 0], [16, bed_h, 16], faces("#bed", cull={"down": "down"}))]
+    top = bed_h
+    if "ties" in t:
+        _, width, th = t["ties"]
+        for z in (2, 6, 10, 14):
+            els.append(element([0.5, bed_h, z - width / 2], [15.5, bed_h + th - bed_h, z + width / 2],
+                               faces("#tie")))
+    if t.get("pads"):
+        for z in (2, 6, 10, 14):
+            for cx in RAIL_X:
+                els.append(element([cx - 1.5, bed_h, z - 1], [cx + 1.5, bed_h + 0.5, z + 1], faces("#pad")))
+    y = t["rail_y"]
+    for cx in RAIL_X:
+        els.append(element([cx - RAIL_W / 2, y, 0], [cx + RAIL_W / 2, y + RAIL_H, 16],
+                           faces("#rail", cull={"north": "north", "south": "south"})))
+        if t.get("grooved"):
+            groove_x = cx + RAIL_W / 2
+            els.append(element([groove_x, y + 0.5, 0], [groove_x + 0.75, bed_h + 0.01, 16], faces("#tie")))
+    if t.get("third_rail"):
+        for z in (3, 11):
+            els.append(element([14.5, 0.5, z - 0.75], [15.5, 2, z + 0.75], faces("#insulator")))
+        els.append(element([14.5, 2, 0], [15.5, 3, 16], faces("#rail")))
+        els.append(element([14, 3.25, 0], [16, 3.6, 16], faces("#cover")))
+    if powered is not None:
+        led_y = max(e["to"][1] for e in els if e["to"][0] - e["from"][0] > 10)
+        els.append(element([7.25, led_y, 0.5], [8.75, led_y + 0.25, 15.5], faces("#power")))
+    return els
+
+
+def curve_track_elements(t):
+    """Track curving from the south edge to the east edge (vanilla's south_east rail shape)."""
+    bed_tex, bed_h = t["bed"]
+    els = [element([0, 0, 0], [16, bed_h, 16], faces("#bed", cull={"down": "down"}))]
+
+    def point(r, phi):
+        a = math.radians(phi)
+        return 16 - r * math.cos(a), 16 - r * math.sin(a)
+
+    def xbox(cx, cz, length, width, y1, y2, angle, tex):
+        """A box long along x, turned by angle degrees about its centre."""
+        rot = {"origin": [cx, y1, cz], "axis": "y", "angle": angle} if angle else None
+        return element([cx - length / 2, y1, cz - width / 2], [cx + length / 2, y2, cz + width / 2],
+                       faces(tex), rot)
+
+    def zbox(cx, cz, length, width, y1, y2, angle, tex):
+        rot = {"origin": [cx, y1, cz], "axis": "y", "angle": angle} if angle else None
+        return element([cx - width / 2, y1, cz - length / 2], [cx + width / 2, y2, cz + length / 2],
+                       faces(tex), rot)
+
+    if "ties" in t or t.get("pads"):
+        width = t["ties"][1] if "ties" in t else 2
+        top = t["ties"][2] if "ties" in t else bed_h + 0.5
+        for k, phi in enumerate((4, 22.5, 45, 67.5, 86)):
+            cx, cz = point(8, phi)
+            y2 = top + 0.01 * k   # stagger tops so overlapping ties never flicker
+            if t.get("pads"):
+                for r in (16 - RAIL_X[0], 16 - RAIL_X[1]):
+                    px_, pz_ = point(r, phi)
+                    els.append(zbox(px_, pz_, 3, 2, bed_h, bed_h + 0.5 + 0.01 * k, 0, "#pad"))
+                continue
+            snapped = round(phi / 22.5) * 22.5
+            if snapped <= 45:
+                els.append(xbox(cx, cz, 14.5, width, bed_h, y2, YSIGN * -snapped, "#tie"))
+            else:
+                els.append(zbox(cx, cz, 14.5, width, bed_h, y2, YSIGN * (90 - snapped), "#tie"))
+    y = t["rail_y"]
+    segments = [(0, 11.25, 0), (11.25, 33.75, 22.5), (33.75, 56.25, 45), (56.25, 78.75, 67.5), (78.75, 90, 90)]
+    for cx_straight in RAIL_X:
+        r = 16 - cx_straight
+        for a, b, direction in segments:
+            (x1, z1), (x2, z2) = point(r, a), point(r, b)
+            cx, cz = (x1 + x2) / 2, (z1 + z2) / 2
+            length = math.hypot(x2 - x1, z2 - z1) + 0.35
+            if direction <= 45:
+                els.append(zbox(cx, cz, length, RAIL_W, y, y + RAIL_H, YSIGN * -direction, "#rail"))
+            else:
+                els.append(xbox(cx, cz, length, RAIL_W, y, y + RAIL_H, YSIGN * (90 - direction), "#rail"))
+    return els
+
+
+YSIGN = 1
+
+
+def raised(els):
+    """Tilt a straight north-south track 45 degrees so it climbs toward the north, like vanilla's raised rails."""
+    out = []
+    for e in els:
+        e = json.loads(json.dumps(e))
+        e["from"][1] += 8.5
+        e["to"][1] += 8.5
+        for face in e["faces"].values():
+            face.pop("cullface", None)
+        e["rotation"] = {"origin": [8, 8.5, 8], "axis": "x", "angle": 45, "rescale": True}
+        out.append(e)
+    return out
+
+
+def track_assets(key, t):
+    textures = {"particle": tx(t["bed"][0]), "bed": tx(t["bed"][0]), "rail": tx("rail_steel"),
+                "pad": tx("rail_pad"), "insulator": tx("insulator"), "cover": tx("third_rail_cover")}
+    if "ties" in t:
+        textures["tie"] = tx(t["ties"][0])
+    else:
+        textures["tie"] = tx("rail_pad")
+
+    def model(name, els, extra=None):
+        block_model(name, {"parent": "minecraft:block/block", "textures": dict(textures, **(extra or {})),
+                           "elements": els})
+
+    model(key, straight_track_elements(t))
+    model(f"{key}_raised", raised(straight_track_elements(t)))
+    model(f"{key}_curve", curve_track_elements(t))
+    shapes = {
+        "north_south": (key, 0), "east_west": (key, 90),
+        "ascending_north": (f"{key}_raised", 0), "ascending_east": (f"{key}_raised", 90),
+        "ascending_south": (f"{key}_raised", 180), "ascending_west": (f"{key}_raised", 270),
+        "south_east": (f"{key}_curve", 0), "south_west": (f"{key}_curve", 90),
+        "north_west": (f"{key}_curve", 180), "north_east": (f"{key}_curve", 270),
+    }
+
+    def variant(model_name, y):
+        v = {"model": f"{MOD}:block/{model_name}"}
+        if y:
+            v["y"] = y
+        return v
+
+    blockstate(key, {"variants": {f"shape={sh}": variant(mn, y) for sh, (mn, y) in shapes.items()}})
+
+    powered = f"powered_{key}"
+    variants = {}
+    for on in (False, True):
+        power = {"power": tx("track_power_on" if on else "track_power_off")}
+        suffix = "_on" if on else ""
+        model(f"{powered}{suffix}", straight_track_elements(t, powered=on), power)
+        model(f"{powered}_raised{suffix}", raised(straight_track_elements(t, powered=on)), power)
+        for sh, (mn, y) in shapes.items():
+            if "_" in sh and not sh.startswith("ascending") and sh not in ("north_south", "east_west"):
+                continue  # powered track has no curves
+            name = f"{powered}_raised{suffix}" if sh.startswith("ascending") else f"{powered}{suffix}"
+            variants[f"powered={str(on).lower()},shape={sh}"] = variant(name, y)
+    blockstate(powered, {"variants": variants})
+
+    save_item_png(track_icon(key, t), key)
+    item_model_generated(key, f"{MOD}:item/{key}")
+    icon = track_icon(key, t)
+    ImageDraw.Draw(icon).rectangle((7, 0, 8, 15), fill=(255, 200, 60, 255))
+    save_item_png(icon, powered)
+    item_model_generated(powered, f"{MOD}:item/{powered}")
+
+
+def track_data(key, t):
+    loot_self(key)
+    loot_self(f"powered_{key}")
+    shaped(key, ["I I", "ISI", "BBB"], {"I": "minecraft:iron_ingot", "S": "minecraft:stick", "B": t["recipe"]},
+           m(key), 16)
+    shapeless(f"powered_{key}", [m(key), m(key), m(key), m(key), "minecraft:gold_ingot", "minecraft:redstone"],
+              m(f"powered_{key}"), 4)
+
+
 def tags():
     pickaxe, axe, doors, slabs = [], [], [], []
     for key in LIVERIES:
@@ -1204,12 +1446,18 @@ def tags():
         pickaxe.append(m(name))
         if name.endswith("slab"):
             slabs.append(m(name))
+    rails = []
+    for key in TRACKS:
+        rails += [m(key), m(f"powered_{key}")]
+    pickaxe += rails
     mc = ROOT / "data" / "minecraft" / "tags"
     write_json(mc / "blocks" / "mineable" / "pickaxe.json", {"replace": False, "values": pickaxe})
     write_json(mc / "blocks" / "mineable" / "axe.json", {"replace": False, "values": axe})
     write_json(mc / "blocks" / "doors.json", {"replace": False, "values": doors})
     write_json(mc / "items" / "doors.json", {"replace": False, "values": doors})
     write_json(mc / "blocks" / "slabs.json", {"replace": False, "values": slabs})
+    write_json(mc / "blocks" / "rails.json", {"replace": False, "values": rails})
+    write_json(mc / "items" / "rails.json", {"replace": False, "values": rails})
     write_json(mc / "items" / "slabs.json", {"replace": False, "values": slabs})
 
 
@@ -1220,6 +1468,9 @@ def lang():
             out[f"block.{MOD}.{key}_{part}"] = f"{lv['name']} {label}"
     for name in SHARED_BLOCKS:
         out[f"block.{MOD}.{name}"] = SHARED_NAMES[name]
+    for key, t in TRACKS.items():
+        out[f"block.{MOD}.{key}"] = t["name"]
+        out[f"block.{MOD}.powered_{key}"] = "Powered " + t["name"]
     write_json(ASSETS / "lang" / "en_us.json", out)
 
 
@@ -1251,6 +1502,11 @@ def main():
             shutil.rmtree(sub)
     for name, img in shared_textures().items():
         save_png(img, name)
+    for name, img in track_textures().items():
+        save_png(img, name)
+    for key, t in TRACKS.items():
+        track_assets(key, t)
+        track_data(key, t)
     shared_models()
     shared_data()
     for key, lv in LIVERIES.items():

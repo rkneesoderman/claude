@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "allaboard:track",
+    "allaboard:powered_track",
+    "allaboard:concrete_track",
+    "allaboard:powered_concrete_track",
+    "allaboard:slab_track",
+    "allaboard:powered_slab_track",
+    "allaboard:street_track",
+    "allaboard:powered_street_track",
+    "allaboard:subway_track",
+    "allaboard:powered_subway_track"
+  ]
+}

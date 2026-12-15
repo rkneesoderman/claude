@@ -64,6 +64,9 @@ registered = set(re.findall(r'block\("([a-z_]+)"', java))
 livery_ids = re.findall(r'[A-Z_]+\("([a-z_]+)", MapColor', java)
 parts = re.findall(r'block\(id \+ "(_[a-z_]+)"', java)
 registered |= {l + p for l in livery_ids for p in parts}
+registered.discard("powered_")
+for track in re.findall(r'[A-Z]+\("([a-z_]+)", [0-9.]+f\)', java):
+    registered |= {track, "powered_" + track}
 if registered != set(blocks):
     errors.append(f"java/asset mismatch: only java {registered - set(blocks)}, only assets {set(blocks) - registered}")
 

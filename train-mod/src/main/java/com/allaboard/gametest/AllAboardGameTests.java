@@ -54,6 +54,7 @@ public class AllAboardGameTests {
     @GameTest(template = "empty")
     public static void everyBlockPlacesAndHasLoot(GameTestHelper helper) {
         BlockPos rel = new BlockPos(1, 1, 1);
+        helper.setBlock(rel.below(), Blocks.STONE); // tracks need solid ground
         for (RegistryObject<Block> entry : ModBlocks.BLOCKS.getEntries()) {
             Block block = entry.get();
             helper.setBlock(rel, block.defaultBlockState());
@@ -90,11 +91,34 @@ public class AllAboardGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void minecartRidesTrack(GameTestHelper helper) {
+        for (com.allaboard.TrackStyle style : com.allaboard.TrackStyle.values()) {
+            net.minecraft.world.level.block.Block track = ModBlocks.TRACKS.get(style).track().get();
+            helper.assertTrue(track.defaultBlockState().is(net.minecraft.tags.BlockTags.RAILS),
+                    style + " track must be in #minecraft:rails so minecarts can be placed on it");
+        }
+        net.minecraft.world.level.block.Block track = ModBlocks.TRACKS.get(com.allaboard.TrackStyle.SLAB).track().get();
+        for (int x = 0; x < 5; x++) {
+            helper.setBlock(new BlockPos(x, 0, 2), Blocks.STONE);
+            helper.setBlock(new BlockPos(x, 1, 2), track);
+        }
+        BlockState placed = helper.getBlockState(new BlockPos(2, 1, 2));
+        helper.assertTrue(placed.getValue(net.minecraft.world.level.block.RailBlock.SHAPE)
+                        == net.minecraft.world.level.block.state.properties.RailShape.EAST_WEST,
+                "a row of track along x should straighten to east_west, got " + placed);
+        net.minecraft.world.entity.vehicle.Minecart cart = helper.spawn(
+                net.minecraft.world.entity.EntityType.MINECART, new Vec3(0.5, 1.1, 2.5));
+        double startX = cart.getX();
+        cart.setDeltaMovement(0.4, 0, 0);
+        helper.succeedWhen(() -> helper.assertTrue(cart.getX() > startX + 3, "minecart should roll along the track"));
+    }
+
+    @GameTest(template = "empty")
     public static void recipesLoad(GameTestHelper helper) {
         long count = helper.getLevel().getRecipeManager().getRecipes().stream()
                 .filter(r -> r.getId().getNamespace().equals(AllAboard.MOD_ID)).count();
-        // 14 liveries x 18 recipes + 24 shared recipes
-        helper.assertTrue(count == 276, "expected 276 recipes, loaded " + count);
+        // 14 liveries x 19 recipes + 24 shared + 5 track styles x 2
+        helper.assertTrue(count == 300, "expected 300 recipes, loaded " + count);
         helper.succeed();
     }
 }
