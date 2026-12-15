@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "allaboard:block/hanging_straps"
+    },
+    "facing=east": {
+      "model": "allaboard:block/hanging_straps",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "allaboard:block/hanging_straps",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "allaboard:block/hanging_straps",
+      "y": 270
+    }
+  }
+}

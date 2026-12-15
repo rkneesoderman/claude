@@ -39,6 +39,14 @@ minecraft {
             args '--nogui'
         }
 
+        // Dev only: builds a display of every block and saves screenshots to run/screenshots, then quits.
+        // Needs a world called "showcase" in run/saves.
+        showcaseClient {
+            parent runs.client
+            property 'allaboard.showcase', 'true'
+            args '--quickPlaySingleplayer', 'showcase'
+        }
+
         gameTestServer {
             property 'forge.enabledGameTestNamespaces', mod_id
         }

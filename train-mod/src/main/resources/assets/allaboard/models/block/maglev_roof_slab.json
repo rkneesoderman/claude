@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "allaboard:block/maglev_roof",
+    "top": "allaboard:block/maglev_roof",
+    "side": "allaboard:block/maglev_roof"
+  }
+}

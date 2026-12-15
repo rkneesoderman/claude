@@ -1,16 +1,60 @@
 {
-  "variants": {
-    "axis=y": {
-      "model": "allaboard:block/steel_handrail"
+  "multipart": [
+    {
+      "apply": {
+        "model": "allaboard:block/steel_handrail_center"
+      }
     },
-    "axis=z": {
-      "model": "allaboard:block/steel_handrail",
-      "x": 90
+    {
+      "when": {
+        "up": "true"
+      },
+      "apply": {
+        "model": "allaboard:block/steel_handrail_up"
+      }
     },
-    "axis=x": {
-      "model": "allaboard:block/steel_handrail",
-      "x": 90,
-      "y": 90
+    {
+      "when": {
+        "down": "true"
+      },
+      "apply": {
+        "model": "allaboard:block/steel_handrail_down"
+      }
+    },
+    {
+      "when": {
+        "north": "true"
+      },
+      "apply": {
+        "model": "allaboard:block/steel_handrail_arm"
+      }
+    },
+    {
+      "when": {
+        "east": "true"
+      },
+      "apply": {
+        "model": "allaboard:block/steel_handrail_arm",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true"
+      },
+      "apply": {
+        "model": "allaboard:block/steel_handrail_arm",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true"
+      },
+      "apply": {
+        "model": "allaboard:block/steel_handrail_arm",
+        "y": 270
+      }
     }
-  }
+  ]
 }

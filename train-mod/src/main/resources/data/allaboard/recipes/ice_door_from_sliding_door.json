@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "allaboard:ice_sliding_door"
+    }
+  ],
+  "result": {
+    "item": "allaboard:ice_door",
+    "count": 1
+  }
+}

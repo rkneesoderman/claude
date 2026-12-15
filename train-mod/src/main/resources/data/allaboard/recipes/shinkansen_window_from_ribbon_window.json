@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:shinkansen_ribbon_window"
+  },
+  "result": "allaboard:shinkansen_window",
+  "count": 1
+}

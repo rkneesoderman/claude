@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:ice_body"
+  },
+  "result": "allaboard:ice_body_slab",
+  "count": 2
+}

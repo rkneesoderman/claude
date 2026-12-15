@@ -67,11 +67,34 @@ public class AllAboardGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void slidingDoorClearsDoorwayWhenOpen(GameTestHelper helper) {
+        BlockPos rel = new BlockPos(2, 1, 2);
+        net.minecraft.world.level.block.Block door = ModBlocks.LIVERIES.get(Livery.TGV).slidingDoor().get();
+        BlockState lower = door.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, Direction.NORTH);
+        helper.setBlock(rel, lower);
+        helper.setBlock(rel.above(), lower.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        BlockPos abs = helper.absolutePos(rel);
+        double closedVolume = volume(helper.getLevel().getBlockState(abs).getShape(helper.getLevel(), abs));
+        ((net.minecraft.world.level.block.DoorBlock) door).setOpen(null, helper.getLevel(),
+                helper.getLevel().getBlockState(abs), abs, true);
+        BlockState opened = helper.getLevel().getBlockState(abs);
+        helper.assertTrue(opened.getValue(net.minecraft.world.level.block.DoorBlock.OPEN), "door should be open");
+        double openVolume = volume(opened.getShape(helper.getLevel(), abs));
+        helper.assertTrue(openVolume < closedVolume / 4, "open sliding door should leave only a thin edge");
+        helper.succeed();
+    }
+
+    private static double volume(net.minecraft.world.phys.shapes.VoxelShape shape) {
+        return shape.toAabbs().stream().mapToDouble(b -> b.getXsize() * b.getYsize() * b.getZsize()).sum();
+    }
+
+    @GameTest(template = "empty")
     public static void recipesLoad(GameTestHelper helper) {
         long count = helper.getLevel().getRecipeManager().getRecipes().stream()
                 .filter(r -> r.getId().getNamespace().equals(AllAboard.MOD_ID)).count();
-        // 10 liveries x 12 recipes + 17 shared recipes
-        helper.assertTrue(count == 137, "expected 137 recipes, loaded " + count);
+        // 14 liveries x 18 recipes + 24 shared recipes
+        helper.assertTrue(count == 276, "expected 276 recipes, loaded " + count);
         helper.succeed();
     }
 }

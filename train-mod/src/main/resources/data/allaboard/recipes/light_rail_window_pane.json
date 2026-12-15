@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "WWW",
+    "WWW"
+  ],
+  "key": {
+    "W": {
+      "item": "allaboard:light_rail_window"
+    }
+  },
+  "result": {
+    "item": "allaboard:light_rail_window_pane",
+    "count": 16
+  }
+}

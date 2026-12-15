@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "RRR"
+  ],
+  "key": {
+    "R": {
+      "item": "allaboard:maglev_roof"
+    }
+  },
+  "result": {
+    "item": "allaboard:maglev_roof_slab",
+    "count": 6
+  }
+}

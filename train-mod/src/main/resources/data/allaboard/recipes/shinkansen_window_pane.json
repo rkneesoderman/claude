@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "WWW",
+    "WWW"
+  ],
+  "key": {
+    "W": {
+      "item": "allaboard:shinkansen_window"
+    }
+  },
+  "result": {
+    "item": "allaboard:shinkansen_window_pane",
+    "count": 16
+  }
+}

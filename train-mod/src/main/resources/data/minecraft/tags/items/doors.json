@@ -2,14 +2,32 @@
   "replace": false,
   "values": [
     "allaboard:shinkansen_door",
+    "allaboard:shinkansen_sliding_door",
     "allaboard:streetcar_door",
+    "allaboard:streetcar_sliding_door",
     "allaboard:metra_door",
+    "allaboard:metra_sliding_door",
     "allaboard:amtrak_door",
+    "allaboard:amtrak_sliding_door",
     "allaboard:subway_door",
+    "allaboard:subway_sliding_door",
     "allaboard:light_rail_door",
+    "allaboard:light_rail_sliding_door",
     "allaboard:heritage_door",
+    "allaboard:heritage_sliding_door",
     "allaboard:freight_door",
+    "allaboard:freight_sliding_door",
     "allaboard:diesel_door",
-    "allaboard:monorail_door"
+    "allaboard:diesel_sliding_door",
+    "allaboard:monorail_door",
+    "allaboard:monorail_sliding_door",
+    "allaboard:tgv_door",
+    "allaboard:tgv_sliding_door",
+    "allaboard:maglev_door",
+    "allaboard:maglev_sliding_door",
+    "allaboard:ice_door",
+    "allaboard:ice_sliding_door",
+    "allaboard:eurostar_door",
+    "allaboard:eurostar_sliding_door"
   ]
 }

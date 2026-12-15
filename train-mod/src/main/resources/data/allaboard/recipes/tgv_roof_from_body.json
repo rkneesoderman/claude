@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:tgv_body"
+  },
+  "result": "allaboard:tgv_roof",
+  "count": 1
+}

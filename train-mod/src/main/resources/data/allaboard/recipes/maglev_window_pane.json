@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "WWW",
+    "WWW"
+  ],
+  "key": {
+    "W": {
+      "item": "allaboard:maglev_window"
+    }
+  },
+  "result": {
+    "item": "allaboard:maglev_window_pane",
+    "count": 16
+  }
+}

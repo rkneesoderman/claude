@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "BB",
+    "BB",
+    "BB"
+  ],
+  "key": {
+    "B": {
+      "item": "allaboard:maglev_body"
+    }
+  },
+  "result": {
+    "item": "allaboard:maglev_door",
+    "count": 3
+  }
+}

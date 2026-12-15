@@ -21,6 +21,14 @@
     "allaboard:diesel_roof_slab",
     "allaboard:monorail_body_slab",
     "allaboard:monorail_roof_slab",
+    "allaboard:tgv_body_slab",
+    "allaboard:tgv_roof_slab",
+    "allaboard:maglev_body_slab",
+    "allaboard:maglev_roof_slab",
+    "allaboard:ice_body_slab",
+    "allaboard:ice_roof_slab",
+    "allaboard:eurostar_body_slab",
+    "allaboard:eurostar_roof_slab",
     "allaboard:train_floor_slab"
   ]
 }

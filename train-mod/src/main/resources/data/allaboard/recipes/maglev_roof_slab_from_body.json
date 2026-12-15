@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:maglev_body"
+  },
+  "result": "allaboard:maglev_roof_slab",
+  "count": 2
+}

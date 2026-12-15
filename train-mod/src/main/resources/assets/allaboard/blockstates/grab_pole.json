@@ -1,16 +1,60 @@
 {
-  "variants": {
-    "axis=y": {
-      "model": "allaboard:block/grab_pole"
+  "multipart": [
+    {
+      "apply": {
+        "model": "allaboard:block/grab_pole_center"
+      }
     },
-    "axis=z": {
-      "model": "allaboard:block/grab_pole",
-      "x": 90
+    {
+      "when": {
+        "up": "true"
+      },
+      "apply": {
+        "model": "allaboard:block/grab_pole_up"
+      }
     },
-    "axis=x": {
-      "model": "allaboard:block/grab_pole",
-      "x": 90,
-      "y": 90
+    {
+      "when": {
+        "down": "true"
+      },
+      "apply": {
+        "model": "allaboard:block/grab_pole_down"
+      }
+    },
+    {
+      "when": {
+        "north": "true"
+      },
+      "apply": {
+        "model": "allaboard:block/grab_pole_arm"
+      }
+    },
+    {
+      "when": {
+        "east": "true"
+      },
+      "apply": {
+        "model": "allaboard:block/grab_pole_arm",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true"
+      },
+      "apply": {
+        "model": "allaboard:block/grab_pole_arm",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true"
+      },
+      "apply": {
+        "model": "allaboard:block/grab_pole_arm",
+        "y": 270
+      }
     }
-  }
+  ]
 }

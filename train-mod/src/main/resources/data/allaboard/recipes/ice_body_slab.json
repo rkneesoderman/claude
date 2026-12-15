@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "PPP"
+  ],
+  "key": {
+    "P": {
+      "item": "allaboard:ice_body_plain"
+    }
+  },
+  "result": {
+    "item": "allaboard:ice_body_slab",
+    "count": 6
+  }
+}

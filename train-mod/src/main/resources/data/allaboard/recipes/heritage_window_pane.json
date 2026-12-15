@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "WWW",
+    "WWW"
+  ],
+  "key": {
+    "W": {
+      "item": "allaboard:heritage_window"
+    }
+  },
+  "result": {
+    "item": "allaboard:heritage_window_pane",
+    "count": 16
+  }
+}

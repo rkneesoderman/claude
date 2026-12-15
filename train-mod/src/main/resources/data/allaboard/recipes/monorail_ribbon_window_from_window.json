@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:monorail_window"
+  },
+  "result": "allaboard:monorail_ribbon_window",
+  "count": 1
+}

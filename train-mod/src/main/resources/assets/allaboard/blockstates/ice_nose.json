@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "allaboard:block/ice_nose"
+    },
+    "facing=east": {
+      "model": "allaboard:block/ice_nose",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "allaboard:block/ice_nose",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "allaboard:block/ice_nose",
+      "y": 270
+    }
+  }
+}

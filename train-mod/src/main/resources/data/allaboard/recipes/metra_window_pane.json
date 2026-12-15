@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "WWW",
+    "WWW"
+  ],
+  "key": {
+    "W": {
+      "item": "allaboard:metra_window"
+    }
+  },
+  "result": {
+    "item": "allaboard:metra_window_pane",
+    "count": 16
+  }
+}

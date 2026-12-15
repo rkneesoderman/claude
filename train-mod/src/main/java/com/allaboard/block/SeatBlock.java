@@ -12,15 +12,28 @@ import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.List;
 
-/** A train seat you can sit in by right-clicking it with an empty hand. */
+/** A train seat or bench you can sit in by right-clicking it with an empty hand. */
 public class SeatBlock extends FacingShapeBlock {
     /** Height of the seat entity above the block's base, in blocks. */
     public static final double SIT_HEIGHT = 0.3;
 
+    /** A single high-back seat. */
     public SeatBlock(Properties props) {
-        super(props, false,
+        this(props,
                 new double[]{1, 0, 1, 15, 8, 15},     // base and cushion
                 new double[]{1, 8, 12, 15, 20, 15});  // backrest
+    }
+
+    /** A seat with its own shape, drawn facing north (front of the seat toward z=0). */
+    public SeatBlock(Properties props, double[]... northBoxes) {
+        super(props, false, northBoxes);
+    }
+
+    /** A long bench, like the side benches in subways and streetcars. Benches line up seamlessly. */
+    public static SeatBlock bench(Properties props) {
+        return new SeatBlock(props,
+                new double[]{0, 0, 2, 16, 8, 15},
+                new double[]{0, 8, 13, 16, 18, 16});
     }
 
     @Override

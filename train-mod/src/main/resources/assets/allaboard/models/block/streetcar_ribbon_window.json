@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "allaboard:block/streetcar_ribbon_window"
+  },
+  "render_type": "minecraft:translucent"
+}

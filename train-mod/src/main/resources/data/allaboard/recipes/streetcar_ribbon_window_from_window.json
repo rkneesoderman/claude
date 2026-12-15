@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:streetcar_window"
+  },
+  "result": "allaboard:streetcar_ribbon_window",
+  "count": 1
+}

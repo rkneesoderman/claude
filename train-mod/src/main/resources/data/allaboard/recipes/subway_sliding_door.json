@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "allaboard:subway_door"
+    }
+  ],
+  "result": {
+    "item": "allaboard:subway_sliding_door",
+    "count": 1
+  }
+}

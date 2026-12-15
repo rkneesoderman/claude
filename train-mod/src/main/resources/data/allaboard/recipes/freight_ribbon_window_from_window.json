@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:freight_window"
+  },
+  "result": "allaboard:freight_ribbon_window",
+  "count": 1
+}

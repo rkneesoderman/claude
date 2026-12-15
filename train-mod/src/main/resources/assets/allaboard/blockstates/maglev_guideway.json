@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "allaboard:block/maglev_guideway"
+    },
+    "facing=east": {
+      "model": "allaboard:block/maglev_guideway",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "allaboard:block/maglev_guideway",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "allaboard:block/maglev_guideway",
+      "y": 270
+    }
+  }
+}

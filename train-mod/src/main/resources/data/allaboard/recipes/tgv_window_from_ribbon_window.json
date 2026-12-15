@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:tgv_ribbon_window"
+  },
+  "result": "allaboard:tgv_window",
+  "count": 1
+}

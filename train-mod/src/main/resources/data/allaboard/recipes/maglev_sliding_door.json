@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "allaboard:maglev_door"
+    }
+  ],
+  "result": {
+    "item": "allaboard:maglev_sliding_door",
+    "count": 1
+  }
+}

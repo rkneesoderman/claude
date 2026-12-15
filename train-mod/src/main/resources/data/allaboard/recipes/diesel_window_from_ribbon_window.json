@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:diesel_ribbon_window"
+  },
+  "result": "allaboard:diesel_window",
+  "count": 1
+}

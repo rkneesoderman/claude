@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "allaboard:eurostar_sliding_door"
+    }
+  ],
+  "result": {
+    "item": "allaboard:eurostar_door",
+    "count": 1
+  }
+}

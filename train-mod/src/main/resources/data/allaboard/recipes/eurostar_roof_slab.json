@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "RRR"
+  ],
+  "key": {
+    "R": {
+      "item": "allaboard:eurostar_roof"
+    }
+  },
+  "result": {
+    "item": "allaboard:eurostar_roof_slab",
+    "count": 6
+  }
+}

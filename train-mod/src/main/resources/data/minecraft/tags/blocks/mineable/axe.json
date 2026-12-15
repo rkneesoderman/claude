@@ -2,14 +2,32 @@
   "replace": false,
   "values": [
     "allaboard:shinkansen_seat",
+    "allaboard:shinkansen_bench",
     "allaboard:streetcar_seat",
+    "allaboard:streetcar_bench",
     "allaboard:metra_seat",
+    "allaboard:metra_bench",
     "allaboard:amtrak_seat",
+    "allaboard:amtrak_bench",
     "allaboard:subway_seat",
+    "allaboard:subway_bench",
     "allaboard:light_rail_seat",
+    "allaboard:light_rail_bench",
     "allaboard:heritage_seat",
+    "allaboard:heritage_bench",
     "allaboard:freight_seat",
+    "allaboard:freight_bench",
     "allaboard:diesel_seat",
-    "allaboard:monorail_seat"
+    "allaboard:diesel_bench",
+    "allaboard:monorail_seat",
+    "allaboard:monorail_bench",
+    "allaboard:tgv_seat",
+    "allaboard:tgv_bench",
+    "allaboard:maglev_seat",
+    "allaboard:maglev_bench",
+    "allaboard:ice_seat",
+    "allaboard:ice_bench",
+    "allaboard:eurostar_seat",
+    "allaboard:eurostar_bench"
   ]
 }

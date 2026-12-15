@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "allaboard:block/eurostar_body_slab"
+    },
+    "type=top": {
+      "model": "allaboard:block/eurostar_body_slab_top"
+    },
+    "type=double": {
+      "model": "allaboard:block/eurostar_body_plain"
+    }
+  }
+}

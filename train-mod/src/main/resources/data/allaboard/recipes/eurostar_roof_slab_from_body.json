@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:eurostar_body"
+  },
+  "result": "allaboard:eurostar_roof_slab",
+  "count": 2
+}

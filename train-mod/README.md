@@ -1,10 +1,15 @@
 # All Aboard! Train Blocks — Forge 1.20.1 mod
 
-Seats and building blocks for every kind of train: bullet trains, streetcars, commuter bi-levels,
-intercity coaches, subways, light rail, heritage steam coaches, freight cars, diesel locomotives and monorails.
-Everything is in the **All Aboard! Trains** creative tab.
+Seats and building blocks for every kind of train: bullet trains, TGV, ICE, Eurostar, maglev, streetcars,
+commuter bi-levels, intercity coaches, subways, light rail, heritage steam coaches, freight cars, diesel
+locomotives and monorails. Everything is in the **All Aboard! Trains** creative tab.
 
-![Livery textures](docs/livery-textures.png)
+**Download:** [`download/allaboard-1.1.0.jar`](download/allaboard-1.1.0.jar) — on GitHub, open it and use the
+download button.
+
+![3D seats and benches](docs/seats.png)
+![Sliding doors, ribbon windows and nose slopes](docs/train-wall.png)
+![Poles, bogies, maglev guideway, pantograph](docs/parts.png)
 
 ## Train styles (liveries)
 
@@ -20,23 +25,36 @@ Everything is in the **All Aboard! Trains** creative tab.
 | Freight Car | Riveted boxcar brown, leather seats (for the caboose) |
 | Diesel Locomotive | Safety yellow, hazard stripes and red skirt |
 | Monorail | White with teal stripes, teal seats |
+| TGV | Silver with a navy band, blue-grey seats |
+| Maglev | White with a purple stripe, purple seats |
+| ICE | White with a red band, charcoal seats |
+| Eurostar | Navy with yellow lines, navy seats |
 
-Every livery has 9 blocks:
+Every livery has 13 blocks:
 
 - **Body Panel** (with the livery stripe) and **Plain Body Panel**
 - **Body Slab**, **Roof**, **Roof Slab**
-- **Window** (see-through, framed)
-- **Door** (opens by hand, metal sounds)
+- **Window** (see-through, framed), **Ribbon Window** (no side frames, so a row of them makes one long
+  window band) and **Window Pane** (thin, connects like glass panes)
+- **Door** (swings, opens by hand) and **Sliding Door** (slides into the wall; two side by side slide apart)
 - **Nose Slope** — stepped slope for streamlined fronts. Its low edge points toward you when you place it, so
   stand in front of the train and place them to build a bullet-train nose. Stack/chain them for longer noses.
-- **Seat** — right-click with an empty hand to sit; sneak to stand up. The seat faces you when placed.
+- **Seat** — a 3D seat, not a block: modern liveries get a reclining seat with pedestal, armrests, head-rest
+  cover and seat-back tray; the streetcar, heritage, freight and diesel get a classic seat with wooden
+  frame and legs. Right-click with an empty hand to sit; sneak to stand up. The seat faces you when placed.
+- **Bench** — long side bench, like on subways and streetcars. Benches in a row join up into one bench.
 
 ## Shared parts
 
-Bogie (wheel truck), Pantograph, Headlight, Tail Light, Destination Sign, Luggage Rack, Coupler,
-Ceiling Light, Grab Pole, Steel Handrail, Overhead Catenary Wire, Catenary Mast, Train Floor (+ slab),
-Interior Wall Panel and Gangway Bellows. Headlights, tail lights, signs and luggage racks attach to the
-block you click on. Poles and wires point along whichever axis you place them on, like logs.
+Bogie (wheel truck with side frames, springs, axle boxes and axles), Powered Bogie (with traction motor),
+Maglev Guideway, Pantograph, Headlight, Tail Light, Destination Sign, Luggage Rack, Coupler, Ceiling Light,
+Grab Poles (yellow, steel, red, blue, green, orange), Hanging Grab Straps, Overhead Catenary Wire,
+Catenary Mast, Train Floor (+ slab), Interior Wall Panel and Gangway Bellows.
+
+- **Grab poles connect** to each other and to solid blocks in all six directions, so you can run them
+  floor to ceiling, along the ceiling, or around corners. A pole on its own stands up as a post.
+- Headlights, tail lights, signs and luggage racks attach to the block you click on.
+- Catenary wire and masts point along whichever axis you place them on, like logs.
 
 ## Crafting
 
@@ -45,13 +63,16 @@ block you click on. Poles and wires point along whichever axis you place them on
   Subway orange+light gray, Light Rail white+green, Heritage red+black, Freight brown+black,
   Diesel yellow+black, Monorail white+cyan.
 - **Stonecutter** turns a Body Panel into a Plain Body Panel, Roof, Nose Slope, or 2 slabs.
-- **Window ×2**: Body Panel + glass. **Door ×3**: 6 Body Panels (like a vanilla door).
-  **Seat ×2**: Body Panel + 2 wool.
+- **Window ×2**: Body Panel + glass. Stonecut a Window into a Ribbon Window (and back).
+  **Window Pane ×16**: 6 Windows.
+- **Door ×3**: 6 Body Panels (like a vanilla door). Put a Door alone in the crafting grid to turn it into
+  a Sliding Door, and back.
+- **Seat ×2**: Body Panel + 2 wool. **Bench ×3**: Body Panel + 3 wool.
 - Shared parts use iron, nuggets, copper, glowstone and dyes — check JEI or the recipe book.
 
 ## Install
 
-Put `allaboard-1.0.0.jar` in your `mods` folder with Forge 1.20.1 (47.x).
+Put `allaboard-1.1.0.jar` in your `mods` folder with Forge 1.20.1 (47.x).
 
 ## Build from source
 
@@ -72,7 +93,7 @@ The jar ends up in `build/libs/`. Other useful tasks:
 ```
 
 The game tests check that you can sit in and get up from a seat, every block places and has a loot table,
-and all 137 recipes load.
+and all 276 recipes load, and open sliding doors clear the doorway.
 
 ## Changing textures or adding a livery
 
@@ -83,5 +104,8 @@ All textures, models, blockstates, recipes, loot tables, tags and names are gene
 ```bash
 python3 tools/generate_assets.py && python3 tools/check_assets.py
 ```
+
+To see every block in-game without playing, copy any world into `run/saves/showcase` and run
+`./gradlew runShowcaseClient`: it builds a display and saves screenshots to `run/screenshots`.
 
 `check_assets.py` makes sure every model, texture, loot table and name lines up with the Java code.

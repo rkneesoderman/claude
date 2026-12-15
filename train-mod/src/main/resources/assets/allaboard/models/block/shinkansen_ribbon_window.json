@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "allaboard:block/shinkansen_ribbon_window"
+  },
+  "render_type": "minecraft:translucent"
+}

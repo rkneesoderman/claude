@@ -23,6 +23,19 @@ public final class ShapeUtil {
         return map;
     }
 
+    /** Rotates a box (pixel units) clockwise seen from above by the given number of quarter turns. */
+    public static VoxelShape rotate(double[] b, int quarterTurns) {
+        double x1 = b[0], z1 = b[2], x2 = b[3], z2 = b[5];
+        for (int i = 0; i < (quarterTurns & 3); i++) {
+            double nx1 = 16 - z2, nx2 = 16 - z1;
+            z1 = x1;
+            z2 = x2;
+            x1 = nx1;
+            x2 = nx2;
+        }
+        return box(x1, b[1], z1, x2, b[4], z2);
+    }
+
     /** Rotates a north-facing box clockwise (seen from above) to the given facing. */
     private static VoxelShape rotated(double[] b, Direction dir) {
         double x1 = b[0], y1 = b[1], z1 = b[2], x2 = b[3], y2 = b[4], z2 = b[5];

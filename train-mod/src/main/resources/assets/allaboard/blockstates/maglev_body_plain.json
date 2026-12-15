@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "allaboard:block/maglev_body_plain"
+    }
+  }
+}

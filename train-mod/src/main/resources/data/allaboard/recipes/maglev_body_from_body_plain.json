@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "allaboard:maglev_body_plain"
+  },
+  "result": "allaboard:maglev_body",
+  "count": 1
+}

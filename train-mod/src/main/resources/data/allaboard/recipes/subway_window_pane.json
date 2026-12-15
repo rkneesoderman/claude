@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "WWW",
+    "WWW"
+  ],
+  "key": {
+    "W": {
+      "item": "allaboard:subway_window"
+    }
+  },
+  "result": {
+    "item": "allaboard:subway_window_pane",
+    "count": 16
+  }
+}

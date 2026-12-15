@@ -37,7 +37,9 @@ def check_model(ref, seen=set()):
 
 blocks = sorted(p.stem for p in (A / "blockstates").glob("*.json"))
 for b in blocks:
-    for v in json.loads((A / "blockstates" / f"{b}.json").read_text())["variants"].values():
+    bs = json.loads((A / "blockstates" / f"{b}.json").read_text())
+    applied = list(bs["variants"].values()) if "variants" in bs else [p["apply"] for p in bs["multipart"]]
+    for v in applied:
         check_model(v["model"])
     item = A / "models" / "item" / f"{b}.json"
     if not item.exists():

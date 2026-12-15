@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "allaboard:block/eurostar_roof",
+    "top": "allaboard:block/eurostar_roof",
+    "side": "allaboard:block/eurostar_roof"
+  }
+}
