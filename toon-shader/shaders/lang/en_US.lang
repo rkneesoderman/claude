@@ -1,0 +1,27 @@
+screen.OUTLINE=Outlines
+screen.COLOR=Colour & Style
+
+option.LIGHT_BANDS=Light Bands
+option.LIGHT_BANDS.comment=How many flat steps the lighting is cut into. Fewer looks more cartoony.
+option.BAND_SOFTNESS=Band Edge Softness
+option.SHADOWS=Cartoon Shadows
+option.shadowMapResolution=Shadow Resolution
+option.shadowDistance=Shadow Distance
+option.sunPathRotation=Sun Angle
+option.RIM_LIGHT=Rim Light
+option.RIM_STRENGTH=Rim Light Strength
+
+option.OUTLINES=Ink Outlines
+option.OUTLINE_WIDTH=Outline Width
+option.OUTLINE_DARKNESS=Outline Darkness
+option.OUTLINE_DARKNESS.comment=0 is pure black ink. Higher values use a dark shade of the surface colour.
+option.OUTLINE_DEPTH_SENSITIVITY=Silhouette Sensitivity
+option.OUTLINE_NORMAL_SENSITIVITY=Crease Sensitivity
+
+option.SATURATION=Saturation
+option.POSTERIZE_LEVELS=Posterize
+option.POSTERIZE_LEVELS.comment=Limit each colour channel to this many levels. 0 is off.
+value.POSTERIZE_LEVELS.0=Off
+option.FLAT_AO=Flat Ambient Occlusion
+option.CEL_SKY=Banded Sky
+option.SKY_BANDS=Sky Bands
