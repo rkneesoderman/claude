@@ -1,9 +1,10 @@
 package dev.easyedit.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -45,7 +46,7 @@ public class EditScreen extends Screen {
 		blockBox.setValue(lastBlock);
 		addRenderableWidget(blockBox);
 		addRenderableWidget(Button.builder(Component.literal("Pick looked-at"), b -> pick(blockBox))
-				.bounds(left + 236, y, 110, BH).tooltip(Component.literal("Use the block you're looking at")).build());
+				.bounds(left + 236, y, 110, BH).tooltip(Tooltip.create(Component.literal("Use the block you're looking at"))).build());
 		y += BH + GAP;
 
 		replaceBox = new EditBox(font, left + 60, y, 170, BH, Component.literal("Replace"));
@@ -101,7 +102,7 @@ public class EditScreen extends Screen {
 			int by = y + (i / COLS) * (BH + GAP);
 			boolean keepOpen = b[1].equals("undo") || b[1].equals("redo") || b[1].startsWith("expand") || b[1].startsWith("contract") || b[1].startsWith("shift") || b[1].startsWith("rotate") || b[1].equals("flip");
 			addRenderableWidget(Button.builder(Component.literal(b[0]), btn -> run(b[1], keepOpen))
-					.bounds(bx, by, BW, BH).tooltip(Component.literal(b[2])).build());
+					.bounds(bx, by, BW, BH).tooltip(Tooltip.create(Component.literal(b[2]))).build());
 		}
 	}
 
@@ -132,7 +133,7 @@ public class EditScreen extends Screen {
 			String cmd = template.replace("{B}", block).replace("{N}", n);
 			if (template.contains("{R}")) {
 				if (lastReplace.isEmpty()) {
-					minecraft.player.sendOverlayMessage(Component.literal("Type or pick a block to replace first"));
+					minecraft.player.displayClientMessage(Component.literal("Type or pick a block to replace first"), true);
 					return;
 				}
 				cmd = cmd.replace("{R}", lastReplace);
@@ -143,19 +144,19 @@ public class EditScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g) {
-		super.extractRenderState(g);
+	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		super.render(g, mouseX, mouseY, partialTick);
 		int gridW = COLS * BW + (COLS - 1) * GAP;
 		int left = (width - gridW) / 2;
-		g.centeredText(font, title, width / 2, 14, 0xFFFFFFFF);
+		g.drawCenteredString(font, title, width / 2, 14, 0xFFFFFFFF);
 		BlockPos a = EasyEditClient.pos1, b = EasyEditClient.pos2;
 		String sel = a != null && b != null
 				? (Math.abs(a.getX() - b.getX()) + 1) + " × " + (Math.abs(a.getY() - b.getY()) + 1) + " × " + (Math.abs(a.getZ() - b.getZ()) + 1) + " selected"
 				: "No selection yet: left/right click two corners with the wand";
-		g.centeredText(font, Component.literal(sel), width / 2, 28, 0xFFA0E8FF);
-		g.text(font, "Block", left, 52, 0xFFFFFFFF);
-		g.text(font, "Replace", left, 76, 0xFFFFFFFF);
-		g.text(font, "Amount", left, 100, 0xFFFFFFFF);
-		g.text(font, "§7N = amount. Grow/Move/Stack use the direction you're facing.", left + 116, 100, 0xFFFFFFFF);
+		g.drawCenteredString(font, sel, width / 2, 28, 0xFFA0E8FF);
+		g.drawString(font, "Block", left, 52, 0xFFFFFFFF);
+		g.drawString(font, "Replace", left, 76, 0xFFFFFFFF);
+		g.drawString(font, "Amount", left, 100, 0xFFFFFFFF);
+		g.drawString(font, "§7N = amount. Grow/Move/Stack use the direction you're facing.", left + 116, 100, 0xFFFFFFFF);
 	}
 }

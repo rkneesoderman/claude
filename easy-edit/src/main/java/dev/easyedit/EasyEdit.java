@@ -2,7 +2,7 @@ package dev.easyedit;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -10,9 +10,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -22,21 +20,20 @@ import net.minecraft.world.item.Rarity;
 public class EasyEdit implements ModInitializer {
 	public static final String MOD_ID = "easyedit";
 
-	public static final ResourceKey<Item> WAND_KEY = ResourceKey.create(Registries.ITEM, id("wand"));
-	public static final Item WAND = Registry.register(BuiltInRegistries.ITEM, WAND_KEY,
-			new WandItem(new Item.Properties().setId(WAND_KEY).stacksTo(1).rarity(Rarity.EPIC)
+	public static final Item WAND = Registry.register(BuiltInRegistries.ITEM, id("wand"),
+			new WandItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)
 					.component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true)));
 
-	public static Identifier id(String path) {
-		return Identifier.fromNamespaceAndPath(MOD_ID, path);
+	public static ResourceLocation id(String path) {
+		return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
 	}
 
 	@Override
 	public void onInitialize() {
-		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES)
-				.register(out -> out.accept(new ItemStack(WAND)));
+		ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES)
+				.register(entries -> entries.accept(new ItemStack(WAND)));
 
-		PayloadTypeRegistry.clientboundPlay().register(SelectionPayload.TYPE, SelectionPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(SelectionPayload.TYPE, SelectionPayload.CODEC);
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) ->
 				EditCommands.register(dispatcher, context));

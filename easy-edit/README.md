@@ -5,13 +5,14 @@ can aim from far away, **see** the selection as a glowing box, then press a
 button in a menu: fill, replace, walls, copy, paste, rotate, stack, spheres,
 undo and more. No commands to memorise (though they're all there).
 
-**Minecraft 26.4 · Fabric Loader 0.20.1+ · Fabric API · Java 25**
+**Minecraft 1.21.1 · Fabric Loader 0.16+ · Fabric API · Java 21**
 
 ## Install
 
-1. Install [Fabric](https://fabricmc.net/use/) for Minecraft 26.4 and put
-   [Fabric API](https://modrinth.com/mod/fabric-api) in `.minecraft/mods/`.
-2. Put `release/EasyEdit-1.0.0+mc26.4.jar` in `.minecraft/mods/`.
+1. Install [Fabric](https://fabricmc.net/use/) for Minecraft 1.21.1 and put
+   [Fabric API](https://modrinth.com/mod/fabric-api) for 1.21.1 in `.minecraft/mods/`.
+2. Put `release/EasyEdit-1.0.0+mc1.21.1.jar` in `.minecraft/mods/` (or unzip
+   `release/EasyEdit-mod.zip` if your browser won't download a `.jar`).
 3. On a server, the server needs the mod too. You need operator permission
    (cheats on in single player).
 
@@ -76,5 +77,5 @@ Blocks take states too: `/ee set oak_stairs[facing=east]`.
 The jar is written to `build/libs/`. The build reads Maven Central through
 Google's mirror because the main server rate-limits busy machines.
 
-The mod compiles against Minecraft 26.4 but hasn't been tested in a running
+The mod compiles against Minecraft 1.21.1 but hasn't been tested in a running
 game yet.

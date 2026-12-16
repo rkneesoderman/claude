@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.blocks.BlockInput;
 import net.minecraft.commands.arguments.blocks.BlockStateArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
@@ -19,8 +18,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.PermissionCheck;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Rotation;
 
@@ -81,7 +78,7 @@ public final class EditCommands {
 
 	public static void register(CommandDispatcher<CommandSourceStack> d, CommandBuildContext ctx) {
 		LiteralArgumentBuilder<CommandSourceStack> root = literal("ee")
-				.requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)));
+				.requires(src -> src.hasPermission(2));
 
 		// --- Selection ----------------------------------------------------
 		root.then(literal("pos1")
@@ -116,21 +113,21 @@ public final class EditCommands {
 		})));
 
 		// --- Filling ------------------------------------------------------
-		root.then(literal("set").then(argument("block", BlockStateArgument.block())
+		root.then(literal("set").then(argument("block", BlockStateArgument.block(ctx))
 				.executes(act((p, s, c) -> fillRegion(p, s, block(c, "block"), pos -> true, "Filled")))));
-		root.then(literal("replace").then(argument("from", BlockStateArgument.block()).then(argument("to", BlockStateArgument.block())
+		root.then(literal("replace").then(argument("from", BlockStateArgument.block(ctx)).then(argument("to", BlockStateArgument.block(ctx))
 				.executes(act((p, s, c) -> {
 					BlockInput from = BlockStateArgument.getBlock(c, "from");
 					ServerLevel lvl = (ServerLevel) p.level();
 					return fillRegion(p, s, block(c, "to"), pos -> from.test(lvl, pos), "Replaced");
 				})))));
 		root.then(literal("clear").executes(act((p, s, c) -> fillRegion(p, s, Snap.AIR, pos -> true, "Cleared"))));
-		root.then(literal("walls").then(argument("block", BlockStateArgument.block())
+		root.then(literal("walls").then(argument("block", BlockStateArgument.block(ctx))
 				.executes(act((p, s, c) -> {
 					BlockPos a = s.hasSelection() ? s.min() : null, b = s.hasSelection() ? s.max() : null;
 					return fillRegion(p, s, block(c, "block"), pos -> pos.getX() == a.getX() || pos.getX() == b.getX() || pos.getZ() == a.getZ() || pos.getZ() == b.getZ(), "Built walls with");
 				}))));
-		root.then(literal("outline").then(argument("block", BlockStateArgument.block())
+		root.then(literal("outline").then(argument("block", BlockStateArgument.block(ctx))
 				.executes(act((p, s, c) -> {
 					BlockPos a = s.hasSelection() ? s.min() : null, b = s.hasSelection() ? s.max() : null;
 					return fillRegion(p, s, block(c, "block"), pos -> pos.getX() == a.getX() || pos.getX() == b.getX() || pos.getZ() == a.getZ() || pos.getZ() == b.getZ()
@@ -138,10 +135,10 @@ public final class EditCommands {
 				}))));
 
 		// --- Shapes -------------------------------------------------------
-		root.then(literal("sphere").then(argument("block", BlockStateArgument.block()).then(argument("radius", IntegerArgumentType.integer(1, 100))
+		root.then(literal("sphere").then(argument("block", BlockStateArgument.block(ctx)).then(argument("radius", IntegerArgumentType.integer(1, 100))
 				.executes(act((p, s, c) -> sphere(p, s, block(c, "block"), IntegerArgumentType.getInteger(c, "radius"), false)))
 				.then(literal("hollow").executes(act((p, s, c) -> sphere(p, s, block(c, "block"), IntegerArgumentType.getInteger(c, "radius"), true)))))));
-		root.then(literal("cylinder").then(argument("block", BlockStateArgument.block()).then(argument("radius", IntegerArgumentType.integer(1, 100))
+		root.then(literal("cylinder").then(argument("block", BlockStateArgument.block(ctx)).then(argument("radius", IntegerArgumentType.integer(1, 100))
 				.then(argument("height", IntegerArgumentType.integer(1, 384))
 						.executes(act((p, s, c) -> cylinder(p, s, block(c, "block"), IntegerArgumentType.getInteger(c, "radius"), IntegerArgumentType.getInteger(c, "height"), false)))
 						.then(literal("hollow").executes(act((p, s, c) -> cylinder(p, s, block(c, "block"), IntegerArgumentType.getInteger(c, "radius"), IntegerArgumentType.getInteger(c, "height"), true))))))));

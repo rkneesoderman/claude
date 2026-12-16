@@ -1,20 +1,26 @@
 package dev.easyedit.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import org.lwjgl.glfw.GLFW;
 import dev.easyedit.EasyEdit;
 import dev.easyedit.SelectionPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gizmos.GizmoStyle;
-import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -27,14 +33,14 @@ public class EasyEditClient implements ClientModInitializer {
 	/** Mirror of the server's selection and clipboard, for drawing. */
 	public static BlockPos pos1, pos2, clipMin, clipMax;
 
-	static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(EasyEdit.id("main"));
+	static final String CATEGORY = "key.categories.easyedit";
 	static KeyMapping menuKey, undoKey, redoKey;
 
 	@Override
 	public void onInitializeClient() {
-		menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.easyedit.menu", InputConstants.Type.KEYBOARD, InputConstants.KEY_B, CATEGORY));
-		undoKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.easyedit.undo", InputConstants.Type.KEYBOARD, InputConstants.KEY_Z, CATEGORY));
-		redoKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.easyedit.redo", InputConstants.Type.KEYBOARD, InputConstants.KEY_Y, CATEGORY));
+		menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.easyedit.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY));
+		undoKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.easyedit.undo", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, CATEGORY));
+		redoKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.easyedit.redo", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, CATEGORY));
 
 		ClientPlayNetworking.registerGlobalReceiver(SelectionPayload.TYPE, (payload, context) -> {
 			pos1 = payload.pos1().orElse(null);
@@ -45,8 +51,8 @@ public class EasyEditClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> pos1 = pos2 = clipMin = clipMax = null);
 
 		ClientTickEvents.START_CLIENT_TICK.register(EasyEditClient::tick);
-		LevelRenderEvents.BEFORE_GIZMOS.register(context -> drawGizmos());
-		HudElementRegistry.addLast(EasyEdit.id("hud"), SelectionHud::draw);
+		WorldRenderEvents.AFTER_TRANSLUCENT.register(EasyEditClient::drawBoxes);
+		HudRenderCallback.EVENT.register((g, delta) -> SelectionHud.draw(g));
 	}
 
 	public static void command(String cmd) {
@@ -74,9 +80,9 @@ public class EasyEditClient implements ClientModInitializer {
 	}
 
 	private static void tick(Minecraft mc) {
-		if (mc.player == null || mc.gui.screen() != null) return;
+		if (mc.player == null || mc.screen != null) return;
 
-		while (menuKey.consumeClick()) mc.setScreenAndShow(new EditScreen());
+		while (menuKey.consumeClick()) mc.setScreen(new EditScreen());
 		while (undoKey.consumeClick()) command("ee undo");
 		while (redoKey.consumeClick()) command("ee redo");
 
@@ -89,7 +95,7 @@ public class EasyEditClient implements ClientModInitializer {
 	private static void select(Minecraft mc, int corner) {
 		BlockPos p = target();
 		if (p == null) {
-			mc.player.sendOverlayMessage(Component.literal("Nothing to select there (max " + (int) REACH + " blocks away)"));
+			mc.player.displayClientMessage(Component.literal("Nothing to select there (max " + (int) REACH + " blocks away)"), true);
 			return;
 		}
 		command("ee pos" + corner + " " + coords(p));
@@ -97,31 +103,50 @@ public class EasyEditClient implements ClientModInitializer {
 	}
 
 	// --- 3D overlay -----------------------------------------------------------
-	private static final GizmoStyle SELECTION = GizmoStyle.strokeAndFill(0xFF35D0FF, 2.5f, 0x1835D0FF);
-	private static final GizmoStyle CORNER1 = GizmoStyle.strokeAndFill(0xFFFFD84A, 3.0f, 0x40FFD84A);
-	private static final GizmoStyle CORNER2 = GizmoStyle.strokeAndFill(0xFFFF5AC8, 3.0f, 0x40FF5AC8);
-	private static final GizmoStyle AIM = GizmoStyle.stroke(0xCCFFFFFF, 2.0f);
-	private static final GizmoStyle PASTE = GizmoStyle.strokeAndFill(0xFFFFA030, 2.0f, 0x14FFA030);
-
-	private static void drawGizmos() {
+	private static void drawBoxes(WorldRenderContext context) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return;
-		boolean wand = holdingWand();
+		PoseStack pose = context.matrixStack();
+		Vec3 cam = context.camera().getPosition();
+		pose.pushPose();
+		pose.translate(-cam.x, -cam.y, -cam.z);
+		MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 
-		if (pos1 != null && pos2 != null) {
-			Gizmos.cuboid(AABB.encapsulatingFullBlocks(pos1, pos2).inflate(0.004), SELECTION);
-		}
-		if (pos1 != null) Gizmos.cuboid(new AABB(pos1).inflate(0.02), CORNER1);
-		if (pos2 != null) Gizmos.cuboid(new AABB(pos2).inflate(0.02), CORNER2);
+		// Translucent fills first, then crisp outlines on top.
+		VertexConsumer fill = buffers.getBuffer(RenderType.debugFilledBox());
+		if (pos1 != null && pos2 != null) box(pose, fill, AABB.encapsulatingFullBlocks(pos1, pos2).inflate(0.004), 0x35D0FF, 0.10f);
+		if (pos1 != null) box(pose, fill, new AABB(pos1).inflate(0.02), 0xFFD84A, 0.25f);
+		if (pos2 != null) box(pose, fill, new AABB(pos2).inflate(0.02), 0xFF5AC8, 0.25f);
+		AABB paste = pasteBox(mc);
+		if (paste != null) box(pose, fill, paste, 0xFFA030, 0.08f);
+		buffers.endBatch(RenderType.debugFilledBox());
 
-		if (wand) {
+		VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+		if (pos1 != null && pos2 != null) line(pose, lines, AABB.encapsulatingFullBlocks(pos1, pos2).inflate(0.004), 0x35D0FF);
+		if (pos1 != null) line(pose, lines, new AABB(pos1).inflate(0.02), 0xFFD84A);
+		if (pos2 != null) line(pose, lines, new AABB(pos2).inflate(0.02), 0xFF5AC8);
+		if (paste != null) line(pose, lines, paste, 0xFFA030);
+		if (holdingWand()) {
 			BlockPos aim = target();
-			if (aim != null) Gizmos.cuboid(new AABB(aim).inflate(0.01), AIM);
-			// Where a paste would land if you pasted right now.
-			if (clipMin != null && clipMax != null) {
-				BlockPos here = mc.player.blockPosition();
-				Gizmos.cuboid(AABB.encapsulatingFullBlocks(here.offset(clipMin), here.offset(clipMax)).inflate(0.01), PASTE);
-			}
+			if (aim != null) line(pose, lines, new AABB(aim).inflate(0.01), 0xFFFFFF);
 		}
+		buffers.endBatch(RenderType.lines());
+		pose.popPose();
+	}
+
+	/** Where a paste would land if you pasted right now (only while holding the wand). */
+	private static AABB pasteBox(Minecraft mc) {
+		if (!holdingWand() || clipMin == null || clipMax == null) return null;
+		BlockPos here = mc.player.blockPosition();
+		return AABB.encapsulatingFullBlocks(here.offset(clipMin), here.offset(clipMax)).inflate(0.01);
+	}
+
+	private static void box(PoseStack pose, VertexConsumer vc, AABB b, int rgb, float alpha) {
+		LevelRenderer.addChainedFilledBoxVertices(pose, vc, b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ,
+				(rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, alpha);
+	}
+
+	private static void line(PoseStack pose, VertexConsumer vc, AABB b, int rgb) {
+		LevelRenderer.renderLineBox(pose, vc, b, (rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, 1.0f);
 	}
 }
