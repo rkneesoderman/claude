@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroZen — Frutiger Aero × Technozen</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #bfe6ff; overflow: hidden;
+    font-family: "Segoe UI", "Frutiger", "Myriad Pro", "Open Sans", system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  .pill { position: fixed; left: 20px; top: 20px; padding: 10px 18px 11px; border-radius: 999px;
+    color: #053a5c; background: linear-gradient(180deg, rgba(255,255,255,.92) 0%, rgba(255,255,255,.55) 48%, rgba(190,235,255,.55) 52%, rgba(225,248,255,.8) 100%);
+    border: 1px solid rgba(255,255,255,.9); box-shadow: 0 6px 24px rgba(0,80,140,.25), inset 0 1px 0 #fff;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); user-select: none; }
+  .pill b { font-weight: 600; letter-spacing: .01em; }
+  .pill span { display: block; font-size: 12px; color: #2a6585; margin-top: 2px; }
+  .bar { height: 4px; margin-top: 6px; border-radius: 4px; background: rgba(0,90,140,.15); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2fd0ff, #48e08a); }
+  .err { position: fixed; inset: 0; display: none; place-items: center; color: #053a5c; padding: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Path-traced 3D scene: a glossy Mii-like figure waving on a white plinth in a glossy interior with a glowing lime-green wall, backlit display cases, a glass partition, a chrome plant stand and floating soap bubbles"></canvas>
+<div class="pill"><b>AeroZen</b> · Frutiger Aero × Technozen
+  <span id="info">drag to orbit · scroll to zoom</span>
+  <div class="bar"><i id="bar"></i></div>
+</div>
+<div class="err" id="err"></div>
+<script src="engine.js"></script>
+<script>
+  const info = document.getElementById('info'), bar = document.getElementById('bar');
+  try {
+    AeroZen.mount(document.getElementById('c'), {
+      maxSamples: 1024,
+      onProgress(n, max) { bar.style.width = (100 * n / max) + '%'; if (n % 8 === 0 || n === max) info.textContent = n + ' samples · drag to orbit · scroll to zoom'; },
+    });
+  } catch (e) {
+    const el = document.getElementById('err'); el.style.display = 'grid'; el.textContent = 'This renderer needs WebGL2 with float render targets. ' + e.message;
+  }
+</script>
+</body>
+</html>
