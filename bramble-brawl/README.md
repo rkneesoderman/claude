@@ -11,11 +11,11 @@ A paint-an-army battle sandbox for the browser. Pick a brush, drag on the meadow
 Open `index.html` in any modern browser. It's a single file with nothing to install.
 
 - **Brushes:** four tabs at the bottom.
-  - **Army:** Rifleman, Archer (lobs arrows over walls), Flamethrower, Sniper and Knight.
-  - **Animals:** Rat, Gorilla (knocks enemies back) and Snake (poisons).
-  - **Mythical:** Zombie, Slime (splits in two when it dies), Mage (fireballs), Necromancer (raises fallen units as zombies on its side) and Giant.
-  - **Terrain:** Stone wall, Water (slows units and puts out fire), Lava, Tree (blocks movement and burns), Landmine and Explosive barrel (they chain-react).
-- **Teams:** with **By type**, every unit type is its own side. Pick a color to paint units onto the red, blue, teal or purple team instead, so the same unit type can fight itself.
+  - **Army:** Rifleman (6-round magazine, then reloads), Archer (lobs arrows over walls), Flamethrower, Sniper (only fires when standing still) and Knight.
+  - **Animals:** Boar and Gorilla (both charge), Rat and Ant (swarm), Crocodile (lurks unseen underwater, fast in water), Piranha (water only, flops and dies on land), Snake (poisons) and Cheetah (sprints, hunts ranged units first).
+  - **Mythical:** Zombie, Slime (hops, splits in two when it dies), Mage (fireballs aimed at crowds), Necromancer and Giant.
+  - **Terrain:** Stone wall, Water (slows most units, puts out fire), Lava, Tree (blocks movement and burns), Landmine and Explosive barrel (they chain-react).
+- **Sides:** by default every unit type is its own side. Pick a color to paint units onto the red, blue, teal or purple team instead, so the same unit type can fight itself.
 - **Invincible units:**
   - Turn on **Invincible** in the tray to make the units you paint invincible.
   - Or use the **Shield** tool to drag over units already on the field. Dragging over shielded units removes their shield.
@@ -25,8 +25,20 @@ Open `index.html` in any modern browser. It's a single file with nothing to inst
 
 You can paint while the game is paused to set up a battle, then unpause.
 
+## How units think
+
+- **Pathfinding:** units walk around walls, lava and burning trees. Smart units also step around landmines; rats, ants, zombies, slimes and giants don't.
+- **Lava:** units never walk into lava. If they're knocked in, they head for the nearest way out.
+- **Tactics:**
+  - Ranged units keep their distance and back away from melee units.
+  - Knights and skeletons spread out to flank instead of lining up.
+  - Swarms mob the weakest target.
+- **Morale:** when a unit is badly outnumbered nearby, or hurt and cornered, it gets scared. It shows a "!", then runs away toward its friends. It comes back once it calms down. Zombies, skeletons, slimes, giants and piranhas never get scared.
+- **Necromancers** are invisible to enemies: you see them faintly, enemies can't target them. When nobody is guarding a body, one sneaks over, appears, and raises the body as a skeleton on its side. They're vulnerable while they do it.
+- **After a battle,** units with nothing left to fight wander around.
+
 ## Known limits of the test build
 
-- Units steer straight at their target and slide along walls; there's no real pathfinding around long walls yet.
+- Unit balance is rough: for example, a line of riflemen beats an equal number of knights easily.
 - No sound yet.
 - The field is the size of your browser window (no panning or zooming).
