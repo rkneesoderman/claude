@@ -1,0 +1,31 @@
+screen.TILES=Pool Tiles
+screen.WATER=Water
+screen.CAMERA=Camera & Haze
+
+option.BRIGHTNESS=Brightness
+option.INDOOR_LIGHT=Indoor Light
+option.INDOOR_LIGHT.comment=How bright rooms with no sky above them are. The Poolrooms glow from nowhere, so this is high.
+option.TIMELESS=Timeless Light
+option.TIMELESS.comment=Same soft light all day and night.
+option.SUN_STRENGTH=Sunlight
+
+option.TILES=Pool Tiles
+option.TILES.comment=Quartz, white concrete, calcite, diorite, bone, snow and white wool become glossy grid tiles.
+option.TILES_PER_BLOCK=Tiles per Block
+option.GROUT_WIDTH=Grout Width
+option.TILE_GLOSS=Tile Gloss
+
+option.WATER_CLARITY=Water Clarity
+option.WATER_WAVES=Waves
+option.CAUSTICS=Caustics
+option.CAUSTICS.comment=Rippling light patterns on everything under water.
+option.CAUSTIC_STRENGTH=Caustic Strength
+option.REFLECTIONS=Reflections
+option.SSR_STEPS=Reflection Quality
+
+option.HAZE=Haze
+option.BLOOM=Glow
+option.CHROMATIC_ABERRATION=Lens Fringing
+option.GRAIN=Film Grain
+option.VIGNETTE=Vignette
+option.sunPathRotation=Sun Angle

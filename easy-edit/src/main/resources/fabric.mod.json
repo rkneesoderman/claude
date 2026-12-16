@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "easyedit",
+	"version": "${version}",
+	"name": "Easy Edit",
+	"description": "World editing that's easy: select blocks with a wand and see the box, then fill, replace, copy, paste, rotate, undo and more.",
+	"authors": [
+		"rkneesoderman"
+	],
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"dev.easyedit.EasyEdit"
+		],
+		"client": [
+			"dev.easyedit.client.EasyEditClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"icon": "assets/easyedit/icon.png"
+}
