@@ -34,6 +34,7 @@ You can paint while the game is paused to set up a battle, then unpause.
   - Knights and skeletons spread out to flank instead of lining up.
   - Swarms mob the weakest target.
 - **Morale:** when a unit is badly outnumbered nearby, or hurt and cornered, it gets scared. It shows a "!", then runs away toward its friends. It comes back once it calms down. Zombies, skeletons, slimes, giants and piranhas never get scared.
+- **Zombie infection:** a zombie's bite infects its target. Infected units slowly lose health and leak green spores. When an infected unit dies, its body twitches and rises as a new zombie on the zombies' side, about the same size as the unit it was. Zombies, skeletons, slimes, necromancers, piranhas, ants and invincible units can't be infected.
 - **Necromancers** are invisible to enemies: you see them faintly, enemies can't target them. When nobody is guarding a body, one sneaks over, appears, and raises the body as a skeleton on its side. They're vulnerable while they do it.
 - **After a battle,** units with nothing left to fight wander around.
 
@@ -41,4 +42,5 @@ You can paint while the game is paused to set up a battle, then unpause.
 
 - Unit balance is rough: for example, a line of riflemen beats an equal number of knights easily.
 - No sound yet.
+- Very large battles (many hundreds of units) can still slow down on weaker computers. Unit drawings are cached to keep this fast.
 - The field is the size of your browser window (no panning or zooming).

@@ -109,6 +109,7 @@ const terr=document.createElement('canvas'),TX=terr.getContext('2d');let terrDir
 const ground=document.createElement('canvas'),GX=ground.getContext('2d');
 
 function resize(){
+  if(typeof SPRC!=='undefined')SPRC.clear();
   DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;
   for(const cv of [C,terr,ground]){cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR)}
   C.style.width=W+'px';C.style.height=H+'px';paintGround();terrDirty=true;pDirty=true;
@@ -158,10 +159,10 @@ const T={
   giant  :{cat:'Mythical',name:'Giant',r:20,hp:650,spd:22,range:0,dmg:45,cd:1.8,atk:'smash',col:'#6B4A2E',ai:'melee',fearless:1,pow:14,dumb:1},
   skeleton:{cat:null,name:'Skeleton',r:8.5,hp:45,spd:44,range:0,dmg:9,cd:.8,atk:'melee',col:'#ECE5D0',ai:'melee',flank:1,fearless:1,pow:1.6},
 };
-for(const k in T)T[k].key=k;
+for(const k in T){const d=T[k];d.key=k;d.r*=1.4;d.spd*=1.15;if(d.range)d.range*=1.25}  // units drawn 40% bigger
 const TER={wall:{name:'Stone wall'},water:{name:'Water'},lava:{name:'Lava'},tree:{name:'Tree'},mine:{name:'Landmine'},barrel:{name:'Explosive barrel'}};
 const CATS={Army:['rifle','archer','flamer','sniper','knight'],Animals:['boar','rat','ant','gorilla','croc','piranha','snake','cheetah'],Mythical:['zombie','slime','mage','necro','giant'],Terrain:['wall','water','lava','tree','mine','barrel']};
-const SIZES=[{l:'S',r:14,n:1},{l:'M',r:30,n:3},{l:'L',r:58,n:6}];
+const SIZES=[{l:'S',r:18,n:1},{l:'M',r:38,n:3},{l:'L',r:72,n:6}];
 const RANGED_ATK=new Set(['shot','arrow','snipe','fireball','flame']);
 
 /* ============================ state ============================ */
@@ -252,9 +253,11 @@ function kill(u,src){
   parts.push({k:'ghost',x:u.x,y:u.y-u.r*.3,vx:rnd(-6,6),vy:-24,life:1.6,max:1.6,s:Math.max(6,u.r*.9)});
   for(let i=0;i<5;i++)parts.push({k:'puff',x:u.x,y:u.y,vx:rnd(-30,30),vy:rnd(-30,10),life:.5,max:.5,s:rnd(2,4),c:'rgba(120,130,120,'});
   if(u.d.ai==='slime'&&u.size>.3){for(let i=0;i<2;i++){const c=spawn('slime',u.x+rnd(-6,6),u.y+rnd(-6,6),u.team,false,u.size*.5);c.kx=rnd(-80,80);c.ky=rnd(-80,80);c.born=1}}
+  else if(u.infected!=null&&canInfect(u))corpses.push({x:u.x,y:u.y,r:u.r,type:u.type,face:u.face,col:teamColor(u),t:0,claim:0,seed:u.seed,zombify:u.infected});
   else if(u.d.ai!=='fish'&&u.type!=='ant')corpses.push({x:u.x,y:u.y,r:u.r,type:u.type,face:u.face,col:teamColor(u),t:0,claim:0,seed:u.seed});
   if(corpses.length>220)corpses.shift();
 }
+function canInfect(t){return !t.inv&&!['zombie','skeleton','slime','necro','piranha','ant'].includes(t.type)}
 function findTarget(u){
   const d=u.d;let best=null,bd=Infinity;
   const look=o=>{if(o===u||!isFoe(u,o)||o.hidden)return;const dx=o.x-u.x,dy=o.y-u.y;let q=dx*dx+dy*dy;if(o.inv)q*=6;
@@ -281,7 +284,7 @@ function morale(u){
 function attack(u,t,dist){
   const d=u.d,ang=Math.atan2(t.y-u.y,t.x-u.x),gx=u.x+Math.cos(ang)*u.r*1.3,gy=u.y+Math.sin(ang)*u.r*1.3;u.swing=.2;
   switch(d.atk){
-    case'melee':damage(t,d.dmg*(u.size<1?.6:1),u);if(d.ai==='croc'){t.kx+=Math.cos(ang)*-40;t.ky+=Math.sin(ang)*-40}break;
+    case'melee':if(d.key==='zombie'&&canInfect(t)&&t.infected==null){t.infected=u.team;for(let i=0;i<4;i++)parts.push({k:'puff',x:t.x,y:t.y-t.r*.3,vx:rnd(-20,20),vy:rnd(-30,-5),life:.6,max:.6,s:2,c:'rgba(140,200,90,'})}damage(t,d.dmg*(u.size<1?.6:Math.sqrt(u.size)),u);if(d.ai==='croc'){t.kx+=Math.cos(ang)*-40;t.ky+=Math.sin(ang)*-40}break;
     case'venom':damage(t,d.dmg,u);t.poison=Math.max(t.poison,4);break;
     case'gore':damage(t,d.dmg*(u.charge>0?1.8:1),u);t.kx+=Math.cos(ang)*(u.charge>0?300:120);t.ky+=Math.sin(ang)*(u.charge>0?300:120);u.charge=0;break;
     case'slam':damage(t,d.dmg*(u.charge>0?1.5:1),u);t.kx+=Math.cos(ang)*200;t.ky+=Math.sin(ang)*200;u.charge=0;break;
@@ -341,7 +344,7 @@ function necroThink(u,dt){
   u.cT-=dt;
   if(u.corpse&&(corpses.indexOf(u.corpse)<0))u.corpse=null;
   if(!u.corpse&&u.cT<=0){u.cT=.5;let best=null,bd=Infinity;
-    for(const c of corpses){if(c.claim&&c.claim!==u.id||c.t<.6||c.type==='skeleton')continue;const q=(c.x-u.x)**2+(c.y-u.y)**2;if(q>=bd)continue;
+    for(const c of corpses){if(c.claim&&c.claim!==u.id||c.t<.6||c.type==='skeleton'||c.zombify!=null)continue;const q=(c.x-u.x)**2+(c.y-u.y)**2;if(q>=bd)continue;
       let guarded=false;near(hash,c.x,c.y,60,o=>{if(!guarded&&isFoe(u,o)&&!o.hidden&&Math.hypot(o.x-c.x,o.y-c.y)<60)guarded=true});
       if(!guarded){bd=q;best=c}}
     if(best){best.claim=u.id;u.corpse=best}}
@@ -410,6 +413,7 @@ function think(u,dt){
   if(here===LAVA){damage(u,30*dt,null);u.burn=Math.max(u.burn,1.5)}
   if(u.burn>0){u.burn-=dt;damage(u,7*dt,null);if(Math.random()<dt*14)parts.push({k:'fire',x:u.x+rnd(-u.r,u.r)*.6,y:u.y-u.r*.4,vx:rnd(-8,8),vy:rnd(-50,-25),life:.35,max:.35,s:rnd(2,3.5)})}
   if(u.poison>0){u.poison-=dt;damage(u,4*dt,null)}
+  if(u.infected!=null){damage(u,1.5*dt,null);if(Math.random()<dt*3)parts.push({k:'puff',x:u.x+rnd(-u.r,u.r)*.5,y:u.y-u.r*.6,vx:0,vy:-18,life:.6,max:.6,s:1.8,c:'rgba(140,200,90,'})}
   if(d.aqua&&here!==WATER){u.dry+=dt;damage(u,8*dt,null)}else u.dry=0;
   if(u.dead)return;
   u.mT-=dt;if(u.mT<=0){u.mT=.3;morale(u)}
@@ -479,7 +483,7 @@ function explode(x,y,R,dmg,src){
   near(hash,x,y,R+20,u=>{const dd=Math.hypot(u.x-x,u.y-y);if(dd<R+u.r&&(!src||isFoe(src,u))){damage(u,dmg*(1-.5*dd/R),src);const a=Math.atan2(u.y-y,u.x-x);u.kx+=Math.cos(a)*240;u.ky+=Math.sin(a)*240;u.burn=Math.max(u.burn,1)}});
   near(ohash,x,y,R+20,o=>{if(Math.hypot(o.x-x,o.y-y)<R)hurtObj(o,99,true)});
   setCells(x,y,R*.42,NONE);
-  decals.push({x,y,r:R*.55,a:.25});if(decals.length>160)decals.shift();
+  scorch(x,y,R*.55,.25);
   for(let i=0;i<18;i++){const a=rnd(0,7),s=rnd(40,R*3);parts.push({k:'fire',x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rnd(.25,.5),max:.5,s:rnd(4,8)})}
   for(let i=0;i<12;i++){const a=rnd(0,7),s=rnd(20,R*1.4);parts.push({k:'puff',x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-20,life:rnd(.6,1.1),max:1.1,s:rnd(5,10),c:'rgba(110,115,110,'})}
   parts.push({k:'ring',x,y,life:.3,max:.3,s:R});
@@ -515,17 +519,21 @@ function step(dt){
       if(Math.random()<dt*20)parts.push({k:'fire',x:o.x+rnd(-9,9),y:o.y-14+rnd(-8,6),vx:rnd(-10,10),vy:rnd(-60,-30),life:.45,max:.45,s:rnd(3,5)});
       if(Math.random()<dt*1.2)near(ohash,o.x,o.y,46,q=>{if(q.kind==='tree'&&!q.burn&&Math.hypot(q.x-o.x,q.y-o.y)<46){q.burn=.01;pDirty=true}});
       near(hash,o.x,o.y,30,u=>{if(Math.hypot(u.x-o.x,u.y-o.y)<o.r+u.r+6)u.burn=Math.max(u.burn,1)});
-      if(o.hp<=0){o.dead=true;pDirty=true;decals.push({x:o.x,y:o.y,r:14,a:.28});for(let i=0;i<8;i++)parts.push({k:'puff',x:o.x,y:o.y-8,vx:rnd(-20,20),vy:rnd(-40,-5),life:1,max:1,s:rnd(4,7),c:'rgba(90,90,85,'})}}
+      if(o.hp<=0){o.dead=true;pDirty=true;scorch(o.x,o.y,16,.28);for(let i=0;i<8;i++)parts.push({k:'puff',x:o.x,y:o.y-8,vx:rnd(-20,20),vy:rnd(-40,-5),life:1,max:1,s:rnd(4,7),c:'rgba(90,90,85,'})}}
   }
   objs=objs.filter(o=>!o.dead);units=units.filter(u=>!u.dead);
-  for(const c of corpses)c.t+=dt;corpses=corpses.filter(c=>c.t<45);
+  for(const c of corpses){c.t+=dt;
+    if(c.zombify!=null&&c.t>1.3){c.dead=true;const size=Math.max(.45,Math.min(3,(c.r/T.zombie.r)**2));const z=spawn('zombie',c.x,c.y,c.zombify,false,size);z.risen=true;z.cd=.6;
+      for(let i=0;i<10;i++)parts.push({k:'puff',x:c.x,y:c.y,vx:rnd(-35,35),vy:rnd(-60,0),life:.7,max:.7,s:rnd(2,4),c:'rgba(140,200,90,'})}}
+  corpses=corpses.filter(c=>!c.dead&&c.t<45);
   checkWinner();
 }
+function scorch(x,y,r,a){GX.setTransform(DPR,0,0,DPR,0,0);const g=GX.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(50,40,30,${a})`);g.addColorStop(1,'rgba(50,40,30,0)');GX.fillStyle=g;GX.beginPath();GX.arc(x,y,r,0,7);GX.fill();terrDirty=true}
 function stepParts(dt,rdt){
   for(const u of units)u.born+=rdt;
   for(const p of parts){p.life-=dt;p.x+=(p.vx||0)*dt;p.y+=(p.vy||0)*dt;if(p.k==='fire'||p.k==='puff'){p.vx*=Math.pow(.15,dt);p.vy*=Math.pow(.15,dt)}if(p.k==='mag')p.vy+=200*dt}
   parts=parts.filter(p=>p.life>0);if(parts.length>2500)parts.splice(0,parts.length-2500);
-  for(const d of decals)if(d.arrow)d.a-=dt*.08;decals=decals.filter(d=>d.a>0);
+  for(const d of decals)d.a-=dt*.08;decals=decals.filter(d=>d.a>0);if(decals.length>150)decals.splice(0,decals.length-150);
 }
 
 /* ============================ sprites ============================ */
@@ -568,7 +576,7 @@ function gun(c,r,o,len,scope){
   hand(c,0,r*.08,r);hand(c,r*.62,r*.02,r);
   if(o.flash>0){c.fillStyle='#FFE58A';c.beginPath();c.moveTo(r*len,-r*.05);c.lineTo(r*(len+.55),-r*.25);c.lineTo(r*(len+.35),0);c.lineTo(r*(len+.6),r*.22);c.closePath();c.fill()}
   c.restore();
-  if(o.reload>0&&!o.icon){const p=1-o.reload/o.reloadMax;c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=2.5;c.beginPath();c.arc(0,-r*1.7,r*.38,0,7);c.stroke();
+  if(false){const p=1-o.reload/o.reloadMax;c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=2.5;c.beginPath();c.arc(0,-r*1.7,r*.38,0,7);c.stroke();
     c.strokeStyle='#E2A93B';c.beginPath();c.arc(0,-r*1.7,r*.38,-Math.PI/2,-Math.PI/2+p*Math.PI*2);c.stroke()}
 }
 const SPR={
@@ -748,9 +756,27 @@ function drawUnit(c,u,x,y,extra){
     for(let i=tr.length-1;i>=1;i--){const p=tr[i],k=1-i/tr.length;c.fillStyle=o.hit?'#fff':i%3===0?shade(o.col,-.25):o.col;c.strokeStyle=OL;c.lineWidth=Math.max(1,r*.1);c.beginPath();c.arc(p.x,p.y+r*.1,r*(.35+.4*k),0,7);c.fill();c.stroke()}
     for(let i=tr.length-1;i>=1;i--){const p=tr[i],k=1-i/tr.length;c.fillStyle=i%3===0?shade(o.col,-.25):o.col;c.beginPath();c.arc(p.x,p.y+r*.1,r*(.35+.4*k)-1,0,7);c.fill()}
     c.restore()}
-  c.save();c.translate(x,y);const sc=extra&&extra.sc!=null?extra.sc:1;c.scale(u.face*sc,sc);
-  (SPR[d.key])(c,r,o);c.restore();
+  const sc=extra&&extra.sc!=null?extra.sc:1;
+  if(extra&&extra.icon){c.save();c.translate(x,y);c.scale(u.face*sc,sc);(SPR[d.key])(c,r,o);c.restore();return}
+  // quantize the pose so it can be drawn once and reused (big speed-up for large battles)
+  const fr=o.moving?((o.walk/(Math.PI/2))|0)%4:-1;o.moving=fr>=0;o.walk=fr<0?0:fr*Math.PI/2+.8;
+  const tq=extra&&extra.still?0:ANIM_T.has(d.key)?((clock*6+u.seed*4)|0)%4:0;o.t=tq*.31+1;
+  o.aim=d.range?Math.round(o.aim/.35)*.35:0;
+  const swq=o.swing>0?Math.ceil(o.swing/.2*3):0;o.swing=swq*.2/3;
+  const cdq=d.atk==='arrow'?(o.cdFrac>.6?2:o.cdFrac>.4?1:0):0;o.cdFrac=cdq===2?1:cdq===1?.5:0;
+  const hq=d.ai==='slime'?Math.round(((o.hop%6.283)+6.283)%6.283/1.047)%6:0;o.hop=hq*1.047;
+  const rel=o.reload>0?1:0;o.reload=rel;o.icon=true;
+  const key=d.key+'|'+(col||'')+'|'+Math.round(r*2)+'|'+fr+'|'+tq+'|'+o.aim.toFixed(2)+'|'+swq+'|'+cdq+'|'+hq+'|'+rel+'|'+(o.flash>0?1:0)+'|'+(o.hit?1:0)+'|'+(o.scared?1:o.angry?2:0)+'|'+(o.ritual?1:0)+'|'+(o.sub?1:0)+'|'+(o.dry?1:0);
+  let e=SPRC.get(key);
+  if(e){SPRC.delete(key);SPRC.set(key,e)}
+  else{const half=Math.ceil(r*2.9)+3,k=Math.min(2,DPR),cv=document.createElement('canvas');cv.width=cv.height=Math.ceil(half*2*k);
+    const g=cv.getContext('2d');g.setTransform(k,0,0,k,half*k,half*k);SPR[d.key](g,r,o);e={cv,half};SPRC.set(key,e);
+    if(SPRC.size>1400)SPRC.delete(SPRC.keys().next().value)}
+  c.save();c.translate(x,y);c.scale(u.face*sc,sc);c.drawImage(e.cv,-e.half,-e.half,e.half*2,e.half*2);c.restore();
+  if(u.reload>0&&!(extra&&extra.still)){const p=1-u.reload/(d.reload||1);c.lineWidth=2.5;c.strokeStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(x,y-r*1.75,r*.38,0,7);c.stroke();
+    c.strokeStyle='#E2A93B';c.beginPath();c.arc(x,y-r*1.75,r*.38,-Math.PI/2,-Math.PI/2+p*Math.PI*2);c.stroke()}
 }
+const SPRC=new Map(),ANIM_T=new Set(['zombie','rat','croc','piranha','snake','flamer','rifle','sniper']);
 function drawTree(c,x,y,s,burn){
   c.fillStyle='rgba(40,60,30,.22)';c.beginPath();c.ellipse(x+3,y+3,s*1.0,s*.4,0,0,7);c.fill();
   ol(c,s);c.fillStyle='#7A5532';c.beginPath();c.roundRect(x-s*.17,y-s*.55,s*.34,s*.62,s*.08);c.fill();c.stroke();
@@ -774,7 +800,7 @@ function drawMine(c,x,y,s,t){
   c.fillStyle=(t*2|0)%2?'#e74c3c':'#7a2b22';c.beginPath();c.arc(x,y-s*.2,s*.18,0,7);c.fill();
 }
 function renderTerrain(){
-  TX.setTransform(DPR,0,0,DPR,0,0);TX.clearRect(0,0,W,H);
+  TX.setTransform(1,0,0,1,0,0);TX.clearRect(0,0,terr.width,terr.height);TX.drawImage(ground,0,0);TX.setTransform(DPR,0,0,DPR,0,0);
   const cx1=Math.min(GW,Math.ceil(W/CS)+1),cy1=Math.min(GH,Math.ceil(H/CS)+1);
   const layers=[[WATER,'#7FB8D4','#A9D6EA',1],[LAVA,'#8E2F1E','#F08A3C',1],[WALL,'#4F534E','#A2A69F',3]];
   for(const [v,c1,c2,off] of layers){
@@ -793,39 +819,38 @@ function renderTerrain(){
 function render(){
   X.setTransform(DPR,0,0,DPR,0,0);
   const sh=shake>0?[rnd(-shake,shake),rnd(-shake,shake)]:[0,0];
-  X.drawImage(ground,0,0,W,H);
   X.save();X.translate(sh[0],sh[1]);
   if(terrDirty)renderTerrain();
   X.drawImage(terr,0,0,W,H);
   for(const d of decals){
     if(d.arrow){X.globalAlpha=Math.min(1,d.a);X.strokeStyle='#6b4423';X.lineWidth=1.4;X.beginPath();X.moveTo(d.x,d.y);X.lineTo(d.x-Math.cos(d.ang)*8,d.y-Math.sin(d.ang)*8-2);X.stroke();X.globalAlpha=1;continue}
-    const g=X.createRadialGradient(d.x,d.y,0,d.x,d.y,d.r);g.addColorStop(0,`rgba(50,40,30,${d.a})`);g.addColorStop(1,'rgba(50,40,30,0)');X.fillStyle=g;X.beginPath();X.arc(d.x,d.y,d.r,0,7);X.fill();
   }
   // fallen bodies lie on their side and fade out
-  for(const c of corpses){const a=Math.min(.75,(45-c.t)/15)*.75;if(a<=0)continue;X.save();X.globalAlpha=a;X.translate(c.x,c.y);X.rotate(c.face*Math.PI/2*.9);
+  for(const c of corpses){const a=Math.min(.75,(45-c.t)/15)*.75;if(a<=0)continue;X.save();X.globalAlpha=a;X.translate(c.x+(c.zombify!=null?Math.sin(clock*40)*c.t:0),c.y);X.rotate(c.face*Math.PI/2*.9);
     const fake={d:T[c.type],r:c.r,face:1,walk:0,moving:false,hit:0,seed:c.seed,reload:0,flash:0,swing:0,hop:0,state:'',tgt:null,cd:1,ritual:0,hidden:false,team:c.col?TEAMS.findIndex(t=>t.col===c.col):'x',aim:0,x:0,y:0,trail:[]};
-    drawUnit(X,fake,0,0,{icon:true});X.restore();
+    drawUnit(X,fake,0,0,{still:true});X.restore();
     if(c.claim){X.strokeStyle='rgba(170,120,255,.35)';X.setLineDash([2,3]);X.beginPath();X.ellipse(c.x,c.y,c.r*1.4,c.r*.7,0,0,7);X.stroke();X.setLineDash([])}}
   for(const o of objs)if(o.kind==='mine')drawMine(X,o.x,o.y,o.r,clock+o.seed);
   const list=[];for(const u of units)list.push(u);for(const o of objs)if(o.kind!=='mine')list.push(o);
   list.sort((a,b)=>a.y-b.y);
+  X.fillStyle='rgba(40,60,30,.22)';X.beginPath();for(const u of units){const rx=u.r*(u.d.cat==='Animals'?1.2:.95);X.moveTo(u.x+1.5+rx,u.y+u.r*.9);X.ellipse(u.x+1.5,u.y+u.r*.9,rx,u.r*.34,0,0,7)}X.fill();
   for(const e of list){
     if(e.kind==='tree'){drawTree(X,e.x,e.y,e.r,e.burn);continue}
     if(e.kind==='barrel'){drawBarrel(X,e.x,e.y,e.r);continue}
     const u=e,bob=u.moving&&u.d.ai!=='slime'?-Math.abs(Math.sin(u.walk))*1.2:0,y=u.y+bob;
     const inWater=cellAt(u.x,u.y)===WATER&&!u.d.aqua&&u.d.ai!=='croc';
-    X.fillStyle='rgba(40,60,30,.22)';X.beginPath();X.ellipse(u.x+1.5,u.y+u.r*.9,u.r*(u.d.cat==='Animals'?1.2:.95),u.r*.34,0,0,7);X.fill();
     if(u.inv){const p=.5+.5*Math.sin(clock*4+u.seed*9);X.fillStyle=`rgba(242,201,76,${.18+.12*p})`;X.beginPath();X.arc(u.x,y,u.r*1.25+5,0,7);X.fill();
       X.strokeStyle=`rgba(226,180,60,${.6+.35*p})`;X.lineWidth=2;X.beginPath();X.arc(u.x,y,u.r*1.25+3.5,0,7);X.stroke()}
     const sc=Math.min(1,u.born*5);
     const hiddenNecro=u.d.ai==='necro'&&u.hidden;
     if(hiddenNecro)X.globalAlpha=.32+.08*Math.sin(clock*5+u.seed*9);
-    if(u.type==='skeleton'&&u.born<.6){X.save();X.beginPath();X.rect(u.x-40,u.y-60,80,60+u.r);X.clip();drawUnit(X,u,u.x,u.y+u.r*2*(1-u.born/.6),{});X.restore()}
+    if((u.type==='skeleton'||u.risen)&&u.born<.6){X.save();X.beginPath();X.rect(u.x-40,u.y-60,80,60+u.r);X.clip();drawUnit(X,u,u.x,u.y+u.r*2*(1-u.born/.6),{});X.restore()}
     else if(inWater){X.save();X.beginPath();X.rect(u.x-60,u.y-80,120,80+u.r*.35);X.clip();drawUnit(X,u,u.x,y+u.r*.3,{sc});X.restore();
       X.strokeStyle='rgba(255,255,255,.7)';X.lineWidth=1.2;X.beginPath();X.ellipse(u.x,u.y+u.r*.65,u.r*1.1,u.r*.3,0,0,7);X.stroke()}
     else drawUnit(X,u,u.x,y,{sc});
     X.globalAlpha=1;
     if(!u.inv&&u.hp<u.max&&!(u.d.ai==='croc'&&u.hidden)){const w=Math.max(12,u.r*1.8);X.fillStyle='rgba(31,77,58,.25)';X.fillRect(u.x-w/2,u.y-u.r-9,w,2.5);X.fillStyle=u.hp/u.max>.4?'#3F8F5A':'#D9534F';X.fillRect(u.x-w/2,u.y-u.r-9,w*Math.max(0,u.hp/u.max),2.5)}
+    if(u.infected!=null){X.fillStyle='rgba(120,190,70,.9)';X.beginPath();X.arc(u.x-u.r*.8,u.y-u.r*.8,2.2,0,7);X.fill()}
     if(u.poison>0){X.fillStyle='rgba(120,200,80,.9)';X.beginPath();X.arc(u.x+u.r*.8,u.y-u.r*.8,1.8,0,7);X.fill()}
   }
   for(const s of shots){
@@ -888,7 +913,7 @@ function paintAt(x,y,dt){
     return;
   }
   const d=T[brush];if(!d)return;
-  const n=SIZES[sizeI].n*(d.r>15?.34:d.r<5?3:d.r<7?2:1);
+  const n=SIZES[sizeI].n*(d.r>20?.34:d.r<7?3:d.r<10?2:1);
   for(let k=0;k<Math.max(1,Math.round(n));k++){
     const a=rnd(0,7),rr=Math.sqrt(Math.random())*R,px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;
     if(blocked(px,py,d.r))continue;
@@ -940,7 +965,7 @@ document.getElementById('tSize').onclick=()=>setSize(sizeI+1);
 function setPaused(p){paused=p;document.getElementById('tPause').classList.toggle('on',paused);
   document.getElementById('pauseIco').innerHTML=paused?'<path d="M7 5l12 7-12 7z"/>':'<path d="M9 5v14M15 5v14"/>'}
 document.getElementById('tPause').onclick=()=>setPaused(!paused);
-document.getElementById('tClear').onclick=()=>{units=[];objs=[];shots=[];parts=[];corpses=[];decals=[];timers=[];grid.fill(0);terrDirty=true;pDirty=true;teamsAliveBefore=0;document.getElementById('intro').classList.remove('gone')};
+document.getElementById('tClear').onclick=()=>{units=[];objs=[];shots=[];parts=[];corpses=[];decals=[];timers=[];grid.fill(0);paintGround();terrDirty=true;pDirty=true;teamsAliveBefore=0;document.getElementById('intro').classList.remove('gone')};
 function setInv(v){invBrush=v;const p=document.getElementById('invPill');p.classList.toggle('on',v);p.querySelector('span').textContent='Invincible: '+(v?'on':'off')}
 document.getElementById('invPill').onclick=()=>setInv(!invBrush);
 document.querySelectorAll('.chip').forEach(ch=>ch.onclick=()=>{teamSel=ch.dataset.team;document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===ch));buildTabs()});
