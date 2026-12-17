@@ -37,6 +37,11 @@ header>*{pointer-events:auto}
 .bru:hover::after{content:attr(data-name);position:absolute;bottom:58px;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--pine);color:#fff;font:600 11px var(--sans);padding:5px 8px;border-radius:8px;z-index:3}
 .row2{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:9px;padding-top:9px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);flex-wrap:wrap}
 .row2 .lbl{font-weight:600}
+.grp{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.seg button{height:24px;border:0;background:none;padding:0 9px;font:600 11px var(--sans);color:var(--muted);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--mint);color:var(--pine)}
 .chip{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
 .chip.on{box-shadow:0 0 0 2px var(--pine)}
 .chip.auto{width:auto;border-radius:11px;padding:0 9px;background:var(--bg);font:600 11px var(--sans);color:var(--pine)}
@@ -90,6 +95,10 @@ header>*{pointer-events:auto}
     <button class="chip" data-team="3" style="background:#7D5BC9" title="Purple team"></button>
     <span class="sep"></span>
     <button class="pill" id="invPill" title="Units you paint are invincible (I)"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg><span>Invincible: off</span></button>
+    <span class="grp"><span class="lbl">Unit size</span>
+    <span class="seg" id="usize" title="Size of the units you paint (U)">
+      <button data-s="0.5">Tiny</button><button data-s="1" class="on">Normal</button><button data-s="2">Big</button><button data-s="4">Huge</button><button data-s="9">Titan</button>
+    </span></span>
   </div>
 </div>
 
@@ -167,7 +176,7 @@ const RANGED_ATK=new Set(['shot','arrow','snipe','fireball','flame']);
 
 /* ============================ state ============================ */
 let units=[],objs=[],shots=[],parts=[],corpses=[],decals=[],timers=[];
-let tool='paint',cat='Army',brush='rifle',sizeI=1,invBrush=false,teamSel='auto',paused=false;
+let tool='paint',cat='Army',brush='rifle',sizeI=1,unitSize=1,invBrush=false,teamSel='auto',paused=false;
 const mouse={x:-99,y:-99,down:false,in:false};let lastPaint=0,shieldMode=null,lastStroke=null,overUI=false;
 let teamsAliveBefore=0,shake=0,clock=0,uid=0,pathBudget=0;
 
@@ -244,7 +253,7 @@ function spawn(type,x,y,team,inv,size=1){
   units.push(u);return u;
 }
 function damage(u,amt,src){
-  if(u.dead||u.inv)return;u.hp-=amt;u.hit=.1;
+  if(u.dead||u.inv)return;if(src&&src.size&&src.size!==1)amt*=Math.sqrt(src.size);u.hp-=amt;u.hit=.1;
   if(u.d.ai==='croc')u.hidden=false;
   if(u.hp<=0)kill(u,src);
 }
@@ -273,7 +282,7 @@ function findTarget(u){
 function morale(u){
   const d=u.d;if(d.fearless||u.inv||u.state==='flee'||u.braveT>0||d.ai==='necro')return;
   let es=0,as=0,close=false;
-  near(hash,u.x,u.y,150,o=>{if(o.hidden)return;const p=o.d.pow*(o.inv?3:1)*Math.max(.25,o.hp/o.max);const dd=Math.hypot(o.x-u.x,o.y-u.y);if(dd>150)return;
+  near(hash,u.x,u.y,150,o=>{if(o.hidden)return;const p=o.d.pow*o.size*(o.inv?3:1)*Math.max(.25,o.hp/o.max);const dd=Math.hypot(o.x-u.x,o.y-u.y);if(dd>150)return;
     if(isFoe(u,o)){es+=p;if(dd<80)close=true}else if(o.state!=='flee')as+=p});
   as=Math.max(as,.1);
   if(es>as*d.brave||(u.hp<u.max*.3&&close&&es>as*.7))u.fear+=.3*Math.min(3,es/as/d.brave+.4);else u.fear=Math.max(0,u.fear-.25);
@@ -284,7 +293,7 @@ function morale(u){
 function attack(u,t,dist){
   const d=u.d,ang=Math.atan2(t.y-u.y,t.x-u.x),gx=u.x+Math.cos(ang)*u.r*1.3,gy=u.y+Math.sin(ang)*u.r*1.3;u.swing=.2;
   switch(d.atk){
-    case'melee':if(d.key==='zombie'&&canInfect(t)&&t.infected==null){t.infected=u.team;for(let i=0;i<4;i++)parts.push({k:'puff',x:t.x,y:t.y-t.r*.3,vx:rnd(-20,20),vy:rnd(-30,-5),life:.6,max:.6,s:2,c:'rgba(140,200,90,'})}damage(t,d.dmg*(u.size<1?.6:Math.sqrt(u.size)),u);if(d.ai==='croc'){t.kx+=Math.cos(ang)*-40;t.ky+=Math.sin(ang)*-40}break;
+    case'melee':if(d.key==='zombie'&&canInfect(t)&&t.infected==null){t.infected=u.team;for(let i=0;i<4;i++)parts.push({k:'puff',x:t.x,y:t.y-t.r*.3,vx:rnd(-20,20),vy:rnd(-30,-5),life:.6,max:.6,s:2,c:'rgba(140,200,90,'})}damage(t,d.dmg,u);if(d.ai==='croc'){t.kx+=Math.cos(ang)*-40;t.ky+=Math.sin(ang)*-40}break;
     case'venom':damage(t,d.dmg,u);t.poison=Math.max(t.poison,4);break;
     case'gore':damage(t,d.dmg*(u.charge>0?1.8:1),u);t.kx+=Math.cos(ang)*(u.charge>0?300:120);t.ky+=Math.sin(ang)*(u.charge>0?300:120);u.charge=0;break;
     case'slam':damage(t,d.dmg*(u.charge>0?1.5:1),u);t.kx+=Math.cos(ang)*200;t.ky+=Math.sin(ang)*200;u.charge=0;break;
@@ -913,13 +922,14 @@ function paintAt(x,y,dt){
     return;
   }
   const d=T[brush];if(!d)return;
-  const n=SIZES[sizeI].n*(d.r>20?.34:d.r<7?3:d.r<10?2:1);
+  const ur=d.r*Math.sqrt(unitSize);
+  const n=SIZES[sizeI].n*(ur>20?.34:ur<7?3:ur<10?2:1)/Math.max(1,unitSize/4);
   for(let k=0;k<Math.max(1,Math.round(n));k++){
     const a=rnd(0,7),rr=Math.sqrt(Math.random())*R,px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;
-    if(blocked(px,py,d.r))continue;
-    let ok=true;near(hash,px,py,d.r*2+20,o=>{if(Math.hypot(o.x-px,o.y-py)<(d.r+o.r)*.85)ok=false});
+    if(blocked(px,py,ur))continue;
+    let ok=true;near(hash,px,py,ur*2+20,o=>{if(Math.hypot(o.x-px,o.y-py)<(ur+o.r)*.85)ok=false});
     if(!ok)continue;
-    const u=spawn(brush,px,py,curTeam(brush),invBrush);const kk=hk(u.x/HS|0,u.y/HS|0);let arr=hash.get(kk);if(!arr)hash.set(kk,arr=[]);arr.push(u);
+    const u=spawn(brush,px,py,curTeam(brush),invBrush,unitSize);const kk=hk(u.x/HS|0,u.y/HS|0);let arr=hash.get(kk);if(!arr)hash.set(kk,arr=[]);arr.push(u);
   }
   if(units.length)document.getElementById('intro').classList.add('gone');
 }
@@ -968,6 +978,9 @@ document.getElementById('tPause').onclick=()=>setPaused(!paused);
 document.getElementById('tClear').onclick=()=>{units=[];objs=[];shots=[];parts=[];corpses=[];decals=[];timers=[];grid.fill(0);paintGround();terrDirty=true;pDirty=true;teamsAliveBefore=0;document.getElementById('intro').classList.remove('gone')};
 function setInv(v){invBrush=v;const p=document.getElementById('invPill');p.classList.toggle('on',v);p.querySelector('span').textContent='Invincible: '+(v?'on':'off')}
 document.getElementById('invPill').onclick=()=>setInv(!invBrush);
+const usBtns=[...document.querySelectorAll('#usize button')];
+function setUnitSize(i){i=(i+usBtns.length)%usBtns.length;unitSize=+usBtns[i].dataset.s;usBtns.forEach((b,j)=>b.classList.toggle('on',j===i))}
+usBtns.forEach((b,i)=>b.onclick=()=>setUnitSize(i));
 document.querySelectorAll('.chip').forEach(ch=>ch.onclick=()=>{teamSel=ch.dataset.team;document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===ch));buildTabs()});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b)b.blur()});
 addEventListener('keydown',e=>{
@@ -976,6 +989,8 @@ addEventListener('keydown',e=>{
   else if(e.key==='s'||e.key==='S')setTool(tool==='shield'?'paint':'shield');
   else if(e.key==='b'||e.key==='B')setTool('paint');
   else if(e.key==='i'||e.key==='I')setInv(!invBrush);
+  else if(e.key==='u')setUnitSize(usBtns.findIndex(b=>b.classList.contains('on'))+1);
+  else if(e.key==='U')setUnitSize(usBtns.findIndex(b=>b.classList.contains('on'))-1);
   else if(e.key===']')setSize(sizeI+1);else if(e.key==='[')setSize(sizeI-1);
   else if(e.key>='1'&&e.key<='4'){cat=Object.keys(CATS)[+e.key-1];brush=CATS[cat][0];setTool('paint');buildTabs()}
 });
