@@ -20,7 +20,7 @@ Open `index.html` in any modern browser. It's a single file with nothing to inst
   - Turn on **Invincible** in the tray to make the units you paint invincible.
   - Or use the **Shield** tool to drag over units already on the field. Dragging over shielded units removes their shield.
   - Invincible units glow gold and never lose health.
-- **Unit size:** pick Tiny, Normal, Big, Huge or Titan in the tray before painting. Bigger units have more health, hit harder, push smaller units around and scare enemies more. Tiny units are fragile but come in bigger crowds.
+- **Unit size:** pick Tiny, Normal, Big, Huge or Titan in the tray before painting. Bigger units have more health, hit harder and scare enemies more. Tiny units are fragile but come in bigger crowds.
 - **Tools:** Paint, Erase, Shield, brush size (S/M/L), Pause and Clear.
 - **Keys:** `Space` pauses, `B` paint, `E` erase, `S` shield, `I` invincible brush, `U` / `Shift+U` unit size, `[` `]` brush size, `1` to `4` switch tabs.
 
