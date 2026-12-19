@@ -11,8 +11,8 @@ A paint-an-army battle sandbox for the browser. Pick a brush, drag on the meadow
 Open `index.html` in any modern browser. It's a single file with nothing to install.
 
 - **Brushes:** four tabs at the bottom.
-  - **Army:** Rifleman (6-round magazine, then reloads), Archer (lobs arrows over walls), Flamethrower, Sniper (only fires when standing still) and Knight.
-  - **Animals:** Boar and Gorilla (both charge), Rat and Ant (swarm), Crocodile (lurks unseen underwater, fast in water), Piranha (water only, flops and dies on land), Snake (poisons) and Cheetah (sprints, hunts ranged units first).
+  - **Army:** Rifleman (6-round magazine, then reloads), Archer (lobs arrows over walls, but misses more at long range), Flamethrower, Sniper (only fires when standing still) and Knight.
+  - **Animals:** Boar and Gorilla (both charge), Rat and Ant (swarm; a colony of 6 or more ants that isn't under attack builds an Anthill, which hatches more ants), Anthill, Crocodile (lurks unseen underwater, fast in water), Piranha (water only, flops and dies on land), Snake (poisons) and Cheetah (sprints, hunts ranged units first).
   - **Mythical:** Zombie, Slime (hops, splits in two when it dies), Mage (fireballs aimed at crowds), Necromancer, Giant, Yeti (claws and snowballs that freeze and slow enemies, weak to fire) and Dragon (flies over walls, water and lava and breathes fire in bursts).
   - **Terrain:** Stone wall, Water (slows most units, puts out fire), Lava, Tree (blocks movement and burns), Landmine and Explosive barrel (they chain-react).
 - **Sides:** by default every unit type is its own side. Pick a color to paint units onto the red, blue, teal or purple team instead, so the same unit type can fight itself.
@@ -21,6 +21,7 @@ Open `index.html` in any modern browser. It's a single file with nothing to inst
   - Or use the **Shield** tool to drag over units already on the field. Dragging over shielded units removes their shield.
   - Invincible units glow gold and never lose health.
 - **Unit size:** pick Tiny, Normal, Big, Huge or Titan in the tray before painting. Bigger units have more health, hit harder and scare enemies more. Tiny units are fragile but come in bigger crowds.
+- **Right-click** erases, whatever tool is selected.
 - **Tools:** Paint, Erase, Shield, brush size (S/M/L), Pause and Clear.
 - **Keys:** `Space` pauses, `B` paint, `E` erase, `S` shield, `I` invincible brush, `U` / `Shift+U` unit size, `[` `]` brush size, `1` to `4` switch tabs.
 
