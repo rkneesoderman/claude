@@ -37,6 +37,7 @@ You can paint while the game is paused to set up a battle, then unpause.
   - Swarms mob the weakest target.
 - **Morale:** when a unit is badly outnumbered nearby, or hurt and cornered, it gets scared. It shows a "!", then runs away toward its friends. It comes back once it calms down. Zombies, skeletons, slimes, giants and piranhas never get scared.
 - **Zombie infection:** a zombie's bite infects its target. Infected units slowly lose health and leak green spores. When an infected unit dies, its body twitches and rises as a new zombie on the zombies' side, about the same size as the unit it was. Zombies, skeletons, slimes, necromancers, piranhas, ants and invincible units can't be infected.
+- **Raised dead keep their old look:** a zombie gorilla still looks like a gorilla, rotten green with stitches. A skeleton raised from an archer looks like a bone-white archer with a skull face and ribs. They fight with zombie or skeleton stats.
 - **Necromancers** are invisible to enemies: you see them faintly, enemies can't target them. When nobody is guarding a body, one sneaks over, appears, and raises the body as a skeleton on its side. They're vulnerable while they do it.
 - **Flying:** dragons fly over everything and don't set off mines. While a dragon is in the air, only units with a ranged attack (and yetis, by throwing snowballs) can hit it. After each burst of fire it lands to catch its breath, and that's when melee units can attack it.
 - **Frost:** frozen units move at under half speed and attack more slowly. Fire thaws them, and frost puts out fire.
