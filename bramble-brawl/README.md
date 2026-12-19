@@ -11,7 +11,7 @@ A paint-an-army battle sandbox for the browser. Pick a brush, drag on the meadow
 Open `index.html` in any modern browser. It's a single file with nothing to install.
 
 - **Brushes:** four tabs at the bottom.
-  - **Army:** Rifleman (6-round magazine, then reloads), Archer (lobs arrows over walls, but misses more at long range), Flamethrower, Sniper (only fires when standing still) and Knight.
+  - **Army:** Rifleman (6-round magazine, then reloads), Archer (lobs arrows over walls, but misses more at long range), Flamethrower, Sniper (only fires when standing still), Knight, Bomber (lobs grenades over walls; they blow holes in walls too), Cavalry (charges through lines with a lance, then wheels round for another pass) and Ninja (dodges bullets and arrows, throws shuriken, and vanishes in a smoke bomb when hurt, reappearing behind its target).
   - **Animals:** Boar and Gorilla (both charge), Rat and Ant (swarm; a colony of 6 or more ants that isn't under attack builds an Anthill, which hatches more ants), Anthill, Crocodile (lurks unseen underwater, fast in water), Piranha (water only, flops and dies on land), Snake (poisons) and Cheetah (sprints, hunts ranged units first).
   - **Mythical:** Zombie, Slime (hops, splits in two when it dies), Mage (fireballs aimed at crowds), Necromancer, Giant, Yeti (claws and snowballs that freeze and slow enemies, weak to fire) and Dragon (flies over walls, water and lava and breathes fire in bursts).
   - **Terrain:** Stone wall, Water (slows most units, puts out fire), Lava, Tree (blocks movement and burns), Landmine and Explosive barrel (they chain-react).
