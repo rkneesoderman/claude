@@ -13,7 +13,7 @@ Open `index.html` in any modern browser. It's a single file with nothing to inst
 - **Brushes:** four tabs at the bottom.
   - **Army:** Rifleman (6-round magazine, then reloads), Archer (lobs arrows over walls, but misses more at long range), Flamethrower, Sniper (only fires when standing still), Knight, Bomber (lobs grenades over walls; they blow holes in walls too), Cavalry (charges through lines with a lance, then wheels round for another pass) and Ninja (dodges bullets and arrows, throws shuriken, and vanishes in a smoke bomb when hurt, reappearing behind its target).
   - **Animals:** Boar and Gorilla (both charge), Rat and Ant (swarm; a colony of 6 or more ants that isn't under attack builds an Anthill, which hatches more ants), Anthill, Crocodile (lurks unseen underwater, fast in water), Piranha (water only, flops and dies on land), Snake (poisons) and Cheetah (sprints, hunts ranged units first).
-  - **Mythical:** Zombie, Slime (hops, splits in two when it dies), Mage (fireballs aimed at crowds), Necromancer, Giant, Yeti (claws and snowballs that freeze and slow enemies, weak to fire) and Dragon (flies over walls, water and lava and breathes fire in bursts).
+  - **Mythical:** Zombie, Slime (hops, splits in two when it dies), Mage (fireballs aimed at crowds), Necromancer, Giant, Yeti (claws and snowballs that freeze and slow enemies, weak to fire) and Dragon (flies over walls, water and lava and breathes fire in bursts, then lands to catch its breath).
   - **Terrain:** Stone wall, Water (slows most units, puts out fire), Lava, Tree (blocks movement and burns), Landmine and Explosive barrel (they chain-react).
 - **Sides:** by default every unit type is its own side. Pick a color to paint units onto the red, blue, teal or purple team instead, so the same unit type can fight itself.
 - **Invincible units:**
@@ -38,13 +38,25 @@ You can paint while the game is paused to set up a battle, then unpause.
 - **Morale:** when a unit is badly outnumbered nearby, or hurt and cornered, it gets scared. It shows a "!", then runs away toward its friends. It comes back once it calms down. Zombies, skeletons, slimes, giants and piranhas never get scared.
 - **Zombie infection:** a zombie's bite infects its target. Infected units slowly lose health and leak green spores. When an infected unit dies, its body twitches and rises as a new zombie on the zombies' side, about the same size as the unit it was. Zombies, skeletons, slimes, necromancers, piranhas, ants and invincible units can't be infected.
 - **Necromancers** are invisible to enemies: you see them faintly, enemies can't target them. When nobody is guarding a body, one sneaks over, appears, and raises the body as a skeleton on its side. They're vulnerable while they do it.
-- **Flying:** dragons fly over everything and don't set off mines. Only units with a ranged attack (and yetis, by throwing snowballs) can hit them, so a melee-only army can't fight back and may run. Dragons strafe while breathing fire, then circle wide while they catch their breath.
+- **Flying:** dragons fly over everything and don't set off mines. While a dragon is in the air, only units with a ranged attack (and yetis, by throwing snowballs) can hit it. After each burst of fire it lands to catch its breath, and that's when melee units can attack it.
 - **Frost:** frozen units move at under half speed and attack more slowly. Fire thaws them, and frost puts out fire.
 - **After a battle,** units with nothing left to fight wander around.
 
+## Balance
+
+Every unit has a cost (rifleman = 10, ant = 1.5, giant = 55, dragon = 60). A brush stroke paints the same total value whatever the unit, so a stroke of ants is a swarm and a stroke of giants is a handful.
+
+Unit health and damage were tuned with an automated tournament (`tools/balance.js`). Every unit fights every other unit with equal-cost armies, on both sides of the field, and each unit's average result is scored from −1 (always loses) to +1 (always wins).
+- Medium battles (about 12 riflemen a side): every unit scores between −0.07 and +0.04.
+- Small battles: between about −0.25 and +0.25.
+- Large battles: between −0.16 and +0.16. Splash-damage units (flamethrower, bomber, giant) do a bit better in big crowds.
+
+Individual matchups are deliberately lopsided (snipers beat riflemen, riflemen beat giants, flamethrowers beat ants), so mixing unit types matters.
+
+Run it again after changing units: `node tools/balance.js` (needs Node and Playwright).
+
 ## Known limits of the test build
 
-- Unit balance is rough: for example, a line of riflemen beats an equal number of knights easily.
 - No sound yet.
 - Very large battles (many hundreds of units) can still slow down on weaker computers. Unit drawings are cached to keep this fast.
 - The field is the size of your browser window (no panning or zooming).
