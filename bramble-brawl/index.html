@@ -174,7 +174,7 @@ const T={
   dragon :{cat:'Mythical',name:'Dragon',r:17,hp:236,spd:56,range:85,dmg:2.6,cd:.09,atk:'breath',col:'#A23B5A',ai:'dragon',fearless:1,pow:16,fly:1,fireproof:1,mag:18,reload:2.2},
   skeleton:{cat:null,name:'Skeleton',r:8.5,hp:45,spd:44,range:0,dmg:9,cd:.8,atk:'melee',col:'#ECE5D0',ai:'melee',flank:1,fearless:1,pow:1.6},
 };
-const COST={rifle:10,archer:9,flamer:12,sniper:12,knight:14,bomber:12,cavalry:18,ninja:10,boar:12,rat:3,ant:1.5,anthill:25,gorilla:20,croc:16,piranha:4,snake:6,cheetah:9,zombie:7,slime:8,mage:20,necro:14,giant:55,yeti:30,dragon:60,skeleton:6};
+const COST={rifle:10,archer:7.5,flamer:12,sniper:12,knight:14,bomber:13.5,cavalry:18,ninja:10,boar:12,rat:3,ant:1.5,anthill:25,gorilla:20,croc:16,piranha:4,snake:6,cheetah:9,zombie:7,slime:8,mage:20,necro:14,giant:55,yeti:30,dragon:60,skeleton:6};
 for(const k in T){const d=T[k];d.key=k;d.cost=COST[k]||10;d.r*=1.4;d.spd*=1.15;if(d.range)d.range*=1.25}  // units drawn 40% bigger
 const TER={wall:{name:'Stone wall'},water:{name:'Water'},lava:{name:'Lava'},tree:{name:'Tree'},mine:{name:'Landmine'},barrel:{name:'Explosive barrel'}};
 const CATS={Army:['rifle','archer','flamer','sniper','knight','bomber','cavalry','ninja'],Animals:['boar','rat','ant','anthill','gorilla','croc','piranha','snake','cheetah'],Mythical:['zombie','slime','mage','necro','giant','yeti','dragon'],Terrain:['wall','water','lava','tree','mine','barrel']};
@@ -185,7 +185,7 @@ const airborne=o=>o.d.fly&&!(o.reload>0);  // dragons land to catch their breath
 
 /* ============================ state ============================ */
 let units=[],objs=[],shots=[],parts=[],corpses=[],decals=[],timers=[];
-let tool='paint',cat='Army',brush='rifle',sizeI=1,unitSize=1,invBrush=false,teamSel='auto',paused=false;
+let tool='paint',cat='Army',brush='rifle',sizeI=1,brushRad=38,unitSize=1,invBrush=false,teamSel='auto',paused=false;
 const mouse={x:-99,y:-99,down:false,in:false};let lastPaint=0,shieldMode=null,lastStroke=null,overUI=false;
 let teamsAliveBefore=0,shake=0,clock=0,uid=0,pathBudget=0;
 
@@ -255,14 +255,14 @@ function astar(sx,sy,tx,ty,avoid){
 function spawn(type,x,y,team,inv,size=1){
   const d=T[type];const u={id:++uid,d,type,x,y,kx:0,ky:0,mvx:0,mvy:0,team,inv:!!inv,size,
     hp:d.hp*size,max:d.hp*size,r:d.r*Math.sqrt(size),cd:Math.random()*d.cd,tgt:null,re:Math.random()*.4,
-    face:Math.random()<.5?-1:1,walk:0,seed:Math.random(),burn:0,poison:0,hit:0,swing:0,born:0,dead:false,
+    face:Math.random()<.5?-1:1,walk:0,seed:Math.random(),burn:0,poison:0,hit:-1,swing:0,born:0,dead:false,
     state:'fight',stT:0,fear:0,braveT:0,mT:Math.random()*.3,path:null,pathT:0,aim:0,still:0,moving:false,
     hidden:false,build:1,vanish:0,smokeCd:0,ammo:d.mag||0,reload:0,flash:0,charge:0,chargeCd:rnd(0,1),flank:(Math.random()<.5?-1:1)*rnd(.4,.9),trail:[],ritual:0,reveal:0,cT:0,corpse:null,hop:Math.random()*6,dry:0};
   if(type==='snake')for(let i=0;i<9;i++)u.trail.push({x:x-u.face*i*3,y});
   units.push(u);return u;
 }
 function damage(u,amt,src){
-  if(u.dead||u.inv)return;if(u.d.ai==='ninja'&&src&&u.hp-amt>0&&u.hp-amt<u.max*.55&&u.smokeCd<=0)smokeBomb(u);if(src&&src.size&&src.size!==1)amt*=Math.sqrt(src.size);u.hp-=amt;u.hit=.1;
+  if(u.dead||u.inv)return;if(amt>=4&&u.hit<-.2)u.hit=.1;if(u.d.ai==='ninja'&&src&&u.hp-amt>0&&u.hp-amt<u.max*.55&&u.smokeCd<=0)smokeBomb(u);if(src&&src.size&&src.size!==1)amt*=Math.sqrt(src.size);u.hp-=amt;
   if(u.d.ai==='croc')u.hidden=false;
   if(u.hp<=0)kill(u,src);
 }
@@ -346,8 +346,8 @@ function attack(u,t,dist){
       parts.push({k:'puff',x:gx+Math.cos(ang)*u.r*.9,y:gy+Math.sin(ang)*u.r*.9,vx:Math.cos(ang)*25,vy:Math.sin(ang)*25-8,life:.45,max:.45,s:rnd(2,3.5),c:'rgba(235,235,225,'});}
       if(d.mag&&--u.ammo<=0){u.reload=d.reload;parts.push({k:'mag',x:u.x,y:u.y,vx:-u.face*20,vy:-40,life:.8,max:.8})}break;
     case'fireball':shots.push({k:'fireball',x:gx,y:gy,vx:Math.cos(ang)*230,vy:Math.sin(ang)*230,life:dist/230+.05,team:u.team,src:u,dmg:d.dmg});break;
-    case'arrow':{const ft=Math.max(.35,dist/300),lead=rnd(.2,1),err=6+dist*.11*(u.moving?1.5:1),ea=rnd(0,7),er=err*Math.sqrt(Math.random()),
-        ex=t.x+t.mvx*ft*lead+Math.cos(ea)*er,ey=t.y+t.mvy*ft*lead+Math.sin(ea)*er;
+    case'arrow':{const ft=Math.max(.35,dist/300),lag=rnd(.1,.3),err=7+dist*.12*(u.moving?1.5:1),ea=rnd(0,7),er=err*Math.sqrt(Math.random()),
+        ex=t.x-t.mvx*lag+Math.cos(ea)*er,ey=t.y-t.mvy*lag+Math.sin(ea)*er; // aims where the target was a moment ago
       shots.push({k:'arrow',sx:gx,sy:gy,ex,ey,x:gx,y:gy,t:0,life:ft,team:u.team,src:u,dmg:d.dmg,h:Math.min(70,dist*.25)});break}
     case'snipe':{damage(t,d.dmg,u);u.flash=.08;parts.push({k:'trail',x:gx,y:gy,x2:t.x,y2:t.y,life:1.4,max:1.4});
       for(let i=0;i<3;i++)parts.push({k:'puff',x:t.x,y:t.y,vx:rnd(-40,40),vy:rnd(-40,40),life:.3,max:.3,s:2,c:'rgba(200,60,50,'});break}
@@ -613,7 +613,7 @@ function step(dt){
   planNests(dt);
   for(const s of shots){
     if(s.k==='grenade'){
-      if(s.fuse!=null){s.fuse-=dt;if(s.fuse<=0){s.dead=true;explode(s.x,s.y,46,s.dmg,s.src)}continue}
+      if(s.fuse!=null){s.fuse-=dt;if(s.fuse<=0){s.dead=true;explode(s.x,s.y,40,s.dmg,s.src)}continue}
       s.t+=dt;const p=Math.min(1,s.t/s.life);s.x=s.sx+(s.ex-s.sx)*p;s.y=s.sy+(s.ey-s.sy)*p;s.p=p;
       if(p>=1){s.fuse=.5;s.p=1}continue}
     if(s.k==='snow'){s.t+=dt;const p=Math.min(1,s.t/s.life);s.x=s.sx+(s.ex-s.sx)*p;s.y=s.sy+(s.ey-s.sy)*p;s.p=p;
@@ -650,7 +650,7 @@ function step(dt){
   }
   objs=objs.filter(o=>!o.dead);units=units.filter(u=>!u.dead);
   for(const c of corpses){c.t+=dt;
-    if(c.zombify!=null&&c.t>1.3){c.dead=true;const size=Math.max(.45,Math.min(3,(c.r/T.zombie.r)**2));const z=spawn('zombie',c.x,c.y,c.zombify,false,size);z.risen=true;z.cd=.6;z.look=lookOf(c);
+    if(c.zombify!=null&&c.t>1.3){c.dead=true;const size=Math.max(.45,Math.min(3,(c.r/T.zombie.r)**2));const z=spawn('zombie',c.x,c.y,c.zombify,false,size);z.standUp=true;z.face=c.face;z.cd=.6;z.look=lookOf(c);
       for(let i=0;i<10;i++)parts.push({k:'puff',x:c.x,y:c.y,vx:rnd(-35,35),vy:rnd(-60,0),life:.7,max:.7,s:rnd(2,4),c:'rgba(140,200,90,'})}}
   corpses=corpses.filter(c=>!c.dead&&c.t<45);
   checkWinner();
@@ -1083,7 +1083,8 @@ function render(){
     const sc=Math.min(1,u.born*5);
     const hiddenNecro=(u.d.ai==='necro'||u.d.ai==='ninja')&&u.hidden;
     if(hiddenNecro)X.globalAlpha=.32+.08*Math.sin(clock*5+u.seed*9);
-    if((u.type==='skeleton'||u.risen)&&u.born<.6){X.save();X.beginPath();X.rect(u.x-40,u.y-60,80,60+u.r);X.clip();drawUnit(X,u,u.x,u.y+u.r*2*(1-u.born/.6),{});X.restore()}
+    if(u.standUp&&u.born<.5){const k=u.born/.5;X.save();X.translate(u.x,u.y+u.r*.8);X.rotate(u.face*Math.PI/2*.9*(1-k)*(1-k));drawUnit(X,u,0,-u.r*.8,{});X.restore()}
+    else if(u.type==='skeleton'&&u.born<.6){X.save();X.beginPath();X.rect(u.x-40,u.y-60,80,60+u.r);X.clip();drawUnit(X,u,u.x,u.y+u.r*2*(1-u.born/.6),{});X.restore()}
     else if(inWater){X.save();X.beginPath();X.rect(u.x-60,u.y-80,120,80+u.r*.35);X.clip();drawUnit(X,u,u.x,y+u.r*.3,{sc});X.restore();
       X.strokeStyle='rgba(255,255,255,.7)';X.lineWidth=1.2;X.beginPath();X.ellipse(u.x,u.y+u.r*.65,u.r*1.1,u.r*.3,0,0,7);X.stroke()}
     else drawUnit(X,u,u.x,y,{sc});
@@ -1133,7 +1134,7 @@ function render(){
 }
 
 /* ============================ input & painting ============================ */
-function brushR(){const r=SIZES[sizeI].r;return tool==='paint'&&['wall','water','lava'].includes(brush)?r*.6:r}
+function brushR(){const r=brushRad;return tool==='paint'&&['wall','water','lava'].includes(brush)?r*.6:r}
 function curTeam(type){return teamSel==='auto'?'type:'+(type==='anthill'?'ant':type):+teamSel}
 function paintAt(x,y,dt){
   const R=brushR();
@@ -1159,14 +1160,14 @@ function paintAt(x,y,dt){
   lastPaint-=dt;if(lastPaint>0)return;lastPaint=.05;
   if(brush==='tree'||brush==='mine'||brush==='barrel'){
     const sp=brush==='tree'?28:brush==='barrel'?20:16;
-    for(let k=0;k<SIZES[sizeI].n;k++){const a=rnd(0,7),rr=Math.sqrt(Math.random())*R,px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;
+    for(let k=0;k<Math.max(1,Math.round(brushN()));k++){const a=rnd(0,7),rr=Math.sqrt(Math.random())*R,px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;
       if(cellAt(px,py)!==NONE||py<20)continue;if(objs.some(o=>Math.hypot(o.x-px,o.y-py)<sp))continue;addObj(brush,px,py)}
     return;
   }
   const d=T[brush];if(!d)return;
   const ur=d.r*Math.sqrt(unitSize);
   // every stroke paints the same total value: cheap units come in crowds, expensive ones one at a time
-  const n=SIZES[sizeI].n*10/((d.cost||10)*Math.pow(unitSize,1.2));
+  const n=brushN()*10/((d.cost||10)*Math.pow(unitSize,1.2));
   let cnt=Math.floor(n)+(Math.random()<n%1?1:0);if(firstDab&&cnt<1)cnt=1;firstDab=false;
   for(let k=0;k<cnt;k++){
     const a=rnd(0,7),rr=Math.sqrt(Math.random())*R,px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;
@@ -1216,7 +1217,11 @@ function setTool(t){tool=t;for(const [id,n] of [['tPaint','paint'],['tErase','er
 document.getElementById('tPaint').onclick=()=>setTool('paint');
 document.getElementById('tErase').onclick=()=>setTool(tool==='erase'?'paint':'erase');
 document.getElementById('tShield').onclick=()=>setTool(tool==='shield'?'paint':'shield');
-function setSize(i){sizeI=(i+SIZES.length)%SIZES.length;document.getElementById('sizeLbl').textContent=SIZES[sizeI].l}
+function brushN(){return 3*Math.pow(brushRad/38,1.5)}  // units per dab grows with the brush area
+function sizeLabel(){document.getElementById('sizeLbl').textContent=brushRad<26?'S':brushRad<55?'M':'L'}
+function setSize(i){sizeI=(i+SIZES.length)%SIZES.length;brushRad=SIZES[sizeI].r;sizeLabel()}
+C.addEventListener('wheel',e=>{e.preventDefault();brushRad=Math.max(10,Math.min(180,brushRad*Math.exp(-e.deltaY*.0015)));
+  sizeI=brushRad<26?0:brushRad<55?1:2;sizeLabel()},{passive:false});
 document.getElementById('tSize').onclick=()=>setSize(sizeI+1);
 function setPaused(p){paused=p;document.getElementById('tPause').classList.toggle('on',paused);
   document.getElementById('pauseIco').innerHTML=paused?'<path d="M7 5l12 7-12 7z"/>':'<path d="M9 5v14M15 5v14"/>'}

@@ -11,7 +11,7 @@ A paint-an-army battle sandbox for the browser. Pick a brush, drag on the meadow
 Open `index.html` in any modern browser. It's a single file with nothing to install.
 
 - **Brushes:** four tabs at the bottom.
-  - **Army:** Rifleman (6-round magazine, then reloads), Archer (lobs arrows over walls, but misses more at long range), Flamethrower, Sniper (only fires when standing still), Knight, Bomber (lobs grenades over walls; they blow holes in walls too), Cavalry (charges through lines with a lance, then wheels round for another pass) and Ninja (dodges bullets and arrows, throws shuriken, and vanishes in a smoke bomb when hurt, reappearing behind its target).
+  - **Army:** Rifleman (6-round magazine, then reloads), Archer (lobs arrows over walls; aims where its target was a moment ago, so it often misses moving targets), Flamethrower, Sniper (only fires when standing still), Knight, Bomber (lobs grenades over walls; they blow holes in walls too), Cavalry (charges through lines with a lance, then wheels round for another pass) and Ninja (dodges bullets and arrows, throws shuriken, and vanishes in a smoke bomb when hurt, reappearing behind its target).
   - **Animals:** Boar and Gorilla (both charge), Rat and Ant (swarm; a colony of 6 or more ants that isn't under attack builds an Anthill, which hatches more ants), Anthill, Crocodile (lurks unseen underwater, fast in water), Piranha (water only, flops and dies on land), Snake (poisons) and Cheetah (sprints, hunts ranged units first).
   - **Mythical:** Zombie, Slime (hops, splits in two when it dies), Mage (fireballs aimed at crowds), Necromancer, Giant, Yeti (claws and snowballs that freeze and slow enemies, weak to fire) and Dragon (flies over walls, water and lava and breathes fire in bursts, then lands to catch its breath).
   - **Terrain:** Stone wall, Water (slows most units, puts out fire), Lava, Tree (blocks movement and burns), Landmine and Explosive barrel (they chain-react).
@@ -22,6 +22,7 @@ Open `index.html` in any modern browser. It's a single file with nothing to inst
   - Invincible units glow gold and never lose health.
 - **Unit size:** pick Tiny, Normal, Big, Huge or Titan in the tray before painting. Bigger units have more health, hit harder and scare enemies more. Tiny units are fragile but come in bigger crowds.
 - **Right-click** erases, whatever tool is selected.
+- **Scroll wheel** over the field resizes the brush smoothly.
 - **Tools:** Paint, Erase, Shield, brush size (S/M/L), Pause and Clear.
 - **Keys:** `Space` pauses, `B` paint, `E` erase, `S` shield, `I` invincible brush, `U` / `Shift+U` unit size, `[` `]` brush size, `1` to `4` switch tabs.
 
@@ -36,7 +37,7 @@ You can paint while the game is paused to set up a battle, then unpause.
   - Knights and skeletons spread out to flank instead of lining up.
   - Swarms mob the weakest target.
 - **Morale:** when a unit is badly outnumbered nearby, or hurt and cornered, it gets scared. It shows a "!", then runs away toward its friends. It comes back once it calms down. Zombies, skeletons, slimes, giants and piranhas never get scared.
-- **Zombie infection:** a zombie's bite infects its target. Infected units slowly lose health and leak green spores. When an infected unit dies, its body twitches and rises as a new zombie on the zombies' side, about the same size as the unit it was. Zombies, skeletons, slimes, necromancers, piranhas, ants and invincible units can't be infected.
+- **Zombie infection:** a zombie's bite infects its target. Infected units slowly lose health and leak green spores. When an infected unit dies, its body twitches and gets back up as a new zombie on the zombies' side, about the same size as the unit it was. Zombies, skeletons, slimes, necromancers, piranhas, ants and invincible units can't be infected.
 - **Raised dead keep their old look:** a zombie gorilla still looks like a gorilla, rotten green with stitches. A skeleton raised from an archer looks like a bone-white archer with a skull face and ribs. They fight with zombie or skeleton stats.
 - **Necromancers** are invisible to enemies: you see them faintly, enemies can't target them. When nobody is guarding a body, one sneaks over, appears, and raises the body as a skeleton on its side. They're vulnerable while they do it.
 - **Flying:** dragons fly over everything and don't set off mines. While a dragon is in the air, only units with a ranged attack (and yetis, by throwing snowballs) can hit it. After each burst of fire it lands to catch its breath, and that's when melee units can attack it.
