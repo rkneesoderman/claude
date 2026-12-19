@@ -13,7 +13,7 @@ Open `index.html` in any modern browser. It's a single file with nothing to inst
 - **Brushes:** four tabs at the bottom.
   - **Army:** Rifleman (6-round magazine, then reloads), Archer (lobs arrows over walls), Flamethrower, Sniper (only fires when standing still) and Knight.
   - **Animals:** Boar and Gorilla (both charge), Rat and Ant (swarm), Crocodile (lurks unseen underwater, fast in water), Piranha (water only, flops and dies on land), Snake (poisons) and Cheetah (sprints, hunts ranged units first).
-  - **Mythical:** Zombie, Slime (hops, splits in two when it dies), Mage (fireballs aimed at crowds), Necromancer and Giant.
+  - **Mythical:** Zombie, Slime (hops, splits in two when it dies), Mage (fireballs aimed at crowds), Necromancer, Giant, Yeti (claws and snowballs that freeze and slow enemies, weak to fire) and Dragon (flies over walls, water and lava and breathes fire in bursts).
   - **Terrain:** Stone wall, Water (slows most units, puts out fire), Lava, Tree (blocks movement and burns), Landmine and Explosive barrel (they chain-react).
 - **Sides:** by default every unit type is its own side. Pick a color to paint units onto the red, blue, teal or purple team instead, so the same unit type can fight itself.
 - **Invincible units:**
@@ -37,6 +37,8 @@ You can paint while the game is paused to set up a battle, then unpause.
 - **Morale:** when a unit is badly outnumbered nearby, or hurt and cornered, it gets scared. It shows a "!", then runs away toward its friends. It comes back once it calms down. Zombies, skeletons, slimes, giants and piranhas never get scared.
 - **Zombie infection:** a zombie's bite infects its target. Infected units slowly lose health and leak green spores. When an infected unit dies, its body twitches and rises as a new zombie on the zombies' side, about the same size as the unit it was. Zombies, skeletons, slimes, necromancers, piranhas, ants and invincible units can't be infected.
 - **Necromancers** are invisible to enemies: you see them faintly, enemies can't target them. When nobody is guarding a body, one sneaks over, appears, and raises the body as a skeleton on its side. They're vulnerable while they do it.
+- **Flying:** dragons fly over everything and don't set off mines. Only units with a ranged attack (and yetis, by throwing snowballs) can hit them, so a melee-only army can't fight back and may run. Dragons strafe while breathing fire, then circle wide while they catch their breath.
+- **Frost:** frozen units move at under half speed and attack more slowly. Fire thaws them, and frost puts out fire.
 - **After a battle,** units with nothing left to fight wander around.
 
 ## Known limits of the test build
