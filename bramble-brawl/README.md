@@ -12,7 +12,7 @@ Open `index.html` in any modern browser. It's a single file with nothing to inst
 
 - **Brushes:** four tabs at the bottom.
   - **Army:** Rifleman (6-round magazine, then reloads), Archer (lobs arrows over walls; aims where its target was a moment ago, so it often misses moving targets), Flamethrower, Sniper (only fires when standing still), Knight, Bomber (lobs grenades over walls; they blow holes in walls too), Cavalry (charges through lines with a lance, then wheels round for another pass) and Ninja (dodges bullets and arrows, throws shuriken, and vanishes in a smoke bomb when hurt, reappearing behind its target).
-  - **Animals:** Boar and Gorilla (both charge), Rat and Ant (swarm; a colony of 6 or more ants that isn't under attack builds an Anthill, which hatches more ants), Anthill (one per colony: when things are calm every ant of the colony goes inside, and the number on the hill shows how many are in there; they pour out when an ant is attacked, the hill is attacked or an enemy comes near, then go back in once it is quiet again), Crocodile (lurks unseen underwater, fast in water), Piranha (water only, flops and dies on land), Snake (poisons) and Cheetah (sprints, hunts ranged units first).
+  - **Animals:** Boar and Gorilla (both charge), Rat and Ant (swarm; a colony of 6 or more ants that isn't under attack builds an Anthill, which hatches more ants), Anthill (one per colony: when things are calm every ant of the colony goes inside, and the number on the hill shows how many are in there; they pour out when an ant is attacked, the hill is attacked or an enemy comes near, then go back in once it is quiet again), Crocodile (lurks unseen underwater, fast in water), Piranha (water only, flops and dies on land; swims around through connected water to reach enemies near the shore, and patrols when nothing is in reach), Snake (poisons) and Cheetah (sprints, hunts ranged units first).
   - **Mythical:** Zombie, Slime (hops, splits in two when it dies), Mage (fireballs aimed at crowds), Necromancer, Giant, Yeti (claws and snowballs that freeze and slow enemies, weak to fire) and Dragon (flies over walls, water and lava and breathes fire in bursts, then lands to catch its breath).
   - **Terrain:** Stone wall, Water (slows most units, puts out fire), Lava, Tree (blocks movement and burns), Landmine and Explosive barrel (they chain-react).
 - **Sides:** by default every unit type is its own side. Pick a color to paint units onto the red, blue, teal or purple team instead, so the same unit type can fight itself.
@@ -33,6 +33,7 @@ You can paint while the game is paused to set up a battle, then unpause.
 ## How units think
 
 - **Pathfinding:** units walk around walls, lava and burning trees. Smart units also step around landmines; rats, ants, zombies, slimes and giants don't.
+- **Water:** land units don't hang around in water: ranged units pick dry firing spots, and anyone left standing in water wades back out.
 - **Lava:** units never walk into lava. If they're knocked in, they head for the nearest way out.
 - **Tactics:**
   - Ranged units keep their distance and back away from melee units.

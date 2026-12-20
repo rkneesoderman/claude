@@ -337,7 +337,8 @@ function shade(hex,p){if(hex[0]!=='#')return hex;let n=parseInt(hex.slice(1),16)
 function cellAt(x,y){const cx=x/CS|0,cy=y/CS|0;if(x<0||y<0||cx>=GW||cy>=GH)return WALL;return grid[cy*GW+cx]}
 function setCells(x,y,R,v){const x0=Math.max(0,(x-R)/CS|0),x1=Math.min(GW-1,(x+R)/CS|0),y0=Math.max(0,(y-R)/CS|0),y1=Math.min(GH-1,(y+R)/CS|0);
   let ch=false;for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){const px=cx*CS+CS/2-x,py=cy*CS+CS/2-y;if(px*px+py*py<=R*R&&grid[cy*GW+cx]!==v){grid[cy*GW+cx]=v;ch=true}}
-  if(ch){dirtyArea(x-R,y-R,x+R,y+R);pDirty=true}return ch}
+  if(ch){dirtyArea(x-R,y-R,x+R,y+R);pDirty=true;terrGen++}return ch}
+let terrGen=0;
 const HS=48,hash=new Map(),ohash=new Map(),hk=(cx,cy)=>(cx+2)*20000+(cy+2);
 const colony=new Map(),alarm=new Map(); // team -> {built,building,ants}; team -> time the colony stays roused until
 function alarmOn(team){return (alarm.get(team)||0)>clock}
@@ -512,6 +513,22 @@ function attack(u,t,dist){
 }
 
 /* ============================ behaviour ============================ */
+const fishFields=new Map();
+function walkWater(ax,ay,bx,by){const d=Math.hypot(bx-ax,by-ay),n=Math.ceil(d/6);for(let i=1;i<n;i++){const t=i/n;if(cellAt(ax+(bx-ax)*t,ay+(by-ay)*t)!==WATER)return false}return true}
+function fishField(team){ // distance (in cells, through water only) to the nearest enemy a fish could bite; refreshed a few times a second
+  let f=fishFields.get(team);
+  if(f&&clock-f.t<.4&&f.gen===terrGen)return f;
+  const w=Math.min(GW,Math.ceil(W/CS)+1),h=Math.min(GH,Math.ceil(H/CS)+1);
+  if(!f||f.w!==w||f.h!==h){f={w,h,d:new Float32Array(w*h),q:new Int32Array(w*h)};fishFields.set(team,f)}
+  f.t=clock;f.gen=terrGen;const D=f.d,Q=f.q;D.fill(1e9);let qh=0,qt=0;
+  for(const o of units){if(o.dead||o.team===team||o.hidden||airborne(o))continue;const R=o.r+8,x0=Math.max(0,(o.x-R)/CS|0),x1=Math.min(w-1,(o.x+R)/CS|0),y0=Math.max(0,(o.y-R)/CS|0),y1=Math.min(h-1,(o.y+R)/CS|0);
+    for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){const i=cy*w+cx;if(D[i]>0&&grid[cy*GW+cx]===WATER){D[i]=0;Q[qt++]=i}}}
+  while(qh<qt){const i=Q[qh++],cx=i%w,cy=(i/w)|0,nd=D[i]+1;
+    if(cx>0&&D[i-1]>nd&&grid[cy*GW+cx-1]===WATER){D[i-1]=nd;Q[qt++]=i-1}
+    if(cx<w-1&&D[i+1]>nd&&grid[cy*GW+cx+1]===WATER){D[i+1]=nd;Q[qt++]=i+1}
+    if(cy>0&&D[i-w]>nd&&grid[(cy-1)*GW+cx]===WATER){D[i-w]=nd;Q[qt++]=i-w}
+    if(cy<h-1&&D[i+w]>nd&&grid[(cy+1)*GW+cx]===WATER){D[i+w]=nd;Q[qt++]=i+w}}
+  return f}
 function goalToward(u,t,stand){const dx=u.x-t.x,dy=u.y-t.y,dd=Math.hypot(dx,dy)||1;let a=Math.atan2(dy,dx);if(u.d.flank&&dd>stand+20)a+=u.flank;return{x:t.x+Math.cos(a)*stand,y:t.y+Math.sin(a)*stand}}
 function openDir(u,dir){ // steer a retreat around walls, water's edge of lava and the map edge; null = nowhere to go, hold ground
   if(!dir||u.d.fly)return dir;const L=u.r+28,sg=u.flank>0?1:-1;
@@ -615,7 +632,9 @@ function behave(u,dt,t){
       const needLos=!LOB.has(d.atk),clear=!needLos||lineClear(u.x,u.y,t.x,t.y),pref=d.range*d.keep;
       if(u.reload>0&&dist<140)return{dir:{x:-dx/dist,y:-dy/dist},mult:1.1};
       if(!clear)return{goal:{x:t.x,y:t.y},mult:1};
-      if(dist>d.range*.95){const a=Math.atan2(u.y-t.y,u.x-t.x)+u.flank*.55,st=d.range*.82;return{goal:{x:t.x+Math.cos(a)*st,y:t.y+Math.sin(a)*st},mult:1}}
+      if(dist>d.range*.95){const a=Math.atan2(u.y-t.y,u.x-t.x)+u.flank*.55,st=d.range*.82;let g={x:t.x+Math.cos(a)*st,y:t.y+Math.sin(a)*st};
+        if(!d.swim&&cellAt(g.x,g.y)===WATER)g=findCell(g.x,g.y,(x,y)=>cellAt(x,y)===NONE&&!blocked(x,y,u.r),140)||g; // don't plan to stand in water
+        return{goal:g,mult:1}}
       if(d.kite&&dist<pref*.55&&t.d.range===0)return{dir:{x:-dx/dist,y:-dy/dist},mult:.6};
       if(d.key==='rifle'){const s=Math.sin(clock*1.3+u.seed*9)>0?1:-1;return{dir:{x:-dy/dist*s,y:dx/dist*s},mult:.35}}
       if(d.key==='flamer'&&dist>pref)return{goal:{x:t.x,y:t.y},mult:1};
@@ -677,8 +696,17 @@ function behave(u,dt,t){
       const rx=dx/dist,ry=dy/dist,tx=-ry*s,ty=rx*s,k=(dist-want)/60,m=Math.max(-1,Math.min(1,k));
       let vx=rx*m+tx*(1-Math.abs(m)*.6),vy=ry*m+ty*(1-Math.abs(m)*.6);const mm=Math.hypot(vx,vy)||1;
       return{dir:{x:vx/mm,y:vy/mm},mult:dist>want+80?1.15:u.reload>0?.9:.55}}
-    case'fish':
-      if(dist<=reach+6)return null;return{dir:{x:dx/dist,y:dy/dist},mult:1};
+    case'fish':{
+      if(dist<=reach+6)return null;
+      // follow the water-only route map toward the nearest enemy that can be reached by swimming
+      const f=fishField(u.team),cx=u.x/CS|0,cy=u.y/CS|0,fw=f.w,here=f.d[cy*fw+cx];
+      if(here<1e8){if(here<=2||dist<40&&walkWater(u.x,u.y,t.x,t.y))return{dir:{x:dx/dist,y:dy/dist},mult:1};
+        let best=here,bx=0,by=0;for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){const nx=cx+ox,ny=cy+oy;if(nx<0||ny<0||nx>=fw||ny>=f.h)continue;const v=f.d[ny*fw+nx]+(ox&&oy?.4:0);if(v<best){best=v;bx=ox;by=oy}}
+        if(bx||by){const tx=(cx+bx+.5)*CS-u.x,ty=(cy+by+.5)*CS-u.y,m=Math.hypot(tx,ty)||1;return{dir:{x:tx/m,y:ty/m},mult:1}}
+        return{dir:{x:dx/dist,y:dy/dist},mult:1}}
+      // nothing reachable: spread out and patrol the water instead of piling up on the shore
+      if(!u.wander||u.wanderT<=0||Math.hypot(u.wander.x-u.x,u.wander.y-u.y)<8){u.wanderT=rnd(2,4);u.wander=findCell(u.x+rnd(-60,60),u.y+rnd(-60,60),(x,y)=>cellAt(x,y)===WATER&&cellAt(x+8,y)===WATER&&cellAt(x-8,y)===WATER,90)||{x:u.x,y:u.y}}
+      u.wanderT-=dt;const wx=u.wander.x-u.x,wy=u.wander.y-u.y,wm=Math.hypot(wx,wy);return wm<4?null:{dir:{x:wx/wm,y:wy/wm},mult:.45}}
   }
   return null;
 }
@@ -719,6 +747,9 @@ function think(u,dt){
     u.stT-=dt;dir=openDir(u,fleeDir(u));mult=1.25;canAtk=false;if(u.stT<=0){u.state='fight';u.braveT=3}
   }else if(d.ai==='necro'){b=necroThink(u,dt)}
   else b=behave(u,dt,t);
+  if(!b&&!dir&&here===WATER&&!d.swim&&!d.aqua&&!d.fly&&d.ai!=='croc'&&d.ai!=='nest'&&u.state!=='flee'){
+    if(!u.shore||u.shoreT<=0||cellAt(u.shore.x,u.shore.y)!==NONE){u.shoreT=1;u.shore=findCell(u.x,u.y,(x,y)=>cellAt(x,y)===NONE&&!blocked(x,y,u.r),160)}u.shoreT-=dt;
+    if(u.shore)b={goal:u.shore,mult:1}}
   if(b){mult=b.mult;if(b.goal)dir=navigate(u,b.goal);else if(b.dir){dir=b.dir;if(t&&(dir.x*(t.x-u.x)+dir.y*(t.y-u.y))<0)dir=openDir(u,dir)}if(b.coh&&dir)dir=cohesion(u,dir,b.coh)}
   // croc lurking: submerged and unseen
   if(d.ai==='croc'){let close=false;if(here===WATER)near(hash,u.x,u.y,60,o=>{if(isFoe(u,o)&&Math.hypot(o.x-u.x,o.y-u.y)<60)close=true});u.hidden=here===WATER&&!close&&u.hit<=0}
