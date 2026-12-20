@@ -546,10 +546,19 @@ $('chips').querySelectorAll('button').forEach(b => b.onclick = () => { if (/^(Mo
   try { d = await window.claude?.use?.('dictation'); } catch {}
   if (!d) return;
   const mic = $('mic'); mic.classList.add('on');
-  let live = false, said = '';
-  d.onState(({state}) => { live = state === 'listening'; mic.classList.toggle('live', live); if (!live && said.trim()) { ask(said); said = ''; } });
-  d.onPartial(({text}) => { $('q').value = (said + ' ' + text).trim(); });
-  d.onFinal(({text}) => { said = (said + ' ' + text).trim(); $('q').value = said; });
+  // The mic stays on: each time you pause, what you said since the last request
+  // is sent as one new request, and the box starts fresh for the next one.
+  let live = false, said = '', timer = 0;
+  const send = () => {
+    clearTimeout(timer);
+    if (busy) { timer = setTimeout(send, 400); return; }
+    const t = said.trim(); said = '';
+    if (t) { $('q').value = t; ask(t); }
+  };
+  d.onState(({state}) => { live = state === 'listening'; mic.classList.toggle('live', live); if (!live) send(); });
+  d.onPartial(({text}) => { clearTimeout(timer); if (!busy) $('q').value = (said + ' ' + text).trim(); });
+  d.onFinal(({text}) => { said = (said + ' ' + text).trim(); if (!busy) $('q').value = said; clearTimeout(timer); timer = setTimeout(send, 1200); });
+  $('ask').addEventListener('submit', () => { clearTimeout(timer); said = ''; });
   mic.onclick = () => { if (live) { d.stop().catch(() => {}); return; } said = ''; $('q').value = ''; d.start().catch(() => mic.classList.remove('on')); };
 })();
 
