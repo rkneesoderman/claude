@@ -12,7 +12,7 @@ Open `index.html` in any modern browser. It's a single file with nothing to inst
 
 - **Brushes:** four tabs at the bottom.
   - **Army:** Rifleman (6-round magazine, then reloads), Archer (lobs arrows over walls; aims where its target was a moment ago, so it often misses moving targets), Flamethrower, Sniper (only fires when standing still), Knight, Bomber (lobs grenades over walls; they blow holes in walls too), Cavalry (charges through lines with a lance, then wheels round for another pass) and Ninja (dodges bullets and arrows, throws shuriken, and vanishes in a smoke bomb when hurt, reappearing behind its target).
-  - **Animals:** Boar and Gorilla (both charge), Rat and Ant (swarm; a colony of 6 or more ants that isn't under attack builds an Anthill, which hatches more ants), Anthill, Crocodile (lurks unseen underwater, fast in water), Piranha (water only, flops and dies on land), Snake (poisons) and Cheetah (sprints, hunts ranged units first).
+  - **Animals:** Boar and Gorilla (both charge), Rat and Ant (swarm; a colony of 6 or more ants that isn't under attack builds an Anthill, which hatches more ants), Anthill (one per colony: when things are calm every ant of the colony goes inside, and the number on the hill shows how many are in there; they pour out when an ant is attacked, the hill is attacked or an enemy comes near, then go back in once it is quiet again), Crocodile (lurks unseen underwater, fast in water), Piranha (water only, flops and dies on land), Snake (poisons) and Cheetah (sprints, hunts ranged units first).
   - **Mythical:** Zombie, Slime (hops, splits in two when it dies), Mage (fireballs aimed at crowds), Necromancer, Giant, Yeti (claws and snowballs that freeze and slow enemies, weak to fire) and Dragon (flies over walls, water and lava and breathes fire in bursts, then lands to catch its breath).
   - **Terrain:** Stone wall, Water (slows most units, puts out fire), Lava, Tree (blocks movement and burns), Landmine and Explosive barrel (they chain-react).
 - **Sides:** by default every unit type is its own side. Pick a color to paint units onto the red, blue, teal or purple team instead, so the same unit type can fight itself.
@@ -64,5 +64,5 @@ Run it again after changing units: `node tools/balance.js` (needs Node and Playw
 ## Known limits
 
 - No sound yet.
-- Very large battles (many hundreds of units) can still slow down on weaker computers. Unit drawings are cached to keep this fast.
+- Very large battles (a couple of thousand units) can still slow down on weaker computers. To keep them fast, unit drawings and fallen bodies are drawn once and reused, sprites are placed on whole pixels, units far from any enemy only sample the field when looking for a target, and at most 600 bodies stay on the ground.
 - The field is the size of your browser window (no panning or zooming).

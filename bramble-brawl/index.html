@@ -241,7 +241,14 @@ function setCells(x,y,R,v){const x0=Math.max(0,(x-R)/CS|0),x1=Math.min(GW-1,(x+R
   let ch=false;for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){const px=cx*CS+CS/2-x,py=cy*CS+CS/2-y;if(px*px+py*py<=R*R&&grid[cy*GW+cx]!==v){grid[cy*GW+cx]=v;ch=true}}
   if(ch){terrDirty=true;pDirty=true}return ch}
 const HS=48,hash=new Map(),ohash=new Map(),hk=(cx,cy)=>(cx+2)*20000+(cy+2);
-function buildHash(){hash.clear();for(const u of units){if(u.dead)continue;const k=hk(u.x/HS|0,u.y/HS|0);let a=hash.get(k);if(!a)hash.set(k,a=[]);a.push(u)}
+const colony=new Map(),alarm=new Map(); // team -> {built,building,ants}; team -> time the colony stays roused until
+function alarmOn(team){return (alarm.get(team)||0)>clock}
+function rouse(team,t=5){if((alarm.get(team)||0)<clock+t)alarm.set(team,clock+t)}
+function buildHash(){hash.clear();colony.clear();
+  for(const u of units){if(u.dead||u.d.ai!=='nest')continue;let c=colony.get(u.team);if(!c)colony.set(u.team,c={built:null,building:null,ants:0});u.insideN=0;if(u.build>=1){if(!c.built)c.built=u}else if(!c.building)c.building=u}
+  for(const u of units){if(u.dead)continue;
+    if(u.type==='ant'){const c=colony.get(u.team);if(c)c.ants++;if(u.inside){if(u.home&&!u.home.dead)u.home.insideN++;continue}}
+    const k=hk(u.x/HS|0,u.y/HS|0);let a=hash.get(k);if(!a)hash.set(k,a=[]);a.push(u)}
   ohash.clear();for(const o of objs){if(o.dead)continue;const k=hk(o.x/HS|0,o.y/HS|0);let a=ohash.get(k);if(!a)ohash.set(k,a=[]);a.push(o)}}
 function near(h,x,y,R,fn){const x0=Math.floor((x-R)/HS),x1=Math.floor((x+R)/HS),y0=Math.floor((y-R)/HS),y1=Math.floor((y+R)/HS);
   for(let cx=x0;cx<=x1;cx++)for(let cy=y0;cy<=y1;cy++){const a=h.get(hk(cx,cy));if(a)for(const u of a)if(!u.dead)fn(u)}}
@@ -308,6 +315,7 @@ function spawn(type,x,y,team,inv,size=1){
 function damage(u,amt,src){
   if(u.dead||u.inv)return;if(amt>=4&&u.hit<-.2)u.hit=.1;if(u.d.ai==='ninja'&&src&&u.hp-amt>0&&u.hp-amt<u.max*.55&&u.smokeCd<=0)smokeBomb(u);if(src&&src.size&&src.size!==1)amt*=Math.sqrt(src.size);u.hp-=amt;
   if(u.d.ai==='croc')u.hidden=false;
+  if(src&&(u.type==='ant'||u.d.ai==='nest'))rouse(u.team);
   if(u.hp<=0)kill(u,src);
 }
 function kill(u,src){
@@ -344,7 +352,9 @@ function findTarget(u){
     if(d.atk==='fireball'){let n=0;near(hash,o.x,o.y,45,p=>{if(isFoe(u,p))n++});q/=(1+n*.6)}
     if(q<bd){bd=q;best=o}};
   near(hash,u.x,u.y,d.range>260?d.range:260,look);
-  if(!best)for(const o of units)if(!o.dead)look(o);
+  // nothing close: look a bit further, then sample the field instead of scanning every unit (keeps 1000+ unit battles smooth)
+  if(!best)near(hash,u.x,u.y,620,look);
+  if(!best){const n=units.length;if(n<=160){for(const o of units)if(!o.dead)look(o)}else for(let i=0;i<120;i++){const o=units[(Math.random()*n)|0];if(!o.dead)look(o)}}
   return best;
 }
 function morale(u){
@@ -419,8 +429,9 @@ function fleeDir(u){
   if(an){let tx=ax/an-u.x,ty=ay/an-u.y,tm=Math.hypot(tx,ty)||1;fx+=tx/tm*.5;fy+=ty/tm*.5}
   m=Math.hypot(fx,fy)||1;return{x:fx/m,y:fy/m};
 }
-function cohesion(u,dir,w){let ax=0,ay=0,n=0;near(hash,u.x,u.y,90,o=>{if(o!==u&&o.type===u.type&&!isFoe(u,o)){ax+=o.x;ay+=o.y;n++}});
-  if(!n||!dir)return dir;let tx=ax/n-u.x,ty=ay/n-u.y,m=Math.hypot(tx,ty);if(m<20)return dir;dir.x+=tx/m*w;dir.y+=ty/m*w;m=Math.hypot(dir.x,dir.y)||1;dir.x/=m;dir.y/=m;return dir}
+function cohesion(u,dir,w){ // the group centre is refreshed a few times a second, not every frame
+  if(!(clock<u.cohAt)){let ax=0,ay=0,n=0;near(hash,u.x,u.y,90,o=>{if(o!==u&&o.type===u.type&&!isFoe(u,o)){ax+=o.x;ay+=o.y;n++}});u.cohN=n;if(n){u.cohX=ax/n;u.cohY=ay/n}u.cohAt=clock+.25+Math.random()*.15}
+  const n=u.cohN;if(!n||!dir)return dir;let tx=u.cohX-u.x,ty=u.cohY-u.y,m=Math.hypot(tx,ty);if(m<20)return dir;dir.x+=tx/m*w;dir.y+=ty/m*w;m=Math.hypot(dir.x,dir.y)||1;dir.x/=m;dir.y/=m;return dir}
 function navigate(u,g){
   const avoid=!u.d.dumb;
   if(walkLine(u.x,u.y,g.x,g.y,avoid)){u.path=null;const dx=g.x-u.x,dy=g.y-u.y,m=Math.hypot(dx,dy)||1;return{x:dx/m,y:dy/m}}
@@ -459,15 +470,24 @@ function necroThink(u,dt){
   return null;
 }
 function nestThink(u,dt){
-  let n=0;near(hash,u.x,u.y,u.r+40,o=>{if(o.type==='ant'&&o.team===u.team&&Math.hypot(o.x-u.x,o.y-u.y)<u.r+40)n++});
+  // enemies walking up to the hill rouse the colony too
+  u.wT=(u.wT||0)-dt;if(u.wT<=0){u.wT=.5;let foe=false;near(hash,u.x,u.y,200,o=>{if(!foe&&isFoe(u,o)&&!o.hidden&&o.d.ai!=='nest'&&Math.hypot(o.x-u.x,o.y-u.y)<200)foe=true});if(foe)rouse(u.team,3)}
+  let n=0;if(u.build<1)near(hash,u.x,u.y,u.r+40,o=>{if(o.type==='ant'&&o.team===u.team&&Math.hypot(o.x-u.x,o.y-u.y)<u.r+40)n++});
   if(u.build<1){const g=dt*Math.min(n,8)*.025;u.build=Math.min(1,u.build+g);u.hp=Math.min(u.max,u.hp+g*u.max*.9);
     if(n&&Math.random()<dt*n*.6)parts.push({k:'puff',x:u.x+rnd(-u.r,u.r)*.8,y:u.y+rnd(-2,6),vx:rnd(-15,15),vy:rnd(-25,-5),life:.5,max:.5,s:rnd(1.2,2.4),c:'rgba(150,110,70,'});return}
   u.cT-=dt;if(u.cT>0)return;u.cT=rnd(2.6,3.6);
-  let mine=0;for(const o of units)if(o.team===u.team&&o.type==='ant'&&!o.dead)mine++;
-  let nests=0;for(const o of units)if(o.team===u.team&&o.d.ai==='nest'&&!o.dead)nests++;
-  if(mine>=nests*30||units.length>1400)return;
-  const a=rnd(0,7),b=spawn('ant',u.x+Math.cos(a)*u.r*.9,u.y+Math.sin(a)*u.r*.5+4,u.team,false,u.size);b.born=.5;
+  const c=colony.get(u.team);if(!c||c.ants>=60||units.length>1400)return;
+  if(!alarmOn(u.team)){const b=spawn('ant',u.x,u.y,u.team,false,u.size);b.inside=b.hidden=true;b.home=u;b.born=.5;c.ants++;return} // hatched underground
+  const a=rnd(0,7),b=spawn('ant',u.x+Math.cos(a)*u.r*.9,u.y+Math.sin(a)*u.r*.5+4,u.team,false,u.size);b.born=.5;c.ants++;
   const kk=hk(b.x/HS|0,b.y/HS|0);let arr=hash.get(kk);if(!arr)hash.set(kk,arr=[]);arr.push(b);
+}
+function antInside(u,dt){ // sheltering in the hill: pour out when the colony is roused or the hill is gone
+  const h=u.home;
+  if(h&&!h.dead&&!alarmOn(u.team))return;
+  if(h&&!h.dead&&Math.random()>dt*5)return; // stagger the exit so they stream out
+  u.inside=u.hidden=false;u.born=.5;u.tgt=null;u.re=0;u.path=null;
+  if(h){const a=rnd(0,7),ex=h.x+Math.cos(a)*(h.r+3),ey=h.y+Math.sin(a)*(h.r*.6+3);if(!blocked(ex,ey,u.r)){u.x=ex;u.y=ey}u.kx=Math.cos(a)*70;u.ky=Math.sin(a)*50;u.face=Math.cos(a)<0?-1:1}
+  const kk=hk(u.x/HS|0,u.y/HS|0);let arr=hash.get(kk);if(!arr)hash.set(kk,arr=[]);arr.push(u);
 }
 let nestT=0;
 function planNests(dt){ // a colony of ants that is not under attack starts digging an anthill
@@ -476,7 +496,7 @@ function planNests(dt){ // a colony of ants that is not under attack starts digg
   for(const u of units){if(u.dead)continue;let g=groups.get(u.team);if(!g)groups.set(u.team,g={ants:[],nests:0,building:false});
     if(u.type==='ant'&&u.state!=='flee')g.ants.push(u);else if(u.d.ai==='nest'){g.nests++;if(u.build<1)g.building=true}}
   for(const [team,g] of groups){
-    if(g.building||g.ants.length<6||g.nests>=Math.min(4,1+(g.ants.length/40|0)))continue;
+    if(g.building||g.ants.length<6||g.nests>=1)continue; // one hill per colony
     let sx=0,sy=0;for(const a of g.ants){sx+=a.x;sy+=a.y}sx/=g.ants.length;sy/=g.ants.length;
     const near6=g.ants.filter(a=>Math.hypot(a.x-sx,a.y-sy)<140);if(near6.length<6)continue;
     let danger=false;near(hash,sx,sy,170,o=>{if(o.team!==team&&!o.hidden&&o.d.ai!=='nest')danger=true});if(danger)continue;
@@ -487,7 +507,7 @@ function planNests(dt){ // a colony of ants that is not under attack starts digg
 function behave(u,dt,t){
   const d=u.d;
   if(!t){ // nothing to fight: wander slowly
-    if(d.key==='ant'){let nb=null;near(hash,u.x,u.y,400,o=>{if(!nb&&o.d.ai==='nest'&&o.team===u.team&&o.build<1)nb=o});if(nb)return Math.hypot(nb.x-u.x,nb.y-u.y)<nb.r+20?null:{goal:{x:nb.x,y:nb.y},mult:1}}
+    if(d.key==='ant'){const c=colony.get(u.team),nb=c&&c.building&&Math.hypot(c.building.x-u.x,c.building.y-u.y)<400?c.building:null;if(nb)return Math.hypot(nb.x-u.x,nb.y-u.y)<nb.r+20?null:{goal:{x:nb.x,y:nb.y},mult:1}}
     if(d.ai==='croc'&&cellAt(u.x,u.y)===WATER||d.aqua)return null;
     if(!u.wander||u.wanderT<=0||Math.hypot(u.wander.x-u.x,u.wander.y-u.y)<8){u.wanderT=rnd(2,5);const a=rnd(0,7),r=rnd(30,90);u.wander={x:Math.max(20,Math.min(W-20,u.x+Math.cos(a)*r)),y:Math.max(60,Math.min(H-20,u.y+Math.sin(a)*r))}}
     u.wanderT-=dt;return{goal:u.wander,mult:.35}}
@@ -506,7 +526,7 @@ function behave(u,dt,t){
       if(dist>reach+30)return{goal:d.dumb?{x:t.x,y:t.y}:goalToward(u,t,reach*.9),mult:1,coh:d.key==='knight'?.35:0};
       return dist>reach*.85?{dir:{x:dx/dist,y:dy/dist},mult:1}:null;
     case'swarm':{
-      if(d.key==='ant'&&(dist>160||t.d.ai==='nest')){let nb=null;near(hash,u.x,u.y,300,o=>{if(!nb&&o.d.ai==='nest'&&o.team===u.team&&o.build<1)nb=o});
+      if(d.key==='ant'&&(dist>160||t.d.ai==='nest')){const c=colony.get(u.team),nb=c&&c.building&&Math.hypot(c.building.x-u.x,c.building.y-u.y)<300?c.building:null;
         if(nb){const nd=Math.hypot(nb.x-u.x,nb.y-u.y);if(nd<nb.r+20)return null;return{goal:{x:nb.x,y:nb.y},mult:1}}}
       if(dist<=reach*.85)return null;const j=Math.sin(clock*9+u.seed*20)*.6,c=Math.cos(j),s=Math.sin(j);
       const g=dist>reach+30?navigate(u,{x:t.x,y:t.y}):{x:dx/dist,y:dy/dist};return{dir:{x:g.x*c-g.y*s,y:g.x*s+g.y*c},mult:1,coh:.25}}
@@ -566,6 +586,7 @@ function behave(u,dt,t){
 }
 
 function think(u,dt){
+  if(u.inside){antInside(u,dt);return}
   const d=u.d;u.cd-=dt;u.re-=dt;u.hit-=dt;u.swing-=dt;u.braveT-=dt;u.flash-=dt;u.chargeCd-=dt;u.pondT=(u.pondT||0)-dt;u.hop+=dt*6;u.snowCd=(u.snowCd||0)-dt;u.smokeCd-=dt;u.dodged=(u.dodged||0)-dt;
   if(u.chill>0){u.chill-=dt;u.cd+=dt*.5;if(Math.random()<dt*5)parts.push({k:'puff',x:u.x+rnd(-u.r,u.r)*.7,y:u.y-u.r*.5,vx:0,vy:12,life:.7,max:.7,s:1.6,c:'rgba(225,245,255,'})}
   if(u.charge>0)u.charge-=dt;
@@ -580,7 +601,11 @@ function think(u,dt){
   if(d.aqua&&here!==WATER){u.dry+=dt;damage(u,8*dt,null)}else u.dry=0;
   if(u.dead)return;
   if(d.ai==='nest'){nestThink(u,dt);u.moving=false;u.mvx=u.mvy=0;return}
-  u.mT-=dt;if(u.mT<=0){u.mT=.3;morale(u)}
+  u.mT-=dt;if(u.mT<=0){u.mT=units.length>700?.5:.3;morale(u)}
+  if(u.type==='ant'&&u.state!=='flee'&&here!==LAVA&&!alarmOn(u.team)){const c=colony.get(u.team),h=c&&c.built;
+    if(h){const dd=Math.hypot(h.x-u.x,h.y-u.y);
+      if(dd<h.r+8){u.inside=u.hidden=true;u.home=h;u.x=h.x;u.y=h.y;u.tgt=null;u.path=null;u.moving=false;u.mvx=u.mvy=0;u.burn=u.poison=0;u.chill=0;return}
+      move(u,navigate(u,{x:h.x,y:h.y}),1.15,dt,here);return}}
   if(d.ai!=='necro'&&(!u.tgt||u.tgt.dead||u.tgt.hidden||u.re<=0||airborne(u.tgt)&&!hitsAir(d))){u.tgt=findTarget(u);u.re=.4+Math.random()*.3}
   const t=d.ai==='necro'?null:u.tgt;
   let dir=null,mult=1,canAtk=true,b=null;
@@ -702,6 +727,7 @@ function step(dt){
   for(const c of corpses){c.t+=dt;
     if(c.zombify!=null&&c.t>1.3){c.dead=true;const size=Math.max(.45,Math.min(3,(c.r/T.zombie.r)**2));const z=spawn('zombie',c.x,c.y,c.zombify,false,size);z.standUp=true;z.face=c.face;z.cd=.6;z.look=lookOf(c);
       for(let i=0;i<10;i++)parts.push({k:'puff',x:c.x,y:c.y,vx:rnd(-35,35),vy:rnd(-60,0),life:.7,max:.7,s:rnd(2,4),c:'rgba(140,200,90,'})}}
+  if(corpses.length>600){let extra=corpses.length-600;for(const c of corpses){if(extra<=0)break;if(c.zombify==null&&!c.claim){c.dead=true;extra--}}} // keep huge battles light
   corpses=corpses.filter(c=>!c.dead&&c.t<45);
   checkWinner();
 }
@@ -1041,7 +1067,10 @@ function drawUnit(c,u,x,y,extra){
   else{const half=Math.ceil(r*2.9)+3,k=Math.min(2,DPR),cv=document.createElement('canvas');cv.width=cv.height=Math.ceil(half*2*k);
     const g=cv.getContext('2d');g.setTransform(k,0,0,k,half*k,half*k);if(sk!==d.key)undeadSprite(g,cv,sk,d.key,r,o,half,k);else SPR[d.key](g,r,o);e={cv,half};SPRC.set(key,e);
     if(SPRC.size>1400)SPRC.delete(SPRC.keys().next().value)}
-  c.save();c.translate(x,y);c.scale(u.face*sc,sc);c.drawImage(e.cv,-e.half,-e.half,e.half*2,e.half*2);c.restore();
+  // draw straight from the cache: a mirrored copy is made once for left-facing units (no save/restore per unit)
+  let im=e.cv;if(u.face<0){if(!e.fl){const f=document.createElement('canvas');f.width=e.cv.width;f.height=e.cv.height;const g=f.getContext('2d');g.translate(f.width,0);g.scale(-1,1);g.drawImage(e.cv,0,0);e.fl=f}im=e.fl}
+  // snap to whole device pixels at full size: fractional positions make the browser resample every sprite (5x slower)
+  if(sc===1){c.drawImage(im,Math.round((x-e.half)*DPR)/DPR,Math.round((y-e.half)*DPR)/DPR,e.half*2,e.half*2)}else{const hs=e.half*sc;c.drawImage(im,x-hs,y-hs,hs*2,hs*2)}
   if(u.reload>0&&!(extra&&extra.still)){const p=1-u.reload/(d.reload||1);c.lineWidth=2.5;c.strokeStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(x,y-r*1.75,r*.38,0,7);c.stroke();
     c.strokeStyle='#E2A93B';c.beginPath();c.arc(x,y-r*1.75,r*.38,-Math.PI/2,-Math.PI/2+p*Math.PI*2);c.stroke()}
 }
@@ -1107,7 +1136,7 @@ function renderTerrain(){
 let rdtR=1/60;
 function render(){
   X.setTransform(DPR,0,0,DPR,0,0);
-  const sh=shake>0?[rnd(-shake,shake),rnd(-shake,shake)]:[0,0];
+  const sh=shake>0?[Math.round(rnd(-shake,shake)),Math.round(rnd(-shake,shake))]:[0,0];
   X.save();X.translate(sh[0],sh[1]);
   if(terrDirty)renderTerrain();
   X.drawImage(terr,0,0,W,H);
@@ -1115,14 +1144,17 @@ function render(){
     if(d.arrow){X.globalAlpha=Math.min(1,d.a);X.strokeStyle='#6b4423';X.lineWidth=1.4;X.beginPath();X.moveTo(d.x,d.y);X.lineTo(d.x-Math.cos(d.ang)*8,d.y-Math.sin(d.ang)*8-2);X.stroke();X.globalAlpha=1;continue}
   }
   // fallen bodies lie on their side and fade out
-  for(const c of corpses){const a=Math.min(.75,(45-c.t)/15)*.75;if(a<=0)continue;X.save();X.globalAlpha=a;X.translate(c.x+(c.zombify!=null?Math.sin(clock*40)*c.t:0),c.y);X.rotate(c.face*Math.PI/2*.9);
-    const fake={d:T[c.type],look:c.look,r:c.r,face:1,walk:0,moving:false,hit:0,seed:c.seed,reload:0,flash:0,swing:0,hop:0,state:'',tgt:null,cd:1,ritual:0,hidden:false,team:c.col?TEAMS.findIndex(t=>t.col===c.col):'x',aim:0,x:0,y:0,trail:[]};
-    drawUnit(X,fake,0,0,{still:true});X.restore();
+  for(const c of corpses){const a=Math.min(.75,(45-c.t)/15)*.75;if(a<=0)continue;
+    if(!c.img){ // drawn lying down once, then reused every frame
+      const fake={d:T[c.type],look:c.look,r:c.r,face:1,walk:0,moving:false,hit:0,seed:c.seed,reload:0,flash:0,swing:0,hop:0,state:'',tgt:null,cd:1,ritual:0,hidden:false,team:c.col?TEAMS.findIndex(t=>t.col===c.col):'x',aim:0,x:0,y:0,trail:[]};
+      const S=Math.ceil(c.r*6)+6,k=Math.min(2,DPR),cv=document.createElement('canvas');cv.width=cv.height=Math.ceil(S*k);const g=cv.getContext('2d');
+      g.setTransform(k,0,0,k,S*k/2,S*k/2);g.rotate(c.face*Math.PI/2*.9);drawUnit(g,fake,0,0,{still:true,sc:1.0001});c.img=cv;c.S=S}
+    X.globalAlpha=a;X.drawImage(c.img,Math.round(c.x-c.S/2+(c.zombify!=null?Math.sin(clock*40)*c.t:0)),Math.round(c.y-c.S/2),c.S,c.S);X.globalAlpha=1;
     if(c.claim){X.strokeStyle='rgba(170,120,255,.35)';X.setLineDash([2,3]);X.beginPath();X.ellipse(c.x,c.y,c.r*1.4,c.r*.7,0,0,7);X.stroke();X.setLineDash([])}}
   for(const o of objs)if(o.kind==='mine')drawMine(X,o.x,o.y,o.r,clock+o.seed);
-  const list=[];for(const u of units)list.push(u);for(const o of objs)if(o.kind!=='mine')list.push(o);
+  const list=[];for(const u of units)if(!u.inside)list.push(u);for(const o of objs)if(o.kind!=='mine')list.push(o);
   list.sort((a,b)=>(a.d&&a.d.fly?1e5:0)+a.y-(b.d&&b.d.fly?1e5:0)-b.y);
-  X.fillStyle='rgba(40,60,30,.22)';X.beginPath();for(const u of units){if(u.d.fly){const rx=u.r*1.3;X.moveTo(u.x+rx,u.y+u.r*.9);X.ellipse(u.x,u.y+u.r*.9,rx,u.r*.32,0,0,7);continue}const rx=u.r*(u.d.cat==='Animals'?1.2:.95);X.moveTo(u.x+1.5+rx,u.y+u.r*.9);X.ellipse(u.x+1.5,u.y+u.r*.9,rx,u.r*.34,0,0,7)}X.fill();
+  X.fillStyle='rgba(40,60,30,.22)';X.beginPath();for(const u of units){if(u.inside)continue;if(u.d.fly){const rx=u.r*1.3;X.moveTo(u.x+rx,u.y+u.r*.9);X.ellipse(u.x,u.y+u.r*.9,rx,u.r*.32,0,0,7);continue}const rx=u.r*(u.d.cat==='Animals'?1.2:.95);X.moveTo(u.x+1.5+rx,u.y+u.r*.9);X.ellipse(u.x+1.5,u.y+u.r*.9,rx,u.r*.34,0,0,7)}X.fill();
   for(const e of list){
     if(e.kind==='tree'){drawTree(X,e.x,e.y,e.r,e.burn);continue}
     if(e.kind==='barrel'){drawBarrel(X,e.x,e.y,e.r);continue}
@@ -1141,6 +1173,8 @@ function render(){
     X.globalAlpha=1;
     if(u.chill>0){X.fillStyle='rgba(170,220,255,.32)';X.beginPath();X.ellipse(u.x,y,u.r*1.05,u.r*1.1,0,0,7);X.fill();X.strokeStyle='rgba(255,255,255,.75)';X.lineWidth=1.3;X.stroke()}
     if(!u.inv&&u.hp<u.max&&!(u.d.ai==='croc'&&u.hidden)){const w=Math.max(12,u.r*1.8),hy=y-u.r-9-(u.d.fly?u.r*.4:0);X.fillStyle='rgba(31,77,58,.25)';X.fillRect(u.x-w/2,hy,w,2.5);X.fillStyle=u.hp/u.max>.4?'#3F8F5A':'#D9534F';X.fillRect(u.x-w/2,hy,w*Math.max(0,u.hp/u.max),2.5)}
+    if(u.insideN>0){const tx=String(u.insideN),bw=10+tx.length*6,bx=u.x-bw/2,by=u.y+u.r*.55+3;X.fillStyle='rgba(42,46,40,.62)';X.beginPath();X.roundRect(bx,by,bw,11,5.5);X.fill();
+      X.fillStyle='#fff';X.font='600 9px sans-serif';X.textAlign='center';X.textBaseline='middle';X.fillText(tx,u.x,by+6)}
     if(u.infected!=null){X.fillStyle='rgba(120,190,70,.9)';X.beginPath();X.arc(u.x-u.r*.8,u.y-u.r*.8,2.2,0,7);X.fill()}
     if(u.poison>0){X.fillStyle='rgba(120,200,80,.9)';X.beginPath();X.arc(u.x+u.r*.8,u.y-u.r*.8,1.8,0,7);X.fill()}
   }
@@ -1215,10 +1249,11 @@ function paintAt(x,y,dt){
     return;
   }
   const d=T[brush];if(!d)return;
+  if(d.ai==='nest'){const tm=curTeam(brush);if(units.some(o=>!o.dead&&o.team===tm&&o.d.ai==='nest')){if(firstDab)toast('One hill per colony','Pick another team to start a new colony');firstDab=false;return}}
   const ur=d.r*Math.sqrt(unitSize);
   // every stroke paints the same total value: cheap units come in crowds, expensive ones one at a time
   const n=brushN()*10/((d.cost||10)*Math.pow(unitSize,1.2));
-  let cnt=Math.floor(n)+(Math.random()<n%1?1:0);if(firstDab&&cnt<1)cnt=1;firstDab=false;
+  let cnt=Math.floor(n)+(Math.random()<n%1?1:0);if(firstDab&&cnt<1)cnt=1;firstDab=false;if(d.ai==='nest')cnt=Math.min(cnt,1);
   for(let k=0;k<cnt;k++){
     const a=rnd(0,7),rr=Math.sqrt(Math.random())*R,px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr;
     if(blocked(px,py,ur))continue;
@@ -1339,7 +1374,7 @@ function frame(now){
 }
 resize();buildTabs();requestAnimationFrame(frame);
 window.__bb={get units(){return units},get objs(){return objs},get corpses(){return corpses},spawn,addObj,setCells,WALL,WATER,LAVA,NONE,
-  step:(n,dt=1/60)=>{for(let i=0;i<n;i++){clock+=dt;step(dt);stepParts(dt,dt)}},pause:p=>setPaused(p),T,clear:()=>document.getElementById('tClear').click()};
+  step:(n,dt=1/60)=>{for(let i=0;i<n;i++){clock+=dt;step(dt);stepParts(dt,dt)}},pause:p=>setPaused(p),render,T,clear:()=>document.getElementById('tClear').click()};
 }
 </script>
 </body>
