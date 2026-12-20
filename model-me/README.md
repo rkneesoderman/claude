@@ -1,6 +1,6 @@
 # Model me a…
 
-A small 3D room in one web page. Type (or say) "model me a chair" and Claude builds it out of simple shapes right in front of you.
+An empty, sunny super-flat grass field in one web page. Type (or say) "model me a chair" and Claude builds it out of simple shapes right in front of you.
 
 - Drag to look around; WASD or the arrow keys to walk (on-screen arrows on a phone).
 - Click a model to select it, then ask for a change ("make it red", "add a cushion") or delete it.
