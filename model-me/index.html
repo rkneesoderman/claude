@@ -16,7 +16,11 @@ body{margin:0;background:#bcdcf3;color:var(--ink);font:16px/1.5 Nunito,system-ui
 #stage{position:fixed;inset:0;touch-action:none}
 #stage canvas{display:block;width:100%;height:100%}
 header{position:fixed;top:12px;left:12px;right:12px;display:flex;gap:10px;align-items:center;pointer-events:none}
-#dlAll{margin-left:auto;pointer-events:auto;background:#fffaf2e6;color:#2a2233}
+.top{margin-left:auto;display:flex;gap:8px;pointer-events:auto}.top button{background:#fffaf2e6;color:#2a2233}
+#log{margin:0 4px 8px;font-size:13px;color:var(--soft)}
+#log summary{cursor:pointer;font-weight:700;color:var(--ink);padding:4px 0}
+#logList{margin:4px 0 0;padding-left:20px;max-height:132px;overflow:auto}
+#logList li{margin:2px 0}#logList li.say{color:var(--ink)}#logList li.you{font-style:italic}#logList li.bad{color:#d6336c}
 #mods{display:none;flex-wrap:wrap;gap:6px;align-items:center;margin:0 4px 8px;font-size:13px;color:var(--soft)}
 #mods.on{display:flex}
 #mods span{display:inline-flex;align-items:center;gap:2px;background:light-dark(#efe6da,#2c2736);color:var(--ink);border-radius:999px;padding-left:10px;font-weight:600}
@@ -27,10 +31,10 @@ h1{margin:0;font:600 26px/1.05 Fredoka,sans-serif;color:#2a2233;background:#fffa
 h1 b{color:var(--acc);font-weight:600}
 #help{font-size:13px;color:#2a2233;background:#fffaf2cc;padding:6px 10px;border-radius:10px;pointer-events:auto}
 #dock{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(680px,calc(100% - 24px));background:var(--bar);border:1px solid var(--line);border-radius:20px;padding:10px;box-shadow:0 10px 30px #0003}
-#sel{display:none;align-items:center;gap:8px;margin:0 4px 8px;font-size:14px;color:var(--soft)}
+#sel{display:none;flex-wrap:wrap;align-items:center;gap:8px;margin:0 4px 8px;font-size:14px;color:var(--soft)}
 #sel.on{display:flex}
 #sel strong{color:var(--ink)}
-#sel button{margin-left:auto}
+#sel span{margin-right:auto}
 form{display:flex;gap:8px}
 input{flex:1;font:16px Nunito,sans-serif;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:light-dark(#fff,#15121b);color:var(--ink);min-height:48px}
 input:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -52,7 +56,7 @@ button:disabled{opacity:.5;cursor:default}
 </head>
 <body>
 <div id="stage"></div>
-<header><h1>Model me <b>a…</b></h1><span id="help">Drag to look · WASD or arrows to walk, Shift to run · click a model to pick it</span><button id="dlAll" type="button" hidden>Download all models</button></header>
+<header><h1>Model me <b>a…</b></h1><span id="help">Drag to look · WASD to walk, Shift to run · drag a model to move it, Q/E to turn it</span><span class="top"><button id="reset" type="button">Reset world</button><button id="dlAll" type="button" hidden>Download all models</button></span></header>
 
 <div id="pad">
   <span></span><button data-k="f" aria-label="Walk forward">▲</button><span></span>
@@ -60,7 +64,8 @@ button:disabled{opacity:.5;cursor:default}
 </div>
 
 <div id="dock">
-  <div id="sel"><span>Selected: <strong id="selName"></strong></span><button id="dl" type="button" hidden>Download</button><button id="del" type="button">Delete</button><button id="desel" type="button">Done</button></div>
+  <div id="sel"><span>Selected: <strong id="selName"></strong></span><button id="turnL" type="button" aria-label="Turn left">⟲</button><button id="turnR" type="button" aria-label="Turn right">⟳</button><button id="dl" type="button" hidden>Download</button><button id="del" type="button">Delete</button><button id="desel" type="button">Done</button></div>
+  <details id="log" hidden><summary id="logSum">What Claude is doing</summary><ol id="logList"></ol></details>
   <div id="mods" aria-label="Code Claude has added"></div>
   <form id="ask">
     <input id="q" autocomplete="off" placeholder="Hey Claude, model me a chair" aria-label="Ask Claude to build or change something">
@@ -400,24 +405,49 @@ $('pad').querySelectorAll('button').forEach(b => {
 
 let drag = null;
 const el = renderer.domElement;
-el.addEventListener('pointerdown', e => { drag = {x:e.clientX, y:e.clientY, sx:e.clientX, sy:e.clientY}; el.setPointerCapture(e.pointerId); });
+const ray = new THREE.Raycaster();
+const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitPt = new THREE.Vector3();
+function aim(e) {
+  const r = el.getBoundingClientRect();
+  ray.setFromCamera({x:(e.clientX - r.left) / r.width * 2 - 1, y:-(e.clientY - r.top) / r.height * 2 + 1}, cam);
+}
+el.addEventListener('pointerdown', e => {
+  drag = {x:e.clientX, y:e.clientY, sx:e.clientX, sy:e.clientY};
+  aim(e);
+  const hit = ray.intersectObjects([...groups.values()], true)[0];
+  if (hit && ray.ray.intersectPlane(floorPlane, hitPt)) {
+    const m = models.find(m => m.id === hit.object.userData.id);
+    if (m) { select(m.id); Object.assign(drag, {m, dx: m.x - hitPt.x, dz: m.z - hitPt.z}); }
+  }
+  el.setPointerCapture(e.pointerId);
+});
 el.addEventListener('pointermove', e => {
   if (!drag) return;
+  if (drag.m) {
+    aim(e);
+    if (ray.ray.intersectPlane(floorPlane, hitPt)) {
+      let x = hitPt.x + drag.dx, z = hitPt.z + drag.dz;
+      const d = Math.hypot(x - player.x, z - player.z);
+      if (d > 60) { x = player.x + (x - player.x) * 60 / d; z = player.z + (z - player.z) * 60 / d; }
+      drag.m.x = x; drag.m.z = z; groups.get(drag.m.id).position.set(x, 0, z);
+    }
+    return;
+  }
   player.yaw -= (e.clientX - drag.x) * .005;
   player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch - (e.clientY - drag.y) * .005));
   drag.x = e.clientX; drag.y = e.clientY;
 });
 el.addEventListener('pointerup', e => {
-  if (drag && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) pick(e);
+  if (drag?.m) updateHoles();
+  else if (drag && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) select(null);
   drag = null;
 });
-const ray = new THREE.Raycaster();
-function pick(e) {
-  const r = el.getBoundingClientRect();
-  ray.setFromCamera({x:(e.clientX - r.left) / r.width * 2 - 1, y:-(e.clientY - r.top) / r.height * 2 + 1}, cam);
-  const hit = ray.intersectObjects([...groups.values()], true)[0];
-  select(hit ? hit.object.userData.id : null);
+function turnSelected(rad) {
+  const m = models.find(m => m.id === selected); if (!m) return;
+  m.yaw += rad; groups.get(m.id).rotation.y = m.yaw;
 }
+$('turnL').onclick = () => turnSelected(Math.PI / 12);
+$('turnR').onclick = () => turnSelected(-Math.PI / 12);
 
 // ---------- loop ----------
 let last = performance.now();
@@ -447,6 +477,7 @@ function frame(now) {
     p.g.scale.setScalar(Math.max(.01, k));
     if (p.t >= 1) pops.splice(i, 1);
   }
+  if (selected && (keys.q || keys.e)) turnSelected(((keys.q ? 1 : 0) - (keys.e ? 1 : 0)) * 1.6 * dt);
   tickMods(dt, now / 1000);
   if (outline) outline.update();
   renderer.render(scene, cam);
@@ -596,6 +627,8 @@ Reply with JSON only, no prose, with any of these keys (leave out what you don't
  "add": [ MODEL, ... ],          // new things to build
  "change": MODEL,                // replaces the selected thing (only if one is selected)
  "remove": true,                 // deletes the selected thing
+ "move": {"ahead":m,"right":m,"turn":degrees}, // moves/turns the selected thing, relative to the person
+ "reset_world": true,            // puts the world back to how it started (removes all mods, keeps built things)
  "clear": true,                  // deletes every thing you have built
  "world": { ...only the settings to change... },
  "mods": [ {"name":"rain","code":"..."} ],   // install or replace code (see CODE)
@@ -640,21 +673,82 @@ function placeAt(spec, place, i, n) {
   return {x: player.x - sin * ahead + cos * right, z: player.z - cos * ahead - sin * right, yaw: player.yaw};
 }
 
+// ---------- live log of what Claude is doing ----------
+const logList = $('logList');
+function step(text, kind) {
+  const li = document.createElement('li');
+  if (kind) li.className = kind;
+  li.textContent = text;
+  logList.append(li); logList.scrollTop = logList.scrollHeight;
+  $('log').hidden = false;
+  return li;
+}
+const firstLine = c => String(c).split('\n').map(l => l.trim()).find(l => l && !l.startsWith('//')) || '';
+const cut = (t, n) => (t = String(t)).length > n ? t.slice(0, n - 1) + '…' : t;
+
+function moveSelected(sel, mv) {
+  if (!mv || typeof mv !== 'object') return false;
+  if (Number.isFinite(+mv.ahead) || Number.isFinite(+mv.right)) {
+    const p = placeAt(sel.spec, {ahead: Number.isFinite(+mv.ahead) ? mv.ahead : 3, right: Number.isFinite(+mv.right) ? mv.right : 0}, 0, 1);
+    sel.x = p.x; sel.z = p.z;
+  }
+  if (Number.isFinite(+mv.turn)) sel.yaw += num(mv.turn, 0, -360, 360) * Math.PI / 180;
+  const g = groups.get(sel.id); g.position.set(sel.x, 0, sel.z); g.rotation.y = sel.yaw;
+  updateHoles();
+  return true;
+}
+
+let ctl = null;
 async function ask(text) {
   text = text.trim();
   if (!text || busy) return;
   if (!sample) { status('Asking Claude isn’t available in this view.', true); return; }
-  busy = true; $('send').disabled = true;
+  busy = true; ctl = new AbortController();
+  $('send').textContent = 'Stop';
+  logList.replaceChildren(); $('log').open = true; $('logSum').textContent = 'What Claude is doing';
+  step(`You: “${cut(text, 140)}”`, 'you');
+  let thinking = step('Thinking…');
   const sel = models.find(m => m.id === selected);
   status('Claude is working on it…');
   let canTools = false;
   try { canTools = !!(await sample.limits())?.tools; } catch {}
   let codeDid = 0;
-  const label = {read_source: 'Claude is reading the code…', run_js: 'Claude is trying something…', install_mod: 'Claude is installing code…', remove_mod: 'Claude is removing code…'};
-  const tools = TOOLS.map(t => ({...t, execute: (i, c) => { status(label[t.name]); if (/_mod$/.test(t.name)) codeDid++; return t.execute(i, c); }}));
+  const clearThinking = () => { thinking?.remove(); thinking = null; };
+  const detail = {
+    read_source: i => `Reading the page’s code, lines ${Math.max(1, +i.start || 1)}–${Math.min(SOURCE.length, +i.end || (+i.start || 1) + 249)}`,
+    run_js: i => `Trying some code: ${cut(firstLine(i.code), 70)}`,
+    install_mod: i => `Installing code “${cut(i.name, 30)}”…`,
+    remove_mod: i => `Removing code “${cut(i.name, 30)}”`
+  };
+  const tools = TOOLS.map(t => ({...t, execute: async (i, c) => {
+    clearThinking();
+    const li = step(detail[t.name](i || {}));
+    status(li.textContent);
+    if (/_mod$/.test(t.name)) codeDid++;
+    try {
+      const out = await t.execute(i || {}, c);
+      if (t.name === 'install_mod') li.textContent = `Installed code “${cut(i.name, 30)}”: it’s running`;
+      return out;
+    } catch (e) {
+      li.className = 'bad';
+      li.textContent = `${t.name === 'install_mod' ? `Code “${cut(i.name, 30)}” failed` : li.textContent + ': failed'}: ${cut(e?.message || e, 90)}`;
+      throw e;
+    }
+  }}));
+  // Claude's own words between steps, shown as they stream
+  const said = [];
+  const onText = ({text}) => {
+    text.split(/\n\s*\n/).forEach((seg, i) => {
+      seg = seg.trim();
+      if (!seg || /^[{\[`]/.test(seg)) return;
+      clearThinking();
+      if (!said[i]) said[i] = step('', 'say');
+      said[i].textContent = 'Claude: ' + cut(seg, 220);
+    });
+  };
   const input = `${GUIDE}
 ${CODE_GUIDE}
-${canTools ? 'You have tools: read_source (this page\'s code), run_js (try or inspect things) and install_mod / remove_mod (install code and see at once whether it works; fix and reinstall if it errors). Use install_mod rather than the "mods" key. Still end with the JSON reply.' : 'Install code with the "mods" key.'}
+${canTools ? 'You have tools: read_source (this page\'s code), run_js (try or inspect things) and install_mod / remove_mod (install code and see at once whether it works; fix and reinstall if it errors). Use install_mod rather than the "mods" key. The person watches a live log of your work: before each tool call, write one short plain sentence (not JSON) saying what you are about to do and why. Still end with the JSON reply.' : 'Install code with the "mods" key.'}
 Installed mods: ${JSON.stringify(mods.map(m => ({name: m.name, error: m.error || undefined, code: m.code.length > 3000 ? m.code.slice(0, 3000) + '…' : m.code})))}
 
 Current world: ${JSON.stringify(world)}
@@ -663,42 +757,79 @@ ${sel ? `Selected thing: ${JSON.stringify(sel.spec)}` : 'Nothing is selected.'}
 
 The person says: "${text}"`;
   try {
-    const r = await sample.json(input, canTools ? {modelTier:'default', tools} : {modelTier:'default'});
-    if (!r || typeof r !== 'object') throw {message:'Claude’s answer didn’t make sense. Try asking another way.'};
+    const opts = {modelTier: 'default', signal: ctl.signal, onText};
+    if (canTools) opts.tools = tools;
+    const r = await sample.json(input, opts);
+    clearThinking();
+    if (!r || typeof r !== 'object') throw {message: 'Claude’s answer didn’t make sense. Try asking another way.'};
     let did = codeDid;
-    (Array.isArray(r.remove_mods) ? r.remove_mods : []).forEach(n => { removeMod(String(n)); did++; });
-    (Array.isArray(r.mods) ? r.mods : []).slice(0, 10).forEach(m => { if (m?.code) { installMod(m.name, m.code); did++; } });
-    if (r.clear) { [...models].forEach(m => remove(m.id)); did++; }
-    if (r.world) { world = mergeWorld(world, r.world); applyWorld(); did++; }
-    if (sel && r.remove) { remove(sel.id); did++; }
-    else if (sel && r.change) {
-      const spec = clean(r.change);
-      if (spec.parts.length) { sel.spec = spec; sel.prompt = text; build(sel); select(sel.id); did++; }
+    (Array.isArray(r.remove_mods) ? r.remove_mods : []).forEach(n => { removeMod(String(n)); step(`Removed code “${cut(n, 30)}”`); did++; });
+    if (r.reset_world) { resetWorld(); step('Reset the world to how it started'); did++; }
+    (Array.isArray(r.mods) ? r.mods : []).slice(0, 10).forEach(m => {
+      if (!m?.code) return;
+      const x = installMod(m.name, m.code); did++;
+      step(x.error ? `Code “${x.name}” failed: ${cut(x.error, 90)}` : `Installed code “${x.name}”`, x.error ? 'bad' : '');
+    });
+    if (r.clear) { [...models].forEach(m => remove(m.id)); step('Cleared everything built'); did++; }
+    if (r.world && typeof r.world === 'object') { world = mergeWorld(world, r.world); applyWorld(); step(`Changed the world: ${Object.keys(r.world).join(', ')}`); did++; }
+    if (sel && r.remove) { remove(sel.id); step(`Deleted the ${sel.spec.name}`); did++; }
+    else if (sel) {
+      if (r.change) {
+        const spec = clean(r.change);
+        if (spec.parts.length) { sel.spec = spec; sel.prompt = text; build(sel); select(sel.id); step(`Rebuilt the ${spec.name} (${spec.parts.length} shapes)`); did++; }
+      }
+      if (moveSelected(sel, r.move)) { step(`Moved the ${sel.spec.name}`); did++; }
     }
     const adds = (Array.isArray(r.add) ? r.add : r.add ? [r.add] : []).slice(0, 30);
+    const built = [];
     adds.forEach((a, i) => {
       const spec = clean(a);
       if (!spec.parts.length) return;
       const m = {id: nextId++, prompt: text, spec, ...placeAt(spec, a.place, i, adds.length)};
-      models.push(m); pop(build(m)); did++;
+      models.push(m); pop(build(m)); built.push(`${spec.name} (${spec.parts.length} shapes)`); did++;
     });
-    if (adds.length) select(null);
-    if (r.download === 'all') { downloadModels(models, 'my-models'); did++; }
-    else if (r.download === 'selected' && sel && models.includes(sel)) { downloadModels([sel], sel.spec.name); did++; }
+    if (built.length) { select(null); step(`Built ${built.join(', ')}`); }
+    if (r.download === 'all') { downloadModels(models, 'my-models'); step('Downloading all models'); did++; }
+    else if (r.download === 'selected' && sel && models.includes(sel)) { downloadModels([sel], sel.spec.name); step(`Downloading the ${sel.spec.name}`); did++; }
     if (!did) throw {message: r.say ? String(r.say) : 'Claude didn’t change anything. Try asking another way.'};
     const broken = mods.filter(m => m.error);
-    status(r.say ? String(r.say).slice(0, 200) : 'Done.', false);
-    if (broken.length) status(`${r.say ? String(r.say).slice(0, 150) + ' ' : ''}(Code “${broken[0].name}” stopped: ${broken[0].error.slice(0, 80)})`, true);
+    status(r.say ? cut(r.say, 200) : 'Done.');
+    if (broken.length) status(`${r.say ? cut(r.say, 150) + ' ' : ''}(Code “${broken[0].name}” stopped: ${cut(broken[0].error, 80)})`, true);
+    $('logSum').textContent = `What Claude did · ${logList.children.length - 1} steps`;
+    $('log').open = false;
     $('q').value = '';
   } catch (e) {
-    if (e?.code === 'not_granted') status('Claude wasn’t allowed to answer. Allow it to use this page.', true);
+    clearThinking();
+    $('logSum').textContent = 'What Claude did';
+    if (e?.code === 'cancelled') { status('Stopped. Anything it already did stays done.'); step('You stopped it', 'bad'); }
+    else if (e?.code === 'not_granted') status('Claude wasn’t allowed to answer. Allow it to use this page.', true);
     else if (e?.code === 'rate_limited') status('Claude is busy for a moment. Try again shortly.', true);
-    else status(e?.message || 'Something went wrong. Try again.', true);
-  } finally { busy = false; $('send').disabled = false; }
+    else { status(e?.message || 'Something went wrong. Try again.', true); step(cut(e?.message || 'Something went wrong', 120), 'bad'); }
+  } finally { busy = false; ctl = null; $('send').textContent = 'Ask'; }
 }
 
-$('ask').addEventListener('submit', e => { e.preventDefault(); ask($('q').value); });
-const ideas = ['Model me a chair', 'Plant an oak tree', 'Make it rain', 'Add fireflies', 'Make it sunset', 'Make it night', 'Turn this into a snowy field', 'Build a campfire', 'Make the grass taller and wilder', 'Back to a sunny afternoon'];
+$('ask').addEventListener('submit', e => { e.preventDefault(); if (busy) { ctl?.abort(); return; } ask($('q').value); });
+
+// ---------- reset the world (keeps your models) ----------
+let undoReset = null, undoTimer = 0;
+function resetWorld() {
+  undoReset = {world: JSON.parse(JSON.stringify(world)), mods: mods.map(m => ({name: m.name, code: m.code}))};
+  [...mods].forEach(m => removeMod(m.name));
+  world = JSON.parse(JSON.stringify(DEFAULT_WORLD)); applyWorld();
+  $('reset').textContent = 'Undo reset';
+  clearTimeout(undoTimer); undoTimer = setTimeout(() => { undoReset = null; $('reset').textContent = 'Reset world'; }, 12000);
+}
+$('reset').onclick = () => {
+  if (undoReset) {
+    const u = undoReset; undoReset = null; clearTimeout(undoTimer);
+    world = mergeWorld(DEFAULT_WORLD, u.world); applyWorld();
+    u.mods.forEach(m => installMod(m.name, m.code));
+    $('reset').textContent = 'Reset world';
+    status('Put the world back.');
+  } else { resetWorld(); status('The world is back to how it started. Your models are still here.'); }
+};
+
+const ideas = ['Model me a chair', 'Plant an oak tree', 'Make it rain', 'Add fireflies', 'Put the world back to normal', 'Make it sunset', 'Make it night', 'Turn this into a snowy field', 'Build a campfire', 'Make the grass taller and wilder', 'Back to a sunny afternoon'];
 $('chips').innerHTML = ideas.map(i => `<button type="button">${i}</button>`).join('');
 $('chips').querySelectorAll('button').forEach(b => b.onclick = () => { if (/^(Model|Plant|Build)/.test(b.textContent)) select(null); $('q').value = b.textContent; ask(b.textContent); });
 
