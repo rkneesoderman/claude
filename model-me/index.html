@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Model me a…</title>
-<meta name="claude:search" content="An empty, sunny, super-flat grass field in 3D that you walk around in, with a box where you ask Claude to model something, like a chair, a lamp or a snowman, and it appears in front of you built from simple shapes. Click a model to select it, then ask for changes or delete it. Like a sandbox or a voice-driven level editor.">
+<meta name="claude:search" content="A realistic 3D grass meadow you walk around in, where you ask Claude, by typing or speaking, to build things like a chair, a tree or a snowman, or to change the world itself: time of day, sky, weather, ground and grass. Click a model to change or delete it. Like a sandbox or a voice-driven level editor.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -55,12 +55,12 @@ button:disabled{opacity:.5;cursor:default}
 <div id="dock">
   <div id="sel"><span>Selected: <strong id="selName"></strong></span><button id="del" type="button">Delete</button><button id="desel" type="button">Done</button></div>
   <form id="ask">
-    <input id="q" autocomplete="off" placeholder="Hey Claude, model me a chair" aria-label="What should Claude model?">
+    <input id="q" autocomplete="off" placeholder="Hey Claude, model me a chair" aria-label="Ask Claude to build or change something">
     <button id="mic" type="button" aria-label="Speak">🎤</button>
-    <button class="go" id="send">Make it</button>
+    <button class="go" id="send">Ask</button>
   </form>
   <div class="chips" id="chips"></div>
-  <div id="status">You’re in an empty field. Ask for anything: a chair, a lamp, a snowman.</div>
+  <div id="status">You’re in an empty meadow. Ask Claude to build something, or to change the world: “make it sunset”.</div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -68,87 +68,224 @@ button:disabled{opacity:.5;cursor:default}
 {
 const $ = id => document.getElementById(id);
 const status = (t, err) => { $('status').textContent = t; $('status').className = err ? 'err' : ''; };
+const coarse = matchMedia('(pointer:coarse)').matches;
 
-// ---------- scene ----------
+// ---------- renderer & scene ----------
 const stage = $('stage');
 const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const HORIZON = new THREE.Color('#d9ecf7'), ZENITH = new THREE.Color('#4f9be8');
-scene.fog = new THREE.Fog(HORIZON, 40, 170);
-const cam = new THREE.PerspectiveCamera(65, 1, 0.05, 600);
-const player = {x:0, z:4, yaw:0, pitch:-0.12};
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.95;
+scene.fog = new THREE.Fog('#d9ecf7', 40, 260);
+const cam = new THREE.PerspectiveCamera(65, 1, 0.05, 2500);
+const player = {x:0, z:4, yaw:0, pitch:-0.08};
+const LIMIT = 400;
 
-// lighting: a warm afternoon sun, blue sky fill, green bounce off the grass
-const SUN_DIR = new THREE.Vector3(.55, .62, .35).normalize();
-scene.add(new THREE.HemisphereLight('#bfe0ff', '#6f8f3a', 0.6));
-const sun = new THREE.DirectionalLight('#fff0d6', 1.4);
+// ---------- the world's settings (Claude can change all of these) ----------
+const DEFAULT_WORLD = {
+  sun: {elevation:38, azimuth:140, color:'#fff0d6', intensity:1.5},
+  ambient: {sky:'#bfe0ff', ground:'#6f8f3a', intensity:0.6},
+  sky: {top:'#3f8fe6', horizon:'#d6eaf6'},
+  fog: {near:40, far:260},
+  clouds: 0.5,
+  ground: {color:'#4a6b1c'},
+  grass: {on:true, base:'#0f2e08', tip:'#5a9424', height:0.45, density:1, wind:0.6},
+  exposure: 1
+};
+let world = JSON.parse(JSON.stringify(DEFAULT_WORLD));
+
+// ---------- lights ----------
+const hemi = new THREE.HemisphereLight();
+scene.add(hemi);
+const sun = new THREE.DirectionalLight();
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
-Object.assign(sun.shadow.camera, {left:-18, right:18, top:18, bottom:-18, near:1, far:80});
+Object.assign(sun.shadow.camera, {left:-20, right:20, top:20, bottom:-20, near:1, far:90});
 scene.add(sun, sun.target);
-function followSun() {
-  sun.target.position.set(player.x, 0, player.z);
-  sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 40);
-}
+const sunDir = new THREE.Vector3();
 
-// sky dome: a gradient with a soft glowing sun
-const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: {top:{value:ZENITH}, bot:{value:HORIZON}, sun:{value:SUN_DIR}},
+// ---------- sky dome ----------
+const skyU = {top:{value:new THREE.Color()}, bot:{value:new THREE.Color()}, sun:{value:sunDir}, sunCol:{value:new THREE.Color()}};
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
   vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'uniform vec3 top,bot,sun;varying vec3 v;void main(){float h=max(v.y,0.);vec3 c=mix(bot,top,pow(h,.55));float s=max(dot(v,sun),0.);c+=vec3(1.,.93,.75)*(pow(s,900.)*2.+pow(s,12.)*.25);gl_FragColor=vec4(c,1.);}'
+  fragmentShader: 'uniform vec3 top,bot,sun,sunCol;varying vec3 v;void main(){float h=max(v.y,0.);vec3 c=mix(bot,top,pow(h,.5));if(v.y<0.)c=bot;float s=max(dot(v,sun),0.);c+=sunCol*(smoothstep(.9994,.9997,s)*3.+pow(s,10.)*.35);gl_FragColor=vec4(c,1.);}'
 }));
+sky.renderOrder = -1;
 scene.add(sky);
 
-// super-flat grass: 1 m tiles with speckled blades, faint seams between tiles
-const FIELD = 150;
-const grassTex = (() => {
-  const N = 4, P = 64, c = document.createElement('canvas'); c.width = c.height = N * P;
+// ---------- soft clouds ----------
+const cloudTex = (() => {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const g = c.getContext('2d');
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let ty = 0; ty < N; ty++) for (let tx = 0; tx < N; tx++) {
-    const base = 118 + rnd() * 14;
-    for (let y = 0; y < P; y += 4) for (let x = 0; x < P; x += 4) {
-      const l = base + (rnd() - .5) * 34;
-      g.fillStyle = `rgb(${l * .55 | 0},${l | 0},${l * .32 | 0})`;
-      g.fillRect(tx * P + x, ty * P + y, 4, 4);
-    }
-    g.fillStyle = 'rgba(30,60,10,.18)';
-    g.fillRect(tx * P, ty * P, P, 1); g.fillRect(tx * P, ty * P, 1, P);
+  let s = 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 22; i++) {
+    const x = 50 + r() * 156, y = 50 + r() * 40, rad = 18 + r() * 30;
+    const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+    gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
   }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(FIELD * 2 / N, FIELD * 2 / N);
-  t.magFilter = THREE.NearestFilter; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  t.encoding = THREE.sRGBEncoding; return t;
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
 })();
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshStandardMaterial({color:'#6f9a3c', roughness:1}));
-ground.rotation.x = -Math.PI / 2; ground.position.y = -.01; scene.add(ground);
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(FIELD * 2, FIELD * 2), new THREE.MeshStandardMaterial({map:grassTex, roughness:1}));
-floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-
-// blocky clouds drifting overhead
-const clouds = new THREE.Group();
-const cloudMat = new THREE.MeshLambertMaterial({color:'#ffffff', emissive:'#dfe9f2', transparent:true, opacity:.92});
-for (let i = 0; i < 26; i++) {
-  const c = new THREE.Group();
-  const n = 2 + (i * 7) % 4;
-  for (let j = 0; j < n; j++) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(8 + (i * 13 + j * 5) % 14, 2.5, 6 + (i * 3 + j * 11) % 10), cloudMat);
-    b.position.set(j * 7 - n * 3, 0, ((i + j) % 3) * 4 - 4); c.add(b);
-  }
-  c.position.set(((i * 97) % 300) - 150, 48 + (i % 4) * 3, ((i * 61) % 300) - 150);
-  clouds.add(c);
+const clouds = [];
+const cloudMat = new THREE.SpriteMaterial({map:cloudTex, transparent:true, depthWrite:false, fog:false});
+for (let i = 0; i < 40; i++) {
+  const sp = new THREE.Sprite(cloudMat);
+  const w = 90 + (i * 37) % 110;
+  sp.scale.set(w, w * .45, 1);
+  sp.position.set(((i * 137) % 900) - 450, 90 + (i * 23) % 60, ((i * 211) % 900) - 450);
+  scene.add(sp); clouds.push(sp);
 }
-scene.add(clouds);
+
+// ---------- ground ----------
+const groundTex = (() => {
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d'), img = g.createImageData(N, N);
+  const hash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
+  const noise = (x, y, p) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const q = (a, b) => hash(((a % p) + p) % p, ((b % p) + p) % p);
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    return (q(xi, yi) * (1 - u) + q(xi + 1, yi) * u) * (1 - v) + (q(xi, yi + 1) * (1 - u) + q(xi + 1, yi + 1) * u) * v;
+  };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let n = 0, a = .5, f = 4;
+    for (let o = 0; o < 5; o++) { n += noise(x / N * f, y / N * f, f) * a; a /= 2; f *= 2; }
+    const l = 150 + (n - .5) * 150 + (hash(x, y) - .5) * 30;
+    const i = (y * N + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.max(0, Math.min(255, l)); img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(300, 300);
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.encoding = THREE.sRGBEncoding; return t;
+})();
+const groundMat = new THREE.MeshStandardMaterial({map:groundTex, roughness:1});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), groundMat);
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+// ---------- grass: individual blades, swaying, always surrounding you ----------
+const MAX_BLADES = coarse ? 90000 : 300000, R = coarse ? 18 : 28;
+const holes = Array.from({length:16}, () => new THREE.Vector4(0, 0, 0, 0));
+const grassU = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+  time:{value:0}, R:{value:R}, height:{value:.4}, wind:{value:.6}, center:{value:new THREE.Vector2()},
+  base:{value:new THREE.Color()}, tip:{value:new THREE.Color()},
+  sunCol:{value:new THREE.Color()}, skyCol:{value:new THREE.Color()}, gndCol:{value:new THREE.Color()}, sunDir:{value:sunDir},
+  holes:{value:holes}
+}]);
+grassU.holes.value = holes; grassU.sunDir.value = sunDir;
+const grassGeo = (() => {
+  const SEG = 4, pos = [], idx = [];
+  for (let i = 0; i < SEG; i++) { const t = i / SEG; pos.push(-1, t, 0, 1, t, 0); }
+  pos.push(0, 1, 0);
+  for (let i = 0; i < SEG - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  idx.push((SEG - 1) * 2, (SEG - 1) * 2 + 1, SEG * 2);
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const inst = new Float32Array(MAX_BLADES * 4);
+  for (let i = 0; i < MAX_BLADES; i++) { inst[i * 4] = Math.random() * 2 * R; inst[i * 4 + 1] = Math.random() * 2 * R; inst[i * 4 + 2] = Math.random(); inst[i * 4 + 3] = Math.random(); }
+  g.setAttribute('inst', new THREE.InstancedBufferAttribute(inst, 4));
+  g.instanceCount = MAX_BLADES;
+  return g;
+})();
+const grass = new THREE.Mesh(grassGeo, new THREE.ShaderMaterial({
+  uniforms: grassU, side: THREE.DoubleSide, fog: true,
+  vertexShader: `
+attribute vec4 inst;
+uniform float time, R, height, wind;
+uniform vec2 center;
+uniform vec4 holes[16];
+varying float vT; varying float vVar; varying float vShade;
+#include <fog_pars_vertex>
+void main(){
+  vec2 rel = mod(inst.xy - center, 2.0*R) - R;
+  vec2 wp = center + rel;
+  float fade = 1.0 - smoothstep(R*0.35, R, length(rel));
+  float r1 = inst.z, r2 = inst.w;
+  float h = height * (0.5 + r1) * fade;
+  float t = position.y;
+  float ang = r2 * 6.2831;
+  vec2 side = vec2(cos(ang), sin(ang));
+  vec2 face = vec2(-side.y, side.x);
+  float width = 0.011 * (0.7 + 0.6*r2) * (0.4 + 0.6*min(height*2.5,1.0));
+  float gust = sin(time*0.8 + wp.x*0.07 + wp.y*0.05)*0.5 + 0.5;
+  float sway = (sin(time*2.2 + wp.x*0.6 + wp.y*0.45 + r1*6.0)*0.3 + gust*0.8) * wind;
+  vec2 bend = face*(0.2 + r1*0.4) + normalize(vec2(1.0,0.35))*sway;
+  vec2 off = bend * t*t * h * 0.55;
+  float y = t*h*(1.0 - 0.3*min(dot(bend,bend),1.0)*t);
+  float shade = 1.0;
+  for (int i = 0; i < 16; i++) {
+    vec4 hl = holes[i];
+    if (hl.z > 0.0) shade = min(shade, 1.0 - 0.6*(1.0 - smoothstep(hl.z*0.5, hl.z*1.1, length(wp - hl.xy))));
+  }
+  vShade = shade; vT = t; vVar = r1;
+  vec3 p = vec3(wp.x + side.x*position.x*width + off.x, y, wp.y + side.y*position.x*width + off.y);
+  vec4 mvPosition = viewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}`,
+  fragmentShader: `
+uniform vec3 base, tip, sunCol, skyCol, gndCol, sunDir;
+varying float vT; varying float vVar; varying float vShade;
+#include <fog_pars_fragment>
+void main(){
+  vec3 c = mix(base, tip, smoothstep(0.0, 1.0, vT)) * (0.75 + 0.5*vVar);
+  float ao = mix(0.3, 1.0, vT);
+  float sunUp = clamp(sunDir.y*1.5 + 0.1, 0.0, 1.0);
+  vec3 light = skyCol*0.9 + gndCol*0.25 + sunCol*(0.25 + 0.4*vT)*sunUp*vShade;
+  gl_FragColor = vec4(c*light*ao, 1.0);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+  #include <fog_fragment>
+}`
+}));
+grass.frustumCulled = false;
+scene.add(grass);
+
+// ---------- apply world settings ----------
+const num = (v, d, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+const hex = (c, d) => /^#[0-9a-f]{6}$/i.test(c) ? c : d;
+function mergeWorld(cur, patch) {
+  if (!patch || typeof patch !== 'object') return cur;
+  const w = JSON.parse(JSON.stringify(cur)), p = patch;
+  if (p.sun) { w.sun.elevation = num(p.sun.elevation, w.sun.elevation, -30, 90); w.sun.azimuth = num(p.sun.azimuth, w.sun.azimuth, -360, 360); w.sun.color = hex(p.sun.color, w.sun.color); w.sun.intensity = num(p.sun.intensity, w.sun.intensity, 0, 4); }
+  if (p.ambient) { w.ambient.sky = hex(p.ambient.sky, w.ambient.sky); w.ambient.ground = hex(p.ambient.ground, w.ambient.ground); w.ambient.intensity = num(p.ambient.intensity, w.ambient.intensity, 0, 3); }
+  if (p.sky) { w.sky.top = hex(p.sky.top, w.sky.top); w.sky.horizon = hex(p.sky.horizon, w.sky.horizon); }
+  if (p.fog) { w.fog.near = num(p.fog.near, w.fog.near, 0, 1000); w.fog.far = num(p.fog.far, w.fog.far, 5, 2000); if (w.fog.far <= w.fog.near) w.fog.far = w.fog.near + 5; }
+  if (p.clouds !== undefined) w.clouds = num(p.clouds, w.clouds, 0, 1);
+  if (p.ground) w.ground.color = hex(p.ground.color, w.ground.color);
+  if (p.grass) { const g = p.grass, o = w.grass; if (g.on !== undefined) o.on = !!g.on; o.base = hex(g.base, o.base); o.tip = hex(g.tip, o.tip); o.height = num(g.height, o.height, .03, 1.5); o.density = num(g.density, o.density, 0, 1); o.wind = num(g.wind, o.wind, 0, 2.5); }
+  if (p.exposure !== undefined) w.exposure = num(p.exposure, w.exposure, .2, 2.5);
+  return w;
+}
+function applyWorld() {
+  const w = world;
+  const el = w.sun.elevation * Math.PI / 180, az = w.sun.azimuth * Math.PI / 180;
+  sunDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).normalize();
+  const up = THREE.MathUtils.smoothstep(w.sun.elevation, -4, 6);
+  sun.color.set(w.sun.color); sun.intensity = w.sun.intensity * up; sun.visible = up > 0;
+  hemi.color.set(w.ambient.sky); hemi.groundColor.set(w.ambient.ground); hemi.intensity = w.ambient.intensity;
+  skyU.top.value.set(w.sky.top); skyU.bot.value.set(w.sky.horizon);
+  skyU.sunCol.value.set(w.sun.color).multiplyScalar(up);
+  scene.fog.color.set(w.sky.horizon); scene.fog.near = w.fog.near; scene.fog.far = w.fog.far;
+  const shown = Math.round(w.clouds * clouds.length);
+  clouds.forEach((c, i) => c.visible = i < shown);
+  cloudMat.color.set(w.sky.horizon).lerp(new THREE.Color('#ffffff'), .35 + .65 * up).lerp(new THREE.Color(w.sun.color), .15 * up);
+  groundMat.color.set(w.ground.color);
+  grass.visible = w.grass.on && w.grass.density > 0;
+  grassGeo.instanceCount = Math.round(MAX_BLADES * w.grass.density);
+  grassU.base.value.set(w.grass.base); grassU.tip.value.set(w.grass.tip);
+  grassU.height.value = w.grass.height; grassU.wind.value = w.grass.wind;
+  grassU.sunCol.value.set(w.sun.color).multiplyScalar(sun.intensity);
+  grassU.skyCol.value.set(w.ambient.sky).multiplyScalar(w.ambient.intensity);
+  grassU.gndCol.value.set(w.ambient.ground).multiplyScalar(w.ambient.intensity);
+  renderer.toneMappingExposure = w.exposure;
+}
 
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
@@ -157,18 +294,16 @@ function resize() {
 new ResizeObserver(resize).observe(stage);
 
 // ---------- models ----------
-let models = []; // {id, name, prompt, spec, x, z, yaw}
+let models = []; // {id, prompt, spec, x, z, yaw}
 const groups = new Map();
 let selected = null, nextId = 1;
 const SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'torus'];
-const num = (v, d, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
 const vec = (a, d, lo, hi) => [0, 1, 2].map(i => num(Array.isArray(a) ? a[i] : undefined, d, lo, hi));
-const color = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#bbbbbb';
 
 function clean(spec) {
-  const parts = (Array.isArray(spec?.parts) ? spec.parts : []).slice(0, 80).filter(p => SHAPES.includes(p?.shape)).map(p => ({
-    shape: p.shape, size: vec(p.size, .2, .005, 8), pos: vec(p.pos, 0, -8, 8), rot: vec(p.rot, 0, -360, 360),
-    color: color(p.color), rough: num(p.rough, .6, 0, 1), metal: num(p.metal, 0, 0, 1), glow: !!p.glow
+  const parts = (Array.isArray(spec?.parts) ? spec.parts : []).slice(0, 120).filter(p => SHAPES.includes(p?.shape)).map(p => ({
+    shape: p.shape, size: vec(p.size, .2, .005, 25), pos: vec(p.pos, 0, -25, 25), rot: vec(p.rot, 0, -360, 360),
+    color: hex(p.color, '#bbbbbb'), rough: num(p.rough, .6, 0, 1), metal: num(p.metal, 0, 0, 1), glow: !!p.glow
   }));
   return {name: String(spec?.name || 'thing').slice(0, 40), parts};
 }
@@ -190,7 +325,7 @@ function build(m) {
   for (const p of m.spec.parts) {
     const [ge, sc] = geom(p);
     const mat = new THREE.MeshStandardMaterial({color:p.color, roughness:p.rough, metalness:p.metal});
-    if (p.glow) { mat.emissive = new THREE.Color(p.color); mat.emissiveIntensity = .9; }
+    if (p.glow) { mat.emissive = new THREE.Color(p.color); mat.emissiveIntensity = 1.2; }
     const mesh = new THREE.Mesh(ge, mat);
     mesh.scale.set(...sc); mesh.position.set(...p.pos);
     mesh.rotation.set(...p.rot.map(d => d * Math.PI / 180));
@@ -198,23 +333,31 @@ function build(m) {
     mesh.userData.id = m.id;
     g.add(mesh);
   }
-  // sit it on the floor
   const box = new THREE.Box3().setFromObject(g);
   if (isFinite(box.min.y)) g.children.forEach(c => c.position.y -= box.min.y);
   g.position.set(m.x, 0, m.z); g.rotation.y = m.yaw;
   g.userData.id = m.id;
   scene.add(g); groups.set(m.id, g);
+  updateHoles();
   return g;
+}
+
+// grass under a model sits in its shade
+function updateHoles() {
+  holes.forEach(h => h.set(0, 0, 0, 0));
+  [...groups.values()].slice(-16).forEach((g, i) => {
+    const b = new THREE.Box3().setFromObject(g);
+    holes[i].set((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, Math.max(.3, Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2), 0);
+  });
 }
 
 function remove(id) {
   const g = groups.get(id); if (g) scene.remove(g);
   groups.delete(id); models = models.filter(m => m.id !== id);
   if (selected === id) select(null);
-  save();
+  updateHoles();
 }
 
-// pop-in animation
 const pops = [];
 function pop(g) { g.scale.setScalar(.01); pops.push({g, t:0}); }
 
@@ -238,6 +381,7 @@ $('desel').onclick = () => select(null);
 const keys = {};
 addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT') keys[e.key.toLowerCase()] = true; if (e.key === 'Escape') select(null); });
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 $('pad').querySelectorAll('button').forEach(b => {
   const k = 'pad' + b.dataset.k;
   b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; });
@@ -277,15 +421,16 @@ function frame(now) {
   if (keys.arrowleft || keys.padl) player.yaw += 1.8 * dt;
   if (keys.arrowright || keys.padr) player.yaw -= 1.8 * dt;
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-  player.x += (-sin * f + cos * s) * sp;
-  player.z += (-cos * f - sin * s) * sp;
-  player.x = Math.max(-FIELD + .4, Math.min(FIELD - .4, player.x));
-  player.z = Math.max(-FIELD + .4, Math.min(FIELD - .4, player.z));
+  player.x = Math.max(-LIMIT, Math.min(LIMIT, player.x + (-sin * f + cos * s) * sp));
+  player.z = Math.max(-LIMIT, Math.min(LIMIT, player.z + (-cos * f - sin * s) * sp));
   cam.position.set(player.x, 1.6, player.z);
-  followSun();
-  sky.position.copy(cam.position);
-  for (const c of clouds.children) { c.position.x += dt * 1.2; if (c.position.x > player.x + 160) c.position.x -= 320; }
   cam.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  sky.position.copy(cam.position);
+  sun.target.position.set(player.x, 0, player.z);
+  sun.position.copy(sun.target.position).addScaledVector(sunDir, 45);
+  grassU.time.value = now / 1000;
+  grassU.center.value.set(player.x, player.z);
+  for (const c of clouds) { c.position.x += dt * 1.5; if (c.position.x > player.x + 450) c.position.x -= 900; if (c.position.x < player.x - 450) c.position.x += 900; if (c.position.z > player.z + 450) c.position.z -= 900; if (c.position.z < player.z - 450) c.position.z += 900; }
   for (let i = pops.length - 1; i >= 0; i--) {
     const p = pops[i]; p.t += dt * 2.2;
     const k = p.t >= 1 ? 1 : 1 + 2.7 * Math.pow(p.t - 1, 3) + 1.7 * Math.pow(p.t - 1, 2);
@@ -298,13 +443,35 @@ function frame(now) {
 }
 
 // ---------- Claude ----------
-const GUIDE = `You build 3D models out of simple primitive shapes for a small web scene.
-Units are metres. Y is up. The model's origin is the centre of its footprint on the ground (y=0 is the ground; the scene is an open grassy field). Its front faces +Z.
-Reply with JSON only, no prose, in this form:
-{"name":"short lowercase name","parts":[{"shape":"box","size":[x,y,z],"pos":[x,y,z],"rot":[x,y,z],"color":"#rrggbb","rough":0.6,"metal":0,"glow":false}]}
-Shapes: box (size = width, height, depth); cylinder and cone (size = diameter on x, height on y, diameter on z; axis along Y; cone tip points +Y); sphere (size = diameters, can be squashed); torus (size = outer diameter, outer diameter, tube thickness; the ring stands upright in the XY plane, rotate x by 90 to lay it flat).
-pos is the part's centre. rot is in degrees, applied X then Y then Z. rough and metal are 0 to 1. glow makes a part light up (bulbs, screens, flames).
-Use real-world scale and proportions, and between 4 and 60 parts: enough detail that it is clearly recognisable, with pleasing colours. Parts should touch or overlap, not float, unless floating is the point. Keep the whole model under 6 metres.`;
+const GUIDE = `You are the builder inside a small 3D web world. The person stands in an open meadow and talks to you. You can build things out of primitive shapes, change or delete the thing they have selected, and change the world itself (sun, time of day, sky, fog, clouds, ground, grass).
+
+Reply with JSON only, no prose, with any of these keys (leave out what you don't use):
+{
+ "say": "one short friendly sentence about what you did",
+ "add": [ MODEL, ... ],          // new things to build
+ "change": MODEL,                // replaces the selected thing (only if one is selected)
+ "remove": true,                 // deletes the selected thing
+ "clear": true,                  // deletes every thing you have built
+ "world": { ...only the settings to change... }
+}
+
+MODEL = {"name":"short lowercase name","place":{"ahead":metres,"right":metres},"parts":[{"shape":"box","size":[x,y,z],"pos":[x,y,z],"rot":[x,y,z],"color":"#rrggbb","rough":0.6,"metal":0,"glow":false}]}
+- Units are metres, Y is up. The model's origin is the centre of its footprint on the ground (y=0). Its front faces +Z, which is toward the person.
+- place is optional and relative to where the person stands and looks; leave it out for one thing in front of them. When adding several things, give each a place so they don't overlap.
+- Shapes: box (size = width, height, depth); cylinder and cone (size = diameter on x, height on y, diameter on z; axis along Y; cone tip points +Y); sphere (size = diameters, can be squashed); torus (size = outer diameter, outer diameter, tube thickness; the ring stands upright in the XY plane, rotate x by 90 to lay it flat).
+- pos is the part's centre; rot is degrees, applied X then Y then Z; rough and metal 0 to 1; glow lights a part up (bulbs, screens, fire, windows at night).
+- Real-world scale and proportions, 4 to 100 parts: enough detail that it is clearly recognisable, with natural, pleasing colours. Parts touch or overlap, not float, unless floating is the point. Under 20 metres.
+
+WORLD settings (all optional, partial updates are merged into the current world):
+{"sun":{"elevation":degrees above horizon -30..90,"azimuth":degrees,"color":"#hex","intensity":0..4},
+ "ambient":{"sky":"#hex light from above","ground":"#hex light bounced from below","intensity":0..3},
+ "sky":{"top":"#hex","horizon":"#hex (also the fog colour)"},
+ "fog":{"near":metres,"far":metres},
+ "clouds":0..1,
+ "ground":{"color":"#hex (tints the dirt under the grass: white for snow, sandy for a beach)"},
+ "grass":{"on":true|false,"base":"#hex","tip":"#hex","height":metres 0.03..1.5,"density":0..1,"wind":0..2.5},
+ "exposure":0.2..2.5}
+For a time of day or weather change, adjust sun, ambient, sky, fog, clouds and exposure together so it looks believable: e.g. sunset has a low warm orange sun, peach horizon, deeper blue top; night has the sun below the horizon, a dark navy sky, dim blue ambient around 0.25, exposure about 1.2; fog is short near and far distances in pale grey. Snow: grass off or very short and pale, white ground.`;
 
 let sample = null, busy = false;
 (async () => {
@@ -312,13 +479,17 @@ let sample = null, busy = false;
   if (!sample) status('Asking Claude isn’t available in this view. Open the page on claude.ai to use it.', true);
 })();
 
-function spot(spec) {
-  const b = new THREE.Box3();
-  spec.parts.forEach(p => b.expandByPoint(new THREE.Vector3(...p.pos.map((v, i) => v + p.size[i] / 2))).expandByPoint(new THREE.Vector3(...p.pos.map((v, i) => v - p.size[i] / 2))));
-  const r = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 || .5;
-  const d = 2.4 + r;
+function footprint(spec) {
+  let r = .5;
+  spec.parts.forEach(p => { r = Math.max(r, Math.abs(p.pos[0]) + p.size[0] / 2, Math.abs(p.pos[2]) + p.size[2] / 2); });
+  return r;
+}
+function placeAt(spec, place, i, n) {
+  const r = footprint(spec);
+  const ahead = place && Number.isFinite(+place.ahead) ? num(place.ahead, 3, -60, 60) : 2.4 + r;
+  const right = place && Number.isFinite(+place.right) ? num(place.right, 0, -60, 60) : (i - (n - 1) / 2) * (r * 2 + .8);
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-  return {x: Math.max(-FIELD + r, Math.min(FIELD - r, player.x - sin * d)), z: Math.max(-FIELD + r, Math.min(FIELD - r, player.z - cos * d)), yaw: player.yaw};
+  return {x: player.x - sin * ahead + cos * right, z: player.z - cos * ahead - sin * right, yaw: player.yaw};
 }
 
 async function ask(text) {
@@ -326,25 +497,37 @@ async function ask(text) {
   if (!text || busy) return;
   if (!sample) { status('Asking Claude isn’t available in this view.', true); return; }
   busy = true; $('send').disabled = true;
-  const editing = models.find(m => m.id === selected);
-  status(editing ? `Claude is changing the ${editing.spec.name}…` : 'Claude is modelling it…');
-  const input = editing
-    ? `${GUIDE}\n\nHere is the current model:\n${JSON.stringify(editing.spec)}\n\nThe person asks: "${text}"\nApply the change and return the whole updated model.`
-    : `${GUIDE}\n\nThe person asks: "${text}"\nModel what they want.`;
+  const sel = models.find(m => m.id === selected);
+  status('Claude is working on it…');
+  const input = `${GUIDE}
+
+Current world: ${JSON.stringify(world)}
+Things already built: ${JSON.stringify(models.map(m => m.spec.name))}
+${sel ? `Selected thing: ${JSON.stringify(sel.spec)}` : 'Nothing is selected.'}
+
+The person says: "${text}"`;
   try {
-    const spec = clean(await sample.json(input, {modelTier:'default'}));
-    if (!spec.parts.length) throw {message:'Claude didn’t send back any shapes. Try asking another way.'};
-    if (editing) {
-      editing.spec = spec; editing.prompt = text;
-      build(editing); select(editing.id);
-      status(`Changed the ${spec.name}.`);
-    } else {
-      const m = {id: nextId++, prompt: text, spec, ...spot(spec)};
-      models.push(m); pop(build(m)); select(null);
-      status(`Here’s your ${spec.name}. Click it to change it.`);
+    const r = await sample.json(input, {modelTier:'default'});
+    if (!r || typeof r !== 'object') throw {message:'Claude’s answer didn’t make sense. Try asking another way.'};
+    let did = 0;
+    if (r.clear) { [...models].forEach(m => remove(m.id)); did++; }
+    if (r.world) { world = mergeWorld(world, r.world); applyWorld(); did++; }
+    if (sel && r.remove) { remove(sel.id); did++; }
+    else if (sel && r.change) {
+      const spec = clean(r.change);
+      if (spec.parts.length) { sel.spec = spec; sel.prompt = text; build(sel); select(sel.id); did++; }
     }
+    const adds = (Array.isArray(r.add) ? r.add : r.add ? [r.add] : []).slice(0, 30);
+    adds.forEach((a, i) => {
+      const spec = clean(a);
+      if (!spec.parts.length) return;
+      const m = {id: nextId++, prompt: text, spec, ...placeAt(spec, a.place, i, adds.length)};
+      models.push(m); pop(build(m)); did++;
+    });
+    if (adds.length) select(null);
+    if (!did) throw {message: r.say ? String(r.say) : 'Claude didn’t change anything. Try asking another way.'};
+    status(r.say ? String(r.say).slice(0, 200) : 'Done.');
     $('q').value = '';
-    save();
   } catch (e) {
     if (e?.code === 'not_granted') status('Claude wasn’t allowed to answer. Allow it to use this page.', true);
     else if (e?.code === 'rate_limited') status('Claude is busy for a moment. Try again shortly.', true);
@@ -353,9 +536,9 @@ async function ask(text) {
 }
 
 $('ask').addEventListener('submit', e => { e.preventDefault(); ask($('q').value); });
-const ideas = ['a chair', 'a floor lamp', 'a snowman', 'a little red car', 'a bookshelf with books', 'a potted palm'];
+const ideas = ['Model me a chair', 'Plant an oak tree', 'Make it sunset', 'Make it night', 'Turn this into a snowy field', 'Build a campfire', 'Make the grass taller and wilder', 'Back to a sunny afternoon'];
 $('chips').innerHTML = ideas.map(i => `<button type="button">${i}</button>`).join('');
-$('chips').querySelectorAll('button').forEach(b => b.onclick = () => { select(null); $('q').value = 'Model me ' + b.textContent; ask($('q').value); });
+$('chips').querySelectorAll('button').forEach(b => b.onclick = () => { if (/^(Model|Plant|Build)/.test(b.textContent)) select(null); $('q').value = b.textContent; ask(b.textContent); });
 
 // ---------- voice ----------
 (async () => {
@@ -370,11 +553,12 @@ $('chips').querySelectorAll('button').forEach(b => b.onclick = () => { select(nu
   mic.onclick = () => { if (live) { d.stop().catch(() => {}); return; } said = ''; $('q').value = ''; d.start().catch(() => mic.classList.remove('on')); };
 })();
 
-// ---------- keep the room across reloads ----------
-function save() { }
+// ---------- keep everything across page updates ----------
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({models, nextId, player}));
+hot?.snapshot?.(() => ({models, nextId, player, world}));
 function start(data) {
+  if (data?.world) world = mergeWorld(DEFAULT_WORLD, data.world);
+  applyWorld();
   if (Array.isArray(data?.models)) {
     models = data.models.map(m => ({...m, spec: clean(m.spec)}));
     nextId = data.nextId || models.length + 1;
