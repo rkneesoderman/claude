@@ -197,7 +197,8 @@ const NONE=0,WALL=1,WATER=2,LAVA=3;
 const PS=16,PW=GW/2,PH=GH/2;                    // path grid, 16px cells
 const pcost=new Float32Array(PW*PH),hz=new Float32Array(PW*PH);
 let pDirty=true,pTimer=0;
-const terr=document.createElement('canvas'),TX=terr.getContext('2d');let terrDirty=true;
+const terr=document.createElement('canvas'),TX=terr.getContext('2d');let terrDirty=true,terrRect=null; // terrRect: only this area needs redrawing
+function dirtyArea(x0,y0,x1,y1){if(!terrRect)terrRect={x0,y0,x1,y1};else{terrRect.x0=Math.min(terrRect.x0,x0);terrRect.y0=Math.min(terrRect.y0,y0);terrRect.x1=Math.max(terrRect.x1,x1);terrRect.y1=Math.max(terrRect.y1,y1)}}
 const ground=document.createElement('canvas'),GX=ground.getContext('2d');
 
 function resize(){
@@ -336,7 +337,7 @@ function shade(hex,p){if(hex[0]!=='#')return hex;let n=parseInt(hex.slice(1),16)
 function cellAt(x,y){const cx=x/CS|0,cy=y/CS|0;if(x<0||y<0||cx>=GW||cy>=GH)return WALL;return grid[cy*GW+cx]}
 function setCells(x,y,R,v){const x0=Math.max(0,(x-R)/CS|0),x1=Math.min(GW-1,(x+R)/CS|0),y0=Math.max(0,(y-R)/CS|0),y1=Math.min(GH-1,(y+R)/CS|0);
   let ch=false;for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){const px=cx*CS+CS/2-x,py=cy*CS+CS/2-y;if(px*px+py*py<=R*R&&grid[cy*GW+cx]!==v){grid[cy*GW+cx]=v;ch=true}}
-  if(ch){terrDirty=true;pDirty=true}return ch}
+  if(ch){dirtyArea(x-R,y-R,x+R,y+R);pDirty=true}return ch}
 const HS=48,hash=new Map(),ohash=new Map(),hk=(cx,cy)=>(cx+2)*20000+(cy+2);
 const colony=new Map(),alarm=new Map(); // team -> {built,building,ants}; team -> time the colony stays roused until
 function alarmOn(team){return (alarm.get(team)||0)>clock}
@@ -829,7 +830,7 @@ function step(dt){
   corpses=corpses.filter(c=>!c.dead&&c.t<45);
   checkWinner();
 }
-function scorch(x,y,r,a){GX.setTransform(DPR,0,0,DPR,0,0);const g=GX.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(50,40,30,${a})`);g.addColorStop(1,'rgba(50,40,30,0)');GX.fillStyle=g;GX.beginPath();GX.arc(x,y,r,0,7);GX.fill();terrDirty=true}
+function scorch(x,y,r,a){GX.setTransform(DPR,0,0,DPR,0,0);const g=GX.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(50,40,30,${a})`);g.addColorStop(1,'rgba(50,40,30,0)');GX.fillStyle=g;GX.beginPath();GX.arc(x,y,r,0,7);GX.fill();dirtyArea(x-r,y-r,x+r,y+r)}
 function stepParts(dt,rdt){
   for(const u of units)u.born+=rdt;
   for(const p of parts){p.life-=dt;p.x+=(p.vx||0)*dt;p.y+=(p.vy||0)*dt;if(p.k==='fire'||p.k==='puff'){p.vx*=Math.pow(.15,dt);p.vy*=Math.pow(.15,dt)}if(p.k==='mag')p.vy+=200*dt;if(p.k==='shell')p.vy+=320*dt}
@@ -1214,32 +1215,40 @@ function drawMine(c,x,y,s,t){
   c.fillStyle='#6e7f60';c.beginPath();c.ellipse(x,y-s*.15,s*.6,s*.38,0,0,7);c.fill();
   c.fillStyle=(t*2|0)%2?'#e74c3c':'#7a2b22';c.beginPath();c.arc(x,y-s*.2,s*.18,0,7);c.fill();
 }
-function renderTerrain(){
-  TX.setTransform(1,0,0,1,0,0);TX.clearRect(0,0,terr.width,terr.height);TX.drawImage(ground,0,0);TX.setTransform(DPR,0,0,DPR,0,0);
-  const cx1=Math.min(GW,Math.ceil(W/CS)+1),cy1=Math.min(GH,Math.ceil(H/CS)+1);
+function renderTerrain(rect){
+  // a rect redraws just the patch that changed (painting water/walls/lava, scorch marks) instead of the whole screen
+  let cx0=0,cy0=0,cx1=Math.min(GW,Math.ceil(W/CS)+1),cy1=Math.min(GH,Math.ceil(H/CS)+1);
+  TX.setTransform(1,0,0,1,0,0);TX.save();
+  if(rect){const m=CS*2,x0=Math.max(0,Math.floor(rect.x0-m)),y0=Math.max(0,Math.floor(rect.y0-m)),x1=Math.min(W,Math.ceil(rect.x1+m)),y1=Math.min(H,Math.ceil(rect.y1+m));
+    if(x1<=x0||y1<=y0){TX.restore();terrRect=null;return}
+    const dx=Math.floor(x0*DPR),dy=Math.floor(y0*DPR),dw=Math.ceil(x1*DPR)-dx,dh=Math.ceil(y1*DPR)-dy;
+    TX.beginPath();TX.rect(dx,dy,dw,dh);TX.clip();TX.clearRect(dx,dy,dw,dh);TX.drawImage(ground,dx,dy,dw,dh,dx,dy,dw,dh);
+    cx0=Math.max(0,Math.floor(x0/CS)-2);cy0=Math.max(0,Math.floor(y0/CS)-2);cx1=Math.min(cx1,Math.ceil(x1/CS)+2);cy1=Math.min(cy1,Math.ceil(y1/CS)+2)}
+  else{TX.clearRect(0,0,terr.width,terr.height);TX.drawImage(ground,0,0)}
+  TX.setTransform(DPR,0,0,DPR,0,0);
   const layers=aero?[[WATER,'#1BA7E0','#7FE3FF',1],[LAVA,'#8E2F1E','#F08A3C',1],[WALL,'#4F6F88','#B9D3E4',3]]:[[WATER,'#7FB8D4','#A9D6EA',1],[LAVA,'#8E2F1E','#F08A3C',1],[WALL,'#4F534E','#A2A69F',3]];
   for(const [v,c1,c2,off] of layers){
     TX.fillStyle=v===WALL?'rgba(40,60,30,.25)':'rgba(70,90,50,.25)';TX.beginPath();
-    for(let cy=0;cy<cy1;cy++)for(let cx=0;cx<cx1;cx++)if(grid[cy*GW+cx]===v){const x=cx*CS+CS/2,y=cy*CS+CS/2;TX.moveTo(x+CS*1.05+1,y+off+1);TX.arc(x+1,y+off+1,CS*1.05,0,7)}TX.fill();
+    for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(grid[cy*GW+cx]===v){const x=cx*CS+CS/2,y=cy*CS+CS/2;TX.moveTo(x+CS*1.05+1,y+off+1);TX.arc(x+1,y+off+1,CS*1.05,0,7)}TX.fill();
     TX.fillStyle=c1;TX.beginPath();
-    for(let cy=0;cy<cy1;cy++)for(let cx=0;cx<cx1;cx++)if(grid[cy*GW+cx]===v){const x=cx*CS+CS/2,y=cy*CS+CS/2;TX.moveTo(x+CS*.95,y+off);TX.arc(x,y+off,CS*.95,0,7)}TX.fill();
+    for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(grid[cy*GW+cx]===v){const x=cx*CS+CS/2,y=cy*CS+CS/2;TX.moveTo(x+CS*.95,y+off);TX.arc(x,y+off,CS*.95,0,7)}TX.fill();
     TX.fillStyle=c2;TX.beginPath();
-    for(let cy=0;cy<cy1;cy++)for(let cx=0;cx<cx1;cx++)if(grid[cy*GW+cx]===v){const x=cx*CS+CS/2,y=cy*CS+CS/2;TX.moveTo(x+CS*.72,y);TX.arc(x,y,CS*.72,0,7)}TX.fill();
-    if(v===WALL){TX.strokeStyle='rgba(70,74,68,.45)';TX.lineWidth=1;TX.beginPath();for(let cy=0;cy<cy1;cy++)for(let cx=0;cx<cx1;cx++)if(grid[cy*GW+cx]===v&&((cx*7+cy*13)%4===0)){const x=cx*CS,y=cy*CS;TX.moveTo(x+1,y+3);TX.lineTo(x+5,y+2);TX.lineTo(x+7,y+5)}TX.stroke()}
-    if(v===LAVA){TX.fillStyle='rgba(255,214,102,.65)';for(let cy=0;cy<cy1;cy++)for(let cx=0;cx<cx1;cx++)if(grid[cy*GW+cx]===v&&((cx*5+cy*11)%7===0)){TX.beginPath();TX.arc(cx*CS+4,cy*CS+4,2,0,7);TX.fill()}}
-    if(v===WATER&&aero){TX.save();TX.beginPath();for(let cy=0;cy<cy1;cy++)for(let cx=0;cx<cx1;cx++)if(grid[cy*GW+cx]===v){const x=cx*CS+CS/2,y=cy*CS+CS/2;TX.moveTo(x+CS*.72,y);TX.arc(x,y,CS*.72,0,7)}TX.clip();
+    for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(grid[cy*GW+cx]===v){const x=cx*CS+CS/2,y=cy*CS+CS/2;TX.moveTo(x+CS*.72,y);TX.arc(x,y,CS*.72,0,7)}TX.fill();
+    if(v===WALL){TX.strokeStyle='rgba(70,74,68,.45)';TX.lineWidth=1;TX.beginPath();for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(grid[cy*GW+cx]===v&&((cx*7+cy*13)%4===0)){const x=cx*CS,y=cy*CS;TX.moveTo(x+1,y+3);TX.lineTo(x+5,y+2);TX.lineTo(x+7,y+5)}TX.stroke()}
+    if(v===LAVA){TX.fillStyle='rgba(255,214,102,.65)';for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(grid[cy*GW+cx]===v&&((cx*5+cy*11)%7===0)){TX.beginPath();TX.arc(cx*CS+4,cy*CS+4,2,0,7);TX.fill()}}
+    if(v===WATER&&aero){TX.save();TX.beginPath();for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(grid[cy*GW+cx]===v){const x=cx*CS+CS/2,y=cy*CS+CS/2;TX.moveTo(x+CS*.72,y);TX.arc(x,y,CS*.72,0,7)}TX.clip();
       let q=7;const qr=()=>((q=(q*16807)%2147483647)/2147483647);TX.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<W*H/9000;i++){const x=qr()*W,y=qr()*H;for(let k=0;k<4;k++){TX.beginPath();TX.ellipse(x+k*9-14,y+(k%2)*-4,10+qr()*6,6+qr()*3,0,0,7);TX.fill()}}TX.restore()}
-    if(v===WATER&&aero){TX.fillStyle='rgba(255,255,255,.75)';for(let cy=0;cy<cy1;cy++)for(let cx=0;cx<cx1;cx++)if(grid[cy*GW+cx]===v&&((cx*7+cy*5)%23===0)){TX.beginPath();TX.arc(cx*CS+4,cy*CS+4,1.6+((cx+cy)%3),0,7);TX.fill()}}
-    if(v===WATER){TX.strokeStyle='rgba(255,255,255,.65)';TX.lineWidth=1.2;TX.beginPath();for(let cy=0;cy<cy1;cy++)for(let cx=0;cx<cx1;cx++)if(grid[cy*GW+cx]===v&&((cx*3+cy*17)%11===0)){const x=cx*CS,y=cy*CS+4;TX.moveTo(x,y);TX.quadraticCurveTo(x+3,y-2,x+6,y)}TX.stroke()}
+    if(v===WATER&&aero){TX.fillStyle='rgba(255,255,255,.75)';for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(grid[cy*GW+cx]===v&&((cx*7+cy*5)%23===0)){TX.beginPath();TX.arc(cx*CS+4,cy*CS+4,1.6+((cx+cy)%3),0,7);TX.fill()}}
+    if(v===WATER){TX.strokeStyle='rgba(255,255,255,.65)';TX.lineWidth=1.2;TX.beginPath();for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(grid[cy*GW+cx]===v&&((cx*3+cy*17)%11===0)){const x=cx*CS,y=cy*CS+4;TX.moveTo(x,y);TX.quadraticCurveTo(x+3,y-2,x+6,y)}TX.stroke()}
   }
-  terrDirty=false;
+  TX.restore();terrDirty=false;terrRect=null;
 }
 let rdtR=1/60;
 function render(){
   X.setTransform(DPR,0,0,DPR,0,0);
   const sh=shake>0?[Math.round(rnd(-shake,shake)),Math.round(rnd(-shake,shake))]:[0,0];
   X.save();X.translate(sh[0],sh[1]);
-  if(terrDirty)renderTerrain();
+  if(terrDirty)renderTerrain();else if(terrRect)renderTerrain(terrRect);
   X.drawImage(terr,0,0,W,H);
   for(const d of decals){
     if(d.arrow){X.globalAlpha=Math.min(1,d.a);X.strokeStyle='#6b4423';X.lineWidth=1.4;X.beginPath();X.moveTo(d.x,d.y);X.lineTo(d.x-Math.cos(d.ang)*8,d.y-Math.sin(d.ang)*8-2);X.stroke();X.globalAlpha=1;continue}
@@ -1478,7 +1487,7 @@ function frame(now){
 }
 resize();buildTabs();requestAnimationFrame(frame);
 window.__bb={get units(){return units},get objs(){return objs},get corpses(){return corpses},spawn,addObj,setCells,WALL,WATER,LAVA,NONE,
-  step:(n,dt=1/60)=>{for(let i=0;i<n;i++){clock+=dt;step(dt);stepParts(dt,dt)}},pause:p=>setPaused(p),render,T,clear:()=>document.getElementById('tClear').click()};
+  step:(n,dt=1/60)=>{for(let i=0;i<n;i++){clock+=dt;step(dt);stepParts(dt,dt)}},pause:p=>setPaused(p),render,T,terr,redrawAll:()=>{terrDirty=true},clear:()=>document.getElementById('tClear').click()};
 }
 </script>
 </body>

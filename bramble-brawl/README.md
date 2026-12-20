@@ -64,5 +64,5 @@ Run it again after changing units: `node tools/balance.js` (needs Node and Playw
 ## Known limits
 
 - No sound yet.
-- Very large battles (a couple of thousand units) can still slow down on weaker computers. To keep them fast, unit drawings and fallen bodies are drawn once and reused, sprites are placed on whole pixels, units far from any enemy only sample the field when looking for a target, and at most 600 bodies stay on the ground.
+- Very large battles (a couple of thousand units) can still slow down on weaker computers. To keep them fast, unit drawings and fallen bodies are drawn once and reused, sprites are placed on whole pixels, units far from any enemy only sample the field when looking for a target, at most 600 bodies stay on the ground, and painting water, walls or lava (or a blast) only redraws the patch of ground that changed.
 - The field is the size of your browser window (no panning or zooming).
