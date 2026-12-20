@@ -23,8 +23,10 @@ Open `index.html` in any modern browser. It's a single file with nothing to inst
 - **Unit size:** pick Tiny, Normal, Big, Huge or Titan in the tray before painting. Bigger units have more health, hit harder and scare enemies more. Tiny units are fragile but come in bigger crowds.
 - **Right-click** erases, whatever tool is selected.
 - **Scroll wheel** over the field resizes the brush smoothly.
+- **Hide the brushes** with the arrow at the top right of the tray (or `H`); a small "Show brushes" button brings them back.
+- **Field background:** the Meadow/White button in the top bar (or `G`) switches between the meadow and a plain white field. Both settings are remembered.
 - **Tools:** Paint, Erase, Shield, brush size (S/M/L), Pause and Clear.
-- **Keys:** `Space` pauses, `B` paint, `E` erase, `S` shield, `I` invincible brush, `U` / `Shift+U` unit size, `[` `]` brush size, `1` to `4` switch tabs.
+- **Keys:** `Space` pauses, `B` paint, `E` erase, `S` shield, `I` invincible brush, `U` / `Shift+U` unit size, `[` `]` brush size, `H` hide brushes, `G` white field, `1` to `4` switch tabs.
 
 You can paint while the game is paused to set up a battle, then unpause.
 
