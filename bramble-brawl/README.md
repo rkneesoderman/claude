@@ -20,13 +20,13 @@ Open `index.html` in any modern browser. It's a single file with nothing to inst
   - Turn on **Invincible** in the tray to make the units you paint invincible.
   - Or use the **Shield** tool to drag over units already on the field. Dragging over shielded units removes their shield.
   - Invincible units glow gold and never lose health.
-- **Unit size:** pick Tiny, Normal, Big, Huge or Titan in the tray before painting. Bigger units have more health, hit harder and scare enemies more. Tiny units are fragile but come in bigger crowds.
+- **Unit size:** pick Tiny, Normal, Big, Huge or Titan in the tray before painting. Bigger units have more health, hit harder, scare enemies more and move faster (a Titan is about twice as fast). A big snake also grows a longer tail. Tiny units are fragile but come in bigger crowds.
 - **Right-click** erases, whatever tool is selected.
 - **Scroll wheel** over the field resizes the brush smoothly.
 - **Hide the brushes** with the arrow at the top right of the tray (or `H`); a small "Show brushes" button brings them back.
-- **Field background:** the Meadow/White button in the top bar (or `G`) switches between the meadow and a plain white field. Both settings are remembered.
+- **Field background:** the field button in the top bar (or `G`) cycles between the meadow, a plain white field and **Aero**, a Frutiger Aero theme: glossy lush grass with aurora light sweeps, bokeh and dew, crystal-blue water, floating bubbles, and glossy blue gel buttons with sky-tinted glass panels. Your choice is remembered.
 - **Tools:** Paint, Erase, Shield, brush size (S/M/L), Pause and Clear.
-- **Keys:** `Space` pauses, `B` paint, `E` erase, `S` shield, `I` invincible brush, `U` / `Shift+U` unit size, `[` `]` brush size, `H` hide brushes, `G` white field, `1` to `4` switch tabs.
+- **Keys:** `Space` pauses, `B` paint, `E` erase, `S` shield, `I` invincible brush, `U` / `Shift+U` unit size, `[` `]` brush size, `H` hide brushes, `G` field style, `1` to `4` switch tabs.
 
 You can paint while the game is paused to set up a battle, then unpause.
 
