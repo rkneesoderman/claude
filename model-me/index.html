@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Model me a…</title>
-<meta name="claude:search" content="A realistic 3D grass meadow you walk around in, where you ask Claude, by typing or speaking, to build things like a chair, a tree or a snowman, or to change the world itself: time of day, sky, weather, ground and grass. Click a model to change or delete it. Like a sandbox or a voice-driven level editor.">
+<meta name="claude:search" content="A realistic 3D grass meadow you walk around in, where you ask Claude, by typing or speaking, to build things like a chair, a tree or a snowman, or to change the world itself: time of day, sky, weather, ground and grass. Click a model to change, delete or download it. Claude can also read the page's own code and add its own, like rain or fireflies. Like a sandbox or a voice-driven level editor.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -16,6 +16,13 @@ body{margin:0;background:#bcdcf3;color:var(--ink);font:16px/1.5 Nunito,system-ui
 #stage{position:fixed;inset:0;touch-action:none}
 #stage canvas{display:block;width:100%;height:100%}
 header{position:fixed;top:12px;left:12px;right:12px;display:flex;gap:10px;align-items:center;pointer-events:none}
+#dlAll{margin-left:auto;pointer-events:auto;background:#fffaf2e6;color:#2a2233}
+#mods{display:none;flex-wrap:wrap;gap:6px;align-items:center;margin:0 4px 8px;font-size:13px;color:var(--soft)}
+#mods.on{display:flex}
+#mods span{display:inline-flex;align-items:center;gap:2px;background:light-dark(#efe6da,#2c2736);color:var(--ink);border-radius:999px;padding-left:10px;font-weight:600}
+#mods span.bad{color:#d6336c}
+#mods button{min-height:32px;min-width:32px;padding:0;background:none;font-size:14px}
+[hidden]{display:none!important}
 h1{margin:0;font:600 26px/1.05 Fredoka,sans-serif;color:#2a2233;background:#fffaf2e6;padding:8px 14px;border-radius:14px;pointer-events:auto}
 h1 b{color:var(--acc);font-weight:600}
 #help{font-size:13px;color:#2a2233;background:#fffaf2cc;padding:6px 10px;border-radius:10px;pointer-events:auto}
@@ -45,7 +52,7 @@ button:disabled{opacity:.5;cursor:default}
 </head>
 <body>
 <div id="stage"></div>
-<header><h1>Model me <b>a…</b></h1><span id="help">Drag to look · WASD or arrows to walk, Shift to run · click a model to pick it</span></header>
+<header><h1>Model me <b>a…</b></h1><span id="help">Drag to look · WASD or arrows to walk, Shift to run · click a model to pick it</span><button id="dlAll" type="button" hidden>Download all models</button></header>
 
 <div id="pad">
   <span></span><button data-k="f" aria-label="Walk forward">▲</button><span></span>
@@ -53,7 +60,8 @@ button:disabled{opacity:.5;cursor:default}
 </div>
 
 <div id="dock">
-  <div id="sel"><span>Selected: <strong id="selName"></strong></span><button id="del" type="button">Delete</button><button id="desel" type="button">Done</button></div>
+  <div id="sel"><span>Selected: <strong id="selName"></strong></span><button id="dl" type="button" hidden>Download</button><button id="del" type="button">Delete</button><button id="desel" type="button">Done</button></div>
+  <div id="mods" aria-label="Code Claude has added"></div>
   <form id="ask">
     <input id="q" autocomplete="off" placeholder="Hey Claude, model me a chair" aria-label="Ask Claude to build or change something">
     <button id="mic" type="button" aria-label="Speak">🎤</button>
@@ -64,11 +72,13 @@ button:disabled{opacity:.5;cursor:default}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const status = (t, err) => { $('status').textContent = t; $('status').className = err ? 'err' : ''; };
 const coarse = matchMedia('(pointer:coarse)').matches;
+const SOURCE = (document.currentScript?.textContent || '').split('\n');
 
 // ---------- renderer & scene ----------
 const stage = $('stage');
@@ -437,10 +447,145 @@ function frame(now) {
     p.g.scale.setScalar(Math.max(.01, k));
     if (p.t >= 1) pops.splice(i, 1);
   }
+  tickMods(dt, now / 1000);
   if (outline) outline.update();
   renderer.render(scene, cam);
   requestAnimationFrame(frame);
 }
+
+// ---------- Claude's own code ("mods") ----------
+// A mod is JavaScript Claude writes. It runs once as function(api, THREE),
+// stays installed, and is run again when the page reloads.
+let mods = []; // {name, code, error}
+const running = new Map(); // name -> {frames, cleanups, objects}
+function makeApi(rec) {
+  return {
+    THREE, scene, camera: cam, renderer, player, keys,
+    get world() { return JSON.parse(JSON.stringify(world)); },
+    setWorld: p => { world = mergeWorld(world, p); applyWorld(); },
+    get models() { return models.map(m => ({id: m.id, name: m.spec.name, x: m.x, z: m.z})); },
+    groups, sun, hemi, sky, skyUniforms: skyU, ground, groundMat, grass, grassUniforms: grassU, clouds, cloudMat,
+    add: o => { scene.add(o); rec.objects.push(o); return o; },
+    onFrame: f => { if (typeof f === 'function') rec.frames.push(f); },
+    onCleanup: f => { if (typeof f === 'function') rec.cleanups.push(f); },
+    say: t => status(String(t).slice(0, 200))
+  };
+}
+function stopMod(name) {
+  const r = running.get(name); if (!r) return;
+  running.delete(name);
+  r.objects.forEach(o => o.parent?.remove(o));
+  r.cleanups.forEach(f => { try { f(); } catch {} });
+}
+function runMod(m) {
+  stopMod(m.name);
+  const rec = {frames: [], cleanups: [], objects: []};
+  running.set(m.name, rec);
+  try { new Function('api', 'THREE', m.code)(makeApi(rec), THREE); m.error = ''; }
+  catch (e) { m.error = String(e?.message || e); stopMod(m.name); }
+  return m.error;
+}
+function installMod(name, code) {
+  const m = {name: String(name || 'mod').slice(0, 40), code: String(code || ''), error: ''};
+  mods = mods.filter(x => x.name !== m.name);
+  mods.push(m);
+  runMod(m); drawMods();
+  return m;
+}
+function removeMod(name) { stopMod(name); mods = mods.filter(m => m.name !== name); drawMods(); }
+function tickMods(dt, t) {
+  for (const [name, r] of running) {
+    for (const f of r.frames) {
+      try { f(dt, t); }
+      catch (e) { const m = mods.find(x => x.name === name); if (m) m.error = String(e?.message || e); stopMod(name); drawMods(); break; }
+    }
+  }
+}
+function drawMods() {
+  const box = $('mods');
+  box.classList.toggle('on', mods.length > 0);
+  box.replaceChildren();
+  if (!mods.length) return;
+  box.append('Claude’s code:');
+  for (const m of mods) {
+    const chip = document.createElement('span');
+    if (m.error) { chip.className = 'bad'; chip.title = m.error; }
+    chip.append(m.name + (m.error ? ' (stopped)' : ''));
+    const x = document.createElement('button');
+    x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Remove ' + m.name);
+    x.onclick = () => removeMod(m.name);
+    chip.append(x); box.append(chip);
+  }
+}
+// let mods settle for a few frames, then report whether they are still running
+const settle = () => new Promise(r => setTimeout(r, 400));
+
+// ---------- downloads (.glb, opens in Blender, Unity, Unreal…) ----------
+let downloads = null;
+(async () => {
+  try { downloads = await window.claude?.use?.('downloads'); } catch {}
+  const ok = !!downloads && !!THREE.GLTFExporter;
+  $('dl').hidden = $('dlAll').hidden = !ok;
+})();
+const fileName = n => (String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'model') + '.glb';
+async function downloadModels(list, name) {
+  if (!downloads || !THREE.GLTFExporter) { status('Downloads aren’t available in this view.', true); return; }
+  if (!list.length) { status('There’s nothing built yet to download.', true); return; }
+  const root = new THREE.Group();
+  root.name = name;
+  for (const m of list) {
+    const c = groups.get(m.id).clone();
+    c.name = m.spec.name; c.scale.setScalar(1);
+    if (list.length === 1) { c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); }
+    else { c.position.x -= player.x; c.position.z -= player.z; }
+    root.add(c);
+  }
+  try {
+    const data = await new Promise((res, rej) => { try { new THREE.GLTFExporter().parse(root, res, {binary: true}); } catch (e) { rej(e); } });
+    await downloads.save({filename: fileName(name), data: new Blob([data], {type: 'model/gltf-binary'})});
+    const was = $('status').className ? '' : $('status').textContent;
+    status(`${was && !was.startsWith('Saved') && !was.startsWith('Claude is') ? was + ' ' : ''}Saved ${fileName(name)}.`);
+  } catch (e) {
+    if (e?.code !== 'cancelled' && e?.code !== 'declined') status('The download didn’t go through.', true);
+  }
+}
+$('dl').onclick = () => { const m = models.find(m => m.id === selected); if (m) downloadModels([m], m.spec.name); };
+$('dlAll').onclick = () => downloadModels(models, 'my-models');
+
+// ---------- tools the in-game Claude can use ----------
+const TOOLS = [
+  {name: 'read_source', description: `Read this page's own JavaScript source, with line numbers (${SOURCE.length} lines). Returns up to 250 lines from start. Use it to learn how anything works before writing code that touches it.`,
+   inputSchema: {type: 'object', properties: {start: {type: 'number', description: 'first line, from 1'}, end: {type: 'number'}}, required: ['start']},
+   execute: ({start, end}) => {
+     const a = Math.max(1, Number(start) || 1), b = Math.min(SOURCE.length, Number(end) || a + 249, a + 249);
+     return SOURCE.slice(a - 1, b).map((l, i) => `${a + i}: ${l}`).join('\n');
+   }},
+  {name: 'run_js', description: 'Run JavaScript once in the page, as the body of function(api, THREE), and get back what it returns (JSON, cut to 4000 characters) or the error. For inspecting state or trying something out. Effects are not saved: anything that should last must be a mod.',
+   inputSchema: {type: 'object', properties: {code: {type: 'string'}}, required: ['code']},
+   execute: ({code}) => {
+     const r = new Function('api', 'THREE', String(code))(makeApi({frames: [], cleanups: [], objects: []}), THREE);
+     let out; try { out = JSON.stringify(r); } catch { out = String(r); }
+     return (out === undefined ? 'undefined' : out).slice(0, 4000);
+   }},
+  {name: 'install_mod', description: 'Install (or replace, by name) a mod: JavaScript that runs as the body of function(api, THREE), stays installed and is re-run on reload. Runs it right away and for a few frames, then returns "running" or the error, so you can fix it and install again.',
+   inputSchema: {type: 'object', properties: {name: {type: 'string', description: 'short lowercase name, like rain'}, code: {type: 'string'}}, required: ['name', 'code']},
+   execute: async ({name, code}) => {
+     const m = installMod(name, code);
+     await settle();
+     if (m.error) throw new Error(m.error);
+     return 'running';
+   }},
+  {name: 'remove_mod', description: 'Remove an installed mod by name, undoing what it added through api.add and its onCleanup.',
+   inputSchema: {type: 'object', properties: {name: {type: 'string'}}, required: ['name']},
+   execute: ({name}) => { removeMod(String(name)); return 'removed'; }}
+];
+
+const CODE_GUIDE = `
+CODE: when settings and shapes can't do it (rain, snow, water, hills, fireflies, moving animals, a day/night cycle, stars, sounds, new materials, physics…), write JavaScript.
+A mod is the body of function(api, THREE). It runs once, stays installed, and runs again when the page reloads; installing with the same name replaces it.
+api: scene, camera, renderer, player {x, z, yaw, pitch} (camera sits at height 1.6, ground is y=0, looking along -Z when yaw is 0), keys (pressed keys, lowercase), world (a copy of the settings) and setWorld(patch), models [{id, name, x, z}], groups (Map id -> THREE.Group), sun (DirectionalLight), hemi (HemisphereLight), sky (dome mesh) and skyUniforms {top, bot, sun, sunCol}, ground (mesh) and groundMat, grass (mesh) and grassUniforms {height, wind, base, tip, ...}, clouds (array of sprites) and cloudMat,
+add(object3d) adds to the scene and removes it when the mod is removed, onFrame(fn(dt, seconds)) runs every frame, onCleanup(fn), say(text) shows a message.
+THREE is three.js r128 (core only, no addons or loaders; the network is blocked, so draw textures on a canvas). Keep per-frame work light: reuse geometry, use Points or InstancedMesh for many things, follow the player for effects that should be everywhere. Anything not added with api.add must be undone in onCleanup.`;
 
 // ---------- Claude ----------
 const GUIDE = `You are the builder inside a small 3D web world. The person stands in an open meadow and talks to you. You can build things out of primitive shapes, change or delete the thing they have selected, and change the world itself (sun, time of day, sky, fog, clouds, ground, grass).
@@ -452,7 +597,10 @@ Reply with JSON only, no prose, with any of these keys (leave out what you don't
  "change": MODEL,                // replaces the selected thing (only if one is selected)
  "remove": true,                 // deletes the selected thing
  "clear": true,                  // deletes every thing you have built
- "world": { ...only the settings to change... }
+ "world": { ...only the settings to change... },
+ "mods": [ {"name":"rain","code":"..."} ],   // install or replace code (see CODE)
+ "remove_mods": ["rain"],        // remove installed code
+ "download": "selected" | "all"  // save the selected thing, or everything built, as a .glb file
 }
 
 MODEL = {"name":"short lowercase name","place":{"ahead":metres,"right":metres},"parts":[{"shape":"box","size":[x,y,z],"pos":[x,y,z],"rot":[x,y,z],"color":"#rrggbb","rough":0.6,"metal":0,"glow":false}]}
@@ -499,7 +647,15 @@ async function ask(text) {
   busy = true; $('send').disabled = true;
   const sel = models.find(m => m.id === selected);
   status('Claude is working on it…');
+  let canTools = false;
+  try { canTools = !!(await sample.limits())?.tools; } catch {}
+  let codeDid = 0;
+  const label = {read_source: 'Claude is reading the code…', run_js: 'Claude is trying something…', install_mod: 'Claude is installing code…', remove_mod: 'Claude is removing code…'};
+  const tools = TOOLS.map(t => ({...t, execute: (i, c) => { status(label[t.name]); if (/_mod$/.test(t.name)) codeDid++; return t.execute(i, c); }}));
   const input = `${GUIDE}
+${CODE_GUIDE}
+${canTools ? 'You have tools: read_source (this page\'s code), run_js (try or inspect things) and install_mod / remove_mod (install code and see at once whether it works; fix and reinstall if it errors). Use install_mod rather than the "mods" key. Still end with the JSON reply.' : 'Install code with the "mods" key.'}
+Installed mods: ${JSON.stringify(mods.map(m => ({name: m.name, error: m.error || undefined, code: m.code.length > 3000 ? m.code.slice(0, 3000) + '…' : m.code})))}
 
 Current world: ${JSON.stringify(world)}
 Things already built: ${JSON.stringify(models.map(m => m.spec.name))}
@@ -507,9 +663,11 @@ ${sel ? `Selected thing: ${JSON.stringify(sel.spec)}` : 'Nothing is selected.'}
 
 The person says: "${text}"`;
   try {
-    const r = await sample.json(input, {modelTier:'default'});
+    const r = await sample.json(input, canTools ? {modelTier:'default', tools} : {modelTier:'default'});
     if (!r || typeof r !== 'object') throw {message:'Claude’s answer didn’t make sense. Try asking another way.'};
-    let did = 0;
+    let did = codeDid;
+    (Array.isArray(r.remove_mods) ? r.remove_mods : []).forEach(n => { removeMod(String(n)); did++; });
+    (Array.isArray(r.mods) ? r.mods : []).slice(0, 10).forEach(m => { if (m?.code) { installMod(m.name, m.code); did++; } });
     if (r.clear) { [...models].forEach(m => remove(m.id)); did++; }
     if (r.world) { world = mergeWorld(world, r.world); applyWorld(); did++; }
     if (sel && r.remove) { remove(sel.id); did++; }
@@ -525,8 +683,12 @@ The person says: "${text}"`;
       models.push(m); pop(build(m)); did++;
     });
     if (adds.length) select(null);
+    if (r.download === 'all') { downloadModels(models, 'my-models'); did++; }
+    else if (r.download === 'selected' && sel && models.includes(sel)) { downloadModels([sel], sel.spec.name); did++; }
     if (!did) throw {message: r.say ? String(r.say) : 'Claude didn’t change anything. Try asking another way.'};
-    status(r.say ? String(r.say).slice(0, 200) : 'Done.');
+    const broken = mods.filter(m => m.error);
+    status(r.say ? String(r.say).slice(0, 200) : 'Done.', false);
+    if (broken.length) status(`${r.say ? String(r.say).slice(0, 150) + ' ' : ''}(Code “${broken[0].name}” stopped: ${broken[0].error.slice(0, 80)})`, true);
     $('q').value = '';
   } catch (e) {
     if (e?.code === 'not_granted') status('Claude wasn’t allowed to answer. Allow it to use this page.', true);
@@ -536,7 +698,7 @@ The person says: "${text}"`;
 }
 
 $('ask').addEventListener('submit', e => { e.preventDefault(); ask($('q').value); });
-const ideas = ['Model me a chair', 'Plant an oak tree', 'Make it sunset', 'Make it night', 'Turn this into a snowy field', 'Build a campfire', 'Make the grass taller and wilder', 'Back to a sunny afternoon'];
+const ideas = ['Model me a chair', 'Plant an oak tree', 'Make it rain', 'Add fireflies', 'Make it sunset', 'Make it night', 'Turn this into a snowy field', 'Build a campfire', 'Make the grass taller and wilder', 'Back to a sunny afternoon'];
 $('chips').innerHTML = ideas.map(i => `<button type="button">${i}</button>`).join('');
 $('chips').querySelectorAll('button').forEach(b => b.onclick = () => { if (/^(Model|Plant|Build)/.test(b.textContent)) select(null); $('q').value = b.textContent; ask(b.textContent); });
 
@@ -564,7 +726,7 @@ $('chips').querySelectorAll('button').forEach(b => b.onclick = () => { if (/^(Mo
 
 // ---------- keep everything across page updates ----------
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({models, nextId, player, world}));
+hot?.snapshot?.(() => ({models, nextId, player, world, mods: mods.map(m => ({name: m.name, code: m.code}))}));
 function start(data) {
   if (data?.world) world = mergeWorld(DEFAULT_WORLD, data.world);
   applyWorld();
@@ -574,6 +736,7 @@ function start(data) {
     models.forEach(build);
   }
   if (data?.player) Object.assign(player, data.player);
+  if (Array.isArray(data?.mods)) data.mods.forEach(m => installMod(m.name, m.code));
   resize();
   requestAnimationFrame(frame);
 }

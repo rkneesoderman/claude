@@ -4,6 +4,8 @@ A realistic 3D grass meadow in one web page, with Claude built in. Type or say w
 
 - **Build things:** "model me a chair", "plant three oak trees around me", "build a campfire".
 - **Change what you picked:** click a model, then "make it red", "add a cushion", or "delete it".
+- **Download models:** select one and press Download, or use "Download all models", to save a `.glb` file that opens in Blender, Unity, Unreal or Windows 3D Viewer. You can also just ask: "download it".
+- **Let it write code:** "make it rain", "add fireflies", "add a day and night cycle". The in-game Claude can read this page's own source, try JavaScript, and install its own code ("mods") that keep running. They're listed above the text box; ✕ removes one.
 - **Change the world:** "make it sunset", "make it night", "turn this into a snowy field", "make the grass taller and wilder", "foggy morning".
 
 Walk with WASD or the arrow keys (Shift to run, on-screen arrows on a phone), drag to look. The 🎤 button takes your voice where the browser allows it.
@@ -16,6 +18,8 @@ It only works as a Claude artifact, because it asks Claude through the artifact'
 
 - `add` new models, each a list of boxes, cylinders, spheres, cones and rings (size, position, rotation, colour), placed relative to where you stand;
 - `change` or `remove` the selected model, or `clear` everything;
+- install or remove `mods`: JavaScript run as `function(api, THREE)`, kept across reloads; with tools it can `read_source`, `run_js` and `install_mod` to test and fix its own code before answering;
+- `download` the selected model or all of them;
 - patch the `world`: sun height, direction, colour and strength; sky and ambient light colours; fog; clouds; ground colour; grass colour, height, density and wind; exposure.
 
 The grass is up to 300,000 individual blades drawn by one shader, which sway in the wind and follow you so the meadow never runs out. Everything is drawn with three.js r128.
