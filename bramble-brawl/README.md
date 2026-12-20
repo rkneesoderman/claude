@@ -36,6 +36,8 @@ You can paint while the game is paused to set up a battle, then unpause.
   - Ranged units keep their distance and back away from melee units.
   - Knights and skeletons spread out to flank instead of lining up.
   - Swarms mob the weakest target.
+- **Crowds:** ranged units spread into an arc at firing range instead of all walking to the same spot. Units backing away or fleeing steer around walls, lava and the map edge, or hold their ground if there's nowhere to go.
+- **Invincible units** barely budge when knocked back, so a big army can't shove one into a corner.
 - **Morale:** when a unit is badly outnumbered nearby, or hurt and cornered, it gets scared. It shows a "!", then runs away toward its friends. It comes back once it calms down. Zombies, skeletons, slimes, giants and piranhas never get scared.
 - **Zombie infection:** a zombie's bite infects its target. Infected units slowly lose health and leak green spores. When an infected unit dies, its body twitches and gets back up as a new zombie on the zombies' side, about the same size as the unit it was. Zombies, skeletons, slimes, necromancers, piranhas, ants and invincible units can't be infected.
 - **Raised dead keep their old look:** a zombie gorilla still looks like a gorilla, rotten green with stitches. A skeleton raised from an archer looks like a bone-white archer with a skull face and ribs. They fight with zombie or skeleton stats.
