@@ -101,6 +101,37 @@ header>*{pointer-events:auto}
 #intro{border-radius:26px}
 /* on the plain white field glass needs a faint tint to stay visible */
 body.white .brand,body.white .btn:not(.on),body.white .card,body.white #trayShow,body.white #toast,body.white #intro{background:linear-gradient(140deg,rgba(240,245,241,.75),rgba(225,234,228,.55));border-color:rgba(31,77,58,.12)}
+/* ---------- Backrooms ---------- */
+body.backrooms{background:#BDA562;--br-ink:#4A3F18}
+body.backrooms .brand,body.backrooms .card,body.backrooms #trayShow,body.backrooms #toast,body.backrooms #intro{
+  background:linear-gradient(180deg,rgba(240,230,180,.9),rgba(222,208,145,.86));border:1px solid rgba(120,98,40,.35);
+  box-shadow:inset 0 1px 0 rgba(255,250,220,.7),0 8px 24px rgba(50,38,8,.3);-webkit-backdrop-filter:blur(6px) sepia(.3);backdrop-filter:blur(6px) sepia(.3);border-radius:6px}
+body.backrooms .card{border-radius:8px}
+body.backrooms .brand{font-family:Arial,Helvetica,sans-serif;letter-spacing:.3px;color:var(--br-ink)}
+body.backrooms .brand i{background:#E9E2B8;border-radius:1px;width:14px;height:5px;box-shadow:0 0 8px rgba(255,250,200,.95)}
+body.backrooms .btn{border-radius:4px;background:linear-gradient(180deg,#EFE5B6,#DCCB8A);border:1px solid rgba(120,98,40,.45);color:var(--br-ink);font-family:Arial,Helvetica,sans-serif;box-shadow:0 2px 6px rgba(50,38,8,.25)}
+body.backrooms .btn:hover{background:linear-gradient(180deg,#F5ECC2,#E3D396);border-color:rgba(120,98,40,.6)}
+body.backrooms .btn.on{background:linear-gradient(180deg,#9C8640,#7C6A2E);color:#FFF6D6;border-color:#6A5A24;box-shadow:inset 0 1px 0 rgba(255,240,180,.3),0 2px 6px rgba(50,38,8,.3)}
+body.backrooms #trayHide{background:#E8DCA4;border-color:rgba(120,98,40,.45);color:var(--br-ink);border-radius:4px}
+body.backrooms .tab{color:#6E5E28;font-family:Arial,Helvetica,sans-serif}
+body.backrooms .tab.on{background:#8E7A38;color:#FFF6D6;box-shadow:none;border-radius:4px}
+body.backrooms .bru{border-radius:6px;background:rgba(245,236,195,.7);border:1px solid rgba(120,98,40,.3);box-shadow:none}
+body.backrooms .bru:hover{background:rgba(250,244,212,.9);border-color:rgba(120,98,40,.55)}
+body.backrooms .bru.on{background:#F3E6A8;border-color:#7C6A2E;box-shadow:inset 0 0 0 1px #7C6A2E}
+body.backrooms .bru:hover::after{background:#5A4C1C;border-radius:3px}
+body.backrooms .row2{border-top-color:rgba(120,98,40,.3)}
+body.backrooms .row2,body.backrooms .row2 .lbl,body.backrooms .crow{color:#6E5E28}
+body.backrooms .seg,body.backrooms .pill{background:rgba(245,236,195,.75);border-color:rgba(120,98,40,.4);box-shadow:none;border-radius:4px}
+body.backrooms .seg button{color:#6E5E28}
+body.backrooms .seg button+button{border-left-color:rgba(120,98,40,.3)}
+body.backrooms .seg button.on{background:#8E7A38;color:#FFF6D6}
+body.backrooms .pill{color:var(--br-ink)}
+body.backrooms .chip.on{box-shadow:0 0 0 2px #7C6A2E}
+body.backrooms .chip.auto{background:rgba(245,236,195,.8);color:var(--br-ink)}
+body.backrooms #counts h4{color:#8E7A38}
+body.backrooms .crow b{color:var(--br-ink)}
+body.backrooms #toast,body.backrooms #intro h1{font-family:Arial,Helvetica,sans-serif;color:var(--br-ink);letter-spacing:-.3px}
+body.backrooms #intro p{color:#6E5E28}
 /* ---------- Frutiger Aero ---------- */
 body.aero{--aero-font:"Segoe UI","Frutiger","Frutiger Linotype","Myriad Pro","Helvetica Neue",Arial,sans-serif;--aqua:#1E9BE0;--aqua-d:#0C5F99;--aero-ink:#0B4A73;
   background:linear-gradient(180deg,#8FD8FF,#E8F8FF 55%,#7BD65A);font-family:var(--aero-font);color:var(--aero-ink)}
@@ -154,7 +185,7 @@ body.aero #intro p{color:#2C6E96}
     <button class="btn" id="tErase" title="Eraser (E)"><svg viewBox="0 0 24 24"><path d="M3 17l9-9 6 6-6 6H7z"/><path d="M14 20h7"/></svg>Erase</button>
     <button class="btn" id="tShield" title="Shield (S): drag over units on the field to make them invincible; drag over shielded units to remove it"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg>Shield</button>
     <button class="btn" id="tSize" title="Brush size ([ and ])"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg><span id="sizeLbl">M</span></button>
-    <button class="btn" id="tField" title="Field: meadow, plain white or Aero (G)"><svg viewBox="0 0 24 24" id="fieldIco"></svg><span id="fieldLbl">Meadow</span></button>
+    <button class="btn" id="tField" title="Field: meadow, plain white, Aero or Backrooms (G)"><svg viewBox="0 0 24 24" id="fieldIco"></svg><span id="fieldLbl">Meadow</span></button>
     <button class="btn" id="tPause" title="Pause (Space)"><svg viewBox="0 0 24 24" id="pauseIco"><path d="M9 5v14M15 5v14"/></svg></button>
     <button class="btn" id="tClear" title="Clear everything"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
   </div>
@@ -208,12 +239,13 @@ function resize(){
   C.style.width=W+'px';C.style.height=H+'px';paintGround();terrDirty=true;pDirty=true;
 }
 const rnd=(a,b)=>a+Math.random()*(b-a);
-let fieldMode='meadow';try{fieldMode=localStorage.getItem('bb-field')||'meadow'}catch(e){}if(!['meadow','white','aero'].includes(fieldMode))fieldMode='meadow';
-let whiteField=fieldMode==='white',aero=fieldMode==='aero';
+let fieldMode='meadow';try{fieldMode=localStorage.getItem('bb-field')||'meadow'}catch(e){}if(!['meadow','white','aero','backrooms'].includes(fieldMode))fieldMode='meadow';
+let whiteField=fieldMode==='white',aero=fieldMode==='aero',backrooms=fieldMode==='backrooms';
 function paintGround(){
   const g=GX;g.setTransform(DPR,0,0,DPR,0,0);
   if(whiteField){g.fillStyle='#FFFFFF';g.fillRect(0,0,W,H);terrDirty=true;return}
   if(aero){paintAero(g);terrDirty=true;return}
+  if(backrooms){paintCarpet(g);terrDirty=true;return}
   g.fillStyle='#BCD5A2';g.fillRect(0,0,W,H);
   let s=97;const r=()=>((s=(s*16807)%2147483647)/2147483647);
   for(let i=0;i<W*H/26000;i++){const x=r()*W,y=r()*H,rr=60+r()*170,gr=g.createRadialGradient(x,y,0,x,y,rr);
@@ -270,6 +302,49 @@ function paintAero(g){ // Frutiger Aero: smooth sunlit grass, Vista-style light 
   for(const [t,rr,col] of [[.22,18,'180,240,255'],[.36,9,'255,250,200'],[.55,30,'170,255,210'],[.7,12,'200,230,255']]){const fx=sx+(W*.35-sx)*t*1.6,fy=sy+(H*.75-sy)*t*1.6;
     const fg=g.createRadialGradient(fx,fy,0,fx,fy,rr);fg.addColorStop(0,`rgba(${col},.05)`);fg.addColorStop(.8,`rgba(${col},.18)`);fg.addColorStop(1,`rgba(${col},0)`);g.fillStyle=fg;g.beginPath();g.arc(fx,fy,rr,0,7);g.fill()}
   g.restore();
+}
+function paintCarpet(g){ // the Backrooms: damp mustard carpet under buzzing fluorescent lights
+  let s=59;const r=()=>((s=(s*16807)%2147483647)/2147483647);
+  g.fillStyle='#A99150';g.fillRect(0,0,W,H);
+  // carpet pile: per-pixel noise plus faint mottling, written straight into the pixels
+  g.setTransform(1,0,0,1,0,0);const cw=ground.width,ch=ground.height,img=g.getImageData(0,0,cw,ch),px=img.data;
+  for(let y=0;y<ch;y++){const ry=Math.sin(y*.013)*3;for(let x=0;x<cw;x++){const i=(y*cw+x)*4,tuft=((x>>1)+(y>>1))&1?5:-5,n=(r()-.5)*34+(r()<.5?tuft:0)+ry+Math.sin(x*.011+y*.007)*4;px[i]+=n;px[i+1]+=n*.95;px[i+2]+=n*.7}}
+  g.putImageData(img,0,0);g.setTransform(DPR,0,0,DPR,0,0);
+  // damp stains and worn paths
+  for(let i=0;i<W*H/70000;i++){const x=r()*W,y=r()*H,rr=25+r()*70,gr=g.createRadialGradient(x,y,rr*.2,x,y,rr);const dark=r()<.7;
+    gr.addColorStop(0,dark?'rgba(110,88,30,.22)':'rgba(230,215,150,.18)');gr.addColorStop(.7,dark?'rgba(110,88,30,.12)':'rgba(230,215,150,.08)');gr.addColorStop(1,'rgba(110,88,30,0)');
+    g.fillStyle=gr;g.beginPath();g.ellipse(x,y,rr,rr*(.5+r()*.5),r()*3,0,7);g.fill()}
+  for(let i=0;i<W*H/120000;i++){const x=r()*W,y=r()*H,rr=8+r()*20;g.strokeStyle='rgba(95,75,25,.25)';g.lineWidth=1.5;g.beginPath();g.ellipse(x,y,rr,rr*.7,r()*3,0,7);g.stroke()} // water-ring marks
+  // fluorescent light pools in a ceiling grid
+  const sp=240;for(let y=sp*.5;y<H+sp;y+=sp)for(let x=sp*.5;x<W+sp;x+=sp){const gr=g.createRadialGradient(x,y,10,x,y,sp*.62);gr.addColorStop(0,'rgba(255,250,205,.38)');gr.addColorStop(.5,'rgba(255,248,200,.14)');gr.addColorStop(1,'rgba(255,248,200,0)');g.fillStyle=gr;g.fillRect(x-sp,y-sp,sp*2,sp*2)}
+  const vg=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.75);vg.addColorStop(0,'rgba(60,45,10,0)');vg.addColorStop(1,'rgba(60,45,10,.32)');g.fillStyle=vg;g.fillRect(0,0,W,H);
+}
+let wallpaperPat=null;
+function wallpaper(){ // faded yellow wallpaper: thin stripes with a small diamond motif
+  if(wallpaperPat)return wallpaperPat;const t=document.createElement('canvas');t.width=12;t.height=16;const c=t.getContext('2d');
+  c.fillStyle='#D8C46C';c.fillRect(0,0,12,16);c.fillStyle='rgba(160,130,45,.35)';c.fillRect(0,0,1,16);c.fillRect(6,0,1,16);
+  c.fillStyle='rgba(150,120,40,.4)';c.beginPath();c.moveTo(3,4);c.lineTo(4.5,6);c.lineTo(3,8);c.lineTo(1.5,6);c.fill();c.beginPath();c.moveTo(9,12);c.lineTo(10.5,14);c.lineTo(9,16);c.lineTo(7.5,14);c.fill();
+  c.fillStyle='rgba(255,245,200,.18)';c.fillRect(2,0,3,16);
+  return wallpaperPat=TX.createPattern(t,'repeat');
+}
+function drawBackroomWalls(cx0,cy0,cx1,cy1){ // walls as tall boxes: wallpaper on the faces, pale trim on top
+  const WH=16,isW=(cx,cy)=>cx>=0&&cy>=0&&cx<GW&&cy<GH&&grid[cy*GW+cx]===WALL;
+  TX.fillStyle='rgba(50,38,8,.35)';TX.beginPath();for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(isW(cx,cy))TX.rect(cx*CS+2,cy*CS+2,CS+3,CS+3);TX.fill();
+  TX.fillStyle=wallpaper();TX.beginPath();for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(isW(cx,cy))TX.rect(cx*CS,cy*CS-WH,CS,CS+WH);TX.fill();
+  // baseboard and the dark seam at the foot of every visible wall face
+  TX.fillStyle='#8E7A3C';TX.beginPath();for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(isW(cx,cy)&&!isW(cx,cy+1))TX.rect(cx*CS,cy*CS+CS-2.5,CS,2.5);TX.fill();
+  TX.fillStyle='rgba(70,52,10,.22)';TX.beginPath();for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(isW(cx,cy)&&!isW(cx,cy+1))TX.rect(cx*CS,cy*CS+CS-WH,CS,WH-2.5);TX.fill(); // faces in shade
+  TX.fillStyle=wallpaper();TX.beginPath();for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(isW(cx,cy))TX.rect(cx*CS,cy*CS-WH,CS,CS);TX.fill();
+  TX.fillStyle='rgba(255,248,215,.3)';TX.fill(); // tops catch the light
+  TX.fillStyle='rgba(120,100,45,.55)';TX.beginPath();for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(isW(cx,cy)){const x=cx*CS,y=cy*CS-WH;
+    if(!isW(cx-1,cy))TX.rect(x,y,1,CS+WH);if(!isW(cx+1,cy))TX.rect(x+CS-1,y,1,CS+WH);if(!isW(cx,cy-1))TX.rect(x,y,CS,1);if(!isW(cx,cy+1))TX.rect(x,y+CS-1,CS,1.2)}TX.fill();
+}
+let flickT=3,flickOn=0;
+function drawFlicker(dt){ // the lights now and then stutter
+  if(!backrooms)return;flickT-=dt;
+  if(flickOn>0){flickOn-=dt;X.fillStyle=`rgba(25,18,0,${.12+Math.random()*.18})`;X.fillRect(-20,-20,W+40,H+40)}
+  else if(flickT<=0){flickOn=rnd(.05,.25);flickT=rnd(2.5,9)}
+  X.fillStyle='rgba(255,240,160,.04)';X.fillRect(-20,-20,W+40,H+40);
 }
 // floating bubbles drift up over the Aero field
 const bubbles=[];
@@ -1250,15 +1325,16 @@ function renderTerrain(rect){
   // a rect redraws just the patch that changed (painting water/walls/lava, scorch marks) instead of the whole screen
   let cx0=0,cy0=0,cx1=Math.min(GW,Math.ceil(W/CS)+1),cy1=Math.min(GH,Math.ceil(H/CS)+1);
   TX.setTransform(1,0,0,1,0,0);TX.save();
-  if(rect){const m=CS*2,x0=Math.max(0,Math.floor(rect.x0-m)),y0=Math.max(0,Math.floor(rect.y0-m)),x1=Math.min(W,Math.ceil(rect.x1+m)),y1=Math.min(H,Math.ceil(rect.y1+m));
+  if(rect){const m=CS*3,x0=Math.max(0,Math.floor(rect.x0-m)),y0=Math.max(0,Math.floor(rect.y0-m)),x1=Math.min(W,Math.ceil(rect.x1+m)),y1=Math.min(H,Math.ceil(rect.y1+m));
     if(x1<=x0||y1<=y0){TX.restore();terrRect=null;return}
     const dx=Math.floor(x0*DPR),dy=Math.floor(y0*DPR),dw=Math.ceil(x1*DPR)-dx,dh=Math.ceil(y1*DPR)-dy;
     TX.beginPath();TX.rect(dx,dy,dw,dh);TX.clip();TX.clearRect(dx,dy,dw,dh);TX.drawImage(ground,dx,dy,dw,dh,dx,dy,dw,dh);
     cx0=Math.max(0,Math.floor(x0/CS)-2);cy0=Math.max(0,Math.floor(y0/CS)-2);cx1=Math.min(cx1,Math.ceil(x1/CS)+2);cy1=Math.min(cy1,Math.ceil(y1/CS)+2)}
   else{TX.clearRect(0,0,terr.width,terr.height);TX.drawImage(ground,0,0)}
   TX.setTransform(DPR,0,0,DPR,0,0);
-  const layers=aero?[[WATER,'#1BA7E0','#7FE3FF',1],[LAVA,'#8E2F1E','#F08A3C',1],[WALL,'#4F6F88','#B9D3E4',3]]:[[WATER,'#7FB8D4','#A9D6EA',1],[LAVA,'#8E2F1E','#F08A3C',1],[WALL,'#4F534E','#A2A69F',3]];
+  const layers=backrooms?[[WATER,'#7C8461','#A3A782',1],[LAVA,'#8E2F1E','#F08A3C',1],[WALL,'','',0]]:aero?[[WATER,'#1BA7E0','#7FE3FF',1],[LAVA,'#8E2F1E','#F08A3C',1],[WALL,'#4F6F88','#B9D3E4',3]]:[[WATER,'#7FB8D4','#A9D6EA',1],[LAVA,'#8E2F1E','#F08A3C',1],[WALL,'#4F534E','#A2A69F',3]];
   for(const [v,c1,c2,off] of layers){
+    if(v===WALL&&backrooms){drawBackroomWalls(cx0,cy0,cx1,cy1);continue}
     TX.fillStyle=v===WALL?'rgba(40,60,30,.25)':'rgba(70,90,50,.25)';TX.beginPath();
     for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(grid[cy*GW+cx]===v){const x=cx*CS+CS/2,y=cy*CS+CS/2;TX.moveTo(x+CS*1.05+1,y+off+1);TX.arc(x+1,y+off+1,CS*1.05,0,7)}TX.fill();
     TX.fillStyle=c1;TX.beginPath();
@@ -1351,7 +1427,7 @@ function render(){
       X.beginPath();X.arc(p.x,p.y,s*.7,Math.PI,0);X.lineTo(p.x+s*.7,p.y+s*.7);for(let i=0;i<3;i++){X.lineTo(p.x+s*.7-(i+.5)*s*.47,p.y+s*.45);X.lineTo(p.x+s*.7-(i+1)*s*.47,p.y+s*.7)}X.closePath();X.fill();X.stroke();
       X.fillStyle='#555';X.beginPath();X.arc(p.x-s*.22,p.y-s*.1,s*.1,0,7);X.arc(p.x+s*.22,p.y-s*.1,s*.1,0,7);X.fill();X.globalAlpha=1}
   }
-  drawBubbles(rdtR);
+  drawBubbles(rdtR);drawFlicker(rdtR);
   X.restore();
   if(mouse.in&&!overUI){const R=brushR();X.lineWidth=1.5;
     X.strokeStyle=tool==='erase'?'rgba(217,83,79,.9)':tool==='shield'?'rgba(201,160,40,.95)':'rgba(255,255,255,.9)';
@@ -1461,12 +1537,12 @@ function setTrayHidden(h){trayEl.classList.toggle('hide',h);overUI=false;try{loc
 document.getElementById('trayHide').onclick=()=>setTrayHidden(true);
 document.getElementById('trayShow').onclick=()=>setTrayHidden(false);
 try{if(localStorage.getItem('bb-tray')==='hidden')trayEl.classList.add('hide')}catch(e){}
-const FIELD_ICO={meadow:'<path d="M12 20V10"/><path d="M12 13c-4 0-6-3-6-7 4 0 6 3 6 7z"/><path d="M12 11c0-4 2-7 6-7 0 4-2 7-6 7z"/>',white:'<rect x="5" y="5" width="14" height="14" rx="3"/>',aero:'<circle cx="12" cy="12" r="8"/><path d="M8.5 9.5a4 4 0 0 1 3-2.5"/>'};
-function setField(m){fieldMode=m;whiteField=m==='white';aero=m==='aero';document.getElementById('fieldLbl').textContent=m==='white'?'White':m==='aero'?'Aero':'Meadow';
+const FIELD_ICO={meadow:'<path d="M12 20V10"/><path d="M12 13c-4 0-6-3-6-7 4 0 6 3 6 7z"/><path d="M12 11c0-4 2-7 6-7 0 4-2 7-6 7z"/>',white:'<rect x="5" y="5" width="14" height="14" rx="3"/>',aero:'<circle cx="12" cy="12" r="8"/><path d="M8.5 9.5a4 4 0 0 1 3-2.5"/>',backrooms:'<rect x="4" y="5" width="16" height="3" rx="1"/><path d="M7 20V12h10v8"/><path d="M12 12v8"/>'};
+function setField(m){fieldMode=m;whiteField=m==='white';aero=m==='aero';backrooms=m==='backrooms';document.getElementById('fieldLbl').textContent={meadow:'Meadow',white:'White',aero:'Aero',backrooms:'Backrooms'}[m];
   document.getElementById('fieldIco').innerHTML=FIELD_ICO[m];
-  document.body.style.background=whiteField?'#FFFFFF':'';document.body.classList.toggle('white',whiteField);document.body.classList.toggle('aero',aero);try{localStorage.setItem('bb-field',m)}catch(e){}
+  document.body.style.background=whiteField?'#FFFFFF':'';document.body.classList.toggle('white',whiteField);document.body.classList.toggle('aero',aero);document.body.classList.toggle('backrooms',backrooms);try{localStorage.setItem('bb-field',m)}catch(e){}
   paintGround();terrDirty=true}
-const nextField=()=>setField(fieldMode==='meadow'?'white':fieldMode==='white'?'aero':'meadow');
+const FIELDS=['meadow','white','aero','backrooms'],nextField=()=>setField(FIELDS[(FIELDS.indexOf(fieldMode)+1)%FIELDS.length]);
 document.getElementById('tField').onclick=nextField;
 setField(fieldMode);
 const usBtns=[...document.querySelectorAll('#usize button')];
