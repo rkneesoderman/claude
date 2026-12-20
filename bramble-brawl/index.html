@@ -68,13 +68,46 @@ header>*{pointer-events:auto}
 #intro h1{font-family:var(--serif);font-size:36px;line-height:1.1;margin:0 0 10px;color:var(--pine);font-weight:700}
 #intro p{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
 #intro.gone{opacity:0}
+/* ---------- liquid glass ---------- */
+:root{--glass:linear-gradient(140deg,rgba(255,255,255,.52),rgba(255,255,255,.2) 55%,rgba(255,255,255,.32));
+  --glass-edge:rgba(255,255,255,.6);--blur:blur(20px) saturate(180%);
+  --glass-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 1px rgba(255,255,255,.25),inset 0 0 18px rgba(255,255,255,.18),0 10px 30px rgba(18,40,28,.16),0 1px 3px rgba(18,40,28,.12)}
+.brand,.btn,.card,#trayShow,#toast,#intro{background:var(--glass);border:1px solid var(--glass-edge);box-shadow:var(--glass-shadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.card{border-radius:22px}
+#tray{padding:12px 14px}
+.btn{transition:background .2s,transform .15s,box-shadow .2s}
+.btn:hover{background:linear-gradient(140deg,rgba(255,255,255,.7),rgba(255,255,255,.35));border-color:var(--glass-edge)}
+.btn:active{transform:scale(.96)}
+.btn.on{background:linear-gradient(140deg,rgba(47,104,80,.88),rgba(31,77,58,.78));border-color:rgba(255,255,255,.35);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 1px rgba(0,0,0,.15),0 8px 22px rgba(18,40,28,.25)}
+#trayHide{background:rgba(255,255,255,.35);border:1px solid var(--glass-edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
+.tab.on{background:rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 2px 8px rgba(18,40,28,.1)}
+.bru{background:rgba(255,255,255,.3);border:1px solid rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+.bru:hover{background:rgba(255,255,255,.5);border-color:rgba(255,255,255,.8)}
+.bru.on{background:rgba(232,240,234,.75);border-color:var(--moss);box-shadow:inset 0 0 0 1px var(--moss),inset 0 1px 0 rgba(255,255,255,.9)}
+.bru:hover::after{background:rgba(31,77,58,.88);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.row2{border-top-color:rgba(255,255,255,.5)}
+.row2,.row2 .lbl{color:#4F6458}
+.seg,.pill{background:rgba(255,255,255,.35);border-color:rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
+.seg button{color:#4F6458}
+.seg button+button{border-left-color:rgba(255,255,255,.55)}
+.seg button.on{background:rgba(255,255,255,.75);color:var(--pine)}
+.pill.on{background:rgba(255,246,218,.8);border-color:#E2C267}
+.chip.auto{background:rgba(255,255,255,.45)}
+.chip{box-shadow:0 0 0 1px rgba(255,255,255,.7),0 1px 3px rgba(0,0,0,.15)}
+.chip.on{box-shadow:0 0 0 2px var(--pine)}
+.sep{background:rgba(255,255,255,.6)}
+.crow{color:#4F6458}
+#intro{border-radius:26px}
+/* on the plain white field glass needs a faint tint to stay visible */
+body.white .brand,body.white .btn:not(.on),body.white .card,body.white #trayShow,body.white #toast,body.white #intro{background:linear-gradient(140deg,rgba(240,245,241,.75),rgba(225,234,228,.55));border-color:rgba(31,77,58,.12)}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 
 <header>
-  <div class="brand"><i></i>Bramble Brawl<small>Test build</small></div>
+  <div class="brand"><i></i>Bramble Brawl</div>
   <div class="tools">
     <button class="btn on" id="tPaint" title="Paint (B)"><svg viewBox="0 0 24 24"><path d="M18 3l3 3-9 9-4 1 1-4z"/><path d="M7 17c-2 0-3 1.5-3 4 2.5 0 4-1 4-3"/></svg>Paint</button>
     <button class="btn" id="tErase" title="Eraser (E)"><svg viewBox="0 0 24 24"><path d="M3 17l9-9 6 6-6 6H7z"/><path d="M14 20h7"/></svg>Erase</button>
@@ -1253,7 +1286,7 @@ document.getElementById('trayShow').onclick=()=>setTrayHidden(false);
 try{if(localStorage.getItem('bb-tray')==='hidden')trayEl.classList.add('hide')}catch(e){}
 function setField(white){whiteField=white;document.getElementById('fieldLbl').textContent=white?'White':'Meadow';
   document.getElementById('fieldIco').innerHTML=white?'<rect x="5" y="5" width="14" height="14" rx="3"/>':'<path d="M12 20V10"/><path d="M12 13c-4 0-6-3-6-7 4 0 6 3 6 7z"/><path d="M12 11c0-4 2-7 6-7 0 4-2 7-6 7z"/>';
-  document.body.style.background=white?'#FFFFFF':'';try{localStorage.setItem('bb-field',white?'white':'meadow')}catch(e){}
+  document.body.style.background=white?'#FFFFFF':'';document.body.classList.toggle('white',white);try{localStorage.setItem('bb-field',white?'white':'meadow')}catch(e){}
   paintGround();terrDirty=true}
 document.getElementById('tField').onclick=()=>setField(!whiteField);
 setField(whiteField);
