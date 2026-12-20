@@ -15,6 +15,7 @@ html,body{height:100%}
 body{margin:0;background:#bcdcf3;color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden}
 #stage{position:fixed;inset:0;touch-action:none}
 #stage canvas{display:block;width:100%;height:100%}
+#cross{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #0006;pointer-events:none}
 header{position:fixed;top:12px;left:12px;right:12px;display:flex;gap:10px;align-items:center;pointer-events:none}
 .top{margin-left:auto;display:flex;gap:8px;pointer-events:auto}.top button{background:#fffaf2e6;color:#2a2233}
 #log{margin:0 4px 8px;font-size:13px;color:var(--soft)}
@@ -56,7 +57,8 @@ button:disabled{opacity:.5;cursor:default}
 </head>
 <body>
 <div id="stage"></div>
-<header><h1>Model me <b>a…</b></h1><span id="help">Drag to look · WASD to walk, Shift to run · drag a model to move it, Q/E to turn it</span><span class="top"><button id="reset" type="button">Reset world</button><button id="dlAll" type="button" hidden>Download all models</button></span></header>
+<div id="cross" hidden></div>
+<header><h1>Model me <b>a…</b></h1><span id="help">Click to look around · Esc frees the mouse, Enter to type · WASD walk, Shift run · hold a model to drag it · Q/E turn · Delete removes</span><span class="top"><button id="reset" type="button">Reset world</button><button id="dlAll" type="button" hidden>Download all models</button></span></header>
 
 <div id="pad">
   <span></span><button data-k="f" aria-label="Walk forward">▲</button><span></span>
@@ -394,7 +396,13 @@ $('desel').onclick = () => select(null);
 
 // ---------- movement ----------
 const keys = {};
-addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT') keys[e.key.toLowerCase()] = true; if (e.key === 'Escape') select(null); });
+addEventListener('keydown', e => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+  if (!typing) keys[e.key.toLowerCase()] = true;
+  if (e.key === 'Escape') select(null);
+  if (!typing && (e.key === 'Delete' || e.key === 'Backspace') && selected) { e.preventDefault(); remove(selected); }
+  if (!typing && e.key === 'Enter' && locked) { e.preventDefault(); document.exitPointerLock(); $('q').focus(); }
+});
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 $('pad').querySelectorAll('button').forEach(b => {
@@ -403,43 +411,64 @@ $('pad').querySelectorAll('button').forEach(b => {
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, () => keys[k] = false));
 });
 
-let drag = null;
+let drag = null, locked = false;
 const el = renderer.domElement;
 const ray = new THREE.Raycaster();
 const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitPt = new THREE.Vector3();
+// with the mouse locked you aim with the crosshair in the middle; otherwise with the pointer
 function aim(e) {
   const r = el.getBoundingClientRect();
-  ray.setFromCamera({x:(e.clientX - r.left) / r.width * 2 - 1, y:-(e.clientY - r.top) / r.height * 2 + 1}, cam);
+  const x = locked || !e ? .5 : (e.clientX - r.left) / r.width, y = locked || !e ? .5 : (e.clientY - r.top) / r.height;
+  ray.setFromCamera({x: x * 2 - 1, y: -y * 2 + 1}, cam);
 }
-el.addEventListener('pointerdown', e => {
-  drag = {x:e.clientX, y:e.clientY, sx:e.clientX, sy:e.clientY};
+function grab(e) {
   aim(e);
   const hit = ray.intersectObjects([...groups.values()], true)[0];
-  if (hit && ray.ray.intersectPlane(floorPlane, hitPt)) {
-    const m = models.find(m => m.id === hit.object.userData.id);
-    if (m) { select(m.id); Object.assign(drag, {m, dx: m.x - hitPt.x, dz: m.z - hitPt.z}); }
+  if (!hit || !ray.ray.intersectPlane(floorPlane, hitPt)) return null;
+  const m = models.find(m => m.id === hit.object.userData.id);
+  if (!m) return null;
+  select(m.id);
+  return {m, dx: m.x - hitPt.x, dz: m.z - hitPt.z};
+}
+function dragModel(e) {
+  aim(e);
+  if (!ray.ray.intersectPlane(floorPlane, hitPt)) return;
+  let x = hitPt.x + drag.dx, z = hitPt.z + drag.dz;
+  const d = Math.hypot(x - player.x, z - player.z);
+  if (d > 60) { x = player.x + (x - player.x) * 60 / d; z = player.z + (z - player.z) * 60 / d; }
+  drag.m.x = x; drag.m.z = z; groups.get(drag.m.id).position.set(x, 0, z);
+}
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === el;
+  $('cross').hidden = !locked;
+  if (!locked && drag?.m) { updateHoles(); drag = null; }
+});
+el.addEventListener('contextmenu', e => e.preventDefault());
+el.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return; // left click (or a finger) only
+  if (e.pointerType === 'mouse' && !locked) {
+    try { const p = el.requestPointerLock(); p?.catch?.(() => {}); } catch {}
   }
-  el.setPointerCapture(e.pointerId);
+  drag = {x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY};
+  const g = grab(e); if (g) Object.assign(drag, g);
+  if (!locked) try { el.setPointerCapture(e.pointerId); } catch {}
 });
 el.addEventListener('pointermove', e => {
-  if (!drag) return;
-  if (drag.m) {
-    aim(e);
-    if (ray.ray.intersectPlane(floorPlane, hitPt)) {
-      let x = hitPt.x + drag.dx, z = hitPt.z + drag.dz;
-      const d = Math.hypot(x - player.x, z - player.z);
-      if (d > 60) { x = player.x + (x - player.x) * 60 / d; z = player.z + (z - player.z) * 60 / d; }
-      drag.m.x = x; drag.m.z = z; groups.get(drag.m.id).position.set(x, 0, z);
-    }
-    return;
+  if (locked) {
+    player.yaw -= e.movementX * .0025;
+    player.pitch = Math.max(-1.3, Math.min(1.3, player.pitch - e.movementY * .0025));
+    return; // a held model follows the crosshair every frame
   }
+  if (!drag) return;
+  if (drag.m) { dragModel(e); return; }
   player.yaw -= (e.clientX - drag.x) * .005;
   player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch - (e.clientY - drag.y) * .005));
   drag.x = e.clientX; drag.y = e.clientY;
 });
 el.addEventListener('pointerup', e => {
-  if (drag?.m) updateHoles();
-  else if (drag && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) select(null);
+  if (e.button !== 0 || !drag) return;
+  if (drag.m) updateHoles();
+  else if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) select(null);
   drag = null;
 });
 function turnSelected(rad) {
@@ -477,6 +506,7 @@ function frame(now) {
     p.g.scale.setScalar(Math.max(.01, k));
     if (p.t >= 1) pops.splice(i, 1);
   }
+  if (locked && drag?.m) dragModel();
   if (selected && (keys.q || keys.e)) turnSelected(((keys.q ? 1 : 0) - (keys.e ? 1 : 0)) * 1.6 * dt);
   tickMods(dt, now / 1000);
   if (outline) outline.update();

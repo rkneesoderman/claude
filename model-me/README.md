@@ -8,7 +8,7 @@ A realistic 3D grass meadow in one web page, with Claude built in. Type or say w
 - **Let it write code:** "make it rain", "add fireflies", "add a day and night cycle". The in-game Claude can read this page's own source, try JavaScript, and install its own code ("mods") that keep running. They're listed above the text box; ✕ removes one.
 - **Change the world:** "make it sunset", "make it night", "turn this into a snowy field", "make the grass taller and wilder", "foggy morning".
 
-Drag a model to move it; Q/E or the ⟲ ⟳ buttons turn the selected one. While Claude works, "What Claude is doing" shows each step live (its own notes, the code it reads, the code it installs), and Ask turns into Stop. "Reset world" puts the ground, sky, grass, light and weather back to how they started and removes Claude's code, but keeps your models; it turns into "Undo reset" for a few seconds.
+Click the scene to lock the mouse and look around (Esc frees it, Enter jumps to the text box). Left-click a model to pick it; hold the left button to drag it. Q/E or the ⟲ ⟳ buttons turn it, and Delete or Backspace removes it. While Claude works, "What Claude is doing" shows each step live (its own notes, the code it reads, the code it installs), and Ask turns into Stop. "Reset world" puts the ground, sky, grass, light and weather back to how they started and removes Claude's code, but keeps your models; it turns into "Undo reset" for a few seconds.
 
 Walk with WASD or the arrow keys (Shift to run, on-screen arrows on a phone), drag to look. The 🎤 button takes your voice where the browser allows it.
 
