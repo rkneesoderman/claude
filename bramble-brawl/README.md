@@ -24,7 +24,7 @@ Open `index.html` in any modern browser. It's a single file with nothing to inst
 - **Right-click** erases, whatever tool is selected.
 - **Scroll wheel** over the field resizes the brush smoothly.
 - **Hide the brushes** with the arrow at the top right of the tray (or `H`); a small "Show brushes" button brings them back.
-- **Field background:** the field button in the top bar (or `G`) cycles between the meadow, a plain white field and **Aero**, a Frutiger Aero theme: glossy lush grass with aurora light sweeps, bokeh and dew, crystal-blue water, floating bubbles, and glossy blue gel buttons with sky-tinted glass panels. Your choice is remembered.
+- **Field background:** the field button in the top bar (or `G`) cycles between the meadow, a plain white field and **Aero**, a Frutiger Aero theme: smooth sunlit grass with Vista-style light ribbons, a sun star and lens flare, bokeh and dew, crystal-blue water that reflects the sky, big glossy floating bubbles, and glossy blue gel buttons with sky-tinted glass panels. Your choice is remembered.
 - **Tools:** Paint, Erase, Shield, brush size (S/M/L), Pause and Clear.
 - **Keys:** `Space` pauses, `B` paint, `E` erase, `S` shield, `I` invincible brush, `U` / `Shift+U` unit size, `[` `]` brush size, `H` hide brushes, `G` field style, `1` to `4` switch tabs.
 
