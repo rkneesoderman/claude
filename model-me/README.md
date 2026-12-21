@@ -12,6 +12,8 @@ Click the scene to lock the mouse and look around (Esc frees it, Enter jumps to 
 
 Walk with WASD or the arrow keys (Shift to run, on-screen arrows on a phone), drag to look. The 🎤 button takes your voice where the browser allows it.
 
+Your world (models, settings and Claude's code) is saved privately for you as you play and comes back on your next visit, on any device. "Reset world" only resets the ground, sky and weather.
+
 Live version: https://claude.ai/artifact/2nstjA3YJwwp4tuCgX4G3n
 
 ## How it works

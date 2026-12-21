@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Model me a…</title>
-<meta name="claude:search" content="A realistic 3D grass meadow you walk around in, where you ask Claude, by typing or speaking, to build things like a chair, a tree or a snowman, or to change the world itself: time of day, sky, weather, ground and grass. Click a model to change, delete or download it. Claude can also read the page's own code and add its own, like rain or fireflies. Like a sandbox or a voice-driven level editor.">
+<meta name="claude:search" content="A realistic 3D grass meadow you walk around in, where you ask Claude, by typing or speaking, to build things like a chair, a tree or a snowman, or to change the world itself: time of day, sky, weather, ground and grass. Click a model to change, delete or download it. Claude can also read the page's own code and add its own, like rain or fireflies. Your world is saved and comes back next visit. Like a sandbox or a voice-driven level editor.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -371,6 +371,7 @@ function updateHoles() {
 function remove(id) {
   const g = groups.get(id); if (g) scene.remove(g);
   groups.delete(id); models = models.filter(m => m.id !== id);
+  if (drag?.m?.id === id) drag = null;
   if (selected === id) select(null);
   updateHoles();
 }
@@ -436,7 +437,8 @@ function dragModel(e) {
   let x = hitPt.x + drag.dx, z = hitPt.z + drag.dz;
   const d = Math.hypot(x - player.x, z - player.z);
   if (d > 60) { x = player.x + (x - player.x) * 60 / d; z = player.z + (z - player.z) * 60 / d; }
-  drag.m.x = x; drag.m.z = z; groups.get(drag.m.id).position.set(x, 0, z);
+  const g = groups.get(drag.m.id); if (!g) { drag = null; return; }
+  drag.m.x = x; drag.m.z = z; g.position.set(x, 0, z);
 }
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === el;
@@ -885,6 +887,84 @@ $('chips').querySelectorAll('button').forEach(b => b.onclick = () => { if (/^(Mo
   mic.onclick = () => { if (live) { d.stop().catch(() => {}); return; } said = ''; $('q').value = ''; d.start().catch(() => mic.classList.remove('on')); };
 })();
 
+// ---------- saving: your world is kept in your own private space ----------
+// One document per model and per piece of Claude's code, plus one for the
+// world and where you stand. Only documents that changed are written.
+let store = null, loaded = false, saving = false;
+const written = new Map(); // doc id -> JSON last saved
+const slugId = n => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'x';
+function wanted() {
+  const docs = new Map();
+  const r = v => Math.round(v * 10) / 10;
+  docs.set('scene', {world, nextId, player: {x: r(player.x), z: r(player.z), yaw: r(player.yaw), pitch: r(player.pitch)}});
+  for (const m of models) docs.set('model-' + m.id, {id: m.id, prompt: m.prompt || '', spec: m.spec, x: r(m.x), z: r(m.z), yaw: Math.round(m.yaw * 1000) / 1000});
+  mods.forEach((m, i) => docs.set('mod-' + slugId(m.name), {name: m.name, code: m.code, order: i}));
+  return docs;
+}
+async function persist() {
+  if (!store || !loaded || saving) return;
+  saving = true;
+  try {
+    const docs = wanted();
+    for (const [id, body] of docs) {
+      const json = JSON.stringify(body);
+      if (written.get(id) === json) continue;
+      await store.doc(id).set(body);
+      written.set(id, json);
+    }
+    for (const id of [...written.keys()]) {
+      if (docs.has(id)) continue;
+      await store.doc(id).delete();
+      written.delete(id);
+    }
+  } catch (e) {
+    if (e?.code === 'quota_exceeded') status('Your world is too big to save any more. Delete some models or code to keep saving.', true);
+    else if (e?.code === 'revoked' || e?.code === 'not_granted') { store = null; status('Saving stopped working on this visit.', true); }
+  } finally { saving = false; }
+}
+setInterval(persist, 2500);
+addEventListener('pagehide', persist);
+document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
+
+async function loadSaved(fresh) {
+  let db = null, uid = null;
+  try { db = await window.claude?.use?.('db'); const u = await window.claude?.use?.('user'); uid = await u?.id(); } catch {}
+  if (!db || !uid) return; // signed out or not allowed: play without saving
+  const col = db.collection('data/users/' + uid);
+  const timer = setTimeout(() => { if (!loaded) status('Can’t reach your saved world yet, so nothing is being saved for now.', true); }, 10000);
+  let stop = null;
+  stop = col.onSnapshot(snap => {
+    if (loaded || snap.metadata.fromCache) return;
+    clearTimeout(timer);
+    const saved = {};
+    snap.docs.forEach(d => { if (d.exists) saved[d.id] = d.data(); });
+    // remember what is stored, so later saves only write what changed
+    for (const [id, body] of Object.entries(saved)) written.set(id, JSON.stringify(body));
+    const has = Object.keys(saved).length > 0;
+    if (fresh && has) {
+      const sc = saved.scene || {};
+      if (sc.world) { world = mergeWorld(DEFAULT_WORLD, sc.world); applyWorld(); }
+      if (sc.player) Object.assign(player, sc.player);
+      const list = Object.entries(saved).filter(([k]) => k.startsWith('model-')).map(([, v]) => v).sort((a, b) => a.id - b.id);
+      let maxId = Math.max(Number(sc.nextId) || 1, ...models.map(m => m.id + 1));
+      for (const v of list) {
+        let id = Number(v.id);
+        if (!Number.isFinite(id) || models.some(m => m.id === id)) id = maxId++;
+        const m = {id, prompt: String(v.prompt || ''), spec: clean(v.spec), x: num(v.x, 0, -LIMIT, LIMIT), z: num(v.z, 0, -LIMIT, LIMIT), yaw: num(v.yaw, 0, -100, 100)};
+        if (!m.spec.parts.length) continue;
+        models.push(m); build(m); maxId = Math.max(maxId, id + 1);
+      }
+      nextId = maxId;
+      Object.entries(saved).filter(([k]) => k.startsWith('mod-')).map(([, v]) => v).sort((a, b) => (a.order || 0) - (b.order || 0))
+        .forEach(v => { if (v?.code) installMod(String(v.name || 'mod'), String(v.code)); });
+      status('Welcome back. Your world is just as you left it.');
+    }
+    store = col; loaded = true;
+    persist();
+    setTimeout(() => stop?.(), 0);
+  }, () => { clearTimeout(timer); });
+}
+
 // ---------- keep everything across page updates ----------
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({models, nextId, player, world, mods: mods.map(m => ({name: m.name, code: m.code}))}));
@@ -900,6 +980,7 @@ function start(data) {
   if (Array.isArray(data?.mods)) data.mods.forEach(m => installMod(m.name, m.code));
   resize();
   requestAnimationFrame(frame);
+  loadSaved(!(data?.models?.length || data?.mods?.length || data?.world));
 }
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 }
