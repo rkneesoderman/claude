@@ -1,0 +1,322 @@
+// Wickward: blocks, items, recipes, world generation and voxel lighting.
+const W = 224, H = 80, D = 224, SX = H, SZ = W * H;
+const blocks = new Uint8Array(W * H * D), skyL = new Uint8Array(W * H * D), lampL = new Uint8Array(W * H * D);
+const idx = (x, y, z) => (z * W + x) * H + y;
+const inW = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D;
+const getB = (x, y, z) => inW(x, y, z) ? blocks[idx(x, y, z)] : 0;
+const posOf = i => { const y = i % H, c = (i - y) / H, x = c % W; return [x, y, (c - x) / W]; };
+
+// ---- Shader material numbers (see mesh.js)
+const M = { PLAIN: 0, STRATA: 1, WOOD: 2, CINDER: 3, RUST: 4, STAR: 5, LEAF: 6, BRICK: 7, PLANK: 8, GLOW: 9, TILE: 10, WATER: 11, GLASS: 12, ROSE: 13, ASH: 14, MOSS: 15, RIME: 16, PANEL: 17, PLANT: 18 };
+
+const BL = [];           // block definitions, indexed by id
+const ITEMS = {};        // every carryable thing, blocks included
+// kind: solid (opaque cube), leaf, glass, water, shape (custom geometry)
+function block(id, name, o) {
+  const b = Object.assign({ id, name, kind: 'solid', c: '#888', m: 0, h: 1, t: 0, l: 0, drop: id }, o);
+  b.s = b.s || b.c; b.u = b.u || b.s; b.sm = b.sm ?? b.m;
+  b.opaque = b.kind === 'solid';
+  b.collide = b.collide ?? ['solid', 'leaf', 'glass'].includes(b.kind);
+  BL[id] = b;
+  ITEMS[id] = { id, name, block: true };
+}
+BL[0] = { id: 0, name: 'Air', kind: 'air', opaque: false, collide: false, l: 0, h: 0 };
+block(1, 'Rose turf', { c: '#f28b7d', s: '#6b4468', m: 0, sm: M.ROSE, h: .6, drop: 2 });
+block(2, 'Plum loam', { c: '#6b4468', h: .55 });
+block(3, 'Slate', { c: '#7f8aa3', m: M.STRATA, h: 2.2, t: 1 });
+block(4, 'Dune sand', { c: '#f3c878', h: .5 });
+block(5, 'Banded stone', { c: '#d98e5f', m: M.STRATA, h: 1.9, t: 1 });
+block(6, 'Rime', { c: '#eef6fb', s: '#9fb4cc', sm: M.RIME, h: .5 });
+block(7, 'Blue ice', { c: '#8fd4ee', kind: 'glass', m: M.GLASS, h: .8 });
+block(8, 'Glowmoss', { c: '#38b8a4', s: '#38405f', sm: M.MOSS, h: .6, l: 3 });
+block(9, 'Mire clay', { c: '#38405f', h: .7 });
+block(10, 'Basalt', { c: '#4a4552', m: M.STRATA, h: 2.8, t: 1 });
+block(11, 'Ash turf', { c: '#a59aa0', s: '#4a4552', sm: M.ASH, h: .7 });
+block(12, 'Palewood', { c: '#efe2cf', m: M.WOOD, h: 1.3 });
+block(13, 'Teal leaves', { c: '#2aa59c', kind: 'leaf', m: M.LEAF, h: .3 });
+block(14, 'Amber leaves', { c: '#f0a63a', kind: 'leaf', m: M.LEAF, h: .3 });
+block(15, 'Great cap', { c: '#a06be0', m: M.PLAIN, h: .5, l: 10 });
+block(16, 'Cap stalk', { c: '#d9d2ef', m: M.WOOD, h: .8 });
+block(17, 'Cinder seam', { c: '#7f8aa3', m: M.CINDER, h: 2.4, t: 1, drop: 102, n: 2 });
+block(18, 'Rust seam', { c: '#7f8aa3', m: M.RUST, h: 2.8, t: 2, drop: 103 });
+block(19, 'Star seam', { c: '#5d6684', m: M.STAR, h: 3.6, t: 3, drop: 105 });
+block(20, 'Sunshard cluster', { c: '#ffd34f', m: M.GLOW, h: 3.2, t: 3, drop: 107, l: 9 });
+block(21, 'Corestone', { c: '#35304a', m: M.BRICK, h: 1e9 });
+block(22, 'Water', { c: '#3fb6cf', kind: 'water', m: M.WATER, h: 1e9 });
+block(23, 'Pale planks', { c: '#e6cfae', m: M.PLANK, h: 1 });
+block(24, 'Slate brick', { c: '#8d99b3', m: M.BRICK, h: 2.2, t: 1 });
+block(25, 'Clear glass', { c: '#d8f3f5', kind: 'glass', m: M.GLASS, h: .4 });
+block(26, 'Lamp', { c: '#ffc861', kind: 'shape', h: .3, l: 15 });
+block(27, 'Tinker table', { c: '#c4603f', s: '#d8b98f', m: M.TILE, sm: M.PANEL, h: 1.2 });
+block(28, 'Kiln', { c: '#8d99b3', s: '#c98a6a', m: M.TILE, sm: M.PANEL, h: 2, t: 1, l: 7 });
+block(29, 'Crate', { c: '#d8b98f', s: '#c79f6d', m: M.PANEL, h: 1.2 });
+block(30, 'Hammock', { c: '#ff7d66', kind: 'shape', h: .5 });
+block(31, 'Bounce cap', { c: '#ff5f8a', s: '#ffd9e2', m: M.TILE, sm: M.PLAIN, h: .6 });
+block(32, 'Updraft vane', { c: '#6fe0d6', s: '#51708f', m: M.TILE, sm: M.PANEL, h: 1.2, l: 5 });
+block(33, 'Rope', { c: '#e6cfae', kind: 'shape', h: .2, climb: true });
+block(34, 'Cold beacon', { c: '#4b4763', m: M.TILE, h: 1e9 });
+block(35, 'Lit beacon', { c: '#ffe08a', m: M.GLOW, h: 1e9, l: 15 });
+block(36, 'Berry bush', { c: '#1f8c86', kind: 'shape', h: .3, drop: 47 });
+block(37, 'Rose grass', { c: '#ff9d8c', kind: 'shape', h: .1, drop: 101, soft: true });
+block(38, 'Bellflower', { c: '#6d7ff2', kind: 'shape', h: .1 });
+block(39, 'Glowcap', { c: '#7df0d8', kind: 'shape', h: .1, l: 8 });
+block(40, 'Emberroot sprout', { c: '#ffb05c', kind: 'shape', h: .1, drop: 113 });
+block(41, 'Young emberroot', { c: '#ffb05c', kind: 'shape', h: .1, drop: 113 });
+block(42, 'Ripe emberroot', { c: '#ff6b3d', kind: 'shape', h: .1, drop: 109, n: 3 });
+block(43, 'Teal tile', { c: '#1f9c98', m: M.TILE, h: 1.2 });
+block(44, 'Coral tile', { c: '#ff7d66', m: M.TILE, h: 1.2 });
+block(45, 'Ochre tile', { c: '#eeb13c', m: M.TILE, h: 1.2 });
+block(46, 'White tile', { c: '#f7f2ea', m: M.TILE, h: 1.2 });
+block(47, 'Picked bush', { c: '#1f8c86', kind: 'shape', h: .3 });
+block(48, 'Emberstone', { c: '#ff6a35', m: M.GLOW, h: 1.6, t: 1, l: 11 });
+const PLANTS = new Set([36, 37, 38, 39, 40, 41, 42, 47]);
+
+const item = (id, name, o) => ITEMS[id] = Object.assign({ id, name, max: 99 }, o);
+item(100, 'Dowel', { icon: 'rod', c: '#e6cfae' });
+item(101, 'Fibre', { icon: 'fibre', c: '#ff9d8c' });
+item(102, 'Cinder', { icon: 'lump', c: '#38304a' });
+item(103, 'Rust lump', { icon: 'lump', c: '#d9713c' });
+item(104, 'Copper bar', { icon: 'bar', c: '#f08b4f' });
+item(105, 'Star lump', { icon: 'lump', c: '#6fe0d6' });
+item(106, 'Star bar', { icon: 'bar', c: '#8df3ea' });
+item(107, 'Sunshard', { icon: 'shard', c: '#ffd34f' });
+item(108, 'Berries', { icon: 'berry', c: '#e5386d', food: 3, tip: 'Mossbacks love these' });
+item(109, 'Emberroot', { icon: 'root', c: '#ff6b3d', food: 3 });
+item(110, 'Roast root', { icon: 'root', c: '#b8522b', food: 8 });
+item(111, 'Keeper’s stew', { icon: 'bowl', c: '#e08a3c', food: 14, heal: 6 });
+item(112, 'Gloom essence', { icon: 'drop', c: '#7a4fe0' });
+item(113, 'Emberroot seed', { icon: 'seed', c: '#ffb05c', plant: 40 });
+['Pale', 'Slate', 'Copper', 'Star'].forEach((n, i) => {
+  const c = ['#e6cfae', '#8d99b3', '#f08b4f', '#6fe0d6'][i];
+  item(120 + i, n + ' pick', { icon: 'pick', c, pick: i + 1, dmg: 2 + i, max: 1 });
+  item(124 + i, n + ' blade', { icon: 'blade', c, dmg: [4, 6, 8, 12][i], max: 1 });
+});
+item(130, 'Kite glider', { icon: 'kite', c: '#ff7d66', max: 1, tip: 'Hold Space while falling. Works from your pack' });
+item(131, 'Spark sling', { icon: 'sling', c: '#eeb13c', max: 1, tip: 'Right-click to fire sparks' });
+item(132, 'Spark', { icon: 'spark', c: '#ffd34f' });
+const maxStack = id => ITEMS[id].max || 99;
+
+// st: station that must be nearby (0 none, 27 tinker table, 28 kiln)
+const RECIPES = [
+  [23, 4, { 12: 1 }], [23, 4, { 16: 1 }], [100, 4, { 23: 2 }], [27, 1, { 23: 4 }],
+  [120, 1, { 23: 3, 100: 2 }, 27], [124, 1, { 23: 2, 100: 1 }, 27],
+  [121, 1, { 3: 3, 100: 2 }, 27], [121, 1, { 5: 3, 100: 2 }, 27], [125, 1, { 3: 2, 100: 1 }, 27],
+  [26, 4, { 102: 1, 100: 1 }], [28, 1, { 3: 8 }, 27], [28, 1, { 5: 8 }, 27],
+  [104, 1, { 103: 1, 102: 1 }, 28], [106, 1, { 105: 1, 102: 2 }, 28], [25, 2, { 4: 2, 102: 1 }, 28], [110, 2, { 109: 2, 102: 1 }, 28],
+  [111, 1, { 110: 1, 108: 2, 39: 1 }, 28],
+  [122, 1, { 104: 3, 100: 2 }, 27], [126, 1, { 104: 2, 100: 1 }, 27], [123, 1, { 106: 3, 100: 2 }, 27], [127, 1, { 106: 2, 100: 1 }, 27],
+  [130, 1, { 101: 6, 100: 4, 104: 1 }, 27], [131, 1, { 100: 3, 101: 3, 104: 1 }, 27], [132, 8, { 102: 1, 101: 1 }],
+  [29, 1, { 23: 6 }, 27], [30, 1, { 101: 5, 100: 2 }, 27], [33, 4, { 101: 2 }],
+  [31, 1, { 15: 2, 112: 1 }, 27], [32, 1, { 104: 2, 112: 2 }, 27],
+  [24, 4, { 3: 4 }], [46, 4, { 4: 2, 3: 2 }, 28], [43, 4, { 46: 4, 13: 1 }], [44, 4, { 46: 4, 108: 1 }], [45, 4, { 46: 4, 14: 1 }],
+].map(([out, n, need, st]) => ({ out, n, in: need, st: st || 0 }));
+
+// ---- Seeded noise
+let perm = new Uint8Array(512), rnd = Math.random;
+function seedAll(seed) {
+  let a = seed >>> 0;
+  rnd = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const p = [...Array(256).keys()];
+  for (let i = 255; i; i--) { const j = rnd() * (i + 1) | 0; [p[i], p[j]] = [p[j], p[i]]; }
+  for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+}
+const fade = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+function noise2(x, z) {
+  const X = Math.floor(x), Z = Math.floor(z), u = fade(x - X), v = fade(z - Z);
+  const h = (a, b) => perm[perm[a & 255] + (b & 255)] / 255;
+  return mix(mix(h(X, Z), h(X + 1, Z), u), mix(h(X, Z + 1), h(X + 1, Z + 1), u), v);
+}
+function noise3(x, y, z) {
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = fade(x - X), v = fade(y - Y), w = fade(z - Z);
+  const h = (a, b, c) => perm[perm[perm[a & 255] + (b & 255)] + (c & 255)] / 255;
+  const l = k => mix(mix(h(X, Y, k), h(X + 1, Y, k), u), mix(h(X, Y + 1, k), h(X + 1, Y + 1, k), u), v);
+  return mix(l(Z), l(Z + 1), w);
+}
+const fbm = (x, z) => noise2(x, z) * .55 + noise2(x * 2.1 + 9, z * 2.1 + 4) * .3 + noise2(x * 4.3 + 31, z * 4.3 + 17) * .15;
+
+// ---- Generation
+const BIOMES = [
+  { name: 'Rose Meadow', top: 1, sub: 2, stone: 3, amp: 9 },
+  { name: 'Amber Dunes', top: 4, sub: 4, stone: 5, amp: 7 },
+  { name: 'Rime Shelf', top: 6, sub: 6, stone: 3, amp: 13 },
+  { name: 'Glowmire', top: 8, sub: 9, stone: 3, amp: 5 },
+  { name: 'Ashen Crown', top: 11, sub: 10, stone: 10, amp: 16 },
+];
+let islands = [], beacons = [], crates = {}, spawn = [112, 60, 112];
+const topAt = (x, z) => { for (let y = H - 1; y >= 0; y--) if (BL[getB(x, y, z)].collide) return y; return -1; };
+const put = (x, y, z, b, soft) => { if (inW(x, y, z)) { const i = idx(x, y, z); if (!soft || !blocks[i]) blocks[i] = b; } };
+
+function generate(seed) {
+  seedAll(seed); blocks.fill(0); islands = []; beacons = []; crates = {};
+  islands.push({ x: 112, z: 112, r: 39, base: 38, b: 0, major: true, depth: 25 });
+  const turn = rnd() * 6.28, order = [1, 2, 3, 4].sort(() => rnd() - .5);
+  order.forEach((b, k) => {
+    const a = turn * .12 + k * Math.PI / 2 + .6 + rnd() * .3;
+    islands.push({ x: 112 + Math.cos(a) * 77 | 0, z: 112 + Math.sin(a) * 77 | 0, r: 29, base: [0, 34, 42, 32, 40][b], b, major: true, depth: 22 });
+  });
+  for (let n = 0, tries = 0; n < 13 && tries < 900; tries++) {
+    const r = 6 + rnd() * 7, x = 16 + rnd() * 192 | 0, z = 16 + rnd() * 192 | 0;
+    if (islands.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r + 1)) continue;
+    islands.push({ x, z, r, base: 30 + rnd() * 24 | 0, b: rnd() * 5 | 0, depth: 9 }); n++;
+  }
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) for (const o of islands) {
+    const d = Math.hypot(x - o.x, z - o.z) / o.r;
+    if (d > 1.3) continue;
+    const m = 1 - d + (fbm(x * .07, z * .07) - .5) * .7;
+    if (m <= 0) continue;
+    const B = BIOMES[o.b], amp = o.major ? B.amp : 3;
+    let hill = fbm(x * .035 + 50, z * .035 + 80);
+    if (o.b === 4) hill = 1 - Math.abs(hill - .5) * 3.2;
+    if (o.b === 1) hill = .5 + .5 * Math.sin((x + z * .6) * .22 + fbm(x * .05, z * .05) * 5);
+    const top = o.base + Math.floor(clamp(hill, 0, 1) * amp * fade(Math.min(1, m * 2.2)));
+    const bot = Math.max(7, o.base - Math.floor(Math.pow(Math.min(m, 1), .7) * o.depth * (.7 + .6 * noise2(x * .16 + 7, z * .16))));
+    for (let y = bot; y <= top; y++) {
+      const dt = top - y;
+      if (o.major && y > bot + 1 && noise3(x * .085, y * .13, z * .085) > (dt > 3 ? .67 : .77)) continue;
+      put(x, y, z, dt === 0 ? B.top : dt < 4 ? B.sub : B.stone);
+    }
+  }
+  const stone = new Set([3, 5, 10]);
+  const veins = (id, tries, len, maxY) => {
+    for (let k = 0; k < tries; k++) {
+      let x = rnd() * W | 0, y = 7 + rnd() * (maxY - 7) | 0, z = rnd() * D | 0;
+      if (!stone.has(getB(x, y, z))) continue;
+      for (let j = 0; j < len; j++) {
+        if (stone.has(getB(x, y, z))) put(x, y, z, id);
+        const a = rnd() * 3 | 0, s = rnd() < .5 ? -1 : 1; if (a === 0) x += s; else if (a === 1) y += s; else z += s;
+      }
+    }
+  };
+  veins(17, 9000, 9, 52); veins(18, 7000, 7, 48); veins(19, 3000, 5, 30); veins(20, 3600, 3, 34);
+
+  for (const o of islands) if (o.major) {               // ponds
+    for (let k = 0; k < [3, 1, 2, 4, 0][o.b]; k++) pond(o, o.b === 2 ? 7 : 22);
+    if (o.b === 4) for (let k = 0; k < 4; k++) pond(o, 48);
+  }
+  for (const o of islands) if (o.major) beaconSite(o);
+  for (const o of islands) decorate(o);
+  for (const o of islands) if (!o.major) {              // a supply crate on every small isle
+    const y = topAt(o.x, o.z); if (y < 0) continue;
+    if (!BL[getB(o.x, y, o.z)].opaque) continue;
+    put(o.x, y + 1, o.z, 29);
+    const loot = [[104, 2 + rnd() * 3 | 0], [102, 3 + rnd() * 6 | 0], [108, 3], [132, 8]];
+    if (rnd() < .5) loot.push([107, 1 + rnd() * 2 | 0]); if (rnd() < .35) loot.push([106, 1]); if (rnd() < .5) loot.push([113, 4]);
+    crates[idx(o.x, y + 1, o.z)] = Array.from({ length: 18 }, (_, i) => loot[i] ? { id: loot[i][0], n: loot[i][1] } : null);
+  }
+  const c = islands[0]; let sx = c.x + 9, sz = c.z + 2;
+  spawn = [sx + .5, topAt(sx, sz) + 1.1, sz + .5];
+}
+function pond(o, fill) {
+  const a = rnd() * 6.28, r = (.25 + rnd() * .4) * o.r, cx = o.x + Math.cos(a) * r | 0, cz = o.z + Math.sin(a) * r | 0, R = 3 + rnd() * 3;
+  let lvl = 99; const cells = [];
+  for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) { const d = Math.hypot(x, z); if (d < R + 1) { const t = topAt(cx + x, cz + z); if (t < 12) return; lvl = Math.min(lvl, t); if (d < R) cells.push([cx + x, cz + z, d]); } }
+  for (const [x, z, d] of cells) {
+    for (let y = lvl + 1; y < H; y++) put(x, y, z, 0);
+    const deep = 1 + Math.floor((1 - d / R) * 3);
+    for (let k = 0; k < deep; k++) put(x, lvl - k, z, fill);
+    if (!BL[getB(x, lvl - deep, z)].opaque) put(x, lvl - deep, z, BIOMES[o.b].stone);
+  }
+  for (let x = -7; x <= 7; x++) for (let z = -7; z <= 7; z++) { const d = Math.hypot(x, z); if (d >= R && d < R + 1.6) for (let k = 0; k < 4; k++) if (!BL[getB(cx + x, lvl - k, cz + z)].opaque) put(cx + x, lvl - k, cz + z, BIOMES[o.b].sub); }
+}
+function beaconSite(o) {
+  const y = Math.max(topAt(o.x, o.z), o.base + 2);
+  for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) {
+    const d = Math.hypot(x, z); if (d > 4.6) continue;
+    for (let k = y + 1; k < y + 14; k++) put(o.x + x, k, o.z + z, 0);
+    for (let k = y; k > y - 6; k--) if (k === y || !BL[getB(o.x + x, k, o.z + z)].opaque) put(o.x + x, k, o.z + z, k === y && d > 3.4 ? 24 : k === y ? 46 : BIOMES[o.b].stone);
+  }
+  for (const [x, z] of [[3, 3], [3, -3], [-3, 3], [-3, -3]]) { for (let k = 1; k < 4 + (x + z ? 1 : 0); k++) put(o.x + x, y + k, o.z + z, 24); }
+  put(o.x, y + 1, o.z, 21); put(o.x, y + 2, o.z, 21); put(o.x, y + 3, o.z, 34);
+  beacons.push({ i: idx(o.x, y + 3, o.z), x: o.x, y: y + 3, z: o.z, b: o.b, r: o.r, fed: 0, lit: false });
+}
+function decorate(o) {
+  const R = Math.ceil(o.r * 1.2);
+  for (let x = o.x - R; x <= o.x + R; x++) for (let z = o.z - R; z <= o.z + R; z++) {
+    if (o.major && Math.hypot(x - o.x, z - o.z) < (o.b ? 8 : 14)) continue;
+    const y = topAt(x, z); if (y < 0 || y > 62) continue;
+    if (getB(x, y, z) !== BIOMES[o.b].top || getB(x, y + 1, z)) continue;
+    const q = rnd(), up = y + 1;
+    if (o.b === 0) {
+      if (q < .014) tree(x, up, z); else if (q < .16) put(x, up, z, 37); else if (q < .18) put(x, up, z, 38); else if (q < .19) put(x, up, z, 36);
+    } else if (o.b === 1) {
+      if (q < .007) amber(x, up, z); else if (q < .012) put(x, up, z, 42); else if (q < .02) put(x, up, z, 36);
+    } else if (o.b === 2) {
+      if (q < .006) spire(x, up, z); else if (q < .013) tree(x, up, z); else if (q < .02) put(x, up, z, 38);
+    } else if (o.b === 3) {
+      if (q < .012) cap(x, up, z); else if (q < .05) put(x, up, z, 39); else if (q < .07) put(x, up, z, 37);
+    } else {
+      if (q < .006) { const h = 3 + rnd() * 4 | 0; for (let k = 0; k < h; k++) put(x, up + k, z, 12); if (rnd() < .6) put(x + 1, up + h - 2, z, 12, true); }
+      else if (q < .012) put(x, up, z, 48); else if (q < .02) put(x, up, z, 42);
+    }
+  }
+}
+function disc(x, y, z, r, b) { const R = Math.ceil(r); for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) if (Math.hypot(i, j) <= r) put(x + i, y, z + j, b, true); }
+function tree(x, y, z) {  // tiered canopy
+  const h = 5 + rnd() * 4 | 0; for (let k = 0; k < h; k++) put(x, y + k, z, 12);
+  disc(x, y + h - 3, z, 2.9, 13); disc(x, y + h - 1, z, 2.2, 13); disc(x, y + h, z, 1.5, 13); disc(x, y + h + 1, z, .5, 13);
+}
+function amber(x, y, z) {  // leaning fan tree
+  const h = 5 + rnd() * 3 | 0, dx = rnd() < .5 ? 1 : -1; let X = x;
+  for (let k = 0; k < h; k++) { put(X, y + k, z, 12); if (k % 2 && k > 1) { X += dx; put(X, y + k, z, 12); } }
+  disc(X, y + h, z, 3.3, 14); disc(X, y + h + 1, z, 1.8, 14);
+}
+function cap(x, y, z) {
+  const h = 4 + rnd() * 6 | 0, r = 2 + rnd() * 1.6; for (let k = 0; k < h; k++) put(x, y + k, z, 16);
+  disc(x, y + h, z, r, 15); disc(x, y + h + 1, z, r - 1, 15);
+  for (let a = 0; a < 6.28; a += .5) put(x + Math.round(Math.cos(a) * r), y + h - 1, z + Math.round(Math.sin(a) * r), 15, true);
+}
+function spire(x, y, z) { const h = 5 + rnd() * 7 | 0; for (let k = 0; k < h; k++) disc(x, y + k, z, (1 - k / h) * 2, 7); }
+
+// ---- Light. Two channels (sky, lamp), flood-filled 0..15.
+const Q = new Int32Array(1 << 22), QM = Q.length - 1;
+let onLight = () => {};
+const cost = b => { const k = BL[b].kind; return k === 'solid' ? 16 : k === 'water' || k === 'leaf' ? 2 : 1; };
+let COST, EMIT;
+function neighbours(i, fn) {   // fn(index, isDown)
+  const y = i % H, c = (i - y) / H, x = c % W, z = (c - x) / W;
+  if (y > 0) fn(i - 1, true); if (y < H - 1) fn(i + 1, false);
+  if (x > 0) fn(i - SX, false); if (x < W - 1) fn(i + SX, false);
+  if (z > 0) fn(i - SZ, false); if (z < D - 1) fn(i + SZ, false);
+}
+function spread(arr, sky, head, tail) {
+  let L = 0;
+  const visit = (j, down) => {
+    const c = COST[blocks[j]]; if (c > 15) return;
+    const n = sky && down && L === 15 && c === 1 ? 15 : L - c;
+    if (n > arr[j]) { arr[j] = n; onLight(j); Q[tail++ & QM] = j; }
+  };
+  while (head !== tail) { const i = Q[head++ & QM]; L = arr[i]; if (L > 1) neighbours(i, visit); }
+}
+function initLight() {
+  COST = BL.map(b => cost(b.id)); EMIT = BL.map(b => b.l); onLight = () => {};
+  skyL.fill(0); lampL.fill(0);
+  for (let c = 0; c < W * D; c++) { let l = 15; for (let y = H - 1; y >= 0; y--) { const i = c * H + y, k = COST[blocks[i]]; if (k > 15) break; if (k > 1) l -= k; if (l <= 0) break; skyL[i] = l; } }
+  let t = 0;
+  for (let i = 0; i < blocks.length; i++) {
+    const l = skyL[i]; if (l < 2) continue;
+    let edge = false; neighbours(i, j => { if (COST[blocks[j]] < 16 && skyL[j] < l - 1) edge = true; });
+    if (edge) Q[t++ & QM] = i;
+  }
+  spread(skyL, true, 0, t); t = 0;
+  for (let i = 0; i < blocks.length; i++) { const e = EMIT[blocks[i]]; if (e) { lampL[i] = e; Q[t++ & QM] = i; } }
+  spread(lampL, false, 0, t);
+}
+function relight(i) {
+  for (const [arr, sky] of [[skyL, true], [lampL, false]]) {
+    const rq = [[i, arr[i]]], again = []; arr[i] = 0; onLight(i);
+    for (let h = 0; h < rq.length; h++) {
+      const [k, L] = rq[h];
+      neighbours(k, (j, down) => {
+        const v = arr[j]; if (!v) return;
+        if (v < L || (sky && down && L === 15 && v === 15)) {
+          arr[j] = 0; onLight(j); rq.push([j, v]);
+          if (!sky && EMIT[blocks[j]]) { arr[j] = EMIT[blocks[j]]; again.push(j); }
+        } else again.push(j);
+      });
+    }
+    if (!sky && EMIT[blocks[i]]) { arr[i] = EMIT[blocks[i]]; again.push(i); }
+    if (sky && i % H === H - 1 && COST[blocks[i]] < 16) { arr[i] = 15; again.push(i); }
+    let t = 0; for (const j of again) Q[t++ & QM] = j;
+    spread(arr, sky, 0, t);
+  }
+}

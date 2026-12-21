@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Wickward</title>
+<meta name="claude:search" content="Wickward is a 3D voxel sandbox survival game played in the browser. You mine, craft, build, farm and glide across floating islands with coral meadows, dunes, ice, glowing mushrooms and ash, then relight five beacons and face a final boss. Also a block building game with a creative builder mode, day and night, creatures and saving.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--plum:#2b1a35;--mid:#472c55;--coral:#ff7d66;--sun:#ffd34f;--teal:#6fe0d6;--ink:#fff4ea}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#f6b9a4;color:var(--ink);font:500 16px/1.4 Fredoka,"Trebuchet MS",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.big{display:block;width:100%;min-height:50px;padding:10px 20px;border-radius:14px;background:var(--mid);font-weight:600;text-align:left}
+.big:hover{background:#5c3a6d}.hot{background:var(--coral);color:var(--plum)}.hot:hover{background:#ff9481}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:24px clamp(20px,7vw,110px);overflow:auto;background:linear-gradient(90deg,#2b1a35d9,#2b1a3580 42%,#2b1a3500 70%)}
+.playing #title{display:none}
+h1{margin:0;font-size:clamp(54px,11vw,118px);line-height:.95;font-weight:700;letter-spacing:-.02em;color:var(--sun)}
+#title>p{max-width:34ch;margin:12px 0 22px;font-size:19px}
+#menu{width:min(330px,100%);display:grid;gap:10px}
+#seed,#find{width:100%;min-height:46px;padding:8px 14px;border-radius:12px;border:2px solid #7d5a8f;background:#2b1a35;font-size:16px}
+#warn{margin:0;color:var(--sun)}
+#keys{margin:20px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,max-content));gap:3px 26px;font-size:14px}#keys b{color:var(--teal);font-weight:600}
+#hud{display:none}.playing #hud{display:block}#hud>*{position:fixed;pointer-events:none}
+#cross{left:50%;top:50%;width:14px;height:14px;margin:-7px;border:2.5px solid #fff;border-radius:50%;mix-blend-mode:difference}
+#foot{left:50%;bottom:14px;transform:translateX(-50%);width:min(520px,calc(100vw - 20px))}
+#vit{display:flex;gap:10px;margin-bottom:8px}.creative #vit{display:none}
+.m{flex:1;height:20px;border-radius:10px;background:#2b1a35cc;position:relative;overflow:hidden;font-size:13px;line-height:20px;padding-left:10px;font-weight:600}.m i{position:absolute;inset:0 auto 0 0;border-radius:10px;transition:width .25s}.m span{position:relative;color:#fff;text-shadow:0 1px 2px #000a}
+#hp i{background:var(--coral)}#food i{background:#c98a1c}#air i{background:#3fb6cf}
+#bar{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;pointer-events:auto;padding:5px;border-radius:16px;background:#2b1a35cc}
+.slot{position:relative;aspect-ratio:1;padding:9%;border-radius:11px;background:#563766}.slot:hover{background:#6d4a7f}.slot img{width:100%;height:100%;display:block;pointer-events:none}
+.slot b,#cur b{position:absolute;right:5px;bottom:1px;font-size:14px;font-weight:700;text-shadow:0 1px 0 var(--plum),0 0 4px var(--plum),1px 0 0 var(--plum),-1px 0 0 var(--plum)}
+#bar [aria-current]{background:var(--coral);box-shadow:0 0 0 3px var(--ink)}
+#hint{left:0;right:0;bottom:122px;text-align:center;font-weight:600;font-size:18px;text-shadow:0 1px 5px #2b1a35,0 0 2px #2b1a35;transition:opacity .25s}
+#tl{left:14px;top:12px;max-width:min(320px,58vw);padding:10px 14px;border-radius:14px;background:#2b1a35cc}#tl small{display:block;color:var(--teal);font-size:13px}
+#lamps{display:flex;gap:5px;margin-top:7px}#lamps i{width:14px;height:14px;border-radius:50%;background:#6d5680}#lamps i.on{background:var(--sun);box-shadow:0 0 9px var(--sun)}
+#compass{right:14px;top:12px;display:flex;align-items:center;gap:9px;padding:8px 13px;border-radius:14px;background:#2b1a35cc;font-size:14px;max-width:36vw}#needle{flex:none;width:20px;height:26px}
+#toasts{left:0;right:0;top:160px;display:grid;justify-items:center;gap:6px}#toasts p{margin:0;max-width:min(460px,90vw);padding:9px 16px;border-radius:12px;background:var(--sun);color:var(--plum);font-weight:600;animation:pop 5.2s both}@keyframes pop{0%{opacity:0;transform:translateY(-10px)}5%,90%{opacity:1;transform:none}100%{opacity:0}}
+#boss{left:50%;top:128px;transform:translateX(-50%);width:min(440px,70vw);height:24px;line-height:24px;text-align:center;padding:0}#boss i{background:#a03fd0}
+#hurt,#wet,#fade{inset:0;opacity:0}#hurt{box-shadow:inset 0 0 130px 30px #e5386d}#wet{background:#1c7f9c80}#fade{background:var(--plum)}
+.pan{display:none;position:fixed;inset:0;place-items:center;padding:14px;background:#2b1a3599;overflow:auto;touch-action:pan-y}
+[data-panel=pack] #pack,[data-panel=map] #map,[data-panel=pause] #pause,[data-panel=dead] #dead,[data-panel=won] #won{display:grid}
+.card{width:min(400px,100%);background:var(--plum);border-radius:22px;padding:22px;display:grid;gap:11px}.card h2{margin:0;font-size:32px;line-height:1.05;color:var(--sun)}.card p{margin:0}
+#pack .card{width:min(900px,100%);grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px}.card h3{margin:0 0 8px;font-size:20px;color:var(--sun)}
+.grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}#store:not(:empty){margin-bottom:16px}#grid .slot:nth-child(-n+9){background:#7a4a66}
+#recipes{max-height:min(420px,56vh);overflow-y:auto;margin-top:9px;touch-action:pan-y;align-content:start}#recipes.grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+.rec{display:flex;gap:11px;align-items:center;width:100%;padding:7px 10px;margin-bottom:5px;border-radius:12px;background:#563766;text-align:left}.rec:hover{background:#6d4a7f}.rec[aria-disabled]{background:#3a2447}.rec[aria-disabled] img{opacity:.5}.rec img{width:38px;flex:none}.rec strong{display:block;font-weight:600}.rec small{font-size:13px;color:#e2cfe8}.rec i,.rec em{font-style:normal}.rec em{display:block}.no{color:#ff9d8c}
+#cur{display:none;position:fixed;width:48px;height:48px;margin:-24px;pointer-events:none;z-index:9}#cur img{width:100%}
+#tip{display:none;position:fixed;z-index:9;max-width:240px;padding:6px 11px;border-radius:10px;background:var(--ink);color:var(--plum);font-size:14px;pointer-events:none}
+#map .card{width:min(760px,100%);grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}#chart{width:100%;border-radius:14px;image-rendering:auto}#mapList{list-style:none;margin:10px 0;padding:0}#mapList li{padding:8px 0;border-bottom:1px solid #5c3a6d}#mapList span{display:block;font-size:14px;color:#cdb8d6}#mapList .lit span{color:var(--sun)}
+label{display:grid;grid-template-columns:130px 1fr;align-items:center;min-height:36px}input[type=range]{accent-color:var(--coral);width:100%;height:30px}
+#wait{position:fixed;inset:0;display:grid;place-items:center;background:var(--plum);font-size:24px;color:var(--sun);z-index:20}
+.tc{display:none}.touch .tc{display:grid;place-items:center;pointer-events:auto!important}.touch #keys{display:none}
+#stick{left:18px;bottom:104px;width:116px;height:116px;border-radius:50%;background:#2b1a3580}#stick i{width:50px;height:50px;border-radius:50%;background:#fff4eacc}
+.rb{width:64px;height:64px;border-radius:50%;background:#2b1a35b3;font-weight:600}#tDig{right:92px;bottom:104px}#tUse{right:18px;bottom:150px}#tJump{right:92px;bottom:180px}
+.tm{top:128px;min-height:44px;padding:0 14px;border-radius:12px;background:#2b1a35cc;font-size:14px}#tPack{left:14px}#tMap{left:78px}#tPause{left:138px}
+.touch #hint{bottom:250px}
+@media(max-width:720px){#pack .card,#map .card{grid-template-columns:minmax(0,1fr)}.pan{place-items:start center}#recipes{max-height:none}#pack .card{padding:14px}#keys{grid-template-columns:minmax(0,1fr)}#toasts{top:182px}.touch #boss{top:180px}.touch #toasts{top:212px}#compass{font-size:13px;padding:7px 9px}}
+@media(prefers-reduced-motion:reduce){#toasts p{animation:none}}
+</style></head><body>
+<canvas id="view" tabindex="-1" aria-label="Game view"></canvas>
+<div id="hud">
+  <div id="wet"></div><div id="hurt"></div><div id="cross"></div>
+  <div id="tl"><small id="clock">Day 1</small><span id="goal"></span><div id="lamps"></div></div>
+  <div id="compass"><svg id="needle" viewBox="0 0 20 26" aria-hidden="true"><path d="M10 1 19 24 10 18 1 24Z" fill="#ffd34f"/></svg><span id="where"></span></div>
+  <div id="boss" class="m" hidden><i></i><span>The Great Gloom</span></div>
+  <div id="toasts" role="status"></div><div id="hint"></div>
+  <div id="foot"><div id="air" class="m" style="margin-bottom:6px" hidden><i></i><span>Breath</span></div><div id="vit"><div id="hp" class="m" role="meter" aria-label="Flame" aria-valuemin="0" aria-valuemax="20"><i></i><span>Flame</span></div><div id="food" class="m" role="meter" aria-label="Supper" aria-valuemin="0" aria-valuemax="20"><i></i><span>Supper</span></div></div><div id="bar"></div></div>
+  <div id="stick" class="tc"><i></i></div><button id="tDig" class="tc rb">Dig</button><button id="tUse" class="tc rb">Use</button><button id="tJump" class="tc rb">Jump</button>
+  <button id="tPack" class="tc tm" data-act="pack">Pack</button><button id="tMap" class="tc tm" data-act="map">Map</button><button id="tPause" class="tc tm" data-act="pause">Menu</button>
+  <div id="fade"></div>
+</div>
+<main id="title"><h1>Wickward</h1><p>The five beacons of the drifting isles have gone cold. Dig, build and glide your way to lighting them again.</p>
+  <div id="menu"><button class="big hot" id="cont" data-act="cont" hidden>Continue</button><button class="big hot" id="new" data-act="fresh">New journey</button><button class="big" data-act="build">Builder mode</button><p id="warn" hidden>This replaces your saved world. Press again to go ahead.</p><input id="seed" placeholder="World seed (optional)" aria-label="World seed" autocomplete="off"></div>
+  <ul id="keys"><li><b>W A S D</b> move, <b>Shift</b> run</li><li><b>Space</b> jump, hold to glide</li><li><b>Left click</b> dig, attack</li><li><b>Right click</b> place, use, eat</li><li><b>E</b> pack and crafting</li><li><b>M</b> map, <b>P</b> pause</li><li><b>1 to 9</b> choose item</li><li><b>C</b> crouch, <b>Q</b> drop</li></ul></main>
+<section class="pan" id="pack"><div class="card"><div><div id="store"></div><h3>Pack</h3><div class="grid" id="grid"></div></div><div><h3 id="makeT">Craft</h3><input id="find" placeholder="Search" aria-label="Search" autocomplete="off"><div id="recipes"></div></div><button class="big" data-act="close" style="grid-column:1/-1">Back to the isles</button></div></section>
+<section class="pan" id="map"><div class="card"><canvas id="chart" width="224" height="224" aria-label="Map of the isles"></canvas><div><h2>The isles</h2><ul id="mapList"></ul><button class="big" data-act="close">Close map</button></div></div></section>
+<section class="pan" id="pause"><div class="card"><h2>Paused</h2><p id="seedShow"></p><button class="big hot" data-act="resume">Resume</button>
+  <label for="o-far">View distance<input id="o-far" type="range" min="40" max="180" step="4"></label><label for="o-res">Sharpness<input id="o-res" type="range" min=".4" max="1" step=".1"></label><label for="o-sens">Look speed<input id="o-sens" type="range" min=".3" max="2.5" step=".1"></label><label for="o-vol">Sound<input id="o-vol" type="range" min="0" max="1" step=".05"></label><label for="o-music">Music<input id="o-music" type="range" min="0" max="1" step=".05"></label>
+  <button class="big" data-act="title">Save and return to title</button></div></section>
+<section class="pan" id="dead"><div class="card"><h2>Your flame went out</h2><p id="why"></p><p>You keep everything in your pack.</p><button class="big hot" data-act="respawn">Rekindle</button></div></section>
+<section class="pan" id="won"><div class="card"><h2>The isles are bright</h2><p>All five beacons burn and the Great Gloom is gone. Gloomlings will not come back, and the night sky has its colours again.</p><button class="big hot" data-act="resume">Keep exploring</button></div></section>
+<div id="cur"></div><div id="tip" role="tooltip"></div><div id="wait">Raising the isles…</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js"></script>
+<script src="js/world.js"></script><script src="js/mesh.js"></script><script src="js/audio.js"></script><script src="js/entities.js"></script><script src="js/game.js"></script><script src="js/ui.js"></script>
+</body></html>
