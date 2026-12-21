@@ -69,6 +69,15 @@ block(45, 'Ochre tile', { c: '#eeb13c', m: M.TILE, h: 1.2 });
 block(46, 'White tile', { c: '#f7f2ea', m: M.TILE, h: 1.2 });
 block(47, 'Picked bush', { c: '#1f8c86', kind: 'shape', h: .3 });
 block(48, 'Emberstone', { c: '#ff6a35', m: M.GLOW, h: 1.6, t: 1, l: 11 });
+// Doors: closed and open, for each of the two wall directions. Both halves share an id.
+block(49, 'Pale door', { c: '#e6cfae', kind: 'shape', h: .8, collide: true });
+block(50, 'Pale door', { c: '#e6cfae', kind: 'shape', h: .8, drop: 49 });
+block(51, 'Pale door', { c: '#e6cfae', kind: 'shape', h: .8, drop: 49, collide: true });
+block(52, 'Pale door', { c: '#e6cfae', kind: 'shape', h: .8, drop: 49 });
+const isDoor = b => b >= 49 && b <= 52;
+// Which tool digs a block quickly
+const WOODY = new Set([12, 16, 23, 27, 29, 49, 50, 51, 52]), EARTHY = new Set([1, 2, 4, 6, 8, 9, 11]);
+const toolFor = id => WOODY.has(id) ? 'axe' : EARTHY.has(id) ? 'spade' : BL[id].kind === 'solid' || BL[id].kind === 'glass' ? 'pick' : '';
 const PLANTS = new Set([36, 37, 38, 39, 40, 41, 42, 47]);
 
 const item = (id, name, o) => ITEMS[id] = Object.assign({ id, name, max: 99 }, o);
@@ -86,10 +95,16 @@ item(110, 'Roast root', { icon: 'root', c: '#b8522b', food: 8 });
 item(111, 'Keeper’s stew', { icon: 'bowl', c: '#e08a3c', food: 14, heal: 6 });
 item(112, 'Gloom essence', { icon: 'drop', c: '#7a4fe0' });
 item(113, 'Emberroot seed', { icon: 'seed', c: '#ffb05c', plant: 40 });
+item(114, 'Raw haunch', { icon: 'haunch', c: '#ff8f8a', food: 2 });
+item(115, 'Roast haunch', { icon: 'haunch', c: '#a8562f', food: 10 });
+[['Fibre', '#ff9d8c', .2], ['Copper', '#f08b4f', .4], ['Star', '#6fe0d6', .6]].forEach(([n, c, guard], i) => item(150 + i, n + ' coat', { icon: 'coat', c, guard, max: 1, tip: `Blocks ${guard * 100}% of damage while in your pack` }));
+const WEAR = [70, 150, 320, 1100];
 ['Pale', 'Slate', 'Copper', 'Star'].forEach((n, i) => {
   const c = ['#e6cfae', '#8d99b3', '#f08b4f', '#6fe0d6'][i];
-  item(120 + i, n + ' pick', { icon: 'pick', c, pick: i + 1, dmg: 2 + i, max: 1 });
-  item(124 + i, n + ' blade', { icon: 'blade', c, dmg: [4, 6, 8, 12][i], max: 1 });
+  item(120 + i, n + ' pick', { icon: 'pick', c, pick: i + 1, dmg: 2 + i, max: 1, wear: WEAR[i] });
+  item(140 + i, n + ' axe', { icon: 'axe', c, axe: i + 1, dmg: 3 + i, max: 1, wear: WEAR[i] });
+  item(144 + i, n + ' spade', { icon: 'spade', c, spade: i + 1, dmg: 2, max: 1, wear: WEAR[i] });
+  item(124 + i, n + ' blade', { icon: 'blade', c, dmg: [4, 6, 8, 12][i], max: 1, wear: WEAR[i] });
 });
 item(130, 'Kite glider', { icon: 'kite', c: '#ff7d66', max: 1, tip: 'Hold Space while falling. Works from your pack' });
 item(131, 'Spark sling', { icon: 'sling', c: '#eeb13c', max: 1, tip: 'Right-click to fire sparks' });
@@ -106,6 +121,9 @@ const RECIPES = [
   [111, 1, { 110: 1, 108: 2, 39: 1 }, 28],
   [122, 1, { 104: 3, 100: 2 }, 27], [126, 1, { 104: 2, 100: 1 }, 27], [123, 1, { 106: 3, 100: 2 }, 27], [127, 1, { 106: 2, 100: 1 }, 27],
   [130, 1, { 101: 6, 100: 4, 104: 1 }, 27], [131, 1, { 100: 3, 101: 3, 104: 1 }, 27], [132, 8, { 102: 1, 101: 1 }],
+  [140, 1, { 23: 3, 100: 2 }, 27], [141, 1, { 3: 3, 100: 2 }, 27], [142, 1, { 104: 3, 100: 2 }, 27], [143, 1, { 106: 3, 100: 2 }, 27],
+  [144, 1, { 23: 1, 100: 2 }, 27], [145, 1, { 3: 1, 100: 2 }, 27], [146, 1, { 104: 1, 100: 2 }, 27], [147, 1, { 106: 1, 100: 2 }, 27],
+  [150, 1, { 101: 10 }, 27], [151, 1, { 104: 8, 101: 2 }, 27], [152, 1, { 106: 8, 101: 2 }, 27], [49, 1, { 23: 5 }, 27], [115, 1, { 114: 1, 102: 1 }, 28],
   [29, 1, { 23: 6 }, 27], [30, 1, { 101: 5, 100: 2 }, 27], [33, 4, { 101: 2 }],
   [31, 1, { 15: 2, 112: 1 }, 27], [32, 1, { 104: 2, 112: 2 }, 27],
   [24, 4, { 3: 4 }], [46, 4, { 4: 2, 3: 2 }, 28], [43, 4, { 46: 4, 13: 1 }], [44, 4, { 46: 4, 108: 1 }], [45, 4, { 46: 4, 14: 1 }],
@@ -146,7 +164,26 @@ let islands = [], beacons = [], crates = {}, spawn = [112, 60, 112];
 const topAt = (x, z) => { for (let y = H - 1; y >= 0; y--) if (BL[getB(x, y, z)].collide) return y; return -1; };
 const put = (x, y, z, b, soft) => { if (inW(x, y, z)) { const i = idx(x, y, z); if (!soft || !blocks[i]) blocks[i] = b; } };
 
-function generate(seed) {
+const SEA = 30; let land = false;
+function biomeAt(x, z) { const a = x + (fbm(x * .05 + 11, z * .05) - .5) * 30, b = z + (fbm(x * .05, z * .05 + 23) - .5) * 30; let k = 0, best = 1e9; for (const o of islands) if (o.major) { const d = Math.hypot(o.x - a, o.z - b); if (d < best) { best = d; k = o.b; } } return k; }
+function landHeight(x, z) {
+  const edge = Math.hypot(x - 112, z - 112) / 112, coast = clamp((1.02 - edge) * 3.4 + (fbm(x * .03 + 3, z * .03 + 8) - .5) * 2.2, 0, 1);
+  const roll = fbm(x * .022 + 50, z * .022 + 80), peak = Math.pow(clamp((fbm(x * .017 + 200, z * .017) - .5) * 3.4, 0, 1), 1.4);
+  return Math.floor(mix(15, SEA + 1 + (roll - .32) * 20 + peak * 22, fade(coast)));
+}
+function mainland() {
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+    const b = biomeAt(x, z), B = BIOMES[b], top = clamp(landHeight(x, z), 9, 66), shore = top <= SEA + 1;
+    for (let y = 0; y <= top; y++) {
+      const dt = top - y;
+      if (y > 5 && (dt > 6 || top > SEA + 3) && noise3(x * .075, y * .12, z * .075) > (dt > 3 ? .655 : .76)) continue;
+      put(x, y, z, y < 5 ? 21 : dt === 0 ? (shore ? 4 : B.top) : dt < 4 ? (shore ? 4 : B.sub) : y < 14 ? 10 : B.stone);
+    }
+    for (let y = top + 1; y <= SEA; y++) put(x, y, z, b === 2 && y === SEA ? 7 : 22);
+  }
+}
+function generate(seed, asLand) {
+  land = !!asLand;
   seedAll(seed); blocks.fill(0); islands = []; beacons = []; crates = {};
   islands.push({ x: 112, z: 112, r: 39, base: 38, b: 0, major: true, depth: 25 });
   const turn = rnd() * 6.28, order = [1, 2, 3, 4].sort(() => rnd() - .5);
@@ -154,12 +191,15 @@ function generate(seed) {
     const a = turn * .12 + k * Math.PI / 2 + .6 + rnd() * .3;
     islands.push({ x: 112 + Math.cos(a) * 77 | 0, z: 112 + Math.sin(a) * 77 | 0, r: 29, base: [0, 34, 42, 32, 40][b], b, major: true, depth: 22 });
   });
-  for (let n = 0, tries = 0; n < 13 && tries < 900; tries++) {
+  if (land) for (const o of islands) { if (o.x !== 112) { o.x = Math.round(112 + (o.x - 112) * .82); o.z = Math.round(112 + (o.z - 112) * .82); } o.base = SEA + 1; }
+  for (let n = 0, tries = 0; n < (land ? 7 : 13) && tries < 900; tries++) {
     const r = 6 + rnd() * 7, x = 16 + rnd() * 192 | 0, z = 16 + rnd() * 192 | 0;
-    if (islands.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r + 1)) continue;
-    islands.push({ x, z, r, base: 30 + rnd() * 24 | 0, b: rnd() * 5 | 0, depth: 9 }); n++;
+    if (islands.some(o => Math.hypot(o.x - x, o.z - z) < (land && o.major ? 14 : o.r) + r + 1)) continue;
+    islands.push({ x, z, r: land ? r * .8 : r, base: land ? 65 + rnd() * 5 | 0 : 30 + rnd() * 24 | 0, b: rnd() * 5 | 0, depth: 9 }); n++;
   }
+  if (land) mainland();
   for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) for (const o of islands) {
+    if (land && o.major) continue;
     const d = Math.hypot(x - o.x, z - o.z) / o.r;
     if (d > 1.3) continue;
     const m = 1 - d + (fbm(x * .07, z * .07) - .5) * .7;
@@ -187,14 +227,15 @@ function generate(seed) {
       }
     }
   };
-  veins(17, 9000, 9, 52); veins(18, 7000, 7, 48); veins(19, 3000, 5, 30); veins(20, 3600, 3, 34);
+  if (land) { veins(17, 6500, 9, 60); veins(18, 4800, 7, 44); veins(19, 3600, 5, 20); veins(20, 3000, 3, 22); } else { veins(17, 9000, 9, 52); veins(18, 7000, 7, 48); veins(19, 3000, 5, 30); veins(20, 3600, 3, 34); }
 
-  for (const o of islands) if (o.major) {               // ponds
+  for (const o of islands) if (o.major && !land) {      // ponds
     for (let k = 0; k < [3, 1, 2, 4, 0][o.b]; k++) pond(o, o.b === 2 ? 7 : 22);
     if (o.b === 4) for (let k = 0; k < 4; k++) pond(o, 48);
   }
   for (const o of islands) if (o.major) beaconSite(o);
-  for (const o of islands) decorate(o);
+  if (land) for (let x = 2; x < W - 2; x++) for (let z = 2; z < D - 2; z++) { if (!islands.some(o => o.major && Math.hypot(x - o.x, z - o.z) < (o.b ? 8 : 14))) dress(x, z, biomeAt(x, z)); }
+  else for (const o of islands) decorate(o);
   for (const o of islands) if (!o.major) {              // a supply crate on every small isle
     const y = topAt(o.x, o.z); if (y < 0) continue;
     if (!BL[getB(o.x, y, o.z)].opaque) continue;
@@ -233,16 +274,20 @@ function decorate(o) {
   const R = Math.ceil(o.r * 1.2);
   for (let x = o.x - R; x <= o.x + R; x++) for (let z = o.z - R; z <= o.z + R; z++) {
     if (o.major && Math.hypot(x - o.x, z - o.z) < (o.b ? 8 : 14)) continue;
-    const y = topAt(x, z); if (y < 0 || y > 62) continue;
-    if (getB(x, y, z) !== BIOMES[o.b].top || getB(x, y + 1, z)) continue;
-    const q = rnd(), up = y + 1;
-    if (o.b === 0) {
+    dress(x, z, o.b);
+  }
+}
+function dress(x, z, b) {
+  const y = topAt(x, z); if (y < 0 || y > 62) return;
+  if (getB(x, y, z) !== BIOMES[b].top || getB(x, y + 1, z)) return;
+  const q = rnd(), up = y + 1; {
+    if (b === 0) {
       if (q < .014) tree(x, up, z); else if (q < .16) put(x, up, z, 37); else if (q < .18) put(x, up, z, 38); else if (q < .19) put(x, up, z, 36);
-    } else if (o.b === 1) {
+    } else if (b === 1) {
       if (q < .007) amber(x, up, z); else if (q < .012) put(x, up, z, 42); else if (q < .02) put(x, up, z, 36);
-    } else if (o.b === 2) {
+    } else if (b === 2) {
       if (q < .006) spire(x, up, z); else if (q < .013) tree(x, up, z); else if (q < .02) put(x, up, z, 38);
-    } else if (o.b === 3) {
+    } else if (b === 3) {
       if (q < .012) cap(x, up, z); else if (q < .05) put(x, up, z, 39); else if (q < .07) put(x, up, z, 37);
     } else {
       if (q < .006) { const h = 3 + rnd() * 4 | 0; for (let k = 0; k < h; k++) put(x, up + k, z, 12); if (rnd() < .6) put(x + 1, up + h - 2, z, 12, true); }

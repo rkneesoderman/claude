@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Wickward</title>
-<meta name="claude:search" content="Wickward is a 3D voxel sandbox survival game played in the browser. You mine, craft, build, farm and glide across floating islands with coral meadows, dunes, ice, glowing mushrooms and ash, then relight five beacons and face a final boss. Also a block building game with a creative builder mode, day and night, creatures and saving.">
+<meta name="claude:search" content="Wickward is a 3D voxel sandbox survival game played in the browser. You mine, craft, build, farm and glide across a wide land of coral meadows, dunes, ice, glowing mushrooms and ash, then relight five beacons and face a final boss. Also a block building game with a creative builder mode, day and night, creatures and saving.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">
 <style>
@@ -18,7 +18,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0}
 h1{margin:0;font-size:clamp(54px,11vw,118px);line-height:.95;font-weight:700;letter-spacing:-.02em;color:var(--sun)}
 #title>p{max-width:34ch;margin:12px 0 22px;font-size:19px}
 #menu{width:min(330px,100%);display:grid;gap:10px}
-#seed,#find{width:100%;min-height:46px;padding:8px 14px;border-radius:12px;border:2px solid #7d5a8f;background:#2b1a35;font-size:16px}
+#seed,#find,#kind{color:var(--ink);width:100%;min-height:46px;padding:8px 14px;border-radius:12px;border:2px solid #7d5a8f;background:#2b1a35;font-size:16px}
 #warn{margin:0;color:var(--sun)}
 #keys{margin:20px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,max-content));gap:3px 26px;font-size:14px}#keys b{color:var(--teal);font-weight:600}
 #hud{display:none}.playing #hud{display:block}#hud>*{position:fixed;pointer-events:none}
@@ -30,6 +30,7 @@ h1{margin:0;font-size:clamp(54px,11vw,118px);line-height:.95;font-weight:700;let
 #bar{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;pointer-events:auto;padding:5px;border-radius:16px;background:#2b1a35cc}
 .slot{position:relative;aspect-ratio:1;padding:9%;border-radius:11px;background:#563766}.slot:hover{background:#6d4a7f}.slot img{width:100%;height:100%;display:block;pointer-events:none}
 .slot b,#cur b{position:absolute;right:5px;bottom:1px;font-size:14px;font-weight:700;text-shadow:0 1px 0 var(--plum),0 0 4px var(--plum),1px 0 0 var(--plum),-1px 0 0 var(--plum)}
+.slot u{position:absolute;left:12%;right:12%;bottom:4px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--teal) var(--w),#2b1a35 0)}
 #bar [aria-current]{background:var(--coral);box-shadow:0 0 0 3px var(--ink)}
 #hint{left:0;right:0;bottom:122px;text-align:center;font-weight:600;font-size:18px;text-shadow:0 1px 5px #2b1a35,0 0 2px #2b1a35;transition:opacity .25s}
 #tl{left:14px;top:12px;max-width:min(320px,58vw);padding:10px 14px;border-radius:14px;background:#2b1a35cc}#tl small{display:block;color:var(--teal);font-size:13px}
@@ -70,17 +71,17 @@ label{display:grid;grid-template-columns:130px 1fr;align-items:center;min-height
   <button id="tPack" class="tc tm" data-act="pack">Pack</button><button id="tMap" class="tc tm" data-act="map">Map</button><button id="tPause" class="tc tm" data-act="pause">Menu</button>
   <div id="fade"></div>
 </div>
-<main id="title"><h1>Wickward</h1><p>The five beacons of the drifting isles have gone cold. Dig, build and glide your way to lighting them again.</p>
-  <div id="menu"><button class="big hot" id="cont" data-act="cont" hidden>Continue</button><button class="big hot" id="new" data-act="fresh">New journey</button><button class="big" data-act="build">Builder mode</button><p id="warn" hidden>This replaces your saved world. Press again to go ahead.</p><input id="seed" placeholder="World seed (optional)" aria-label="World seed" autocomplete="off"></div>
+<main id="title"><h1>Wickward</h1><p>The five beacons have gone cold. Dig, build and fight your way to lighting them again.</p>
+  <div id="menu"><button class="big hot" id="cont" data-act="cont" hidden>Continue</button><button class="big hot" id="new" data-act="fresh">New journey</button><button class="big" data-act="build">Builder mode</button><p id="warn" hidden>This replaces your saved world. Press again to go ahead.</p><select id="kind" aria-label="World type"><option value="land">One great land</option><option value="isles">Drifting isles</option></select><input id="seed" placeholder="World seed (optional)" aria-label="World seed" autocomplete="off"></div>
   <ul id="keys"><li><b>W A S D</b> move, <b>Shift</b> run</li><li><b>Space</b> jump, hold to glide</li><li><b>Left click</b> dig, attack</li><li><b>Right click</b> place, use, eat</li><li><b>E</b> pack and crafting</li><li><b>M</b> map, <b>P</b> pause</li><li><b>1 to 9</b> choose item</li><li><b>C</b> crouch, <b>Q</b> drop</li></ul></main>
-<section class="pan" id="pack"><div class="card"><div><div id="store"></div><h3>Pack</h3><div class="grid" id="grid"></div></div><div><h3 id="makeT">Craft</h3><input id="find" placeholder="Search" aria-label="Search" autocomplete="off"><div id="recipes"></div></div><button class="big" data-act="close" style="grid-column:1/-1">Back to the isles</button></div></section>
-<section class="pan" id="map"><div class="card"><canvas id="chart" width="224" height="224" aria-label="Map of the isles"></canvas><div><h2>The isles</h2><ul id="mapList"></ul><button class="big" data-act="close">Close map</button></div></div></section>
+<section class="pan" id="pack"><div class="card"><div><div id="store"></div><h3>Pack</h3><div class="grid" id="grid"></div></div><div><h3 id="makeT">Craft</h3><input id="find" placeholder="Search" aria-label="Search" autocomplete="off"><div id="recipes"></div></div><button class="big" data-act="close" style="grid-column:1/-1">Back to the game</button></div></section>
+<section class="pan" id="map"><div class="card"><canvas id="chart" width="224" height="224" aria-label="Map of the world"></canvas><div><h2>The map</h2><ul id="mapList"></ul><button class="big" data-act="close">Close map</button></div></div></section>
 <section class="pan" id="pause"><div class="card"><h2>Paused</h2><p id="seedShow"></p><button class="big hot" data-act="resume">Resume</button>
   <label for="o-far">View distance<input id="o-far" type="range" min="40" max="180" step="4"></label><label for="o-res">Sharpness<input id="o-res" type="range" min=".4" max="1" step=".1"></label><label for="o-sens">Look speed<input id="o-sens" type="range" min=".3" max="2.5" step=".1"></label><label for="o-vol">Sound<input id="o-vol" type="range" min="0" max="1" step=".05"></label><label for="o-music">Music<input id="o-music" type="range" min="0" max="1" step=".05"></label>
   <button class="big" data-act="title">Save and return to title</button></div></section>
 <section class="pan" id="dead"><div class="card"><h2>Your flame went out</h2><p id="why"></p><p>You keep everything in your pack.</p><button class="big hot" data-act="respawn">Rekindle</button></div></section>
-<section class="pan" id="won"><div class="card"><h2>The isles are bright</h2><p>All five beacons burn and the Great Gloom is gone. Gloomlings will not come back, and the night sky has its colours again.</p><button class="big hot" data-act="resume">Keep exploring</button></div></section>
-<div id="cur"></div><div id="tip" role="tooltip"></div><div id="wait">Raising the isles…</div>
+<section class="pan" id="won"><div class="card"><h2>The land is bright</h2><p>All five beacons burn and the Great Gloom is gone. Gloomlings will not come back, and the night sky has its colours again.</p><button class="big hot" data-act="resume">Keep exploring</button></div></section>
+<div id="cur"></div><div id="tip" role="tooltip"></div><div id="wait">Raising the land…</div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js"></script>
 <script src="js/world.js"></script><script src="js/mesh.js"></script><script src="js/audio.js"></script><script src="js/entities.js"></script><script src="js/game.js"></script><script src="js/ui.js"></script>
 </body></html>

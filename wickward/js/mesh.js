@@ -104,7 +104,10 @@ function shape(B, id, x, y, z, S, L) {
     box([0, 0, .42], [.1, .9, .58], C_.wood); box([.9, 0, .42], [1, .9, .58], C_.wood);
     for (let i = 0; i < 8; i++) { const t = i / 7, h = .72 - Math.sin(t * 3.14) * .42; box([.1 + i * .1, h, .12], [.2 + i * .1, h + .05, .88], i % 2 ? c : C_.white); }
   } else if (id === 33) { box([.45, 0, .45], [.55, 1, .55], c); box([.42, .2, .42], [.58, .28, .58], C_.wood); box([.42, .7, .42], [.58, .78, .58], C_.wood); }
-  else if (id === 36 || id === 47) {
+  else if (isDoor(id)) {
+    const alongX = id === 49 || id === 52, up = getB(x, y - 1, z) === id, B_ = (a, b, c, m) => alongX ? box(a, b, c, m) : box([a[2], a[1], a[0]], [b[2], b[1], b[0]], c, m), k = id === 50 || id === 52 ? -.4 : 0;
+    B_([0, 0, .42 + k], [1, 1, .56 + k], c, M.PLANK); B_([.3, .3, .4 + k], [.7, .7, .58 + k], up ? C_.gold : C_.wood, up ? M.GLOW : M.PANEL); if (!up) B_([.82, .8, .36 + k], [.9, .92, .62 + k], C_.iron);
+  } else if (id === 36 || id === 47) {
     box([.18, 0, .18], [.82, .55, .82], c, M.LEAF); box([.3, .5, .28], [.72, .78, .74], c, M.LEAF);
     if (id === 36) for (const p of [[.14, .3, .3], [.6, .42, .8], [.8, .22, .55], [.4, .74, .4], [.3, .2, .8], [.55, .6, .22]]) box(p, p.map(v => v + .11), C_.berry);
   } else if (id === 37) for (let i = 0; i < 9; i++) { const a = R() * 6.28, r = R() * .35, bx = .5 + Math.cos(a) * r, bz = .5 + Math.sin(a) * r; blade(B, x, y, z, bx, bz, bx + (R() - .5) * .4, .35 + R() * .45, bz + (R() - .5) * .4, .05, c, S, L); }
@@ -129,6 +132,7 @@ function meshChunk(cx, cz) {
       const clear = b.kind === 'water' || b.kind === 'glass', B = clear ? T : A;
       for (let f = 0; f < 6; f++) {
         const F = FACES[f], nx = x + F.n[0], ny = y + F.n[1], nz = z + F.n[2], nb = BL[getB(nx, ny, nz)];
+        if (land && clear && f !== 2 && !inW(nx, ny, nz)) continue;
         if (nb.opaque || (clear && nb.id === id) || (id === 22 && nb.kind === 'glass')) continue;
         const col = COL[id][f === 2 ? 0 : f === 3 ? 2 : 1], m = f === 2 ? b.m : f === 3 ? (b.sm >= 13 && b.sm <= 16 ? 0 : b.m) : b.sm;
         const ao = [0, 0, 0, 0], vi = [0, 0, 0, 0];
@@ -197,8 +201,8 @@ const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 20), new THREE.Sha
     gl_FragColor=vec4(c,1.); }` }));
 dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-  uniforms: Object.assign({ uLow: skyU.uLow }, uni), 
+  uniforms: Object.assign({ uLow: skyU.uLow, uWater: { value: 0 } }, uni),
   vertexShader: `varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `precision highp float; varying vec3 vP; uniform vec3 uLow,uSkyCol,uEye; uniform float uTime; ${NOISE}
-  void main(){ float n=fb(vP.xz*.035+uTime*.012)+.25*fb(vP.xz*.1-uTime*.02); vec3 c=mix(vec3(.62,.5,.72),vec3(1.,.95,.92),smoothstep(.35,.85,n))*(uSkyCol*.95+.03); float d=distance(vP.xz,uEye.xz); gl_FragColor=vec4(mix(c,uLow,smoothstep(60.,330.,d)),1.); }` }));
+  fragmentShader: `precision highp float; varying vec3 vP; uniform vec3 uLow,uSkyCol,uEye; uniform float uTime,uWater; ${NOISE}
+  void main(){ if(uWater>.5&&vP.x>0.&&vP.z>0.&&vP.x<224.&&vP.z<224.) discard; float n=fb(vP.xz*.035+uTime*.012)+.25*fb(vP.xz*.1-uTime*.02); vec3 c=mix(vec3(.62,.5,.72),vec3(1.,.95,.92),smoothstep(.35,.85,n)); if(uWater>.5) c=mix(vec3(.21,.62,.71),vec3(.34,.76,.83),smoothstep(.5,1.,n)); c*=uSkyCol*.95+.03; float d=distance(vP.xz,uEye.xz); gl_FragColor=vec4(mix(c,uLow,smoothstep(60.,330.,d)),1.); }` }));
 sea.position.y = 3; scene.add(sea);

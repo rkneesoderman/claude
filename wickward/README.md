@@ -1,6 +1,6 @@
 # Wickward
 
-A 3D voxel sandbox about relighting five cold beacons on a chain of drifting islands. Everything in it (world, creatures, look, sounds, music) is original and made in code.
+A 3D voxel sandbox about relighting five cold beacons across one great land, or a chain of drifting islands if you prefer. Everything in it (world, creatures, look, sounds, music) is original and made in code.
 
 ## Play
 

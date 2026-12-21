@@ -13,16 +13,18 @@ const G = {
   p: { x: 112, y: 60, z: 112, vx: 0, vy: 0, vz: 0, w: .3, h: 1.75, yaw: 0, pitch: 0, hp: 20, food: 20, air: 10, mount: null },
   // ---- inventory
   room(id) { return this.inv.some(s => !s || (s.id === id && s.n < maxStack(id))); },
-  give(id, n) {
+  give(id, n, d) {
     this.got.add(id); const mx = maxStack(id);
     for (const s of this.inv) if (s && s.id === id && s.n < mx) { const k = Math.min(n, mx - s.n); s.n += k; n -= k; if (!n) break; }
-    for (let i = 0; i < 36 && n; i++) if (!this.inv[i]) { const k = Math.min(n, mx); this.inv[i] = { id, n: k }; n -= k; }
+    for (let i = 0; i < 36 && n; i++) if (!this.inv[i]) { const k = Math.min(n, mx); this.inv[i] = d ? { id, n: k, d } : { id, n: k }; n -= k; }
     UI.dirty = true; return n;
   },
   count(id) { return this.inv.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0); },
   take(id, n) { for (let i = 35; i >= 0 && n; i--) { const s = this.inv[i]; if (s && s.id === id) { const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) this.inv[i] = null; } } UI.dirty = true; },
   get held() { return this.inv[this.sel]; },
   useOne() { if (this.creative) return; const s = this.held; if (s && --s.n <= 0) this.inv[this.sel] = null; UI.dirty = true; },
+  wear(k = 1) { const s = this.held, mx = s && ITEMS[s.id].wear; if (!mx || this.creative) return; s.d = (s.d || 0) + k; if (s.d >= mx) { UI.toast(`Your ${ITEMS[s.id].name.toLowerCase()} wore out`); Snd.brk(3); this.inv[this.sel] = null; } UI.dirty = true; },
+  guard() { return this.inv.reduce((a, s) => Math.max(a, s && ITEMS[s.id].guard || 0), 0); },
   // ---- world edits
   set(x, y, z, b) {
     if (!inW(x, y, z)) return; const i = idx(x, y, z), old = blocks[i]; if (old === b) return;
@@ -33,6 +35,7 @@ const G = {
   },
   breakAt(x, y, z, drop) {
     const id = getB(x, y, z), b = BL[id]; if (!id || b.h > 1e8) return; const i = idx(x, y, z);
+    if (isDoor(id)) for (const k of [-1, 1]) if (getB(x, y + k, z) === id) { this.set(x, y + k, z, 0); break; }
     this.set(x, y, z, 0); burst(x + .5, y + .5, z + .5, b.c, 16); Snd.brk(id); this.plants.delete(i);
     if (id === 29 && crates[i]) { for (const s of crates[i]) if (s) dropItem(s.id, s.n, x + .5, y + .4, z + .5); delete crates[i]; }
     if (!drop || this.creative) return;
@@ -42,7 +45,7 @@ const G = {
     dropItem(b.drop, b.n || 1, x + .5, y + .3, z + .5);
   },
   hurt(n, fx, fz, why) {
-    const p = this.p; if (this.creative || p.hp <= 0 || p.safe > 0) return; p.hp -= n; p.safe = .5; p.shake = .3; UI.flash('hurt'); Snd.play('hurt');
+    const p = this.p; if (this.creative || p.hp <= 0 || p.safe > 0) return; if (fx !== undefined) n = Math.max(1, Math.round(n * (1 - this.guard()))); p.hp -= n; p.safe = .5; p.shake = .3; UI.flash('hurt'); Snd.play('hurt');
     if (fx !== undefined) { const d = Math.hypot(p.x - fx, p.z - fz) || 1; p.vx += (p.x - fx) / d * 6; p.vz += (p.z - fz) / d * 6; p.vy = Math.max(p.vy, 4); }
     if (p.hp <= 0) { p.hp = 0; p.mount = null; UI.open('dead'); $('#why').textContent = why || 'Your flame went out'; }
   },
@@ -50,7 +53,7 @@ const G = {
   win() { this.won = true; this.t = .97; for (const m of [...mobs]) if (m.type === 'gloom') killMob(m); Snd.play('beacon'); UI.open('won'); this.save(); },
   save() {
     if (this.mode === 'title') return; const p = this.p;
-    const ok = store.set(SAVE, { v: 1, seed: this.seed, creative: this.creative, t: this.t, day: this.day, won: this.won, sel: this.sel, inv: this.inv, home: this.home, got: [...this.got], e: [...this.edits].flat(), plants: [...this.plants].flat(), crates, fed: beacons.map(b => b.fed), pets: mobs.filter(m => m.tame).map(m => [m.x, m.y, m.z]), p: [p.x, p.y, p.z, p.yaw, p.pitch, p.hp, p.food] });
+    const ok = store.set(SAVE, { v: 1, seed: this.seed, land, rain: this.rain, creative: this.creative, t: this.t, day: this.day, won: this.won, sel: this.sel, inv: this.inv, home: this.home, got: [...this.got], e: [...this.edits].flat(), plants: [...this.plants].flat(), crates, fed: beacons.map(b => b.fed), pets: mobs.filter(m => m.tame).map(m => [m.x, m.y, m.z]), p: [p.x, p.y, p.z, p.yaw, p.pitch, p.hp, p.food] });
     if (!ok && !this.warned) { this.warned = true; UI.toast('This browser is blocking saves, so progress lasts until you close the page'); }
   },
 };
@@ -74,8 +77,8 @@ function growTick(dt) {
 
 // ---- Start and load
 function clearEnts() { for (const m of [...mobs]) freeObj(m.g); for (const a of [drops, shots]) { for (const d of a) freeObj(d.m); a.length = 0; } mobs.length = 0; }
-function loadWorld(seed, save) {
-  clearEnts(); G.seed = seed; generate(seed); G.edits = new Map(); G.plants = new Map(); flow.length = 0;
+function loadWorld(seed, save, asLand) {
+  clearEnts(); G.seed = seed; generate(seed, save ? save.land : asLand); sea.position.y = land ? SEA + .85 : 3; sea.material.uniforms.uWater.value = land ? 1 : 0; G.edits = new Map(); G.plants = new Map(); flow.length = 0;
   if (save) {
     for (let i = 0; i < save.e.length; i += 2) { blocks[save.e[i]] = save.e[i + 1]; G.edits.set(save.e[i], save.e[i + 1]); }
     for (let i = 0; i < save.plants.length; i += 2) G.plants.set(save.plants[i], save.plants[i + 1]); crates = save.crates;
@@ -85,9 +88,9 @@ function loadWorld(seed, save) {
   for (let i = 0; i < 90; i++) { G.spawnT = 0; const c = G.creative; G.creative = true; spawner(0); G.creative = c; }
 }
 function start(creative, save) {
-  Object.assign(G, { mode: 'play', creative, won: false, day: 1, t: .06, sel: 0, inv: Array(36).fill(null), home: null, got: new Set() }); Object.assign(G.p, { x: spawn[0], y: spawn[1], z: spawn[2], vx: 0, vy: 0, vz: 0, yaw: Math.PI / 2, pitch: -.05, hp: 20, food: 20, air: 10, mount: null, fly: false, safe: 2 });
+  Object.assign(G, { mode: 'play', creative, rain: -200, won: false, day: 1, t: .06, sel: 0, inv: Array(36).fill(null), home: null, got: new Set() }); Object.assign(G.p, { x: spawn[0], y: spawn[1], z: spawn[2], vx: 0, vy: 0, vz: 0, yaw: Math.PI / 2, pitch: -.05, hp: 20, food: 20, air: 10, mount: null, fly: false, safe: 2 });
   if (save) {
-    Object.assign(G, { creative: save.creative, t: save.t, day: save.day, won: save.won, sel: save.sel, inv: save.inv, home: save.home, got: new Set(save.got) }); const [x, y, z, yaw, pitch, hp, food] = save.p; Object.assign(G.p, { x, y, z, yaw, pitch, hp: hp || 20, food });
+    Object.assign(G, { creative: save.creative, t: save.t, rain: save.rain ?? -200, day: save.day, won: save.won, sel: save.sel, inv: save.inv, home: save.home, got: new Set(save.got) }); const [x, y, z, yaw, pitch, hp, food] = save.p; Object.assign(G.p, { x, y, z, yaw, pitch, hp: hp || 20, food });
     for (const [a, b, c] of save.pets) spawnMob('mossback', a, b, c, { tame: true });
     if (beacons.every(b => b.lit) && !G.won) summon();
   } else if (creative) [1, 23, 24, 43, 44, 45, 46, 25, 26].forEach((id, i) => G.inv[i] = { id, n: 99 });
@@ -110,14 +113,14 @@ const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeom
 const crack = new THREE.Mesh(new THREE.BoxGeometry(1.008, 1.008, 1.008), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u; uniform float k; void main(){ vec2 p=u-.5; float r=length(p),a=atan(p.y,p.x); float ray=abs(sin(a*3.5+sin(r*14.)*.6)); float l=step(ray,.09+.1*k)*step(r,k*.72); float ring=step(abs(r-k*.5),.02); gl_FragColor=vec4(.16,.08,.2,max(l,ring)*.8); }' })); scene.add(crack);
 
 function primary(dt, first) {
-  if (atkCd <= 0 && first) { swing = 1; Snd.play('swing'); if (aimMob) { atkCd = .32; const s = G.held, d = s && ITEMS[s.id].dmg || 1; hurtMob(aimMob.m, G.creative ? 50 : d, G.p.x, G.p.z); return; } }
+  if (atkCd <= 0 && first) { swing = 1; Snd.play('swing'); if (aimMob) { atkCd = .32; const s = G.held, d = s && ITEMS[s.id].dmg || 1; hurtMob(aimMob.m, G.creative ? 50 : d, G.p.x, G.p.z); G.wear(); return; } }
   if (!aim || aimMob) { dig = 0; return; }
   const key = aim.x + ',' + aim.y + ',' + aim.z, b = BL[aim.id]; if (key !== digKey) { dig = 0; digKey = key; }
   if (b.h > 1e8) return; if (G.creative) { if (useCd <= 0) { G.breakAt(aim.x, aim.y, aim.z); useCd = .18; swing = 1; } return; }
-  const s = G.held, tier = s && ITEMS[s.id].pick || 0, ok = tier >= b.t; dig += dt / b.h * (ok ? TIERS[b.t || aim.id === 12 || aim.id === 23 ? tier : Math.min(tier, 2)] : .22) * 1.1;
+  const s = G.held, it = s && ITEMS[s.id] || {}, kind = toolFor(aim.id), ok = (it.pick || 0) >= b.t; dig += dt / b.h * (ok ? TIERS[it[kind] || 0] : .22) * 1.1;
   if (swing <= 0) { swing = 1; Snd.dig(aim.id); burst(aim.x + .5 + aim.n[0] * .5, aim.y + .5 + aim.n[1] * .5, aim.z + .5 + aim.n[2] * .5, b.c, 3, .5); }
   if (!ok) UI.hint('Needs a ' + ['', 'pale', 'slate', 'copper', 'star'][b.t] + ' pick or better');
-  if (dig >= 1) { dig = 0; G.breakAt(aim.x, aim.y, aim.z, ok); G.p.food = Math.max(0, G.p.food - .012); }
+  if (dig >= 1) { dig = 0; G.breakAt(aim.x, aim.y, aim.z, ok); if (b.h > .15) G.wear(); G.p.food = Math.max(0, G.p.food - .012); }
 }
 function secondary() {
   const p = G.p, s = G.held, it = s && ITEMS[s.id]; useCd = .24;
@@ -126,6 +129,7 @@ function secondary() {
   if (aim && !p.duck) {
     const { x, y, z, id } = aim, i = idx(x, y, z);
     if (id === 29) { crates[i] ||= Array(18).fill(null); UI.crate = i; UI.open('pack'); return; } if (id === 27 || id === 28) { UI.open('pack'); return; }
+    if (isDoor(id)) { const to = id % 2 ? id + 1 : id - 1; for (const k of [-1, 0, 1]) if (getB(x, y + k, z) === id && (!k || true)) G.set(x, y + k, z, to); Snd.place(23); swing = 1; return; }
     if (id === 36) { G.set(x, y, z, 47); G.plants.set(i, 70); dropItem(108, 2 + (Math.random() * 2 | 0), x + .5, y + .7, z + .5); Snd.place(13); swing = 1; return; }
     if (id === 42) { G.set(x, y, z, 40); G.plants.set(i, 50); dropItem(109, 2 + (Math.random() * 2 | 0), x + .5, y + .4, z + .5); Snd.place(13); swing = 1; return; }
     if (id === 30) { G.home = [x + .5, y + 1.1, z + .5]; if (uni.uDay.value < .5 && !mobs.some(m => m.type === 'boss')) { G.t = .02; G.day++; p.hp = Math.min(20, p.hp + 8); UI.fade(); UI.toast('You slept until sunrise. You will wake here if your flame goes out'); } else UI.toast('Resting place set. Come back after dark to sleep'); G.save(); return; }
@@ -135,9 +139,10 @@ function secondary() {
   if (!aim) { if (p.mount && touch) p.mount = null; return; }
   if (!it) return; let { x, y, z } = aim; const soft = [37].includes(aim.id); if (!soft) { x += aim.n[0]; y += aim.n[1]; z += aim.n[2]; }
   if (!inW(x, y, z) || y < 6) return; const cur = getB(x, y, z); if (cur && cur !== 22 && cur !== 37) return;
-  const b = it.plant || (it.block ? s.id : 0); if (!b) return; const under = getB(x, y - 1, z);
+  let b = it.plant || (it.block ? s.id : 0); if (b === 49 && Math.abs(Math.sin(p.yaw)) > .7) b = 51; if (!b) return; const under = getB(x, y - 1, z);
   if (it.plant && ![1, 2, 8, 9, 11].includes(under)) { UI.hint('Seeds need loam, clay or turf'); return; } if (PLANTS.has(b) && !BL[under].opaque) { UI.hint('Plants need solid ground'); return; }
   if (BL[b].collide) { const inBody = e => x < e.x + e.w && x + 1 > e.x - e.w && z < e.z + e.w && z + 1 > e.z - e.w && y < e.y + e.h && y + 1 > e.y; if (inBody(p) || mobs.some(m => m !== p.mount && inBody(m))) return; }
+  if (isDoor(b)) { if (getB(x, y + 1, z) || !BL[under].collide) { UI.hint('A door needs floor below and two blocks of space'); return; } G.set(x, y + 1, z, b); }
   G.set(x, y, z, b); if (b === 40) G.plants.set(idx(x, y, z), 40 + Math.random() * 30); G.got.add('p' + b); G.useOne(); Snd.place(b); swing = 1;
 }
 function feed(b) {
@@ -158,6 +163,8 @@ function setHand() {
   if (!it) { const a = add(new THREE.CapsuleGeometry(.075, .5, 4, 8), '#1f9c98', 0, -.1, .1); a.rotation.x = -.9; add(ball(.085), '#e8b28a', 0, .1, -.16); }
   else if (it.block && !PLANTS.has(id) && BL[id].kind !== 'shape') { const b = BL[id]; add(box(.26, .24, .26), b.s, 0, 0, 0); add(box(.264, .04, .264), b.c, 0, .115, 0); hand.rotation.y = .7; }
   else if (it.icon === 'pick') { add(new THREE.CylinderGeometry(.022, .028, .6, 7), '#d8b98f', 0, 0, 0); const h = add(new THREE.TorusGeometry(.2, .035, 5, 9, 1.9), it.c, 0, .1, 0); h.rotation.set(0, Math.PI / 2, 0); h.rotation.order = 'YXZ'; h.rotation.z = .62; hand.rotation.set(-.5, .2, 0); }
+  else if (it.icon === 'axe') { add(new THREE.CylinderGeometry(.022, .028, .6, 7), '#d8b98f', 0, 0, 0); const h = add(new THREE.CylinderGeometry(.15, .15, .035, 9, 1, false, 0, 2.4), it.c, 0, .2, -.02); h.rotation.set(0, 0, Math.PI / 2); hand.rotation.set(-.5, .2, 0); }
+  else if (it.icon === 'spade') { add(new THREE.CylinderGeometry(.022, .028, .5, 7), '#d8b98f', 0, -.06, 0); const h = add(ball(.12, 8), it.c, 0, .27, 0); h.scale.set(.8, 1.2, .25); hand.rotation.set(-.6, .3, 0); }
   else if (it.icon === 'blade') { add(new THREE.CylinderGeometry(.024, .024, .18, 7), '#6b4468', 0, -.2, 0); add(box(.17, .035, .05), '#eeb13c', 0, -.1, 0); const b = add(new THREE.ConeGeometry(.06, .55, 4), it.c, 0, .19, 0); b.scale.z = .3; hand.rotation.set(-.45, .3, .1); }
   else if (it.icon === 'sling') { const t = add(new THREE.TorusGeometry(.13, .024, 6, 12, 3.3), it.c, 0, .12, 0); t.rotation.z = Math.PI; add(new THREE.CylinderGeometry(.024, .03, .26, 7), '#d8b98f', 0, -.12, 0); add(ball(.05), '#ffd34f', 0, .13, .05); }
   else if (id === 26) { add(box(.13, .19, .13), '#ffc861', 0, 0, 0); add(box(.18, .03, .18), '#574d6e', 0, .11, 0); add(box(.18, .03, .18), '#574d6e', 0, -.11, 0); }
@@ -187,7 +194,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyM') { if (UI.panel === 'map') UI.close(true); else if (!UI.panel) UI.open('map'); }
   if (!playing()) return;
   if (e.code.startsWith('Digit') && +e.code[5]) { G.sel = +e.code[5] - 1; UI.dirty = true; UI.named(); }
-  if (e.code === 'KeyQ' && G.held) { const d = dirOf(G.p); dropItem(G.held.id, 1, G.p.x + d[0], eyeY() - .3, G.p.z + d[2]); const q = drops[drops.length - 1]; q.vx = d[0] * 6; q.vz = d[2] * 6; q.t = -1; G.useOne(); }
+  if (e.code === 'KeyQ' && G.held) { const d = dirOf(G.p); dropItem(G.held.id, 1, G.p.x + d[0], eyeY() - .3, G.p.z + d[2], G.held.d); const q = drops[drops.length - 1]; q.vx = d[0] * 6; q.vz = d[2] * 6; q.t = -1; G.useOne(); }
   if (e.code === 'KeyF' && G.creative) G.p.fly = !G.p.fly; if (e.code === 'KeyC' && G.p.mount) G.p.mount = null;
   if (e.code === 'Space') tapJump();
 });
@@ -243,9 +250,10 @@ const SKY = { d: [v3('#3f9fd0'), v3('#ffe3cf')], s: [v3('#5a4b9a'), v3('#ff9a78'
 function updateSky() {
   const a = G.t * Math.PI * 2, e = Math.sin(a) + .12, day = clamp((e + .08) / .34, 0, 1), dusk = clamp(1 - Math.abs(e - .06) / .32, 0, 1), sun = new THREE.Vector3(Math.cos(a), e, .35).normalize();
   uni.uDay.value = day; uni.uSun.value.copy(sun); skyU.uSunD.value.copy(sun); for (const [k, u] of [[0, skyU.uTop], [1, skyU.uLow]]) u.value.copy(SKY.n[k]).lerp(SKY.d[k], day).lerp(SKY.s[k], dusk * .8);
-  uni.uFog.value.copy(skyU.uLow.value); uni.uSkyCol.value.set(mix(.17, 1.06, day), mix(.18, 1, day), mix(.36, .96, day)); uni.uSkyCol.value.lerp(new THREE.Vector3(1, .72, .66), dusk * .35 * day); skyU.uAur.value = G.won ? .9 : beacons.filter(b => b.lit).length * .13;
+  uni.uFog.value.copy(skyU.uLow.value); uni.uSkyCol.value.set(mix(.17, 1.06, day), mix(.18, 1, day), mix(.36, .96, day)); if (G.rain > 0 && G.mode === 'play') { uni.uSkyCol.value.multiplyScalar(.78); for (const u of [skyU.uTop, skyU.uLow]) u.value.lerp(new THREE.Vector3(.42, .45, .56).multiplyScalar(.25 + .75 * day), .55); uni.uFog.value.copy(skyU.uLow.value); }
+  uni.uSkyCol.value.lerp(new THREE.Vector3(1, .72, .66), dusk * .35 * day); skyU.uAur.value = G.won ? .9 : beacons.filter(b => b.lit).length * .13;
 }
-const nearIsle = () => islands.reduce((a, o) => { const d = Math.hypot(o.x - G.p.x, o.z - G.p.z) - o.r; return d < a[0] ? [d, o] : a; }, [1e9, null])[1];
+const nearIsle = () => land ? { b: biomeAt(G.p.x, G.p.z) } : islands.reduce((a, o) => { const d = Math.hypot(o.x - G.p.x, o.z - G.p.z) - o.r; return d < a[0] ? [d, o] : a; }, [1e9, null])[1];
 
 let last = performance.now(), saveT = 0, flowT = 0, fps = 60, titleA = 0;
 function frame(now) {
@@ -257,6 +265,8 @@ function step(dt) {
   if (live) {
     const boss = mobs.some(m => m.type === 'boss'); if (boss) G.t = .75; else { G.t += dt / DAY * (uni.uDay.value < .1 ? 1.5 : 1); if (G.t >= 1) { G.t -= 1; G.day++; } }
     if (freeLook && edgeX && playing()) look(edgeX * 420 * dt, 0);
+    G.rain -= dt; if (G.rain < -400) G.rain = 90 + Math.random() * 120; else if (G.rain <= 0 && G.rain > -1) G.rain = -1 - Math.random() * 250;
+    if (G.rain > 0 && (G.dripT = (G.dripT || 0) - dt) < 0) { G.dripT = .3; Snd.noise(2600, .3, .6, .03); }
     movePlayer(dt); updateMobs(dt); updateShots(dt); updateDrops(dt); spawner(dt); growTick(dt); flowT += dt; if (flowT > .18) { flowT = 0; if (flow.length) flowTick(); }
     const d = dirOf(p), y = eyeY(); aim = castBlock(p.x, y, p.z, d, REACH); aimMob = castMob(p.x, y, p.z, d, aim ? Math.min(aim.t, 4) : 4); atkCd -= dt; useCd -= dt; swing = Math.max(0, swing - dt * 4.2);
     if (playing()) { if (mouse.l) primary(dt, mouse.first); mouse.first = false; if (mouse.r && useCd <= 0) secondary(); }
@@ -267,7 +277,7 @@ function step(dt) {
 }
 function draw(dt) {
   const p = G.p; let far = opt.far;
-  if (G.mode === 'title') { const c = islands[0], r = 62; cam.position.set(c.x + Math.cos(titleA) * r, 66, c.z + Math.sin(titleA) * r); cam.lookAt(c.x, 42, c.z); far = 150; uni.uHand.value = 0; }
+  if (G.mode === 'title') { const c = islands[0], r = land ? 54 : 62; cam.position.set(c.x + Math.cos(titleA) * r, land ? 60 : 66, c.z + Math.sin(titleA) * r); cam.lookAt(c.x, 42, c.z); far = 150; uni.uHand.value = 0; }
   else {
     const bob = p.ground ? Math.sin((p.stride || 0) * 3) * .035 : 0, sh = p.shake * .12; cam.position.set(p.x, eyeY() + bob, p.z); cam.rotation.set(p.pitch + (Math.random() - .5) * sh, p.yaw + (Math.random() - .5) * sh, p.glide ? Math.sin(uni.uTime.value * 1.4) * .03 : 0, 'YXZ');
     const h = G.held; uni.uHand.value = mix(uni.uHand.value, h && (h.id === 26 || h.id === 107) ? .85 : 0, .15);

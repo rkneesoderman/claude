@@ -22,6 +22,8 @@ const KINDS = {
   skimmer: { hp: 6, w: .4, h: .3, speed: 4, fly: true, drop: [[101, 1]], name: 'Skimmer' },
   gloom: { hp: 12, w: .4, h: 1.1, speed: 2.7, fly: true, foe: 3, drop: [[112, 1]], name: 'Gloomling' },
   crag: { hp: 18, w: .45, h: .7, speed: 3, foe: 3, drop: [[102, 2]], name: 'Cragling' },
+  dapple: { hp: 10, w: .4, h: 1.3, speed: 1.6, shy: true, drop: [[114, 2], [101, 1]], name: 'Dapplehorn' },
+  tuft: { hp: 4, w: .25, h: .5, speed: 1.3, drop: [[114, 1], [101, 1]], name: 'Tuftling' },
   boss: { hp: 160, w: 1.6, h: 4, speed: 3.6, fly: true, foe: 5, drop: [[112, 12], [107, 5]], name: 'The Great Gloom' },
 };
 function buildModel(type) {
@@ -38,6 +40,16 @@ function buildModel(type) {
     const b = add(ball(.22, 8), '#ffd9e2', 0, .1, 0); b.scale.set(1, .5, 2);
     P.wings = [-1, 1].map(s => { const q = new THREE.Group(), w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, .35, s * .95, 0, -.1, 0, 0, -.4, 0, 0, .35, 0, 0, -.4, s * .95, 0, -.1]), 3)); w.computeVertexNormals(); q.add(part(w, '#6d9ff2', mat)); q.position.y = .1; g.add(q); return q; });
     add(box(.04, .03, .9), '#6d9ff2', 0, .1, -.75);
+  } else if (type === 'dapple') {
+    const b = add(ball(.36, 9), '#8f6fc4', 0, .85, 0); b.scale.set(.85, .85, 1.45); const t = add(ball(.12, 7), '#fff4dc', 0, .98, -.52); t.scale.y = 1.4;
+    for (const [x, y, z] of [[.24, 1, .1], [-.22, 1.03, -.1], [.2, 1.05, -.28], [-.24, .98, .24]]) add(ball(.07, 6), '#ffd9e2', x, y, z);
+    add(new THREE.CylinderGeometry(.11, .17, .55, 7), '#8f6fc4', 0, 1.18, .42).rotation.x = .45;
+    P.head = new THREE.Group(); P.head.position.set(0, 1.46, .58); g.add(P.head); const h = part(ball(.17, 9), '#a688d6', mat, 0, 0, .06); h.scale.z = 1.5; P.head.add(h); const glow = entMat(.9);
+    for (const s of [-1, 1]) { P.head.add(part(ball(.035, 6), '#2b1a35', mat, s * .13, .05, .14)); const a = part(new THREE.CylinderGeometry(.02, .03, .42, 5), '#fff4dc', mat, s * .16, .3, -.02); a.rotation.z = -s * .45; P.head.add(a, part(ball(.055, 6), '#ffd34f', glow, s * .26, .5, -.02)); }
+    P.legs = [[-.19, .32], [.19, .32], [-.19, -.32], [.19, -.32]].map(([x, z]) => add(new THREE.CylinderGeometry(.055, .045, .62, 6).translate(0, -.31, 0), '#6b4f9e', x, .63, z));
+  } else if (type === 'tuft') {
+    add(ball(.25, 9), '#ffe6ae', 0, .32, 0); add(new THREE.ConeGeometry(.07, .28, 5), '#ff7d66', 0, .64, -.04); add(new THREE.ConeGeometry(.05, .14, 5).rotateX(1.57), '#f0a63a', 0, .32, .3); for (const s of [-1, 1]) { add(ball(.035, 6), '#2b1a35', s * .1, .4, .21); const w = add(ball(.13, 7), '#ffc98a', s * .24, .3, -.02); w.scale.set(.4, .8, 1.2); }
+    P.legs = [-.1, .1].map(x => add(box(.05, .14, .09), '#f0a63a', x, .07, 0));
   } else if (type === 'crag') {
     const b = add(new THREE.DodecahedronGeometry(.42), '#5b5566', 0, .45, 0); b.scale.set(1.15, .8, 1);
     add(new THREE.ConeGeometry(.14, .4, 5), '#4a4552', .12, .85, -.1); add(new THREE.ConeGeometry(.1, .3, 5), '#4a4552', -.2, .8, 0);
@@ -77,6 +89,7 @@ function updateMobs(dt) {
       let sp = K.speed;
       if (seen) { m.yaw = Math.atan2(dx, dz); m.go = 1; }
       else if (m.tame && d > 4 && d < 40) { m.yaw = Math.atan2(dx, dz); m.go = 1; sp = 3.4; }
+      else if (K.shy && d < 5 && !G.p.duck && !m.flee && p.hp > 0) { m.flee = 2.5; m.think = 2.5; m.go = 1; m.yaw = Math.atan2(-dx, -dz) + (Math.random() - .5); }
       else if (m.think <= 0) { m.think = 2 + Math.random() * 4; m.go = Math.random() < .55 || K.fly ? 1 : 0; m.yaw += (Math.random() - .5) * 2.4; }
       if (m.flee) sp *= 2.4;
       if (K.fly) {
@@ -112,7 +125,7 @@ function updateMobs(dt) {
 function spawner(dt) {
   G.spawnT = (G.spawnT || 0) - dt; if (G.spawnT > 0) return; G.spawnT = 1.6;
   const p = G.p, count = t => mobs.filter(m => m.type === t).length;
-  if (count('mossback') < 14) { const o = islands[Math.random() * islands.length | 0], x = o.x + (Math.random() - .5) * o.r | 0, z = o.z + (Math.random() - .5) * o.r | 0, y = topAt(x, z); if (o.major && y > 10 && Math.hypot(x - p.x, z - p.z) > 12 && Math.hypot(x - p.x, z - p.z) < 105 && getB(x, y + 1, z) !== 22 && !hits(x + .5, y + 1.05, z + .5, .55, .95)) spawnMob('mossback', x + .5, y + 1.05, z + .5); }
+  for (const [kind, cap] of [['mossback', 14], ['dapple', land ? 12 : 6], ['tuft', land ? 12 : 6]]) if (count(kind) < cap) { const o = islands[Math.random() * islands.length | 0], x = o.x + (Math.random() - .5) * o.r | 0, z = o.z + (Math.random() - .5) * o.r | 0, y = topAt(x, z); if (o.major && y > 10 && Math.hypot(x - p.x, z - p.z) > 12 && Math.hypot(x - p.x, z - p.z) < 105 && getB(x, y + 1, z) !== 22 && !hits(x + .5, y + 1.05, z + .5, .55, 1.3)) spawnMob(kind, x + .5, y + 1.05, z + .5); }
   if (count('skimmer') < 7) { const a = Math.random() * 6.28; spawnMob('skimmer', clamp(p.x + Math.cos(a) * 45, 4, 220), 56 + Math.random() * 12, clamp(p.z + Math.sin(a) * 45, 4, 220)); }
   if (G.creative || G.won && uni.uDay.value > .3) return;
   for (let k = 0; k < 8; k++) {
@@ -140,12 +153,12 @@ function updateShots(dt) {
   }
 }
 // ---- Dropped items
-function dropItem(id, n, x, y, z) { const c = BL[id] ? BL[id].c : ITEMS[id].c, m = part(BL[id] && !PLANTS.has(id) ? box(.26, .26, .26) : new THREE.OctahedronGeometry(.17), c, entMat(.25)); scene.add(m); drops.push({ id, n, x, y, z, vx: (Math.random() - .5) * 2.4, vy: 3, vz: (Math.random() - .5) * 2.4, w: .13, h: .26, m, t: 0 }); }
+function dropItem(id, n, x, y, z, d) { const c = BL[id] ? BL[id].c : ITEMS[id].c, m = part(BL[id] && !PLANTS.has(id) ? box(.26, .26, .26) : new THREE.OctahedronGeometry(.17), c, entMat(.25)); scene.add(m); drops.push({ id, n, d, x, y, z, vx: (Math.random() - .5) * 2.4, vy: 3, vz: (Math.random() - .5) * 2.4, w: .13, h: .26, m, t: 0 }); }
 function updateDrops(dt) {
   const p = G.p;
   for (const d of [...drops]) {
     d.t += dt; const dx = p.x - d.x, dy = p.y + .8 - d.y, dz = p.z - d.z, r = Math.hypot(dx, dy, dz); let gone = d.t > 240 || d.y < 3;
-    if (r < 2.6 && d.t > .4 && p.hp > 0 && G.room(d.id)) { d.x += dx * dt * 9; d.y += dy * dt * 9; d.z += dz * dt * 9; if (r < .8) { const left = G.give(d.id, d.n); if (left) d.n = left; else { gone = true; Snd.play('pick'); } } }
+    if (r < 2.6 && d.t > .4 && p.hp > 0 && G.room(d.id)) { d.x += dx * dt * 9; d.y += dy * dt * 9; d.z += dz * dt * 9; if (r < .8) { const left = G.give(d.id, d.n, d.d); if (left) d.n = left; else { gone = true; Snd.play('pick'); } } }
     else { d.vy -= 18 * dt; moveBody(d, dt); if (d.ground) { d.vx *= .8; d.vz *= .8; } }
     d.m.position.set(d.x, d.y + .2 + Math.sin(d.t * 3) * .06, d.z); d.m.rotation.y = d.t * 1.5; const L = cellLight(d.x, d.y + .2, d.z); d.m.material.uniforms.uS.value = L[0]; d.m.material.uniforms.uL.value = L[1];
     if (gone) { freeObj(d.m); drops.splice(drops.indexOf(d), 1); }
@@ -165,7 +178,8 @@ const AIR = [['#ffc4b8', .5, -.5], ['#ffe6ae', 1.6, -.1], ['#ffffff', .4, -1.7],
 function updateParticles(dt, biome) {
   for (let i = 0; i < PN; i++) if (pv[i * 4 + 3] > 0) { pv[i * 4 + 3] -= dt; pv[i * 4 + 1] -= 11 * dt; for (let k = 0; k < 3; k++) pp[i * 3 + k] += pv[i * 4 + k] * dt; if (pv[i * 4 + 3] <= 0) pp[i * 3 + 1] = -99; }
   ptGeo.attributes.position.needsUpdate = ptGeo.attributes.color.needsUpdate = true;
-  const [c, wx, wy] = AIR[biome], e = uni.uEye.value, t = uni.uTime.value; air.material.color.set(c); if (biome < 3) air.material.color.multiplyScalar(.25 + .75 * uni.uDay.value);
+  const outside = cellLight(uni.uEye.value.x, uni.uEye.value.y, uni.uEye.value.z)[0] > .75, wet = G.rain > 0 && G.mode === 'play' && biome !== 1; air.visible = outside || !land; air.material.size = wet && biome !== 2 ? .07 : .1;
+  const [c, wx, wy] = wet ? biome === 2 ? ['#ffffff', 2.5, -4] : ['#9fdcf5', 1.2, -19] : AIR[biome], e = uni.uEye.value, t = uni.uTime.value; air.material.color.set(c); if (biome < 3 || wet) air.material.color.multiplyScalar(.25 + .75 * uni.uDay.value);
   for (let i = 0; i < AN; i++) { ap[i * 3] += (wx + Math.sin(t + i) * .3) * dt; ap[i * 3 + 1] += wy * dt; ap[i * 3 + 2] += Math.cos(t * .7 + i) * .3 * dt; for (let k = 0; k < 3; k++) { const o = [e.x, e.y, e.z][k] - 14, q = ap[i * 3 + k] - o; if (q < 0 || q > 28) ap[i * 3 + k] = o + ((q % 28) + 28) % 28; } }
   aGeo.attributes.position.needsUpdate = true;
 }
