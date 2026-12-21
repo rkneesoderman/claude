@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Snow monkey</title>
-<meta name="claude:search" content="An interactive 3D model of a Japanese macaque, the snow monkey, sitting on a snowy rock beside a steaming hot spring. Drag to turn it, scroll or pinch to zoom, and switch between fur, bare sculpt and wireframe. Dusky blue winter valley with falling snow.">
+<meta name="claude:search" content="An interactive 3D model of a Japanese macaque, the snow monkey, sitting on a snowy rock beside a steaming hot spring. Drag to turn it, scroll or pinch to zoom, and switch between fur, bare sculpt and wireframe. Dusky blue winter valley with falling snow. A compare button shows an earlier, simpler game version of the monkey beside it.">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@700&family=Zen+Kaku+Gothic+New:wght@500&display=swap');
 :root{color-scheme:dark}*{box-sizing:border-box}
@@ -15,17 +15,20 @@ nav{position:fixed;left:0;right:0;bottom:22px;display:flex;flex-wrap:wrap;gap:8p
 button{font:inherit;color:#f4f8fa;background:#1d2c36c4;border:0;border-radius:6px;min-height:44px;padding:0 16px;cursor:pointer}
 button:hover{background:#1d2c36}button[aria-pressed=true]{background:#f4f8fa;color:#1d2c36}
 button:focus-visible{outline:3px solid #e8685a;outline-offset:2px}
+.tag{position:fixed;left:0;top:0;background:#1d2c36c4;border-radius:6px;padding:4px 12px;white-space:nowrap;pointer-events:none}.tag[hidden]{display:none}
 #load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
 </style></head><body>
 <canvas id="c" tabindex="0" aria-label="3D model of a sitting snow monkey. Drag to turn, scroll to zoom."></canvas>
 <header><h1>Snow monkey</h1><p>Macaca fuscata, Japan</p></header>
 <div id="load" role="status">Loading the monkey</div>
+<div class="tag" id="tOld" hidden>Earlier game monkey</div><div class="tag" id="tNew" hidden>New model</div>
 <nav aria-label="View">
 <button id="v-fur" data-view="fur" aria-pressed="true">Fur</button>
 <button id="v-sculpt" data-view="sculpt" aria-pressed="false">Sculpt</button>
 <button id="v-wire" data-view="wire" aria-pressed="false">Wireframe</button>
 <button id="face" aria-pressed="false">Face close-up</button>
 <button id="spin" aria-pressed="false">Turntable</button>
+<button id="cmp" aria-pressed="false">Compare with earlier</button>
 </nav>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 <script type="module">
@@ -38,7 +41,7 @@ R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowM
 R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.92;
 const S=new T.Scene(), FOG=new T.Color('#5f7a8a');S.fog=new T.FogExp2(FOG,.105);
 const cam=new T.PerspectiveCamera(30,1,.02,60), ctl=new OrbitControls(cam,R.domElement);
-ctl.enableDamping=true;ctl.enablePan=false;ctl.minDistance=.38;ctl.maxDistance=3.2;ctl.maxPolarAngle=1.62;ctl.autoRotateSpeed=1.6;
+ctl.enableDamping=true;ctl.enablePan=false;ctl.minDistance=.38;ctl.maxDistance=6;ctl.maxPolarAngle=1.62;ctl.autoRotateSpeed=1.6;
 
 // sky dome, doubling as the reflection environment
 const sky=new T.Mesh(new T.SphereGeometry(30,32,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,
@@ -85,10 +88,10 @@ const flakes=new T.Points(fg,new T.ShaderMaterial({uniforms:{t:U.t,m:{value:puff
  vertexShader:'uniform float t,h;void main(){vec3 p=position;float k=fract(p.x*17.3+p.z*9.1);p.y=mod(p.y-t*(.10+.08*k),2.6)-.25;p.x+=.06*sin(t*.7+k*40.);p.z+=.05*cos(t*.5+k*60.);vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=min(h*(.010+.008*k)/-v.z,16.);}',
  fragmentShader:'uniform sampler2D m;void main(){gl_FragColor=vec4(.93,.96,1.,texture2D(m,gl_PointCoord).a*.9);}'}));flakes.frustumCulled=false;S.add(flakes);
 
-const HOME={p:[.52,.38,1.55],t:[0,.225,.03]},FACE={p:[.17,.47,.70],t:[0,.445,.07]};
+const HOME={p:[.52,.38,1.55],t:[0,.225,.03]},PAIR={p:[-.25,.44,2.35],t:[-.4,.20,0]},FACE={p:[.17,.47,.70],t:[0,.445,.07]};
 let goal=null,model,lids=[],furs=[],skins=[];
 const portrait=()=>Math.max(1,.86/cam.aspect);
-function go(v,now){const t=new T.Vector3(...v.t),p=new T.Vector3(...v.p).sub(t).multiplyScalar(v===HOME?portrait():1).add(t);if(now||calm){cam.position.copy(p);ctl.target.copy(t);ctl.update()}else goal={p,t}}
+function go(v,now){const t=new T.Vector3(...v.t),p=new T.Vector3(...v.p).sub(t).multiplyScalar(v===HOME?portrait():v===PAIR?Math.max(1,1.2/cam.aspect):1).add(t);if(now||calm){cam.position.copy(p);ctl.target.copy(t);ctl.update()}else goal={p,t}}
 function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();flakes.material.uniforms.h.value=h*R.getPixelRatio()}
 addEventListener('resize',size);size();go(HOME,true);ctl.addEventListener('start',()=>{goal=null;$('face').ariaPressed='false'});
 
@@ -108,12 +111,31 @@ try{
  S.add(model);$('load').remove();
 }catch(e){console.error(e);$('load').textContent='The model did not load. Reload the page to try again.'}
 
+// The earlier monkey from the-gorillooms, rebuilt from the numbers in build_jigokudani_meshes.py, build_bp_monkey.py
+// and monkey_brain.dsl (its sitting pose). Unreal centimetres, x forward and z up, become metres, z forward and y up.
+const old=new T.Group(),oldSkin=[];old.visible=false;old.position.x=-.8;S.add(old);
+if(model){const cm=(x,y,z)=>[y*.01,z*.01,x*.01],fur=new T.MeshStandardMaterial({color:new T.Color(.36,.31,.26),roughness:.95}),red=new T.MeshStandardMaterial({color:new T.Color(.62,.17,.15),roughness:.55}),eye=new T.MeshStandardMaterial({color:new T.Color(.01,.01,.01),roughness:.15});
+ fur.onBeforeCompile=s=>{s.vertexShader='varying vec3 wq;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwq=(modelMatrix*vec4(position,1.)).xyz*100.;');
+  s.fragmentShader=`varying vec3 wq;float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+  float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);vec2 e=vec2(0.,1.);return mix(mix(mix(h3(i),h3(i+e.yxx),f.x),mix(h3(i+e.xyx),h3(i+e.yyx),f.x),f.y),mix(mix(h3(i+e.xxy),h3(i+e.yxy),f.x),mix(h3(i+e.xyy),h3(i+e.yyy),f.x),f.y),f.z);}\n`+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix(.8,1.15,vn(wq/1.5))*mix(.9,1.08,vn(wq/12.));')};
+ const body=new T.Group(),put=(geo,mat,at,scale,pitch=0,to=body)=>{const m=new T.Mesh(geo,mat);m.position.set(...cm(...at));m.scale.set(scale[1],scale[2],scale[0]);m.rotation.x=-pitch*Math.PI/180;m.castShadow=m.receiveShadow=true;m.userData.m=mat;to.add(m);if(mat!==eye)oldSkin.push(m);return m};
+ const ball=(r,la,lo)=>new T.SphereGeometry(r*.01,lo,la),pill=(r,l,h,n)=>new T.CapsuleGeometry(r*.01,l*.01,h,n).translate(0,(l/2+r)*.01,0),one=[1,1,1];
+ put(ball(24,10,14),fur,[0,0,0],[1,.7,.72]);put(ball(12,8,12),fur,[24,0,12],one);put(ball(11,8,12),fur,[28,0,15],[.7,1.15,.9]);put(pill(3,6,3,6),fur,[-22,0,6],one,60);
+ put(ball(8,8,12),red,[33.5,0,12],[.35,.8,.9]);for(const s of[-1,1])put(ball(1.4,6,8),eye,[36,s*3,14.5],one);put(ball(7,6,10),red,[-21,0,-4],[.5,1,.8]);
+ const limb=pill(4.5,17,3,6).translate(0,-.26,0);for(const[x,y,p]of[[15,10,-55],[15,-10,-55],[-13,10,70],[-13,-10,70]])put(limb,fur,[x,y,-4],one,p);
+ body.rotation.x=-38*Math.PI/180;body.updateMatrixWorld(true);body.position.y=.002-new T.Box3().setFromObject(body,true).min.y;old.add(body); // seated on the snow
+ for(const n of['Rock','SnowCap']){const o=model.getObjectByName(n).clone();o.scale.multiplyScalar(.6);old.add(o)}}
+
 const clay=new T.MeshStandardMaterial({color:'#b9aca0',roughness:.7}),wire=new T.MeshBasicMaterial({color:'#0d1b24',wireframe:true,transparent:true,opacity:.2});
 skins.forEach(o=>o.userData.m=o.material);
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{const v=b.dataset.view;document.querySelectorAll('[data-view]').forEach(x=>x.ariaPressed=x===b);
- furs.forEach(o=>o.visible=v==='fur');skins.forEach(o=>o.material=v==='fur'?o.userData.m:v==='wire'?wire:clay)});
-$('face').onclick=()=>{const on=$('face').ariaPressed!=='true';$('face').ariaPressed=on;go(on?FACE:HOME)};
-$('spin').onclick=()=>{ctl.autoRotate=!ctl.autoRotate;$('spin').ariaPressed=ctl.autoRotate};
+ furs.forEach(o=>o.visible=v==='fur');[...skins,...oldSkin].forEach(o=>o.material=v==='fur'?o.userData.m:v==='wire'?wire:clay)});
+$('face').onclick=()=>{const on=$('face').ariaPressed!=='true';$('face').ariaPressed=on;go(on?FACE:home())};
+let spin=false;const home=()=>old.visible?PAIR:HOME,turn=()=>{ctl.autoRotate=spin&&!old.visible};
+$('spin').onclick=()=>{spin=!spin;turn();$('spin').ariaPressed=spin};
+$('cmp').onclick=()=>{const on=!old.visible;old.visible=on;$('cmp').ariaPressed=on;$('tOld').hidden=$('tNew').hidden=!on;$('face').ariaPressed='false';
+ if(!on&&model)model.rotation.y=old.rotation.y=0;for(const l of[key,rim]){const c=l.shadow.camera;c.left=on?-1.5:-.6;c.right=on?1.5:.6;c.updateProjectionMatrix();l.shadow.needsUpdate=true}turn();go(home())};
+const V=new T.Vector3(),tag=(id,x)=>{V.set(x,.70,0).project(cam);const e=$(id),w=e.offsetWidth;e.style.transform=`translate(${Math.min(innerWidth-w-8,Math.max(8,(V.x+1)/2*innerWidth-w/2))}px,${Math.max(96,(1-V.y)/2*innerHeight-20)}px)`};
 $('c').onkeydown=e=>{const k={ArrowLeft:[-.12,1],ArrowRight:[.12,1],'+':[0,.9],'=':[0,.9],'-':[0,1.1]}[e.key];if(!k)return;const d=cam.position.clone().sub(ctl.target).applyAxisAngle(new T.Vector3(0,1,0),k[0]).multiplyScalar(k[1]);cam.position.copy(ctl.target).add(d);e.preventDefault()};
 const X=new T.Vector3(1,0,0),q=new T.Quaternion(),clock=new T.Clock();let next=2.5;
 function frame(dt){
@@ -124,7 +146,8 @@ function frame(dt){
  lids.forEach(l=>{l.quaternion.copy(l.userData.q).multiply(q.setFromAxisAngle(X,1.75*b))});
  for(const s of steam){const u=s.userData,k=(t*.055+u.p)%1;s.position.set(u.x+.12*Math.sin(t*.2+u.p*9),-.2+k*.75,u.z);s.scale.setScalar(u.s*(.5+k));
   s.material.opacity=.20*Math.sin(k*Math.PI)*Math.min(1,Math.max(0,cam.position.distanceTo(s.position)-1.5))}
+ if(old.visible){if(spin)model.rotation.y=old.rotation.y+=dt*.5;tag('tOld',old.position.x);tag('tNew',0)}
  R.render(S,cam)}
-window.monkey={go,frame,cam,ctl,ready:!!model};
+window.monkey={old,model,home,go,frame,cam,ctl,ready:!!model};
 R.setAnimationLoop(()=>frame(Math.min(clock.getDelta(),.05)));
 </script></body></html>
