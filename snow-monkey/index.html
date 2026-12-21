@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snow monkey</title>
+<meta name="claude:search" content="An interactive 3D model of a Japanese macaque, the snow monkey, sitting on a snowy rock beside a steaming hot spring. Drag to turn it, scroll or pinch to zoom, and switch between fur, bare sculpt and wireframe. Dusky blue winter valley with falling snow.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@700&family=Zen+Kaku+Gothic+New:wght@500&display=swap');
+:root{color-scheme:dark}*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#4d6473;color:#f4f8fa;font:500 16px/1.5 'Zen Kaku Gothic New',system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline-offset:-3px}
+header{position:fixed;left:28px;top:22px;pointer-events:none;text-shadow:0 1px 14px #1d2c36a0}
+h1{font:700 clamp(32px,5vw,50px)/1.05 'Zen Old Mincho',serif;margin:0}
+p{margin:6px 0 0}
+nav{position:fixed;left:0;right:0;bottom:22px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 12px}
+button{font:inherit;color:#f4f8fa;background:#1d2c36c4;border:0;border-radius:6px;min-height:44px;padding:0 16px;cursor:pointer}
+button:hover{background:#1d2c36}button[aria-pressed=true]{background:#f4f8fa;color:#1d2c36}
+button:focus-visible{outline:3px solid #e8685a;outline-offset:2px}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
+</style></head><body>
+<canvas id="c" tabindex="0" aria-label="3D model of a sitting snow monkey. Drag to turn, scroll to zoom."></canvas>
+<header><h1>Snow monkey</h1><p>Macaca fuscata, Japan</p></header>
+<div id="load" role="status">Loading the monkey</div>
+<nav aria-label="View">
+<button id="v-fur" data-view="fur" aria-pressed="true">Fur</button>
+<button id="v-sculpt" data-view="sculpt" aria-pressed="false">Sculpt</button>
+<button id="v-wire" data-view="wire" aria-pressed="false">Wireframe</button>
+<button id="face" aria-pressed="false">Face close-up</button>
+<button id="spin" aria-pressed="false">Turntable</button>
+</nav>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const $=i=>document.getElementById(i), calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const R=new T.WebGLRenderer({canvas:$('c'),antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.92;
+const S=new T.Scene(), FOG=new T.Color('#5f7a8a');S.fog=new T.FogExp2(FOG,.105);
+const cam=new T.PerspectiveCamera(30,1,.02,60), ctl=new OrbitControls(cam,R.domElement);
+ctl.enableDamping=true;ctl.enablePan=false;ctl.minDistance=.38;ctl.maxDistance=3.2;ctl.maxPolarAngle=1.62;ctl.autoRotateSpeed=1.6;
+
+// sky dome, doubling as the reflection environment
+const sky=new T.Mesh(new T.SphereGeometry(30,32,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,
+ vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`varying vec3 d;void main(){vec3 n=normalize(d);float h=n.y;vec3 c=mix(vec3(.115,.195,.255),vec3(.03,.06,.10),smoothstep(0.,.7,h));
+ c+=vec3(.42,.25,.16)*pow(max(dot(n,normalize(vec3(-.75,.12,-.6))),0.),5.)*.6;gl_FragColor=vec4(c,1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }`}));S.add(sky);
+{const e=new T.Scene();const m=(c,p,s)=>{const x=new T.Mesh(new T.SphereGeometry(1,16,12),new T.MeshBasicMaterial({color:c}));x.position.set(...p);x.scale.setScalar(s);e.add(x)};
+ e.background=new T.Color(.20,.26,.32);m(new T.Color(9,8.6,8),[3,5,5],1.3);m(new T.Color(3,2,1.4),[-6,1.5,-5],1.6);
+ const fl=new T.Mesh(new T.CircleGeometry(12,32),new T.MeshBasicMaterial({color:new T.Color(.40,.45,.50)}));fl.rotation.x=-Math.PI/2;fl.position.y=-1.5;e.add(fl);
+ S.environment=new T.PMREMGenerator(R).fromScene(e,.02).texture;S.environmentIntensity=.95;}
+const key=new T.DirectionalLight('#fff1de',3.1);key.position.set(.85,1.75,2.0);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,{left:-.6,right:.6,top:.7,bottom:-.5,near:.5,far:5});key.shadow.bias=-.0006;key.shadow.normalBias=.006;key.shadow.radius=5;
+key.target.position.set(0,.2,0);S.add(key,key.target);
+const rim=new T.DirectionalLight('#ffdcc0',2.3);rim.position.set(-2,1.1,-1.9);rim.castShadow=true;rim.shadow.mapSize.set(1024,1024);Object.assign(rim.shadow.camera,{left:-.6,right:.6,top:.7,bottom:-.6,near:.5,far:5});rim.shadow.bias=-.0008;rim.shadow.normalBias=.008;S.add(rim);
+
+// valley: water, banks, cedars
+let seed=5;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const water=new T.Mesh(new T.CircleGeometry(16,64),new T.MeshStandardMaterial({color:'#48696b',roughness:.16,metalness:.1}));water.rotation.x=-Math.PI/2;water.position.y=-.19;S.add(water);
+const U={t:{value:0}};
+water.material.onBeforeCompile=s=>{s.uniforms.t=U.t;s.vertexShader='varying vec2 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=position.xy;');
+ s.fragmentShader='uniform float t;varying vec2 wp;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`vec2 g=vec2(0.);for(int i=0;i<5;i++){float a=float(i)*2.4,f=7.+float(i)*6.;vec2 k=vec2(cos(a),sin(a));g+=k*cos(dot(wp,k)*f+t*(1.+float(i)*.35)+float(i))*.022;}
+ normal=normalize(normal+(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz);`)};
+const bank=new T.PlaneGeometry(30,30,120,120);bank.rotateX(-Math.PI/2);
+{const p=bank.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),a=Math.atan2(z,x),r=Math.hypot(x,z)-1.9-.45*Math.sin(a*3+1)-.25*Math.sin(a*7);
+ p.setY(i,-.35+Math.min(1,Math.max(0,r/.7))*.28+Math.max(0,r-.5)*.13+(.10*Math.sin(x*2.1+z)+.08*Math.sin(z*2.7-x*1.3))*Math.min(1,Math.max(0,r)))}bank.computeVertexNormals()}
+S.add(new T.Mesh(bank,new T.MeshStandardMaterial({color:'#dde7ee',roughness:.9})));
+// far cedars are painted small on purpose: the soft pixels read as lens blur
+{const mats=[0,1,2,3].map(()=>{const c=document.createElement('canvas');c.width=72;c.height=160;const x=c.getContext('2d');
+  x.fillStyle='#1c2a2c';x.fillRect(34,20,4,136);
+  for(let y=8;y<148;y+=1.5){const w=(3+(y-8)*.205)*(.6+rnd()*.5);for(const d of[-1,1]){const l=w*(.7+rnd()*.4);x.strokeStyle=['#1d2e30','#26393b','#16242a'][rnd()*3|0];x.lineWidth=2.6;x.beginPath();x.moveTo(36,y);x.quadraticCurveTo(36+d*l*.6,y+1,36+d*l,y+2+l*(.1+rnd()*.35));x.stroke();
+    if(rnd()<.3){x.strokeStyle='#5c727d';x.lineWidth=2;x.beginPath();x.moveTo(36+d*l*(.2+rnd()*.3),y);x.lineTo(36+d*l*.95,y+2+l*.2);x.stroke()}}}
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return new T.SpriteMaterial({map:t,transparent:true,depthWrite:false,fog:true})});
+ for(let i=0;i<230;i++){const a=rnd()*6.283,r=6+rnd()*8,h=(2.6+rnd()*2.2),s=new T.Sprite(mats[i%4]);s.center.set(.5,0);s.scale.set(h*.45,h,1);s.position.set(Math.cos(a)*r,-.35+(r-2.4)*.13,Math.sin(a)*r);S.add(s)}}
+
+// steam and snowfall
+const puff=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#fff');g.addColorStop(.4,'#ffffff70');g.addColorStop(1,'#fff0');x.fillStyle=g;x.fillRect(0,0,128,128);return new T.CanvasTexture(c)})();
+const steam=[...Array(34)].map(()=>{const s=new T.Sprite(new T.SpriteMaterial({map:puff,transparent:true,depthWrite:false,color:'#cfdde4',fog:false}));const a=rnd()*6.283,r=1.0+rnd()*1.2;s.userData={x:Math.cos(a)*r,z:Math.sin(a)*r,p:rnd(),s:.5+rnd()*.7};S.add(s);return s});
+const N=900,fp=new Float32Array(N*3);for(let i=0;i<N;i++){fp[i*3]=(rnd()-.5)*5;fp[i*3+1]=rnd()*2.6;fp[i*3+2]=(rnd()-.5)*5}
+const fg=new T.BufferGeometry();fg.setAttribute('position',new T.BufferAttribute(fp,3));
+const flakes=new T.Points(fg,new T.ShaderMaterial({uniforms:{t:U.t,m:{value:puff},h:{value:800}},transparent:true,depthWrite:false,
+ vertexShader:'uniform float t,h;void main(){vec3 p=position;float k=fract(p.x*17.3+p.z*9.1);p.y=mod(p.y-t*(.10+.08*k),2.6)-.25;p.x+=.06*sin(t*.7+k*40.);p.z+=.05*cos(t*.5+k*60.);vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=min(h*(.010+.008*k)/-v.z,16.);}',
+ fragmentShader:'uniform sampler2D m;void main(){gl_FragColor=vec4(.93,.96,1.,texture2D(m,gl_PointCoord).a*.9);}'}));flakes.frustumCulled=false;S.add(flakes);
+
+const HOME={p:[.52,.38,1.55],t:[0,.225,.03]},FACE={p:[.17,.47,.70],t:[0,.445,.07]};
+let goal=null,model,lids=[],furs=[],skins=[];
+const portrait=()=>Math.max(1,.86/cam.aspect);
+function go(v,now){const t=new T.Vector3(...v.t),p=new T.Vector3(...v.p).sub(t).multiplyScalar(v===HOME?portrait():1).add(t);if(now||calm){cam.position.copy(p);ctl.target.copy(t);ctl.update()}else goal={p,t}}
+function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();flakes.material.uniforms.h.value=h*R.getPixelRatio()}
+addEventListener('resize',size);size();go(HOME,true);ctl.addEventListener('start',()=>{goal=null;$('face').ariaPressed='false'});
+
+async function get(){const r=await fetch('snow_monkey.glb');if(!r.ok)throw Error(r.status);const rd=r.body.getReader(),parts=[];let n=0;
+ for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;$('load').textContent=`Loading the monkey, ${(n/1e6).toFixed(0)} MB so far`}
+ return new Blob(parts).arrayBuffer()}
+const breathe=(m,fur)=>{m.onBeforeCompile=s=>{s.uniforms.t=U.t;s.vertexShader='uniform float t;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ float chest=smoothstep(.2,.45,position.y)*(1.-smoothstep(.55,.72,position.y))*(1.-smoothstep(.17,.24,abs(position.x)))*(1.-smoothstep(.1,.18,position.z));transformed+=normal*chest*.0035*sin(t*1.5);`);
+ // ribbons are lit by the normal of the pelt under them, whichever side is seen
+ if(fur)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal=normalize(vNormal);nonPerturbedNormal=normal;')}};
+try{
+ const g=await new GLTFLoader().parseAsync(await get(),'');model=g.scene;
+ model.traverse(o=>{if(!o.isMesh)return;o.castShadow=o.receiveShadow=true;const m=o.material;
+  if(o.name.endsWith('Fur')){furs.push(o);breathe(m,true)}else if(/^(Body|Head)$/.test(o.name)){skins.push(o);if(o.name==='Body'){o.material=m.clone();breathe(o.material)}}
+  if(o.name.startsWith('Lid')){lids.push(o);o.userData.q=o.quaternion.clone();o.castShadow=false}
+  if(o.name.startsWith('Eye')){o.material=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.25,clearcoat:1,clearcoatRoughness:.03});o.castShadow=false}});
+ S.add(model);$('load').remove();
+}catch(e){console.error(e);$('load').textContent='The model did not load. Reload the page to try again.'}
+
+const clay=new T.MeshStandardMaterial({color:'#b9aca0',roughness:.7}),wire=new T.MeshBasicMaterial({color:'#0d1b24',wireframe:true,transparent:true,opacity:.2});
+skins.forEach(o=>o.userData.m=o.material);
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{const v=b.dataset.view;document.querySelectorAll('[data-view]').forEach(x=>x.ariaPressed=x===b);
+ furs.forEach(o=>o.visible=v==='fur');skins.forEach(o=>o.material=v==='fur'?o.userData.m:v==='wire'?wire:clay)});
+$('face').onclick=()=>{const on=$('face').ariaPressed!=='true';$('face').ariaPressed=on;go(on?FACE:HOME)};
+$('spin').onclick=()=>{ctl.autoRotate=!ctl.autoRotate;$('spin').ariaPressed=ctl.autoRotate};
+$('c').onkeydown=e=>{const k={ArrowLeft:[-.12,1],ArrowRight:[.12,1],'+':[0,.9],'=':[0,.9],'-':[0,1.1]}[e.key];if(!k)return;const d=cam.position.clone().sub(ctl.target).applyAxisAngle(new T.Vector3(0,1,0),k[0]).multiplyScalar(k[1]);cam.position.copy(ctl.target).add(d);e.preventDefault()};
+const X=new T.Vector3(1,0,0),q=new T.Quaternion(),clock=new T.Clock();let next=2.5;
+function frame(dt){
+ if(!calm)U.t.value+=dt;const t=U.t.value;
+ if(goal){const k=1-Math.exp(-dt*4);cam.position.lerp(goal.p,k);ctl.target.lerp(goal.t,k);if(cam.position.distanceTo(goal.p)<.002)goal=null}
+ ctl.update(dt);
+ if(t>next+.32)next=t+2+Math.random()*4;const b=t>next?Math.sin(Math.min(1,(t-next)/.32)*Math.PI):0;
+ lids.forEach(l=>{l.quaternion.copy(l.userData.q).multiply(q.setFromAxisAngle(X,1.75*b))});
+ for(const s of steam){const u=s.userData,k=(t*.055+u.p)%1;s.position.set(u.x+.12*Math.sin(t*.2+u.p*9),-.2+k*.75,u.z);s.scale.setScalar(u.s*(.5+k));
+  s.material.opacity=.20*Math.sin(k*Math.PI)*Math.min(1,Math.max(0,cam.position.distanceTo(s.position)-1.5))}
+ R.render(S,cam)}
+window.monkey={go,frame,cam,ctl,ready:!!model};
+R.setAnimationLoop(()=>frame(Math.min(clock.getDelta(),.05)));
+</script></body></html>
