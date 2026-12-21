@@ -7,7 +7,7 @@ const getB = (x, y, z) => inW(x, y, z) ? blocks[idx(x, y, z)] : 0;
 const posOf = i => { const y = i % H, c = (i - y) / H, x = c % W; return [x, y, (c - x) / W]; };
 
 // ---- Shader material numbers (see mesh.js)
-const M = { PLAIN: 0, STRATA: 1, WOOD: 2, CINDER: 3, RUST: 4, STAR: 5, LEAF: 6, BRICK: 7, PLANK: 8, GLOW: 9, TILE: 10, WATER: 11, GLASS: 12, ROSE: 13, ASH: 14, MOSS: 15, RIME: 16, PANEL: 17, PLANT: 18 };
+const M = { PLAIN: 0, STRATA: 1, WOOD: 2, CINDER: 3, RUST: 4, STAR: 5, LEAF: 6, BRICK: 7, PLANK: 8, GLOW: 9, TILE: 10, WATER: 11, GLASS: 12, ROSE: 13, ASH: 14, MOSS: 15, RIME: 16, PANEL: 17, PLANT: 18, ICE: 19 };
 
 const BL = [];           // block definitions, indexed by id
 const ITEMS = {};        // every carryable thing, blocks included
@@ -27,7 +27,7 @@ block(3, 'Stone', { c: '#8b8d8c', m: M.STRATA, h: 2.2, t: 1 });
 block(4, 'Sand', { c: '#dcc89c', h: .5 });
 block(5, 'Sandstone', { c: '#c9a478', m: M.STRATA, h: 1.9, t: 1 });
 block(6, 'Snow', { c: '#f1f5f7', s: '#8a7868', sm: M.RIME, h: .5 });
-block(7, 'Ice', { c: '#a9cfe0', kind: 'glass', m: M.GLASS, h: .8 });
+block(7, 'Ice', { c: '#86adc0', kind: 'glass', m: M.ICE, h: .8 });
 block(8, 'Marsh grass', { c: '#8b8a52', s: '#5f564b', sm: M.MOSS, h: .6, l: 0 });
 block(9, 'Clay', { c: '#5f564b', h: .7 });
 block(10, 'Dark rock', { c: '#55565a', m: M.STRATA, h: 2.8, t: 1 });

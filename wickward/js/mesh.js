@@ -45,7 +45,7 @@ void main(){
   float side=(f==2||f==3)?0.:1.; vec3 c=vC; float a=1.,glow=0.;
   float e=min(min(q.x,1.-q.x),min(q.y,1.-q.y));
   float soft=n2(uv*3.)*.6+n2(uv*9.)*.4;
-  if(m!=18&&m!=11&&m!=12&&m!=6) c*=.95+.1*soft+.05*(r-.5);
+  if(m!=18&&m!=19&&m!=11&&m!=12&&m!=6) c*=.95+.1*soft+.05*(r-.5);
   if(m==1||(m>=3&&m<=5)){ float b=sin((vP.y*9.+n2(vP.xz*.9+uv*.7)*5.)); c*=.96+.07*b; }
   if(m==2){ if(side>.5) c*=.9+.14*n2(vec2(uv.x*11.,uv.y*1.1)); else { float d=length(q-.5); c*=.86+.16*smoothstep(-.3,.6,sin(d*42.)); } }
   if(m>=3&&m<=5){ vec2 v=vor(uv*3.2+r*9.); float k=step(.55,h2(floor(uv*3.2+r*9.)+floor(cell.xy)))*smoothstep(.34,.28,v.x);
@@ -60,7 +60,12 @@ void main(){
   if(m>=13&&m<=16){ vec3 t=m==13?vec3(.627,.584,.373):m==14?vec3(.54,.51,.447):m==15?vec3(.545,.54,.32):vec3(.95,.97,1.); float w=.9-.16*n2(vec2(uv.x*14.,3.+r)); if(q.y>w) c=t*(.94+.1*soft); else if(q.y>w-.07) c*=.8; }
   if(m==11){ float w=n2(uv*1.7+uTime*.35)+n2(uv*3.1-uTime*.28); c=mix(c,vec3(.8,.98,1.),smoothstep(1.28,1.5,w)*.7); a=.72; }
   if(m==12){ float dg=smoothstep(.04,.0,abs(fract((q.x+q.y)*1.)-.5)-.05); a=.32+.3*dg*.5+.5*smoothstep(.07,.05,e); }
-  if(m!=18&&m!=11&&m!=6&&m!=9) c*=1.+.09*smoothstep(.055,.0,e)*(q.y>.5?1.:-1.);
+  if(m==19){   // one continuous sheet: cloudy depth, long cracks, drifted snow
+    vec2 w=uv+(vec2(n2(uv*.7),n2(uv*.7+9.))-.5)*1.6; float cloud=n2(uv*.35)*.6+n2(uv*1.3)*.4;
+    c=mix(c*.8,c*1.14,cloud); vec2 k=vor(w*.33),k2=vor(w*.95+4.); float fade=1.-smoothstep(18.,60.,distance(vP,uEye));
+    c=mix(c,vec3(.86,.94,.97),(1.-smoothstep(.0,.035,k.y))*.6*fade); c=mix(c,vec3(.8,.9,.95),(1.-smoothstep(.0,.03,k2.y))*.22*fade);
+    float snow=side<.5?smoothstep(.56,.74,n2(uv*.16+3.)*.65+n2(uv*.8)*.35):0.; c=mix(c,vec3(.93,.96,.98),snow*.85); a=.93; }
+  if(m!=18&&m!=19&&m!=11&&m!=6&&m!=9) c*=1.+.09*smoothstep(.055,.0,e)*(q.y>.5?1.:-1.);
   float ao=mix(.42,1.,vL.z);
   vec3 col=shade(c,m==18?vec3(0,.6,0):N,vL.x,vL.y,ao,vP);
   col=mix(col,c*1.12,glow);
@@ -133,7 +138,7 @@ function meshChunk(cx, cz) {
       for (let f = 0; f < 6; f++) {
         const F = FACES[f], nx = x + F.n[0], ny = y + F.n[1], nz = z + F.n[2], nb = BL[getB(nx, ny, nz)];
         if (land && clear && f !== 2 && !inW(nx, ny, nz)) continue;
-        if (nb.opaque || (clear && nb.id === id) || (id === 22 && nb.kind === 'glass')) continue;
+        if (nb.opaque || (clear && nb.id === id) || (id === 22 && nb.kind === 'glass') || (id === 7 && nb.id === 22)) continue;
         const col = COL[id][f === 2 ? 0 : f === 3 ? 2 : 1], m = f === 2 ? b.m : f === 3 ? (b.sm >= 13 && b.sm <= 16 ? 0 : b.m) : b.sm;
         const ao = [0, 0, 0, 0], vi = [0, 0, 0, 0];
         for (let k = 0; k < 4; k++) {
