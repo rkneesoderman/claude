@@ -47,7 +47,7 @@ const G = {
   hurt(n, fx, fz, why) {
     const p = this.p; if (this.creative || p.hp <= 0 || p.safe > 0) return; if (fx !== undefined) n = Math.max(1, Math.round(n * (1 - this.guard()))); p.hp -= n; p.safe = .5; p.shake = .3; UI.flash('hurt'); Snd.play('hurt');
     if (fx !== undefined) { const d = Math.hypot(p.x - fx, p.z - fz) || 1; p.vx += (p.x - fx) / d * 6; p.vz += (p.z - fz) / d * 6; p.vy = Math.max(p.vy, 4); }
-    if (p.hp <= 0) { p.hp = 0; p.mount = null; UI.open('dead'); $('#why').textContent = why || 'Your flame went out'; }
+    if (p.hp <= 0) { p.hp = 0; p.mount = null; UI.open('dead'); $('#why').textContent = why || 'You ran out of health'; }
   },
   respawn() { const p = this.p, h = this.home || spawn; Object.assign(p, { x: h[0], y: h[1], z: h[2], vx: 0, vy: 0, vz: 0, hp: 20, food: 14, air: 10, safe: 3, mount: null }); while (p.y < H && hits(p.x, p.y, p.z, p.w, p.h)) p.y++; UI.close(); },
   win() { this.won = true; this.t = .97; for (const m of [...mobs]) if (m.type === 'gloom') killMob(m); Snd.play('beacon'); UI.open('won'); this.save(); },
@@ -97,7 +97,7 @@ function start(creative, save) {
   else G.give(108, 3);
   document.body.classList.add('playing'); document.body.classList.toggle('creative', G.creative); UI.close(); UI.dirty = true; UI.goal();
 }
-function summon() { const b = beacons[0]; if (mobs.some(m => m.type === 'boss')) return; spawnMob('boss', b.x + 14, b.y + 16, b.z); Snd.play('boss'); UI.toast('The Great Gloom has come for the lights'); }
+function summon() { const b = beacons[0]; if (mobs.some(m => m.type === 'boss')) return; spawnMob('boss', b.x + 12.5, topAt(b.x + 12, b.z) + 1.2, b.z + .5); Snd.play('boss'); UI.toast('The fires have woken Old Bruin, the great bear'); }
 
 // ---- Aim
 const dirOf = p => [-Math.sin(p.yaw) * Math.cos(p.pitch), Math.sin(p.pitch), -Math.cos(p.yaw) * Math.cos(p.pitch)];
@@ -119,20 +119,20 @@ function primary(dt, first) {
   if (b.h > 1e8) return; if (G.creative) { if (useCd <= 0) { G.breakAt(aim.x, aim.y, aim.z); useCd = .18; swing = 1; } return; }
   const s = G.held, it = s && ITEMS[s.id] || {}, kind = toolFor(aim.id), ok = (it.pick || 0) >= b.t; dig += dt / b.h * (ok ? TIERS[it[kind] || 0] : .22) * 1.1;
   if (swing <= 0) { swing = 1; Snd.dig(aim.id); burst(aim.x + .5 + aim.n[0] * .5, aim.y + .5 + aim.n[1] * .5, aim.z + .5 + aim.n[2] * .5, b.c, 3, .5); }
-  if (!ok) UI.hint('Needs a ' + ['', 'pale', 'slate', 'copper', 'star'][b.t] + ' pick or better');
+  if (!ok) UI.hint('Needs a ' + ['', 'wood', 'stone', 'copper', 'iron'][b.t] + ' pick or better');
   if (dig >= 1) { dig = 0; G.breakAt(aim.x, aim.y, aim.z, ok); if (b.h > .15) G.wear(); G.p.food = Math.max(0, G.p.food - .012); }
 }
 function secondary() {
   const p = G.p, s = G.held, it = s && ITEMS[s.id]; useCd = .24;
-  if (aimMob && aimMob.m.type === 'mossback') { const m = aimMob.m; if (s && s.id === 108) { G.useOne(); m.hp = m.K.hp; swing = 1; Snd.play('eat'); burst(m.x, m.y + 1.2, m.z, '#ff5f8a', 10); if (!m.tame) { m.tame = true; G.got.add('tame'); UI.toast('This mossback trusts you now. Right-click to ride'); } return; } if (m.tame) { p.mount = m; p.x = m.x; p.y = m.y; p.z = m.z; UI.hint(touch ? 'Tap Use on nothing to get off' : 'Press C to climb down'); return; } UI.hint('It looks hungry for berries'); return; }
-  if (it && it.id === 131) { if (G.creative || G.count(132)) { if (!G.creative) G.take(132, 1); const d = dirOf(p); shoot(p.x + d[0] * .5, eyeY() - .1, p.z + d[2] * .5, ...d, 32, true); swing = 1; useCd = .38; Snd.play('fire'); } else UI.hint('Out of sparks. Craft some from cinder and fibre'); return; }
+  if (aimMob && aimMob.m.type === 'mossback') { const m = aimMob.m; if (s && s.id === 108) { G.useOne(); m.hp = m.K.hp; swing = 1; Snd.play('eat'); burst(m.x, m.y + 1.2, m.z, '#ff5f8a', 10); if (!m.tame) { m.tame = true; G.got.add('tame'); UI.toast('This tortoise trusts you now. Right-click to ride'); } return; } if (m.tame) { p.mount = m; p.x = m.x; p.y = m.y; p.z = m.z; UI.hint(touch ? 'Tap Use on nothing to get off' : 'Press C to climb down'); return; } UI.hint('It looks hungry for berries'); return; }
+  if (it && it.id === 131) { if (G.creative || G.count(132)) { if (!G.creative) G.take(132, 1); const d = dirOf(p); shoot(p.x + d[0] * .5, eyeY() - .1, p.z + d[2] * .5, ...d, 32, true); swing = 1; useCd = .38; Snd.play('fire'); } else UI.hint('Out of pebbles. Craft some from stone'); return; }
   if (aim && !p.duck) {
     const { x, y, z, id } = aim, i = idx(x, y, z);
     if (id === 29) { crates[i] ||= Array(18).fill(null); UI.crate = i; UI.open('pack'); return; } if (id === 27 || id === 28) { UI.open('pack'); return; }
     if (isDoor(id)) { const to = id % 2 ? id + 1 : id - 1; for (const k of [-1, 0, 1]) if (getB(x, y + k, z) === id && (!k || true)) G.set(x, y + k, z, to); Snd.place(23); swing = 1; return; }
     if (id === 36) { G.set(x, y, z, 47); G.plants.set(i, 70); dropItem(108, 2 + (Math.random() * 2 | 0), x + .5, y + .7, z + .5); Snd.place(13); swing = 1; return; }
     if (id === 42) { G.set(x, y, z, 40); G.plants.set(i, 50); dropItem(109, 2 + (Math.random() * 2 | 0), x + .5, y + .4, z + .5); Snd.place(13); swing = 1; return; }
-    if (id === 30) { G.home = [x + .5, y + 1.1, z + .5]; if (uni.uDay.value < .5 && !mobs.some(m => m.type === 'boss')) { G.t = .02; G.day++; p.hp = Math.min(20, p.hp + 8); UI.fade(); UI.toast('You slept until sunrise. You will wake here if your flame goes out'); } else UI.toast('Resting place set. Come back after dark to sleep'); G.save(); return; }
+    if (id === 30) { G.home = [x + .5, y + 1.1, z + .5]; if (uni.uDay.value < .5 && !mobs.some(m => m.type === 'boss')) { G.t = .02; G.day++; p.hp = Math.min(20, p.hp + 8); UI.fade(); UI.toast('You slept until sunrise. You will wake here if you die'); } else UI.toast('Resting place set. Come back after dark to sleep'); G.save(); return; }
     if (id === 34 || id === 35 || (id === 21 && [34, 35].includes(getB(x, y + 1, z)) || id === 21 && [34, 35].includes(getB(x, y + 2, z)))) { feed(beacons.reduce((a, b) => Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)); return; }
   }
   if (it && it.food && !G.creative) { if (p.food > 19.5 && p.hp > 19.5) { UI.hint('You are full'); return; } p.food = Math.min(20, p.food + it.food); p.hp = Math.min(20, p.hp + (it.heal || 0)); G.useOne(); Snd.play('eat'); swing = 1; useCd = .5; return; }
@@ -146,21 +146,21 @@ function secondary() {
   G.set(x, y, z, b); if (b === 40) G.plants.set(idx(x, y, z), 40 + Math.random() * 30); G.got.add('p' + b); G.useOne(); Snd.place(b); swing = 1;
 }
 function feed(b) {
-  if (b.lit) { UI.hint('This beacon burns bright. No gloom comes near it'); return; } const n = G.creative ? SHARDS : Math.min(SHARDS - b.fed, G.count(107));
-  if (!n) { UI.hint(`The beacon is cold. It needs ${SHARDS - b.fed} more sunshards`); return; } if (!G.creative) G.take(107, n); b.fed += n; swing = 1; Snd.play('craft');
-  if (b.fed < SHARDS) { UI.toast(`Beacon fed: ${b.fed} of ${SHARDS} sunshards`); return; }
-  b.lit = true; G.set(b.x, b.y, b.z, 35); G.got.add('beacon'); Snd.play('beacon'); for (let i = 0; i < 5; i++) burst(b.x + .5, b.y + i, b.z + .5, '#ffd34f', 30, 2.5); UI.toast(`${BIOMES[b.b].name} beacon lit. ${beacons.filter(q => q.lit).length} of 5`); if (beacons.every(q => q.lit)) setTimeout(summon, 3500); G.save();
+  if (b.lit) { UI.hint('This signal fire is burning. Wolves keep away from it'); return; } const n = G.creative ? SHARDS : Math.min(SHARDS - b.fed, G.count(107));
+  if (!n) { UI.hint(`The signal fire is cold. It needs ${SHARDS - b.fed} more amber`); return; } if (!G.creative) G.take(107, n); b.fed += n; swing = 1; Snd.play('craft');
+  if (b.fed < SHARDS) { UI.toast(`Fuel added: ${b.fed} of ${SHARDS} amber`); return; }
+  b.lit = true; G.set(b.x, b.y, b.z, 35); G.got.add('beacon'); Snd.play('beacon'); for (let i = 0; i < 5; i++) burst(b.x + .5, b.y + i, b.z + .5, '#ffb95e', 30, 2.5); UI.toast(`${BIOMES[b.b].name} signal fire lit. ${beacons.filter(q => q.lit).length} of 5`); if (beacons.every(q => q.lit)) setTimeout(summon, 3500); G.save();
 }
 
 // ---- Beams over lit beacons
-const beams = [...Array(5)].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.35, .9, 90, 12, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime: uni.uTime }, vertexShader: 'varying vec2 u; void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u; uniform float uTime; void main(){ float a=(1.-u.y)*(.35+.12*sin(u.y*60.-uTime*5.)); gl_FragColor=vec4(1.,.82,.45,a); }' })); m.visible = false; m.renderOrder = 3; scene.add(m); return m; });
+const beams = [...Array(5)].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.35, .9, 90, 12, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime: uni.uTime }, vertexShader: 'varying vec2 u; void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u; uniform float uTime; void main(){ float a=(1.-u.y)*(.35+.12*sin(u.y*60.-uTime*5.)); gl_FragColor=vec4(.75,.72,.68,a*.55); }' })); m.visible = false; m.renderOrder = 3; scene.add(m); return m; });
 
 // ---- Held item
 let handId = -1, hand = null; const handMat = entMat(.1);
 function setHand() {
   const s = G.held, id = s ? s.id : 0; if (id === handId) return; handId = id; if (hand) { handScene.remove(hand); hand.traverse(o => o.geometry && o.geometry.dispose()); }
   hand = new THREE.Group(); const it = ITEMS[id], add = (g, c, x, y, z) => { const p = part(g, c, handMat, x, y, z); hand.add(p); return p; };
-  if (!it) { const a = add(new THREE.CapsuleGeometry(.075, .5, 4, 8), '#1f9c98', 0, -.1, .1); a.rotation.x = -.9; add(ball(.085), '#e8b28a', 0, .1, -.16); }
+  if (!it) { const a = add(new THREE.CapsuleGeometry(.075, .5, 4, 8), '#5d7358', 0, -.1, .1); a.rotation.x = -.9; add(ball(.085), '#e8b28a', 0, .1, -.16); }
   else if (it.block && !PLANTS.has(id) && BL[id].kind !== 'shape') { const b = BL[id]; add(box(.26, .24, .26), b.s, 0, 0, 0); add(box(.264, .04, .264), b.c, 0, .115, 0); hand.rotation.y = .7; }
   else if (it.icon === 'pick') { add(new THREE.CylinderGeometry(.022, .028, .6, 7), '#d8b98f', 0, 0, 0); const h = add(new THREE.TorusGeometry(.2, .035, 5, 9, 1.9), it.c, 0, .1, 0); h.rotation.set(0, Math.PI / 2, 0); h.rotation.order = 'YXZ'; h.rotation.z = .62; hand.rotation.set(-.5, .2, 0); }
   else if (it.icon === 'axe') { add(new THREE.CylinderGeometry(.022, .028, .6, 7), '#d8b98f', 0, 0, 0); const h = add(new THREE.CylinderGeometry(.15, .15, .035, 9, 1, false, 0, 2.4), it.c, 0, .2, -.02); h.rotation.set(0, 0, Math.PI / 2); hand.rotation.set(-.5, .2, 0); }
@@ -240,18 +240,18 @@ function movePlayer(dt) {
   p.x = clamp(p.x, 1, W - 1); p.z = clamp(p.z, 1, D - 1);
   if (p.y < 4.2) { if (G.creative) { p.y = 6; p.fly = true; } else { p.hp = Math.max(1, p.hp - 6); const hp = p.hp, f = p.food; G.respawn(); p.hp = hp; p.food = f; UI.fade(); UI.toast('The cloud sea carried you home'); } }
   if (G.creative) return;
-  p.food = Math.max(0, p.food - dt * (l > .1 ? run ? .035 : .016 : .008)); p.regen = (p.regen || 0) + dt; if (p.regen > 2.5) { p.regen = 0; if (p.food > 12 && p.hp < 20) { p.hp = Math.min(20, p.hp + 1); p.food -= .25; } else if (p.food <= 0) G.hurt(1, undefined, 0, 'You ran out of supper'); }
+  p.food = Math.max(0, p.food - dt * (l > .1 ? run ? .035 : .016 : .008)); p.regen = (p.regen || 0) + dt; if (p.regen > 2.5) { p.regen = 0; if (p.food > 12 && p.hp < 20) { p.hp = Math.min(20, p.hp + 1); p.food -= .25; } else if (p.food <= 0) G.hurt(1, undefined, 0, 'You starved'); }
   if (head === 22) { p.air -= dt; if (p.air < 0) { p.air = 1; G.hurt(2, undefined, 0, 'You ran out of breath'); } } else p.air = Math.min(10, p.air + dt * 5);
-  if (floor === 48 && p.ground && p.safe <= 0) G.hurt(1, undefined, 0, 'You stood on emberstone');
+  if (floor === 48 && p.ground && p.safe <= 0) G.hurt(1, undefined, 0, 'You stood on hot rock');
 }
 
 // ---- Day and weather of light
-const SKY = { d: [v3('#3f9fd0'), v3('#ffe3cf')], s: [v3('#5a4b9a'), v3('#ff9a78')], n: [v3('#141233'), v3('#3a2f63')] };
+const SKY = { d: [v3('#4d8fc7'), v3('#cfe0ea')], s: [v3('#4f6288'), v3('#eda878')], n: [v3('#0b1020'), v3('#1f2a3d')] };
 function updateSky() {
   const a = G.t * Math.PI * 2, e = Math.sin(a) + .12, day = clamp((e + .08) / .34, 0, 1), dusk = clamp(1 - Math.abs(e - .06) / .32, 0, 1), sun = new THREE.Vector3(Math.cos(a), e, .35).normalize();
   uni.uDay.value = day; uni.uSun.value.copy(sun); skyU.uSunD.value.copy(sun); for (const [k, u] of [[0, skyU.uTop], [1, skyU.uLow]]) u.value.copy(SKY.n[k]).lerp(SKY.d[k], day).lerp(SKY.s[k], dusk * .8);
-  uni.uFog.value.copy(skyU.uLow.value); uni.uSkyCol.value.set(mix(.17, 1.06, day), mix(.18, 1, day), mix(.36, .96, day)); if (G.rain > 0 && G.mode === 'play') { uni.uSkyCol.value.multiplyScalar(.78); for (const u of [skyU.uTop, skyU.uLow]) u.value.lerp(new THREE.Vector3(.42, .45, .56).multiplyScalar(.25 + .75 * day), .55); uni.uFog.value.copy(skyU.uLow.value); }
-  uni.uSkyCol.value.lerp(new THREE.Vector3(1, .72, .66), dusk * .35 * day); skyU.uAur.value = G.won ? .9 : beacons.filter(b => b.lit).length * .13;
+  uni.uFog.value.copy(skyU.uLow.value); uni.uSkyCol.value.set(mix(.17, 1.05, day), mix(.2, 1.02, day), mix(.31, .98, day)); if (G.rain > 0 && G.mode === 'play') { uni.uSkyCol.value.multiplyScalar(.78); for (const u of [skyU.uTop, skyU.uLow]) u.value.lerp(new THREE.Vector3(.42, .45, .56).multiplyScalar(.25 + .75 * day), .55); uni.uFog.value.copy(skyU.uLow.value); }
+  uni.uSkyCol.value.lerp(new THREE.Vector3(1, .72, .66), dusk * .35 * day); skyU.uAur.value = 0;
 }
 const nearIsle = () => land ? { b: biomeAt(G.p.x, G.p.z) } : islands.reduce((a, o) => { const d = Math.hypot(o.x - G.p.x, o.z - G.p.z) - o.r; return d < a[0] ? [d, o] : a; }, [1e9, null])[1];
 

@@ -21,7 +21,7 @@ vec3 shade(vec3 col,vec3 N,float sky,float lamp,float ao,vec3 P){
   float d=distance(P,uEye);
   float hand=uHand*pow(max(0.,1.-d/12.),2.);
   float l=max(pow(lamp,1.8),hand);
-  vec3 lit=s*uSkyCol*dir+l*vec3(1.22,.86,.52)*(.8+.2*N.y)+vec3(.035,.03,.055);
+  vec3 lit=s*uSkyCol*dir+l*vec3(1.22,.86,.52)*(.8+.2*N.y)+vec3(.035,.037,.045);
   return col*lit*ao;
 }
 vec3 fogged(vec3 c,vec3 P){ float d=distance(P.xz,uEye.xz); return mix(c,uFog,smoothstep(uFar*.55,uFar,d)); }`;
@@ -49,15 +49,15 @@ void main(){
   if(m==1||(m>=3&&m<=5)){ float b=sin((vP.y*9.+n2(vP.xz*.9+uv*.7)*5.)); c*=.96+.07*b; }
   if(m==2){ if(side>.5) c*=.9+.14*n2(vec2(uv.x*11.,uv.y*1.1)); else { float d=length(q-.5); c*=.86+.16*smoothstep(-.3,.6,sin(d*42.)); } }
   if(m>=3&&m<=5){ vec2 v=vor(uv*3.2+r*9.); float k=step(.55,h2(floor(uv*3.2+r*9.)+floor(cell.xy)))*smoothstep(.34,.28,v.x);
-    vec3 o=m==3?vec3(.17,.13,.24):m==4?vec3(.93,.45,.2):vec3(.45,.95,.9); float gl=smoothstep(.2,.05,length(fract(uv*3.2+r*9.)-.35));
-    c=mix(c,o*(.85+.5*gl),k); if(m==5) glow=k*.55; }
+    vec3 o=m==3?vec3(.15,.15,.17):m==4?vec3(.8,.45,.27):vec3(.78,.65,.55); float gl=smoothstep(.2,.05,length(fract(uv*3.2+r*9.)-.35));
+    c=mix(c,o*(.85+.5*gl),k);  }
   if(m==6){ vec2 w=uv*mat2(.8,.6,-.6,.8); vec2 v=vor(w*vec2(9.,6.)+r*3.); if(v.x>.66) discard; c*=.62+.42*h2(floor(w*vec2(9.,6.)+r*3.+.5))*(1.-v.x)+.25*smoothstep(0.,.3,v.y)+.12*r; }
   if(m==7){ vec2 b=uv*vec2(2.,4.); b.x+=mod(floor(b.y),2.)*.5; vec2 g=fract(b); float mo=min(min(g.x,1.-g.x)*2.,min(g.y,1.-g.y)); c*=mix(.7,.94+.14*h2(floor(b)),smoothstep(.03,.1,mo)); }
   if(m==8){ float pl=floor(uv.y*4.); float g=fract(uv.y*4.); c*=(.9+.13*h2(vec2(pl,floor(uv.x+pl*.37))))*(.92+.1*n2(vec2(uv.x*2.,uv.y*22.)))*mix(.72,1.,smoothstep(0.,.1,min(g,1.-g))); }
   if(m==9){ vec2 v=vor(uv*2.6+r*5.); c*=.8+.45*smoothstep(0.,.25,v.y); glow=.9; }
   if(m==10){ float i=smoothstep(.10,.12,e); c*=mix(.78,1.,i); c*=1.+.1*smoothstep(.22,.2,abs(q.x-.5)+abs(q.y-.5)); }
   if(m==17){ float i=smoothstep(.13,.15,e); c*=mix(1.08,.76,i); if(i>.5) c*=1.+.18*step(.5,fract((q.x+q.y)*3.)); }
-  if(m>=13&&m<=16){ vec3 t=m==13?vec3(.95,.545,.49):m==14?vec3(.65,.6,.63):m==15?vec3(.22,.72,.64):vec3(.95,.97,1.); float w=.74-.2*n2(vec2(uv.x*5.,3.+r))-.1*sin(uv.x*12.6); if(q.y>w) c=t*(.94+.1*soft); else if(q.y>w-.07) c*=.8; }
+  if(m>=13&&m<=16){ vec3 t=m==13?vec3(.627,.584,.373):m==14?vec3(.54,.51,.447):m==15?vec3(.545,.54,.32):vec3(.95,.97,1.); float w=.9-.16*n2(vec2(uv.x*14.,3.+r)); if(q.y>w) c=t*(.94+.1*soft); else if(q.y>w-.07) c*=.8; }
   if(m==11){ float w=n2(uv*1.7+uTime*.35)+n2(uv*3.1-uTime*.28); c=mix(c,vec3(.8,.98,1.),smoothstep(1.28,1.5,w)*.7); a=.72; }
   if(m==12){ float dg=smoothstep(.04,.0,abs(fract((q.x+q.y)*1.)-.5)-.05); a=.32+.3*dg*.5+.5*smoothstep(.07,.05,e); }
   if(m!=18&&m!=11&&m!=6&&m!=9) c*=1.+.09*smoothstep(.055,.0,e)*(q.y>.5?1.:-1.);
@@ -71,7 +71,7 @@ const matClear = new THREE.ShaderMaterial({ uniforms: uni, vertexShader: VERT, f
 
 // ---- Mesh building
 const COL = BL.map(b => b.c ? [hex(b.c), hex(b.s), hex(b.u)] : null);
-COL[1][2] = COL[2][0]; COL[6][2] = hex('#9fb4cc'); COL[8][2] = COL[9][0]; COL[11][2] = COL[10][0];
+COL[1][2] = COL[2][0]; COL[6][2] = hex('#8a7868'); COL[8][2] = COL[9][0]; COL[11][2] = COL[10][0];
 class Buf { constructor() { this.p = []; this.c = []; this.l = []; this.ix = []; this.n = 0; }
   v(x, y, z, c, f, s, l, ao, m) { this.p.push(x, y, z); this.c.push(c[0], c[1], c[2], f); this.l.push(s, l, ao, m); return this.n++; }
   geo() {
@@ -93,7 +93,7 @@ function blade(B, x, y, z, bx, bz, tx, ty, tz, w, col, S, L, by = 0) {
   const i = B.v(x + bx - dx, y + by, z + bz - dz, dk, 2, S, L, 255, 18), j = B.v(x + bx + dx, y + by, z + bz + dz, dk, 2, S, L, 255, 18), k = B.v(x + tx, y + ty, z + tz, col, 2, S, L, 255, 18);
   B.ix.push(i, j, k, j, i, k);
 }
-const C_ = Object.fromEntries(Object.entries({ stem: '#2f9c86', gold: '#ffd76a', dark: '#3a2b45', wood: '#d8b98f', berry: '#e5386d', white: '#fff4dc', iron: '#574d6e' }).map(([k, v]) => [k, hex(v)]));
+const C_ = Object.fromEntries(Object.entries({ stem: '#5f8a45', gold: '#ffe0a0', dark: '#33302c', wood: '#d8b98f', berry: '#e5386d', white: '#fff4dc', iron: '#4d4f52' }).map(([k, v]) => [k, hex(v)]));
 function shape(B, id, x, y, z, S, L) {
   const c = COL[id][0], R = (k => () => (k = k * 16807 % 2147483647) / 2147483647)((x * 7919 + z * 104729 + y * 31 | 0) % 99991 + 7);
   const box = (a, b, col, m = 0) => boxIn(B, x, y, z, a, b, col, S, L, m);
@@ -114,10 +114,10 @@ function shape(B, id, x, y, z, S, L) {
   else if (id === 38) {
     const h = .5 + R() * .3; blade(B, x, y, z, .5, .5, .54, h, .52, .04, C_.stem, S, L); blade(B, x, y, z, .5, .5, .25, .3, .4, .06, C_.stem, S, L); blade(B, x, y, z, .5, .5, .75, .25, .6, .06, C_.stem, S, L);
     for (let i = 0; i < 6; i++) { const a = i * 1.047; blade(B, x, y, z, .54 + Math.cos(a) * .02, .52 + Math.sin(a) * .02, .54 + Math.cos(a) * .2, h - .14, .52 + Math.sin(a) * .2, .1, c, S, L, h); }
-  } else if (id === 39) for (let i = 0; i < 3; i++) { const a = .25 + R() * .45, b = .25 + R() * .45, h = .15 + R() * .35; box([a, 0, b], [a + .07, h, b + .07], C_.white); box([a - .08, h, b - .08], [a + .15, h + .1, b + .15], c, M.GLOW); }
+  } else if (id === 39) for (let i = 0; i < 3; i++) { const a = .25 + R() * .45, b = .25 + R() * .45, h = .15 + R() * .35; box([a, 0, b], [a + .07, h, b + .07], C_.white); box([a - .08, h, b - .08], [a + .15, h + .1, b + .15], c); }
   else if (id >= 40 && id <= 42) {
     const k = id - 39; for (let i = 0; i < 3 + k * 2; i++) { const a = i * 2.4; blade(B, x, y, z, .5 + Math.cos(a) * .2, .5 + Math.sin(a) * .2, .5 + Math.cos(a) * .36, .14 + k * .17, .5 + Math.sin(a) * .36, .06, C_.stem, S, L); }
-    if (k === 3) for (const [a, b] of [[.3, .3], [.55, .5], [.3, .62]]) box([a, 0, b], [a + .16, .16, b + .16], c, M.GLOW);
+    if (k === 3) for (const [a, b] of [[.3, .3], [.55, .5], [.3, .62]]) box([a, 0, b], [a + .16, .16, b + .16], c);
   }
 }
 const cf = [[0, 0], [1, 0], [1, 1], [0, 1]];
@@ -196,7 +196,7 @@ const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 20), new THREE.Sha
     c+=vec3(1.,.6,.35)*pow(max(s,0.),8.)*.28*(1.-abs(uSunD.y)); c=mix(c,vec3(1.,.95,.78),smoothstep(.9972,.9982,s)); c+=vec3(1.,.8,.5)*pow(max(s,0.),180.)*.5;
     float mn=dot(d,-uSunD); vec3 M=normalize(-uSunD+vec3(.045,.02,.0)); float cres=smoothstep(.9978,.9984,mn)*(1.-smoothstep(.9975,.9982,dot(d,M))); c=mix(c,vec3(.95,.93,1.),cres);
     float nt=1.-uDay; if(d.y>0.){ vec2 q=d.xz/(d.y+.25)*42.; vec2 g=floor(q); float st=step(.965,h2(g))*smoothstep(.32,.0,length(fract(q)-.5)); c+=st*nt*nt*(.6+.4*sin(uTime*2.+h2(g)*40.)); 
-      vec2 p=d.xz/(d.y+.18); float cl=smoothstep(.5,.78,fb(p*1.1+uTime*.006)); c=mix(c,mix(vec3(.2,.17,.34),vec3(1.,.97,.94),uDay),cl*.6*smoothstep(.02,.25,d.y));
+      vec2 p=d.xz/(d.y+.18); float cl=smoothstep(.5,.78,fb(p*1.1+uTime*.006)); c=mix(c,mix(vec3(.13,.15,.2),vec3(1.,1.,1.),uDay),cl*.6*smoothstep(.02,.25,d.y));
       float au=smoothstep(.45,.9,n2(vec2(p.x*1.6+uTime*.04,p.y*.4)))*smoothstep(.05,.3,d.y); c+=au*uAur*nt*mix(vec3(.1,.8,.65),vec3(.9,.3,.6),n2(p*.7)); }
     gl_FragColor=vec4(c,1.); }` }));
 dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
@@ -204,5 +204,5 @@ const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 
   uniforms: Object.assign({ uLow: skyU.uLow, uWater: { value: 0 } }, uni),
   vertexShader: `varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
   fragmentShader: `precision highp float; varying vec3 vP; uniform vec3 uLow,uSkyCol,uEye; uniform float uTime,uWater; ${NOISE}
-  void main(){ if(uWater>.5&&vP.x>0.&&vP.z>0.&&vP.x<224.&&vP.z<224.) discard; float n=fb(vP.xz*.035+uTime*.012)+.25*fb(vP.xz*.1-uTime*.02); vec3 c=mix(vec3(.62,.5,.72),vec3(1.,.95,.92),smoothstep(.35,.85,n)); if(uWater>.5) c=mix(vec3(.21,.62,.71),vec3(.34,.76,.83),smoothstep(.5,1.,n)); c*=uSkyCol*.95+.03; float d=distance(vP.xz,uEye.xz); gl_FragColor=vec4(mix(c,uLow,smoothstep(60.,330.,d)),1.); }` }));
+  void main(){ if(uWater>.5&&vP.x>0.&&vP.z>0.&&vP.x<224.&&vP.z<224.) discard; float n=fb(vP.xz*.035+uTime*.012)+.25*fb(vP.xz*.1-uTime*.02); vec3 c=mix(vec3(.62,.66,.72),vec3(1.,.99,.97),smoothstep(.35,.85,n)); if(uWater>.5) c=mix(vec3(.2,.42,.53),vec3(.36,.58,.68),smoothstep(.5,1.,n)); c*=uSkyCol*.95+.03; float d=distance(vP.xz,uEye.xz); gl_FragColor=vec4(mix(c,uLow,smoothstep(60.,330.,d)),1.); }` }));
 sea.position.y = 3; scene.add(sea);

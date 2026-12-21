@@ -21,59 +21,59 @@ function block(id, name, o) {
   ITEMS[id] = { id, name, block: true };
 }
 BL[0] = { id: 0, name: 'Air', kind: 'air', opaque: false, collide: false, l: 0, h: 0 };
-block(1, 'Rose turf', { c: '#f28b7d', s: '#6b4468', m: 0, sm: M.ROSE, h: .6, drop: 2 });
-block(2, 'Plum loam', { c: '#6b4468', h: .55 });
-block(3, 'Slate', { c: '#7f8aa3', m: M.STRATA, h: 2.2, t: 1 });
-block(4, 'Dune sand', { c: '#f3c878', h: .5 });
-block(5, 'Banded stone', { c: '#d98e5f', m: M.STRATA, h: 1.9, t: 1 });
-block(6, 'Rime', { c: '#eef6fb', s: '#9fb4cc', sm: M.RIME, h: .5 });
-block(7, 'Blue ice', { c: '#8fd4ee', kind: 'glass', m: M.GLASS, h: .8 });
-block(8, 'Glowmoss', { c: '#38b8a4', s: '#38405f', sm: M.MOSS, h: .6, l: 3 });
-block(9, 'Mire clay', { c: '#38405f', h: .7 });
-block(10, 'Basalt', { c: '#4a4552', m: M.STRATA, h: 2.8, t: 1 });
-block(11, 'Ash turf', { c: '#a59aa0', s: '#4a4552', sm: M.ASH, h: .7 });
-block(12, 'Palewood', { c: '#efe2cf', m: M.WOOD, h: 1.3 });
-block(13, 'Teal leaves', { c: '#2aa59c', kind: 'leaf', m: M.LEAF, h: .3 });
-block(14, 'Amber leaves', { c: '#f0a63a', kind: 'leaf', m: M.LEAF, h: .3 });
-block(15, 'Great cap', { c: '#a06be0', m: M.PLAIN, h: .5, l: 10 });
-block(16, 'Cap stalk', { c: '#d9d2ef', m: M.WOOD, h: .8 });
-block(17, 'Cinder seam', { c: '#7f8aa3', m: M.CINDER, h: 2.4, t: 1, drop: 102, n: 2 });
-block(18, 'Rust seam', { c: '#7f8aa3', m: M.RUST, h: 2.8, t: 2, drop: 103 });
-block(19, 'Star seam', { c: '#5d6684', m: M.STAR, h: 3.6, t: 3, drop: 105 });
-block(20, 'Sunshard cluster', { c: '#ffd34f', m: M.GLOW, h: 3.2, t: 3, drop: 107, l: 9 });
-block(21, 'Corestone', { c: '#35304a', m: M.BRICK, h: 1e9 });
-block(22, 'Water', { c: '#3fb6cf', kind: 'water', m: M.WATER, h: 1e9 });
-block(23, 'Pale planks', { c: '#e6cfae', m: M.PLANK, h: 1 });
-block(24, 'Slate brick', { c: '#8d99b3', m: M.BRICK, h: 2.2, t: 1 });
+block(1, 'Meadow grass', { c: '#a0955f', s: '#544c4a', m: 0, sm: M.ROSE, h: .6, drop: 2 });
+block(2, 'Soil', { c: '#544c4a', h: .55 });
+block(3, 'Stone', { c: '#8b8d8c', m: M.STRATA, h: 2.2, t: 1 });
+block(4, 'Sand', { c: '#dcc89c', h: .5 });
+block(5, 'Sandstone', { c: '#c9a478', m: M.STRATA, h: 1.9, t: 1 });
+block(6, 'Snow', { c: '#f1f5f7', s: '#8a7868', sm: M.RIME, h: .5 });
+block(7, 'Ice', { c: '#a9cfe0', kind: 'glass', m: M.GLASS, h: .8 });
+block(8, 'Marsh grass', { c: '#8b8a52', s: '#5f564b', sm: M.MOSS, h: .6, l: 0 });
+block(9, 'Clay', { c: '#5f564b', h: .7 });
+block(10, 'Dark rock', { c: '#55565a', m: M.STRATA, h: 2.8, t: 1 });
+block(11, 'Heath', { c: '#8a8272', s: '#6a5747', sm: M.ASH, h: .7 });
+block(12, 'Timber', { c: '#a58a6a', m: M.WOOD, h: 1.3 });
+block(13, 'Leaves', { c: '#75763c', kind: 'leaf', m: M.LEAF, h: .3 });
+block(14, 'Autumn leaves', { c: '#b0603a', kind: 'leaf', m: M.LEAF, h: .3 });
+block(15, 'Willow leaves', { c: '#a3a565', m: M.LEAF, h: .3, l: 0, kind: 'leaf' });
+block(16, 'Willow wood', { c: '#7d6a52', m: M.WOOD, h: .8 });
+block(17, 'Coal ore', { c: '#8b8d8c', m: M.CINDER, h: 2.4, t: 1, drop: 102, n: 2 });
+block(18, 'Copper ore', { c: '#8b8d8c', m: M.RUST, h: 2.8, t: 2, drop: 103 });
+block(19, 'Iron ore', { c: '#77797b', m: M.STAR, h: 3.6, t: 3, drop: 105 });
+block(20, 'Amber seam', { c: '#d99a35', m: M.GLOW, h: 3.2, t: 3, drop: 107, l: 5 });
+block(21, 'Bedstone', { c: '#3d3f42', m: M.BRICK, h: 1e9 });
+block(22, 'Water', { c: '#3d7f9e', kind: 'water', m: M.WATER, h: 1e9 });
+block(23, 'Planks', { c: '#c2a47c', m: M.PLANK, h: 1 });
+block(24, 'Stone brick', { c: '#93959a', m: M.BRICK, h: 2.2, t: 1 });
 block(25, 'Clear glass', { c: '#d8f3f5', kind: 'glass', m: M.GLASS, h: .4 });
 block(26, 'Lamp', { c: '#ffc861', kind: 'shape', h: .3, l: 15 });
-block(27, 'Tinker table', { c: '#c4603f', s: '#d8b98f', m: M.TILE, sm: M.PANEL, h: 1.2 });
-block(28, 'Kiln', { c: '#8d99b3', s: '#c98a6a', m: M.TILE, sm: M.PANEL, h: 2, t: 1, l: 7 });
-block(29, 'Crate', { c: '#d8b98f', s: '#c79f6d', m: M.PANEL, h: 1.2 });
-block(30, 'Hammock', { c: '#ff7d66', kind: 'shape', h: .5 });
-block(31, 'Bounce cap', { c: '#ff5f8a', s: '#ffd9e2', m: M.TILE, sm: M.PLAIN, h: .6 });
-block(32, 'Updraft vane', { c: '#6fe0d6', s: '#51708f', m: M.TILE, sm: M.PANEL, h: 1.2, l: 5 });
+block(27, 'Workbench', { c: '#a8703f', s: '#b8946a', m: M.TILE, sm: M.PANEL, h: 1.2 });
+block(28, 'Kiln', { c: '#93959a', s: '#a0705a', m: M.TILE, sm: M.PANEL, h: 2, t: 1, l: 7 });
+block(29, 'Crate', { c: '#b8946a', s: '#a58055', m: M.PANEL, h: 1.2 });
+block(30, 'Hammock', { c: '#b5533c', kind: 'shape', h: .5 });
+block(31, 'Spring mat', { c: '#a94f3e', s: '#d9cdb8', m: M.TILE, sm: M.PLAIN, h: .6 });
+block(32, 'Wind fan', { c: '#9fb4b8', s: '#66727a', m: M.TILE, sm: M.PANEL, h: 1.2, l: 0 });
 block(33, 'Rope', { c: '#e6cfae', kind: 'shape', h: .2, climb: true });
-block(34, 'Cold beacon', { c: '#4b4763', m: M.TILE, h: 1e9 });
-block(35, 'Lit beacon', { c: '#ffe08a', m: M.GLOW, h: 1e9, l: 15 });
-block(36, 'Berry bush', { c: '#1f8c86', kind: 'shape', h: .3, drop: 47 });
-block(37, 'Rose grass', { c: '#ff9d8c', kind: 'shape', h: .1, drop: 101, soft: true });
-block(38, 'Bellflower', { c: '#6d7ff2', kind: 'shape', h: .1 });
-block(39, 'Glowcap', { c: '#7df0d8', kind: 'shape', h: .1, l: 8 });
-block(40, 'Emberroot sprout', { c: '#ffb05c', kind: 'shape', h: .1, drop: 113 });
-block(41, 'Young emberroot', { c: '#ffb05c', kind: 'shape', h: .1, drop: 113 });
-block(42, 'Ripe emberroot', { c: '#ff6b3d', kind: 'shape', h: .1, drop: 109, n: 3 });
-block(43, 'Teal tile', { c: '#1f9c98', m: M.TILE, h: 1.2 });
-block(44, 'Coral tile', { c: '#ff7d66', m: M.TILE, h: 1.2 });
-block(45, 'Ochre tile', { c: '#eeb13c', m: M.TILE, h: 1.2 });
+block(34, 'Cold signal fire', { c: '#4a4643', m: M.TILE, h: 1e9 });
+block(35, 'Burning signal fire', { c: '#ffb95e', m: M.GLOW, h: 1e9, l: 15 });
+block(36, 'Berry bush', { c: '#4c7338', kind: 'shape', h: .3, drop: 47 });
+block(37, 'Tall grass', { c: '#d9c98a', kind: 'shape', h: .1, drop: 101, soft: true });
+block(38, 'Bellflower', { c: '#6f82cc', kind: 'shape', h: .1 });
+block(39, 'Mushroom', { c: '#b98a62', kind: 'shape', h: .1, l: 0 });
+block(40, 'Turnip sprout', { c: '#8fae5c', kind: 'shape', h: .1, drop: 113 });
+block(41, 'Young turnip', { c: '#8fae5c', kind: 'shape', h: .1, drop: 113 });
+block(42, 'Ripe turnip', { c: '#e6d3de', kind: 'shape', h: .1, drop: 109, n: 3 });
+block(43, 'Blue tile', { c: '#58798c', m: M.TILE, h: 1.2 });
+block(44, 'Red tile', { c: '#a9553f', m: M.TILE, h: 1.2 });
+block(45, 'Ochre tile', { c: '#c79a45', m: M.TILE, h: 1.2 });
 block(46, 'White tile', { c: '#f7f2ea', m: M.TILE, h: 1.2 });
-block(47, 'Picked bush', { c: '#1f8c86', kind: 'shape', h: .3 });
-block(48, 'Emberstone', { c: '#ff6a35', m: M.GLOW, h: 1.6, t: 1, l: 11 });
+block(47, 'Picked bush', { c: '#4c7338', kind: 'shape', h: .3 });
+block(48, 'Hot rock', { c: '#e0602c', m: M.GLOW, h: 1.6, t: 1, l: 11 });
 // Doors: closed and open, for each of the two wall directions. Both halves share an id.
-block(49, 'Pale door', { c: '#e6cfae', kind: 'shape', h: .8, collide: true });
-block(50, 'Pale door', { c: '#e6cfae', kind: 'shape', h: .8, drop: 49 });
-block(51, 'Pale door', { c: '#e6cfae', kind: 'shape', h: .8, drop: 49, collide: true });
-block(52, 'Pale door', { c: '#e6cfae', kind: 'shape', h: .8, drop: 49 });
+block(49, 'Door', { c: '#c2a47c', kind: 'shape', h: .8, collide: true });
+block(50, 'Door', { c: '#c2a47c', kind: 'shape', h: .8, drop: 49 });
+block(51, 'Door', { c: '#c2a47c', kind: 'shape', h: .8, drop: 49, collide: true });
+block(52, 'Door', { c: '#c2a47c', kind: 'shape', h: .8, drop: 49 });
 const isDoor = b => b >= 49 && b <= 52;
 // Which tool digs a block quickly
 const WOODY = new Set([12, 16, 23, 27, 29, 49, 50, 51, 52]), EARTHY = new Set([1, 2, 4, 6, 8, 9, 11]);
@@ -82,33 +82,33 @@ const PLANTS = new Set([36, 37, 38, 39, 40, 41, 42, 47]);
 
 const item = (id, name, o) => ITEMS[id] = Object.assign({ id, name, max: 99 }, o);
 item(100, 'Dowel', { icon: 'rod', c: '#e6cfae' });
-item(101, 'Fibre', { icon: 'fibre', c: '#ff9d8c' });
-item(102, 'Cinder', { icon: 'lump', c: '#38304a' });
-item(103, 'Rust lump', { icon: 'lump', c: '#d9713c' });
+item(101, 'Fibre', { icon: 'fibre', c: '#b5a86c' });
+item(102, 'Coal', { icon: 'lump', c: '#33343a' });
+item(103, 'Raw copper', { icon: 'lump', c: '#d9713c' });
 item(104, 'Copper bar', { icon: 'bar', c: '#f08b4f' });
-item(105, 'Star lump', { icon: 'lump', c: '#6fe0d6' });
-item(106, 'Star bar', { icon: 'bar', c: '#8df3ea' });
-item(107, 'Sunshard', { icon: 'shard', c: '#ffd34f' });
-item(108, 'Berries', { icon: 'berry', c: '#e5386d', food: 3, tip: 'Mossbacks love these' });
-item(109, 'Emberroot', { icon: 'root', c: '#ff6b3d', food: 3 });
-item(110, 'Roast root', { icon: 'root', c: '#b8522b', food: 8 });
-item(111, 'Keeper’s stew', { icon: 'bowl', c: '#e08a3c', food: 14, heal: 6 });
-item(112, 'Gloom essence', { icon: 'drop', c: '#7a4fe0' });
-item(113, 'Emberroot seed', { icon: 'seed', c: '#ffb05c', plant: 40 });
+item(105, 'Raw iron', { icon: 'lump', c: '#b59a86' });
+item(106, 'Iron bar', { icon: 'bar', c: '#c9cdd2' });
+item(107, 'Amber', { icon: 'shard', c: '#e39a2e' });
+item(108, 'Berries', { icon: 'berry', c: '#e5386d', food: 3, tip: 'Tortoises love these' });
+item(109, 'Turnip', { icon: 'root', c: '#d9b3c8', food: 3 });
+item(110, 'Roast turnip', { icon: 'root', c: '#b8522b', food: 8 });
+item(111, 'Hunter’s stew', { icon: 'bowl', c: '#e08a3c', food: 14, heal: 6 });
+item(112, 'Pelt', { icon: 'coat', c: '#77706a' });
+item(113, 'Turnip seed', { icon: 'seed', c: '#ffb05c', plant: 40 });
 item(114, 'Raw haunch', { icon: 'haunch', c: '#ff8f8a', food: 2 });
 item(115, 'Roast haunch', { icon: 'haunch', c: '#a8562f', food: 10 });
-[['Fibre', '#ff9d8c', .2], ['Copper', '#f08b4f', .4], ['Star', '#6fe0d6', .6]].forEach(([n, c, guard], i) => item(150 + i, n + ' coat', { icon: 'coat', c, guard, max: 1, tip: `Blocks ${guard * 100}% of damage while in your pack` }));
+[['Fibre', '#b5a86c', .2], ['Copper', '#f08b4f', .4], ['Iron', '#c9cdd2', .6]].forEach(([n, c, guard], i) => item(150 + i, n + ' coat', { icon: 'coat', c, guard, max: 1, tip: `Blocks ${guard * 100}% of damage while in your pack` }));
 const WEAR = [70, 150, 320, 1100];
-['Pale', 'Slate', 'Copper', 'Star'].forEach((n, i) => {
-  const c = ['#e6cfae', '#8d99b3', '#f08b4f', '#6fe0d6'][i];
+['Wood', 'Stone', 'Copper', 'Iron'].forEach((n, i) => {
+  const c = ['#c2a47c', '#8b8d8c', '#d9834f', '#c9cdd2'][i];
   item(120 + i, n + ' pick', { icon: 'pick', c, pick: i + 1, dmg: 2 + i, max: 1, wear: WEAR[i] });
   item(140 + i, n + ' axe', { icon: 'axe', c, axe: i + 1, dmg: 3 + i, max: 1, wear: WEAR[i] });
   item(144 + i, n + ' spade', { icon: 'spade', c, spade: i + 1, dmg: 2, max: 1, wear: WEAR[i] });
   item(124 + i, n + ' blade', { icon: 'blade', c, dmg: [4, 6, 8, 12][i], max: 1, wear: WEAR[i] });
 });
-item(130, 'Kite glider', { icon: 'kite', c: '#ff7d66', max: 1, tip: 'Hold Space while falling. Works from your pack' });
-item(131, 'Spark sling', { icon: 'sling', c: '#eeb13c', max: 1, tip: 'Right-click to fire sparks' });
-item(132, 'Spark', { icon: 'spark', c: '#ffd34f' });
+item(130, 'Kite glider', { icon: 'kite', c: '#b5533c', max: 1, tip: 'Hold Space while falling. Works from your pack' });
+item(131, 'Slingshot', { icon: 'sling', c: '#eeb13c', max: 1, tip: 'Right-click to fire pebbles' });
+item(132, 'Pebble', { icon: 'lump', c: '#9a9b98' });
 const maxStack = id => ITEMS[id].max || 99;
 
 // st: station that must be nearby (0 none, 27 tinker table, 28 kiln)
@@ -120,7 +120,7 @@ const RECIPES = [
   [104, 1, { 103: 1, 102: 1 }, 28], [106, 1, { 105: 1, 102: 2 }, 28], [25, 2, { 4: 2, 102: 1 }, 28], [110, 2, { 109: 2, 102: 1 }, 28],
   [111, 1, { 110: 1, 108: 2, 39: 1 }, 28],
   [122, 1, { 104: 3, 100: 2 }, 27], [126, 1, { 104: 2, 100: 1 }, 27], [123, 1, { 106: 3, 100: 2 }, 27], [127, 1, { 106: 2, 100: 1 }, 27],
-  [130, 1, { 101: 6, 100: 4, 104: 1 }, 27], [131, 1, { 100: 3, 101: 3, 104: 1 }, 27], [132, 8, { 102: 1, 101: 1 }],
+  [130, 1, { 101: 6, 100: 4, 104: 1 }, 27], [131, 1, { 100: 3, 101: 3, 104: 1 }, 27], [132, 8, { 3: 1 }],
   [140, 1, { 23: 3, 100: 2 }, 27], [141, 1, { 3: 3, 100: 2 }, 27], [142, 1, { 104: 3, 100: 2 }, 27], [143, 1, { 106: 3, 100: 2 }, 27],
   [144, 1, { 23: 1, 100: 2 }, 27], [145, 1, { 3: 1, 100: 2 }, 27], [146, 1, { 104: 1, 100: 2 }, 27], [147, 1, { 106: 1, 100: 2 }, 27],
   [150, 1, { 101: 10 }, 27], [151, 1, { 104: 8, 101: 2 }, 27], [152, 1, { 106: 8, 101: 2 }, 27], [49, 1, { 23: 5 }, 27], [115, 1, { 114: 1, 102: 1 }, 28],
@@ -154,11 +154,11 @@ const fbm = (x, z) => noise2(x, z) * .55 + noise2(x * 2.1 + 9, z * 2.1 + 4) * .3
 
 // ---- Generation
 const BIOMES = [
-  { name: 'Rose Meadow', top: 1, sub: 2, stone: 3, amp: 9 },
-  { name: 'Amber Dunes', top: 4, sub: 4, stone: 5, amp: 7 },
-  { name: 'Rime Shelf', top: 6, sub: 6, stone: 3, amp: 13 },
-  { name: 'Glowmire', top: 8, sub: 9, stone: 3, amp: 5 },
-  { name: 'Ashen Crown', top: 11, sub: 10, stone: 10, amp: 16 },
+  { name: 'Meadow', top: 1, sub: 2, stone: 3, amp: 9 },
+  { name: 'Dry Dunes', top: 4, sub: 4, stone: 5, amp: 7 },
+  { name: 'Snowfield', top: 6, sub: 6, stone: 3, amp: 13 },
+  { name: 'Marsh', top: 8, sub: 9, stone: 3, amp: 5 },
+  { name: 'Highlands', top: 11, sub: 10, stone: 10, amp: 16 },
 ];
 let islands = [], beacons = [], crates = {}, spawn = [112, 60, 112];
 const topAt = (x, z) => { for (let y = H - 1; y >= 0; y--) if (BL[getB(x, y, z)].collide) return y; return -1; };
@@ -192,7 +192,7 @@ function generate(seed, asLand) {
     islands.push({ x: 112 + Math.cos(a) * 77 | 0, z: 112 + Math.sin(a) * 77 | 0, r: 29, base: [0, 34, 42, 32, 40][b], b, major: true, depth: 22 });
   });
   if (land) for (const o of islands) { if (o.x !== 112) { o.x = Math.round(112 + (o.x - 112) * .82); o.z = Math.round(112 + (o.z - 112) * .82); } o.base = SEA + 1; }
-  for (let n = 0, tries = 0; n < (land ? 7 : 13) && tries < 900; tries++) {
+  for (let n = 0, tries = 0; n < (land ? 0 : 13) && tries < 900; tries++) {
     const r = 6 + rnd() * 7, x = 16 + rnd() * 192 | 0, z = 16 + rnd() * 192 | 0;
     if (islands.some(o => Math.hypot(o.x - x, o.z - z) < (land && o.major ? 14 : o.r) + r + 1)) continue;
     islands.push({ x, z, r: land ? r * .8 : r, base: land ? 65 + rnd() * 5 | 0 : 30 + rnd() * 24 | 0, b: rnd() * 5 | 0, depth: 9 }); n++;
@@ -286,31 +286,31 @@ function dress(x, z, b) {
     } else if (b === 1) {
       if (q < .007) amber(x, up, z); else if (q < .012) put(x, up, z, 42); else if (q < .02) put(x, up, z, 36);
     } else if (b === 2) {
-      if (q < .006) spire(x, up, z); else if (q < .013) tree(x, up, z); else if (q < .02) put(x, up, z, 38);
+      if (q < .006) spire(x, up, z); else if (q < .02) pine(x, up, z);
     } else if (b === 3) {
       if (q < .012) cap(x, up, z); else if (q < .05) put(x, up, z, 39); else if (q < .07) put(x, up, z, 37);
     } else {
-      if (q < .006) { const h = 3 + rnd() * 4 | 0; for (let k = 0; k < h; k++) put(x, up + k, z, 12); if (rnd() < .6) put(x + 1, up + h - 2, z, 12, true); }
-      else if (q < .012) put(x, up, z, 48); else if (q < .02) put(x, up, z, 42);
+      if (q < .004) spire(x, up, z); else if (q < .008) pine(x, up, z); else if (q < .012 && !land) put(x, up, z, 48); else if (q < .06) put(x, up, z, 37); else if (q < .02) put(x, up, z, 42);
     }
   }
 }
 function disc(x, y, z, r, b) { const R = Math.ceil(r); for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) if (Math.hypot(i, j) <= r) put(x + i, y, z + j, b, true); }
-function tree(x, y, z) {  // tiered canopy
-  const h = 5 + rnd() * 4 | 0; for (let k = 0; k < h; k++) put(x, y + k, z, 12);
-  disc(x, y + h - 3, z, 2.9, 13); disc(x, y + h - 1, z, 2.2, 13); disc(x, y + h, z, 1.5, 13); disc(x, y + h + 1, z, .5, 13);
+function crown(x, y, z, r, b) { const R = Math.ceil(r); for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (let k = -R; k <= R; k++) if (Math.hypot(i, j, k * 1.25) + rnd() * .7 <= r + .3) put(x + i, y + k, z + j, b, true); }
+function tree(x, y, z) {   // broadleaf: bare trunk, one side limb, two uneven crowns
+  const h = 5 + rnd() * 4 | 0, dx = rnd() < .5 ? 1 : -1; for (let k = 0; k < h; k++) put(x, y + k, z, 12);
+  put(x + dx, y + h - 3, z, 12, true); crown(x + dx * 2, y + h - 2, z, 1.8, 13); crown(x, y + h, z, 2.7, 13);
 }
-function amber(x, y, z) {  // leaning fan tree
-  const h = 5 + rnd() * 3 | 0, dx = rnd() < .5 ? 1 : -1; let X = x;
+function pine(x, y, z) { const h = 8 + rnd() * 5 | 0; for (let k = 0; k < h; k++) put(x, y + k, z, 12); for (let k = 2; k <= h + 1; k++) disc(x, y + k, z, Math.max(.4, (h + 1 - k) * .34 + (k % 2 ? .7 : 0)), 13); }
+function amber(x, y, z) {  // wind-bent dryland tree
+  const h = 4 + rnd() * 3 | 0, dx = rnd() < .5 ? 1 : -1; let X = x;
   for (let k = 0; k < h; k++) { put(X, y + k, z, 12); if (k % 2 && k > 1) { X += dx; put(X, y + k, z, 12); } }
-  disc(X, y + h, z, 3.3, 14); disc(X, y + h + 1, z, 1.8, 14);
+  crown(X, y + h, z, 2.2, 14);
 }
-function cap(x, y, z) {
-  const h = 4 + rnd() * 6 | 0, r = 2 + rnd() * 1.6; for (let k = 0; k < h; k++) put(x, y + k, z, 16);
-  disc(x, y + h, z, r, 15); disc(x, y + h + 1, z, r - 1, 15);
-  for (let a = 0; a < 6.28; a += .5) put(x + Math.round(Math.cos(a) * r), y + h - 1, z + Math.round(Math.sin(a) * r), 15, true);
+function cap(x, y, z) {    // willow: wide crown with trailing leaves
+  const h = 5 + rnd() * 3 | 0; for (let k = 0; k < h; k++) put(x, y + k, z, 16); crown(x, y + h, z, 3, 15);
+  for (let a = 0; a < 6.28; a += .45) { const l = 1 + rnd() * 4 | 0; for (let k = 0; k < l; k++) put(x + Math.round(Math.cos(a) * 3), y + h - 1 - k, z + Math.round(Math.sin(a) * 3), 15, true); }
 }
-function spire(x, y, z) { const h = 5 + rnd() * 7 | 0; for (let k = 0; k < h; k++) disc(x, y + k, z, (1 - k / h) * 2, 7); }
+function spire(x, y, z) { const r = 1 + rnd() * 1.3; for (let k = 0; k < r + 1; k++) disc(x, y + k, z, r - k * .5, 3); }
 
 // ---- Light. Two channels (sky, lamp), flood-filled 0..15.
 const Q = new Int32Array(1 << 22), QM = Q.length - 1;
