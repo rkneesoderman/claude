@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Model me a… works</title>
+<meta name="claude:search" content="A technical write-up of how to build a 3D web page where Claude, asked by text or voice, builds objects, changes the world and installs its own code, with a button that copies the whole write-up to paste into another Claude. Green, calm reading layout. Also: recipe, handoff notes, build guide.">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef4ea,#0f1d15);--card:light-dark(#fbfdf8,#16281d);--ink:light-dark(#1e3326,#dcebd9);--soft:light-dark(#4f6b57,#9fbfa6);--leaf:light-dark(#2f6f43,#7cc48f);--moss:light-dark(#dfead8,#1f3828);--line:light-dark(#cfdfc8,#2a4433);--band:light-dark(#2f5d3e,#14301f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--band);color:#eef6ea;padding:28px 16px 30px}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+header .wrap{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+h1{font:600 clamp(30px,5vw,46px)/1.05 Fraunces,Georgia,serif;margin:0 0 8px}
+header p{margin:0;color:#c9e2c9;max-width:52ch}
+button{font:700 16px "Source Sans 3",sans-serif;min-height:48px;padding:0 22px;border-radius:999px;border:0;cursor:pointer;background:#a6e3a1;color:#123321;box-shadow:0 4px 14px #0003}
+button:hover{background:#bdf0b8}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button.done{background:#fff;color:#1e5a34}
+main{padding:28px 0 48px}
+article{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px 28px 24px}
+article h2{font:600 28px/1.15 Fraunces,Georgia,serif;color:var(--leaf);margin:24px 0 8px}
+article h3{font:600 21px/1.25 Fraunces,Georgia,serif;margin:30px 0 8px;padding-top:18px;border-top:1px solid var(--line)}
+article strong{color:var(--ink)}
+code{font:14.5px/1.5 "JetBrains Mono",ui-monospace,monospace;background:var(--moss);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+pre{background:var(--moss);border-radius:12px;padding:14px 16px;overflow-x:auto}
+pre code{background:none;padding:0;overflow-wrap:normal}
+ul{padding-left:22px}li{margin:3px 0}li::marker{color:var(--leaf)}
+hr{border:0;border-top:1px solid var(--line);margin:28px 0}
+#raw{white-space:pre-wrap;font:14px/1.5 "JetBrains Mono",monospace}
+.note{color:var(--soft);font-size:14px;margin:14px 4px 0}
+@media(max-width:600px){article{padding:4px 16px 18px}body{font-size:16px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div><h1>How “Model me a…” works</h1><p>Everything another Claude needs to rebuild a world that Claude changes while you play.</p></div>
+  <button id="copy" type="button">Copy all the text</button>
+</div></header>
+<main class="wrap">
+  <article id="out"><pre id="raw"></pre></article>
+  <p class="note">The copy is plain Markdown, ready to paste into another Claude.</p>
+</main>
+<script type="text/plain" id="md">## "Model me a…": Claude inside a 3D artifact that can build and change the world
+
+**What it is:** a single-page Claude artifact (one HTML file, three.js r128 from cdnjs) where you walk around a 3D scene and type or speak requests like "model me a chair", "make it sunset" or "make it rain". The Claude inside the page carries them out live.
+
+### 1. Artifact capabilities (declared on the artifact)
+`{ sample: {}, dictation: {}, downloads: true, db: {}, user: {}, ui: { claims: "all" } }`
+- `sample`: calls Claude from the page: `const sample = await claude.use("sample")`, then `sample.json(prompt, {modelTier:"default", tools, onText, signal})`. Each call is stateless, so every call sends the full instructions plus the current state.
+- `dictation`: mic input: `d.start()`, `onPartial`, `onFinal`, `onState`.
+- `downloads`: `downloads.save({filename, data: Blob})`, used for `.glb` export.
+- `db` + `user`: saving, in the user's private path `data/users/<await user.id()>`.
+- `ui: {claims:"all"}`: hides the platform's Share, Comment and "who's here" row.
+
+### 2. How Claude is asked (one call per request)
+The prompt = instructions + current world settings JSON + list of built things + the selected model's full spec (if any) + installed mods + the person's words. Claude replies with **one JSON object**, using any of these keys:
+```
+{ "say": "one short sentence shown to the user",
+  "add": [MODEL...],            // new objects
+  "change": MODEL,              // replace the selected object
+  "remove": true,               // delete the selected object
+  "move": {"ahead":m,"right":m,"turn":deg},  // relative to the player
+  "clear": true,                // delete all objects
+  "world": {...partial settings...},
+  "reset_world": true,
+  "mods": [{"name","code"}], "remove_mods": ["name"],
+  "download": "selected" | "all" }
+```
+**MODEL** = `{name, place:{ahead,right}, parts:[{shape, size:[x,y,z], pos:[x,y,z], rot:[deg x,y,z], color:"#hex", rough, metal, glow}]}`
+- Shapes are box, cylinder, cone, sphere and torus.
+- Units are metres, Y is up, the origin is at the centre of the footprint on the ground, and the front faces +Z (toward the player).
+- Claude is told: real-world scale, 4 to 100 parts, parts touching rather than floating, under 20 m.
+- The page validates and clamps every number and colour, snaps the model onto the ground, and places it about 2.4 m plus its radius in front of the player.
+
+**World settings** (merged in as partial updates and clamped):
+- `sun {elevation, azimuth, color, intensity}`
+- `ambient {sky, ground, intensity}`
+- `sky {top, horizon}`; the horizon colour is also the fog colour
+- `fog {near, far}`
+- `clouds` (0 to 1)
+- `ground {color}`
+- `grass {on, base, tip, height, density, wind}`
+- `exposure`
+
+The prompt includes recipes: sunset = low warm sun and peach horizon; night = sun below the horizon, navy sky, ambient around 0.25, exposure about 1.2; snow = grass off and white ground.
+
+### 3. Tools: giving it "access to the code"
+These are passed as `sample` tools when `(await sample.limits()).tools` is present:
+- `read_source({start,end})`: returns up to 250 numbered lines of the page's own script. The page captures `document.currentScript.textContent` at startup.
+- `run_js({code})`: runs `new Function('api','THREE', code)` once and returns the JSON result or the error.
+- `install_mod({name, code})`: installs persistent code, runs it for about 400 ms, and returns "running" or throws the error so Claude can fix it and retry.
+- `remove_mod({name})`.
+
+Claude is told to write one plain sentence before each tool call and to end with the JSON reply.
+
+**Mod API** (`api` passed to the mod code):
+- Scene objects: scene, camera, renderer, player `{x,z,yaw,pitch}`, keys.
+- World: `world` and `setWorld(patch)`.
+- Models: `models`, and `groups` (a Map from id to Group).
+- Lights and environment: sun, hemi, sky and skyUniforms, ground and groundMat, grass and grassUniforms, clouds and cloudMat.
+- Hooks: `add(obj)` (removed automatically when the mod is removed), `onFrame(fn(dt, t))`, `onCleanup(fn)`, `say(text)`.
+
+A mod that throws inside `onFrame` is stopped and marked "(stopped)". Claude sees its error on the next request. Mods appear as removable chips in the UI.
+
+### 4. UI behaviour
+- **Live log** ("What Claude is doing"):
+  - your request;
+  - Claude's streamed narration, taken from `onText` by splitting on blank lines and skipping anything starting with `{`, `[` or a backtick;
+  - each tool step, such as "Reading the page's code, lines 100–160" or "Installed code 'rain': it's running";
+  - a summary of the final actions.
+
+  The Ask button becomes Stop (an AbortController) while Claude works.
+- **Voice:** the mic stays on. Each pause of about 1.2 s after a final phrase sends only the text since the last request, then the buffer is reset. This fixed a bug where old requests were re-sent.
+- **Controls:**
+  - Pointer lock with a crosshair, left click only.
+  - Left-click a model to select it; hold to drag it along the ground (raycast onto the plane y=0).
+  - Q/E or ⟲ ⟳ turn the selected model; Delete or Backspace removes it.
+  - Esc frees the mouse; Enter focuses the text box.
+  - WASD walks, Shift runs. If pointer lock is refused, dragging looks around instead.
+- **Reset world:** restores the default settings and removes mods, keeps models. It offers "Undo reset" for 12 s.
+- **Download:** three.js `GLTFExporter` (jsdelivr `three@0.128.0/examples/js/exporters/GLTFExporter.js`) builds a binary `.glb` of the selected model or all models.
+
+### 5. Rendering ("looks good")
+- ACES tone mapping, sRGB output, PCF soft shadows. The sun's shadow camera follows the player.
+- Sky: a shader dome with a gradient from horizon to zenith and a glowing sun disc.
+- Clouds: soft sprite clouds drawn as radial gradients on a canvas.
+- Grass: one `InstancedBufferGeometry` with up to 300k blades (90k on touch devices), each a 4-segment tapered strip.
+  - The vertex shader wraps blade positions around the player (`mod(offset - center, 2R) - R`), so the field never runs out, and fades blades out at the patch edge.
+  - Blades bend and sway with sine-based wind gusts.
+  - The fragment shader blends base to tip colour, darkens the base for ambient occlusion, uses sky, ground and sun lighting, and includes three's tonemapping, encodings and fog chunks.
+  - Grass is darkened under models using up to 16 footprint circles passed as uniforms.
+- Ground: a large plane with a canvas-generated noise texture, tinted by `ground.color`.
+
+### 6. Saving
+- Collection `data/users/<uid>` holds:
+  - one `scene` document (world, nextId, player);
+  - one `model-<id>` document per model;
+  - one `mod-<name>` document per mod.
+- Loading waits for the first `onSnapshot` with `fromCache:false` and never saves before that load answers. A 10 s timeout shows a warning.
+- Every 2.5 s, and on pagehide, the page writes only documents whose JSON changed and deletes documents that are gone.
+- `claude.hot.snapshot`/`ready` keeps state across republishes.
+
+---
+
+To adapt this to another project, keep sections 2 and 3: the JSON reply format plus the read-source, run-code and install-mod tools are what let Claude change the project while you use it. The rest is specific to this 3D world.
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script>
+{
+const md = document.getElementById('md').textContent.trim();
+const out = document.getElementById('out');
+if (window.marked) out.innerHTML = marked.parse(md); else document.getElementById('raw').textContent = md;
+const btn = document.getElementById('copy');
+btn.addEventListener('click', async () => {
+  let ok = false;
+  try { await navigator.clipboard.writeText(md); ok = true; } catch {
+    const t = document.createElement('textarea'); t.value = md; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch {} t.remove();
+  }
+  btn.textContent = ok ? 'Copied' : 'Couldn’t copy: select the text instead';
+  btn.classList.toggle('done', ok);
+  setTimeout(() => { btn.textContent = 'Copy all the text'; btn.classList.remove('done'); }, 2500);
+});
+}
+</script>
+</body>
+</html>
