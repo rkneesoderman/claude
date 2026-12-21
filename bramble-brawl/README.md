@@ -56,15 +56,15 @@ You can paint while the game is paused to set up a battle, then unpause.
 Every unit has a cost (rifleman = 10, ant = 1.5, giant = 55, dragon = 60). A brush stroke paints the same total value whatever the unit, so a stroke of ants is a swarm and a stroke of giants is a handful.
 
 Unit health and damage were tuned with an automated tournament (`tools/balance.js`). Every unit fights every other unit with equal-cost armies, on both sides of the field, and each unit's average result is scored from −1 (always loses) to +1 (always wins).
-- Medium battles (`1 120`, about 12 riflemen a side): between −0.17 (bomber) and +0.10 (flamethrower); most units are within ±0.06.
-- Small battles (`1 40`): between −0.30 (flamethrower) and +0.33 (snake).
-- Large battles (`1 300`): between −0.16 (slime) and +0.20 (flamethrower).
+- Small battles (about 4 riflemen's worth a side): every unit is between −0.13 (flamethrower) and +0.11 (boar).
+- Medium battles (about 12): between −0.08 and +0.06.
+- Large battles (about 30): between −0.29 (snake) and +0.17 (archer). Ranged and splash units do better in crowds, biters and brawlers in small fights.
 
 Individual matchups are deliberately lopsided (snipers beat riflemen, riflemen beat giants, flamethrowers beat ants), so mixing unit types matters.
 
-These are from single runs at Normal size, so expect a few hundredths of noise. Necromancer, piranha, anthill and the other sizes aren't covered.
+Results shift by a few hundredths with the random seed, more in large battles, which are only played once per side. All of this is at Normal size; necromancers, piranhas, anthills and the other sizes aren't covered.
 
-Run it again after changing units: `node tools/balance.js 1 120` (needs Node and Playwright).
+Run it again after changing units: `node tools/balance.js` (about a minute; needs Node and Playwright). Add `--vs snake` to see how everyone does against one unit.
 
 ## Tests
 

@@ -488,30 +488,30 @@ function keepOnField(){
 const TEAMS=[{name:'Red',col:'#D9534F'},{name:'Blue',col:'#3F7FD6'},{name:'Teal',col:'#2A9D8F'},{name:'Purple',col:'#7D5BC9'}];
 // ai: ranged | melee | swarm | charger | croc | fish | snake | hunter | slime | necro
 const T={
-  rifle  :{cat:'Army',name:'Rifleman',r:9,hp:26,spd:38,range:170,dmg:4.4,cd:.45,atk:'shot',col:'#4F79C2',ai:'ranged',keep:.7,kite:1,brave:1.8,pow:2.2,mag:6,reload:2.2},
-  archer :{cat:'Army',name:'Archer',r:9,hp:62,spd:40,range:210,dmg:12.3,cd:1.5,atk:'arrow',col:'#3F7D46',ai:'ranged',keep:.85,kite:1,brave:1.5,pow:2},
-  flamer :{cat:'Army',name:'Flamethrower',r:10,hp:58,spd:34,range:72,dmg:1.8,cd:.1,atk:'flame',col:'#D0643F',ai:'ranged',keep:.7,brave:2.4,pow:3},
-  sniper :{cat:'Army',name:'Sniper',r:9,hp:28,spd:30,range:440,dmg:31,cd:2.6,atk:'snipe',col:'#8C7A52',ai:'ranged',keep:.9,kite:1,brave:1.4,pow:2.2,still:1},
-  knight :{cat:'Army',name:'Knight',r:11,hp:226,spd:36,range:0,dmg:20,cd:.8,atk:'melee',col:'#B23A48',ai:'melee',flank:1,brave:3,pow:4},
-  bomber :{cat:'Army',name:'Bomber',r:9.5,hp:55,spd:34,range:190,dmg:26,cd:2.8,atk:'grenade',col:'#8C6A3F',ai:'ranged',keep:.85,kite:1,brave:1.6,pow:2.6},
-  cavalry:{cat:'Army',name:'Cavalry',r:13,hp:163,spd:60,range:0,dmg:10.8,cd:1,atk:'lance',col:'#B0623A',ai:'cavalry',brave:2.6,pow:5.5},
-  ninja  :{cat:'Army',name:'Ninja',r:8.5,hp:78,spd:68,range:0,dmg:11.7,cd:.6,atk:'slash',col:'#C0392B',ai:'ninja',brave:2.2,pow:2.6,dodge:.35},
-  boar   :{cat:'Animals',name:'Boar',r:10,hp:173,spd:46,range:0,dmg:22,cd:1,atk:'gore',col:'#7A5A44',ai:'charger',brave:2.2,pow:3},
-  rat    :{cat:'Animals',name:'Rat',r:6,hp:30,spd:82,range:0,dmg:6.7,cd:.4,atk:'melee',col:'#9B9189',ai:'swarm',brave:1.2,pow:.8,weak:1,dumb:1},
-  ant    :{cat:'Animals',name:'Ant',r:4,hp:14.5,spd:60,range:0,dmg:4,cd:.5,atk:'melee',col:'#5B2E1E',ai:'swarm',brave:4,pow:.5,dumb:1},
-  gorilla:{cat:'Animals',name:'Gorilla',r:13,hp:305,spd:42,range:0,dmg:29,cd:1.1,atk:'slam',col:'#3E4246',ai:'charger',brave:2.6,pow:5},
+  rifle  :{cat:'Army',name:'Rifleman',r:9,hp:25.6,spd:38,range:170,dmg:4.15,cd:.45,atk:'shot',col:'#4F79C2',ai:'ranged',keep:.7,kite:1,brave:1.8,pow:2.2,mag:6,reload:2.2},
+  archer :{cat:'Army',name:'Archer',r:9,hp:54,spd:40,range:210,dmg:13.2,cd:1.5,atk:'arrow',col:'#3F7D46',ai:'ranged',keep:.85,kite:1,brave:1.5,pow:2},
+  flamer :{cat:'Army',name:'Flamethrower',r:10,hp:93,spd:34,range:72,dmg:1.39,cd:.1,atk:'flame',col:'#D0643F',ai:'ranged',keep:.7,brave:2.4,pow:3},
+  sniper :{cat:'Army',name:'Sniper',r:9,hp:31,spd:30,range:440,dmg:32,cd:2.6,atk:'snipe',col:'#8C7A52',ai:'ranged',keep:.9,kite:1,brave:1.4,pow:2.2,still:1},
+  knight :{cat:'Army',name:'Knight',r:11,hp:265,spd:36,range:0,dmg:16.5,cd:.8,atk:'melee',col:'#B23A48',ai:'melee',flank:1,brave:3,pow:4},
+  bomber :{cat:'Army',name:'Bomber',r:9.5,hp:50,spd:34,range:190,dmg:33,cd:2.8,atk:'grenade',col:'#8C6A3F',ai:'ranged',keep:.85,kite:1,brave:1.6,pow:2.6},
+  cavalry:{cat:'Army',name:'Cavalry',r:13,hp:163,spd:60,range:0,dmg:12.3,cd:1,atk:'lance',col:'#B0623A',ai:'cavalry',brave:2.6,pow:5.5},
+  ninja  :{cat:'Army',name:'Ninja',r:8.5,hp:77,spd:68,range:0,dmg:10.5,cd:.6,atk:'slash',col:'#C0392B',ai:'ninja',brave:2.2,pow:2.6,dodge:.35},
+  boar   :{cat:'Animals',name:'Boar',r:10,hp:137,spd:46,range:0,dmg:27.2,cd:1,atk:'gore',col:'#7A5A44',ai:'charger',brave:2.2,pow:3},
+  rat    :{cat:'Animals',name:'Rat',r:6,hp:27.1,spd:82,range:0,dmg:7.3,cd:.4,atk:'melee',col:'#9B9189',ai:'swarm',brave:1.2,pow:.8,weak:1,dumb:1},
+  ant    :{cat:'Animals',name:'Ant',r:4,hp:13.5,spd:60,range:0,dmg:3.8,cd:.5,atk:'melee',col:'#5B2E1E',ai:'swarm',brave:4,pow:.5,dumb:1},
+  gorilla:{cat:'Animals',name:'Gorilla',r:13,hp:307,spd:42,range:0,dmg:24.2,cd:1.1,atk:'slam',col:'#3E4246',ai:'charger',brave:2.6,pow:5},
   anthill:{cat:'Animals',name:'Anthill',r:16,hp:200,spd:0,range:0,dmg:0,cd:9,atk:'none',col:'#9B6B43',ai:'nest',fearless:1,pow:.5},
-  croc   :{cat:'Animals',name:'Crocodile',r:11,hp:239,spd:30,range:0,dmg:39,cd:1.6,atk:'melee',col:'#5E8C4A',ai:'croc',brave:2.5,pow:4.5,swim:1},
+  croc   :{cat:'Animals',name:'Crocodile',r:11,hp:246,spd:30,range:0,dmg:40,cd:1.6,atk:'melee',col:'#5E8C4A',ai:'croc',brave:2.5,pow:4.5,swim:1},
   piranha:{cat:'Animals',name:'Piranha',r:5,hp:20,spd:70,range:0,dmg:6,cd:.5,atk:'melee',col:'#8A9BA8',ai:'fish',fearless:1,pow:1,aqua:1},
-  snake  :{cat:'Animals',name:'Snake',r:7,hp:85,spd:58,range:0,dmg:12.1,cd:.7,atk:'venom',col:'#6FAE4F',ai:'snake',brave:1.8,pow:1.5},
-  cheetah:{cat:'Animals',name:'Cheetah',r:9,hp:91,spd:96,range:0,dmg:14.8,cd:.6,atk:'melee',col:'#E3B04B',ai:'hunter',brave:1.3,pow:2},
-  zombie :{cat:'Mythical',name:'Zombie',r:9,hp:110,spd:22,range:0,dmg:14.2,cd:1,atk:'melee',col:'#6C5A8A',ai:'melee',fearless:1,pow:2,dumb:1},
-  slime  :{cat:'Mythical',name:'Slime',r:11,hp:74,spd:30,range:0,dmg:8.7,cd:.9,atk:'melee',col:'#E77FB0',ai:'slime',fearless:1,pow:2,dumb:1},
-  mage   :{cat:'Mythical',name:'Mage',r:9,hp:37,spd:30,range:175,dmg:15,cd:2.8,atk:'fireball',col:'#4B47B8',ai:'ranged',keep:.8,kite:1,brave:1.6,pow:3},
+  snake  :{cat:'Animals',name:'Snake',r:7,hp:94,spd:58,range:0,dmg:8,cd:.7,atk:'venom',col:'#6FAE4F',ai:'snake',brave:1.8,pow:1.5},
+  cheetah:{cat:'Animals',name:'Cheetah',r:9,hp:92,spd:96,range:0,dmg:13.8,cd:.6,atk:'melee',col:'#E3B04B',ai:'hunter',brave:1.3,pow:2},
+  zombie :{cat:'Mythical',name:'Zombie',r:9,hp:115,spd:22,range:0,dmg:13.3,cd:1,atk:'melee',col:'#6C5A8A',ai:'melee',fearless:1,pow:2,dumb:1},
+  slime  :{cat:'Mythical',name:'Slime',r:11,hp:73,spd:30,range:0,dmg:11.2,cd:.9,atk:'melee',col:'#E77FB0',ai:'slime',fearless:1,pow:2,dumb:1},
+  mage   :{cat:'Mythical',name:'Mage',r:9,hp:30,spd:30,range:175,dmg:21.5,cd:2.8,atk:'fireball',col:'#4B47B8',ai:'ranged',keep:.8,kite:1,brave:1.6,pow:3},
   necro  :{cat:'Mythical',name:'Necromancer',r:9,hp:65,spd:48,range:0,dmg:0,cd:9,atk:'none',col:'#3A2F4E',ai:'necro',brave:99,pow:.4},
-  giant  :{cat:'Mythical',name:'Giant',r:20,hp:636,spd:22,range:0,dmg:44,cd:1.8,atk:'smash',col:'#6B4A2E',ai:'melee',fearless:1,pow:14,dumb:1},
-  yeti   :{cat:'Mythical',name:'Yeti',r:14,hp:342,spd:50,range:0,dmg:26,cd:1,atk:'claw',col:'#7FB3D5',ai:'yeti',brave:3.5,pow:7,fireweak:1,coldproof:1},
-  dragon :{cat:'Mythical',name:'Dragon',r:17,hp:236,spd:56,range:85,dmg:2.6,cd:.09,atk:'breath',col:'#A23B5A',ai:'dragon',fearless:1,pow:16,fly:1,fireproof:1,mag:18,reload:2.2},
+  giant  :{cat:'Mythical',name:'Giant',r:20,hp:592,spd:22,range:0,dmg:45,cd:1.8,atk:'smash',col:'#6B4A2E',ai:'melee',fearless:1,pow:14,dumb:1},
+  yeti   :{cat:'Mythical',name:'Yeti',r:14,hp:259,spd:50,range:0,dmg:31,cd:1,atk:'claw',col:'#7FB3D5',ai:'yeti',brave:3.5,pow:7,fireweak:1,coldproof:1},
+  dragon :{cat:'Mythical',name:'Dragon',r:17,hp:345,spd:56,range:85,dmg:2.94,cd:.09,atk:'breath',col:'#A23B5A',ai:'dragon',fearless:1,pow:16,fly:1,fireproof:1,mag:18,reload:2.2},
   skeleton:{cat:null,name:'Skeleton',r:8.5,hp:45,spd:44,range:0,dmg:9,cd:.8,atk:'melee',col:'#ECE5D0',ai:'melee',flank:1,fearless:1,pow:1.6},
 };
 const COST={rifle:10,archer:7.5,flamer:12,sniper:12,knight:14,bomber:13.5,cavalry:18,ninja:10,boar:12,rat:3,ant:1.5,anthill:25,gorilla:20,croc:16,piranha:4,snake:6,cheetah:9,zombie:7,slime:8,mage:20,necro:14,giant:55,yeti:30,dragon:60,skeleton:6};
@@ -683,7 +683,7 @@ function attack(u,t,dist){
     case'breath':{const reach=d.range+t.r,lift=u.r*.8,hx=u.x+Math.cos(ang)*u.r*1.2,hy=u.y-lift*.7+Math.sin(ang)*u.r*1.2;u.flash=.12;
       for(let i=0;i<3;i++){const a=ang+rnd(-.4,.4),sp=rnd(150,230);parts.push({k:'fire',x:hx,y:hy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp+lift*.7*sp/reach,life:reach/sp,max:reach/sp,s:rnd(4,7)})}
       const cone=(ox,oy)=>{let da=Math.abs(Math.atan2(oy-u.y,ox-u.x)-ang);if(da>Math.PI)da=2*Math.PI-da;return da<.5};
-      near(hash,u.x,u.y,reach+10,o=>{if(isFoe(u,o)&&Math.hypot(o.x-u.x,o.y-u.y)<reach+o.r&&cone(o.x,o.y)){damage(o,d.dmg,u);if(cellAt(o.x,o.y)!==WATER){o.burn=Math.max(o.burn,2.5);o.chill=0}}});
+      near(hash,u.x,u.y,reach+10,o=>{if(isFoe(u,o)&&Math.hypot(o.x-u.x,o.y-u.y)<reach+o.r&&cone(o.x,o.y)){damage(o,d.dmg*(o===t?1:.4),u);if(cellAt(o.x,o.y)!==WATER){o.burn=Math.max(o.burn,2.5);o.chill=0}}});
       near(ohash,u.x,u.y,reach+10,o=>{if(Math.hypot(o.x-u.x,o.y-u.y)<reach&&cone(o.x,o.y))hurtObj(o,1.5,true)});
       if(Math.random()<.15)scorch(t.x+rnd(-12,12),t.y+rnd(-12,12),rnd(8,14),.12);
       if(--u.ammo<=0)u.reload=d.reload;break}
@@ -692,7 +692,7 @@ function attack(u,t,dist){
       shots.push({k:'grenade',sx:gx,sy:gy-u.r*.4,ex,ey,x:gx,y:gy,t:0,life:ft,team:u.team,src:u,dmg:d.dmg,h:Math.min(90,dist2*.35)});break}
     case'lance':damage(t,d.dmg,u);t.kx+=Math.cos(ang)*120;t.ky+=Math.sin(ang)*120;break;
     case'slash':damage(t,d.dmg,u);parts.push({k:'puff',x:t.x,y:t.y-t.r*.2,vx:0,vy:-10,life:.2,max:.2,s:2,c:'rgba(255,255,255,'});break;
-    case'venom':damage(t,d.dmg,u);t.poison=Math.max(t.poison,4);break;
+    case'venom':damage(t,d.dmg,u);t.poison=Math.max(t.poison,2.5);break;
     case'gore':damage(t,d.dmg*(u.charge>0?1.8:1),u);t.kx+=Math.cos(ang)*(u.charge>0?300:120);t.ky+=Math.sin(ang)*(u.charge>0?300:120);u.charge=0;break;
     case'slam':damage(t,d.dmg*(u.charge>0?1.5:1),u);t.kx+=Math.cos(ang)*200;t.ky+=Math.sin(ang)*200;u.charge=0;break;
     case'smash':{const hx=u.x+Math.cos(ang)*(u.r+12),hy=u.y+Math.sin(ang)*(u.r+12);shake=Math.max(shake,3);
@@ -705,8 +705,9 @@ function attack(u,t,dist){
       parts.push({k:'shell',x:u.x+u.face*u.r*.2,y:u.y,vx:-u.face*rnd(25,55),vy:rnd(-70,-45),life:.5,max:.5});
       parts.push({k:'puff',x:gx+Math.cos(ang)*u.r*.9,y:gy+Math.sin(ang)*u.r*.9,vx:Math.cos(ang)*25,vy:Math.sin(ang)*25-8,life:.45,max:.45,s:rnd(2,3.5),c:'rgba(235,235,225,'});}
       if(d.mag&&--u.ammo<=0){u.reload=d.reload;parts.push({k:'mag',x:u.x,y:u.y,vx:-u.face*20,vy:-40,life:.8,max:.8})}break;
-    case'fireball':shots.push({k:'fireball',x:gx,y:gy,vx:Math.cos(ang)*230,vy:Math.sin(ang)*230,life:dist/230+.05,team:u.team,src:u,dmg:d.dmg});break;
-    case'arrow':{const ft=Math.max(.35,dist/300),lag=rnd(.1,.3),err=7+dist*.12*(u.moving?1.5:1),ea=rnd(0,7),er=err*Math.sqrt(Math.random()),
+    case'fireball':{const lt=dist/230*rnd(.4,.9),a=Math.atan2(t.y+t.mvy*lt-gy,t.x+t.mvx*lt-gx); // throws a little ahead of a moving target
+      shots.push({k:'fireball',x:gx,y:gy,vx:Math.cos(a)*230,vy:Math.sin(a)*230,life:dist/230+.05,team:u.team,src:u,dmg:d.dmg});break}
+    case'arrow':{const ft=Math.max(.35,dist/300),lag=rnd(.1,.3),err=6+dist*.085*(u.moving?1.5:1),ea=rnd(0,7),er=err*Math.sqrt(Math.random()),
         ex=t.x-t.mvx*lag+Math.cos(ea)*er,ey=t.y-t.mvy*lag+Math.sin(ea)*er; // aims where the target was a moment ago
       shots.push({k:'arrow',sx:gx,sy:gy,ex,ey,x:gx,y:gy,t:0,life:ft,team:u.team,src:u,dmg:d.dmg,h:Math.min(70,dist*.25)});break}
     case'snipe':{damage(t,d.dmg,u);u.flash=.08;parts.push({k:'trail',x:gx,y:gy,x2:t.x,y2:t.y,life:1.4,max:1.4});
@@ -714,7 +715,7 @@ function attack(u,t,dist){
     case'flame':{const reach=d.range+t.r;
       for(let i=0;i<2;i++){const a=ang+rnd(-.28,.28),sp=rnd(170,240);parts.push({k:'fire',x:gx,y:gy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:reach/sp,max:reach/sp,s:rnd(3,5)})}
       const cone=(ox,oy)=>{let da=Math.abs(Math.atan2(oy-u.y,ox-u.x)-ang);if(da>Math.PI)da=2*Math.PI-da;return da<.4};
-      near(hash,u.x,u.y,reach+10,o=>{if(isFoe(u,o)&&Math.hypot(o.x-u.x,o.y-u.y)<reach+o.r&&cone(o.x,o.y)){damage(o,d.dmg,u);if(cellAt(o.x,o.y)!==WATER)o.burn=Math.max(o.burn,2)}});
+      near(hash,u.x,u.y,reach+10,o=>{if(isFoe(u,o)&&Math.hypot(o.x-u.x,o.y-u.y)<reach+o.r&&cone(o.x,o.y)){damage(o,d.dmg*(o===t?1:.25),u);if(cellAt(o.x,o.y)!==WATER)o.burn=Math.max(o.burn,2)}}); // the target takes the full blast, others in the cone a quarter
       near(ohash,u.x,u.y,reach+10,o=>{if(Math.hypot(o.x-u.x,o.y-u.y)<reach&&cone(o.x,o.y))hurtObj(o,1,true)});break}
   }
 }
@@ -1035,7 +1036,7 @@ function step(dt){
     if(s.k==='grenade'){
       if(s.fuse!=null){s.fuse-=dt;if(s.fuse<=0){s.dead=true;explode(s.x,s.y,40,s.dmg,s.src)}continue}
       s.t+=dt;const p=Math.min(1,s.t/s.life);s.x=s.sx+(s.ex-s.sx)*p;s.y=s.sy+(s.ey-s.sy)*p;s.p=p;
-      if(p>=1){s.fuse=.5;s.p=1}continue}
+      if(p>=1){s.fuse=.2;s.p=1}continue}
     if(s.k==='snow'){s.t+=dt;const p=Math.min(1,s.t/s.life);s.x=s.sx+(s.ex-s.sx)*p;s.y=s.sy+(s.ey-s.sy)*p;s.p=p;
       if(p>=1){s.dead=true;near(hash,s.x,s.y,40,o=>{if(o.team!==s.team&&!o.hidden&&Math.hypot(o.x-s.x,o.y-s.y)<o.r+16){damage(o,s.dmg,s.src);chill(o,3)}});
         for(let i=0;i<12;i++){const a=rnd(0,7),v=rnd(20,70);parts.push({k:'puff',x:s.x,y:s.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-20,life:.6,max:.6,s:rnd(1.5,3.5),c:'rgba(240,250,255,'})}}
