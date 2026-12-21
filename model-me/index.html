@@ -47,12 +47,17 @@ button:disabled{opacity:.5;cursor:default}
 #mic.live{background:var(--acc);color:#fff}
 #status{margin:8px 6px 0;font-size:14px;color:var(--soft);min-height:21px}
 #status.err{color:#d6336c}
+#tier{display:flex;align-items:center;gap:4px;margin:8px 4px 0;font-size:14px;color:var(--soft)}
+#tier button{min-height:44px;padding:0 14px;font-size:14px;border-radius:999px;background:none;color:var(--soft)}
+#tier button[aria-pressed=true]{background:light-dark(#efe6da,#2c2736);color:var(--ink)}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:8px 4px 0}.chips button{flex:none}
 .chips button{font-weight:600;font-size:14px;min-height:36px;padding:0 12px;border-radius:999px}
 #pad{position:fixed;right:16px;bottom:200px;display:none;grid-template-columns:repeat(3,48px);gap:6px}
 #pad button{background:#fffaf2d9;color:#2a2233;padding:0}
 @media(pointer:coarse){#pad{display:grid}#help{display:none}}
-@media(max-width:600px){h1{font-size:20px}#pad{bottom:230px;right:10px}}
+h1,.top button{white-space:nowrap}
+@media(max-width:760px){#help{display:none}}
+@media(max-width:600px){h1{font-size:18px;padding:8px 10px}header{gap:6px}.top{gap:6px}.top button{padding:0 10px;font-size:13px}#pad{bottom:300px;right:10px}}
 </style>
 </head>
 <body>
@@ -74,6 +79,9 @@ button:disabled{opacity:.5;cursor:default}
     <button id="mic" type="button" aria-label="Speak">🎤</button>
     <button class="go" id="send">Ask</button>
   </form>
+  <div id="tier" role="group" aria-label="How Claude works">
+    <button id="tierFast" type="button" aria-pressed="true">Fast</button><button id="tierBest" type="button" aria-pressed="false">Best</button><span id="tierNote"></span>
+  </div>
   <div class="chips" id="chips"></div>
   <div id="status">You’re in an empty meadow. Ask Claude to build something, or to change the world: “make it sunset”.</div>
 </div>
@@ -730,6 +738,17 @@ function moveSelected(sel, mv) {
   return true;
 }
 
+// Fast = the everyday model, Best = the most capable one (slower, uses more of your limits)
+let tier = 'default';
+function setTier(t) {
+  tier = t === 'complex' ? 'complex' : 'default';
+  $('tierFast').setAttribute('aria-pressed', tier === 'default');
+  $('tierBest').setAttribute('aria-pressed', tier === 'complex');
+  $('tierNote').textContent = tier === 'complex' ? 'Slower, uses more of your limits' : '';
+}
+$('tierFast').onclick = () => setTier('default');
+$('tierBest').onclick = () => setTier('complex');
+
 let ctl = null;
 async function ask(text) {
   text = text.trim();
@@ -789,7 +808,7 @@ ${sel ? `Selected thing: ${JSON.stringify(sel.spec)}` : 'Nothing is selected.'}
 
 The person says: "${text}"`;
   try {
-    const opts = {modelTier: 'default', signal: ctl.signal, onText};
+    const opts = {modelTier: tier, signal: ctl.signal, onText};
     if (canTools) opts.tools = tools;
     const r = await sample.json(input, opts);
     clearThinking();
@@ -896,7 +915,7 @@ const slugId = n => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 function wanted() {
   const docs = new Map();
   const r = v => Math.round(v * 10) / 10;
-  docs.set('scene', {world, nextId, player: {x: r(player.x), z: r(player.z), yaw: r(player.yaw), pitch: r(player.pitch)}});
+  docs.set('scene', {world, nextId, tier, player: {x: r(player.x), z: r(player.z), yaw: r(player.yaw), pitch: r(player.pitch)}});
   for (const m of models) docs.set('model-' + m.id, {id: m.id, prompt: m.prompt || '', spec: m.spec, x: r(m.x), z: r(m.z), yaw: Math.round(m.yaw * 1000) / 1000});
   mods.forEach((m, i) => docs.set('mod-' + slugId(m.name), {name: m.name, code: m.code, order: i}));
   return docs;
@@ -945,6 +964,7 @@ async function loadSaved(fresh) {
       const sc = saved.scene || {};
       if (sc.world) { world = mergeWorld(DEFAULT_WORLD, sc.world); applyWorld(); }
       if (sc.player) Object.assign(player, sc.player);
+      if (sc.tier) setTier(sc.tier);
       const list = Object.entries(saved).filter(([k]) => k.startsWith('model-')).map(([, v]) => v).sort((a, b) => a.id - b.id);
       let maxId = Math.max(Number(sc.nextId) || 1, ...models.map(m => m.id + 1));
       for (const v of list) {
@@ -967,7 +987,7 @@ async function loadSaved(fresh) {
 
 // ---------- keep everything across page updates ----------
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({models, nextId, player, world, mods: mods.map(m => ({name: m.name, code: m.code}))}));
+hot?.snapshot?.(() => ({models, nextId, player, world, tier, mods: mods.map(m => ({name: m.name, code: m.code}))}));
 function start(data) {
   if (data?.world) world = mergeWorld(DEFAULT_WORLD, data.world);
   applyWorld();
@@ -977,6 +997,7 @@ function start(data) {
     models.forEach(build);
   }
   if (data?.player) Object.assign(player, data.player);
+  if (data?.tier) setTier(data.tier);
   if (Array.isArray(data?.mods)) data.mods.forEach(m => installMod(m.name, m.code));
   resize();
   requestAnimationFrame(frame);

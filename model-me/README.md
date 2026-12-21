@@ -14,6 +14,8 @@ Walk with WASD or the arrow keys (Shift to run, on-screen arrows on a phone), dr
 
 Your world (models, settings and Claude's code) is saved privately for you as you play and comes back on your next visit, on any device. "Reset world" only resets the ground, sky and weather.
 
+**Fast / Best:** Fast uses Claude's everyday model; Best uses the most capable one, which is slower and uses more of your limits. Your choice is remembered.
+
 Live version: https://claude.ai/artifact/2nstjA3YJwwp4tuCgX4G3n
 
 ## How it works
