@@ -271,7 +271,12 @@ function resize(){
 const rnd=(a,b)=>a+Math.random()*(b-a);
 let fieldMode='meadow';try{fieldMode=localStorage.getItem('bb-field')||'meadow'}catch(e){}if(!['meadow','white','aero','backrooms','poolrooms'].includes(fieldMode))fieldMode='meadow';
 let whiteField=fieldMode==='white',aero=fieldMode==='aero',backrooms=fieldMode==='backrooms',poolrooms=fieldMode==='poolrooms';
-function paintGround(){
+const clean=document.createElement('canvas');let cleanKey='';
+function paintGround(){ // the finished ground is kept, so Clear only has to copy it back
+  const key=fieldMode+ground.width+'x'+ground.height;GX.setTransform(1,0,0,1,0,0);GX.globalAlpha=1;
+  if(key===cleanKey){GX.drawImage(clean,0,0);return}
+  drawGround();clean.width=ground.width;clean.height=ground.height;clean.getContext('2d').drawImage(ground,0,0);cleanKey=key}
+function drawGround(){
   const g=GX;g.setTransform(DPR,0,0,DPR,0,0);
   if(whiteField){g.fillStyle='#FFFFFF';g.fillRect(0,0,W,H);terrDirty=true;return}
   if(aero){paintAero(g);terrDirty=true;return}
@@ -334,13 +339,15 @@ function paintAero(g){ // Frutiger Aero: smooth sunlit grass, Vista-style light 
     const fg=g.createRadialGradient(fx,fy,0,fx,fy,rr);fg.addColorStop(0,`rgba(${col},.05)`);fg.addColorStop(.8,`rgba(${col},.18)`);fg.addColorStop(1,`rgba(${col},0)`);g.fillStyle=fg;g.beginPath();g.arc(fx,fy,rr,0,7);g.fill()}
   g.restore();
 }
+let carpetTile=null;
 function paintCarpet(g){ // the Backrooms: damp mustard carpet under buzzing fluorescent lights
   let s=59;const r=()=>((s=(s*16807)%2147483647)/2147483647);
   g.fillStyle='#A99150';g.fillRect(0,0,W,H);
-  // carpet pile: per-pixel noise plus faint mottling, written straight into the pixels
-  g.setTransform(1,0,0,1,0,0);const cw=ground.width,ch=ground.height,img=g.getImageData(0,0,cw,ch),px=img.data;
-  for(let y=0;y<ch;y++){const ry=Math.sin(y*.013)*3;for(let x=0;x<cw;x++){const i=(y*cw+x)*4,tuft=((x>>1)+(y>>1))&1?5:-5,n=(r()-.5)*34+(r()<.5?tuft:0)+ry+Math.sin(x*.011+y*.007)*4;px[i]+=n;px[i+1]+=n*.95;px[i+2]+=n*.7}}
-  g.putImageData(img,0,0);g.setTransform(DPR,0,0,DPR,0,0);
+  // carpet pile: a noise tile made once and repeated
+  if(!carpetTile){const n=512;carpetTile=document.createElement('canvas');carpetTile.width=carpetTile.height=n;const c=carpetTile.getContext('2d'),img=c.createImageData(n,n),px=img.data;
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=(y*n+x)*4,tuft=((x>>1)+(y>>1))&1?5:-5,v=(r()-.5)*34+(r()<.5?tuft:0);px[i]=169+v;px[i+1]=145+v*.95;px[i+2]=80+v*.7;px[i+3]=255}
+    c.putImageData(img,0,0)}
+  g.setTransform(1,0,0,1,0,0);g.fillStyle=g.createPattern(carpetTile,'repeat');g.fillRect(0,0,ground.width,ground.height);g.setTransform(DPR,0,0,DPR,0,0);
   // damp stains and worn paths
   for(let i=0;i<W*H/70000;i++){const x=r()*W,y=r()*H,rr=25+r()*70,gr=g.createRadialGradient(x,y,rr*.2,x,y,rr);const dark=r()<.7;
     gr.addColorStop(0,dark?'rgba(110,88,30,.22)':'rgba(230,215,150,.18)');gr.addColorStop(.7,dark?'rgba(110,88,30,.12)':'rgba(230,215,150,.08)');gr.addColorStop(1,'rgba(110,88,30,0)');
@@ -414,11 +421,12 @@ function humStutter(){ // the hum sputters with the flickering lights
   if(!humGain||!backrooms||humMuted)return;const g=humGain.gain,now=humCtx.currentTime;g.cancelScheduledValues(now);g.setValueAtTime(HUM_VOL*.15,now);
   for(let k=1;k<5;k++)g.setValueAtTime(Math.random()<.5?HUM_VOL*1.6:HUM_VOL*.1,now+k*.035);g.setTargetAtTime(HUM_VOL,now+.2,.05);
 }
+const lessMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let flickT=3,flickOn=0;
 function drawFlicker(dt){ // the lights now and then stutter
-  if(!backrooms)return;flickT-=dt;
-  if(flickOn>0){flickOn-=dt;X.fillStyle=`rgba(25,18,0,${.12+Math.random()*.18})`;X.fillRect(-20,-20,W+40,H+40)}
-  else if(flickT<=0){flickOn=rnd(.05,.25);flickT=rnd(2.5,9);humStutter()}
+  if(!backrooms)return;if(!lessMotion.matches)flickT-=dt;
+  if(flickOn>0){flickOn-=dt;X.fillStyle=`rgba(25,18,0,${.22*Math.abs(Math.sin(Math.max(0,flickOn)/.4*Math.PI*2))})`;X.fillRect(-20,-20,W+40,H+40)}
+  else if(flickT<=0){flickOn=.4;flickT=rnd(2.5,9);humStutter()}
   X.fillStyle='rgba(255,240,160,.04)';X.fillRect(-20,-20,W+40,H+40);
 }
 // floating bubbles drift up over the Aero field
@@ -434,7 +442,16 @@ function drawBubbles(dt){
     X.strokeStyle='rgba(255,255,255,.9)';X.lineWidth=Math.max(1.5,R*.12);X.lineCap='round';X.beginPath();X.arc(x,y,R*.72,Math.PI*1.08,Math.PI*1.42);X.stroke();
     X.fillStyle='rgba(255,255,255,.95)';X.beginPath();X.arc(x+R*.42,y+R*.45,R*.08,0,7);X.fill()}
 }
-addEventListener('resize',resize);
+let resizeT=0;
+addEventListener('resize',()=>{clearTimeout(resizeT);resizeT=setTimeout(()=>{if(innerWidth<50||innerHeight<50)return;resize();keepOnField()},120)});
+function keepOnField(){
+  buildHash();
+  for(const u of units){if(u.inside)continue;const r=u.r+2,x=Math.max(r,Math.min(W-r,u.x)),y=Math.max(r+4,Math.min(H-r,u.y));if(x===u.x&&y===u.y)continue;
+    const p=!u.d.fly&&blocked(x,y,u.r)&&findCell(x,y,(a,b)=>!blocked(a,b,u.r)&&cellAt(a,b)!==LAVA,300)||{x,y};u.x=p.x;u.y=p.y;u.path=u.wander=null;u.trail=u.trail.map(()=>({x:p.x,y:p.y}))}
+  for(const u of units)if(u.inside&&u.home){u.x=u.home.x;u.y=u.home.y}
+  for(const c of corpses){c.x=Math.min(W-c.r,c.x);c.y=Math.min(H-c.r,c.y)}
+  buildHash();
+}
 
 /* ============================ unit data ============================ */
 const TEAMS=[{name:'Red',col:'#D9534F'},{name:'Blue',col:'#3F7FD6'},{name:'Teal',col:'#2A9D8F'},{name:'Purple',col:'#7D5BC9'}];
@@ -513,6 +530,7 @@ const isFoe=(a,b)=>a.team!==b.team;
 function findCell(x,y,pred,maxR){for(let r=8;r<=maxR;r+=8){const n=Math.max(8,r/3|0);for(let i=0;i<n;i++){const a=i/n*Math.PI*2,px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;if(pred(px,py))return{x:px,y:py}}}return null}
 
 /* ============================ pathfinding ============================ */
+let costGen=0;const roomy=new Uint8Array(PW*PH),rowRun=new Uint16Array(PW*PH);
 function rebuildCost(){
   const pw=Math.min(PW,Math.ceil(W/PS)+1),ph=Math.min(PH,Math.ceil(H/PS)+1);
   pcost.fill(-1);hz.fill(0);
@@ -523,31 +541,39 @@ function rebuildCost(){
     if(o.solid&&R>0)for(let y=cy-1;y<=cy+1;y++)for(let x=cx-1;x<=cx+1;x++){if(x<0||y<0||x>=PW||y>=PH)continue;if(Math.hypot(x*PS+8-o.x,y*PS+8-o.y)<R+4)pcost[y*PW+x]=-1}
     const hr=o.kind==='mine'?1:(o.kind==='tree'&&o.burn>0)?3:o.kind==='barrel'?1:0;
     for(let y=cy-hr;y<=cy+hr;y++)for(let x=cx-hr;x<=cx+hr;x++){if(x<0||y<0||x>=PW||y>=PH)continue;hz[y*PW+x]+=o.kind==='mine'?30:o.kind==='barrel'?6:40}}
-  pDirty=false;
+  // roomy: cells with nothing solid (or the map edge) within 6 cells, where even a Titan fits without checking
+  const K=6;roomy.fill(0);
+  for(let y=0;y<ph;y++){let run=0;for(let x=0;x<pw;x++){run=pcost[y*PW+x]<0?0:run+1;rowRun[y*PW+x]=run}}
+  for(let x=K;x<pw-K-1;x++){let run=0;for(let y=0;y<ph-1;y++){run=rowRun[y*PW+x+K]>=2*K+1?run+1:0;if(run>=2*K+1)roomy[(y-K)*PW+x]=1}}
+  pDirty=false;costGen++;
 }
-function pc(x,y,avoid){const cx=x/PS|0,cy=y/PS|0;if(cx<0||cy<0||cx>=PW||cy>=PH)return -1;const v=pcost[cy*PW+cx];return v<0?-1:v+(avoid?hz[cy*PW+cx]:0)}
-function walkLine(ax,ay,bx,by,avoid){const d=Math.hypot(bx-ax,by-ay);if(d<1)return true;const n=Math.ceil(d/6);
-  for(let i=1;i<=n;i++){const t=i/n,s=t*d;if(s<12||d-s<10)continue;const v=pc(ax+(bx-ax)*t,ay+(by-ay)*t,avoid);if(v<0||v>=20)return false}return true}
-const NN=PW*PH,gS=new Float32Array(NN),came=new Int32Array(NN),seen=new Uint32Array(NN),closed=new Uint32Array(NN);let sid=0;
+// big: radius of a unit whose body sticks out past the middle of a path cell (0 for smaller ones); its routes must leave room for all of it
+const wideR=u=>u.r>13?u.r:0;
+function pc(x,y,avoid,big){const cx=x/PS|0,cy=y/PS|0;if(cx<0||cy<0||cx>=PW||cy>=PH)return -1;const v=pcost[cy*PW+cx];if(v>=0&&big&&!roomy[cy*PW+cx]&&blocked(x,y,big))return -1;return v<0?-1:v+(avoid?hz[cy*PW+cx]:0)}
+function walkLine(ax,ay,bx,by,avoid,big=0){const d=Math.hypot(bx-ax,by-ay);if(d<1)return true;const n=Math.ceil(d/6);
+  for(let i=1;i<=n;i++){const t=i/n,s=t*d;if(s<12||d-s<(big||10))continue;const v=pc(ax+(bx-ax)*t,ay+(by-ay)*t,avoid,big);if(v<0||v>=20)return false}return true}
+const NN=PW*PH,gS=new Float32Array(NN),came=new Int32Array(NN),seen=new Uint32Array(NN),closed=new Uint32Array(NN),fitAt=new Uint32Array(NN),fits=new Uint8Array(NN);let sid=0;
 const hpF=[],hpN=[];
 function hpush(f,n){let i=hpF.length;hpF.push(f);hpN.push(n);while(i>0){const p=(i-1)>>1;if(hpF[p]<=f)break;hpF[i]=hpF[p];hpN[i]=hpN[p];i=p}hpF[i]=f;hpN[i]=n}
 function hpop(){const n=hpN[0],lf=hpF.pop(),ln=hpN.pop();const L=hpF.length;if(L){let i=0;while(true){let c=2*i+1;if(c>=L)break;if(c+1<L&&hpF[c+1]<hpF[c])c++;if(hpF[c]>=lf)break;hpF[i]=hpF[c];hpN[i]=hpN[c];i=c}hpF[i]=lf;hpN[i]=ln}return n}
-function astar(sx,sy,tx,ty,avoid){
+function astar(sx,sy,tx,ty,avoid,big=0){
   const scx=sx/PS|0,scy=sy/PS|0;let gcx=Math.max(0,Math.min(PW-1,tx/PS|0)),gcy=Math.max(0,Math.min(PH-1,ty/PS|0));
   if(scx<0||scy<0||scx>=PW||scy>=PH)return null;
-  const cost=i=>{const v=pcost[i];return v<0?-1:v+(avoid?hz[i]:0)};
-  if(cost(gcy*PW+gcx)<0){let f=false;for(let r=1;r<4&&!f;r++)for(let dy=-r;dy<=r&&!f;dy++)for(let dx=-r;dx<=r&&!f;dx++){const x=gcx+dx,y=gcy+dy;if(x>=0&&y>=0&&x<PW&&y<PH&&cost(y*PW+x)>=0){gcx=x;gcy=y;f=true}}if(!f)return null}
   sid++;hpF.length=0;hpN.length=0;
+  const cost=i=>{const v=pcost[i];if(v<0)return -1;
+    if(big){if(fitAt[i]!==sid){const cx=i%PW,cy=i/PW|0;fitAt[i]=sid;fits[i]=Math.abs(cx-scx)<2&&Math.abs(cy-scy)<2||roomy[i]||!blocked(cx*PS+PS/2,cy*PS+PS/2,big)?1:0}if(!fits[i])return -1}
+    return v+(avoid?hz[i]:0)};
+  if(cost(gcy*PW+gcx)<0){let f=false;for(let r=1;r<4+big/PS&&!f;r++)for(let dy=-r;dy<=r&&!f;dy++)for(let dx=-r;dx<=r&&!f;dx++){const x=gcx+dx,y=gcy+dy;if(x>=0&&y>=0&&x<PW&&y<PH&&cost(y*PW+x)>=0){gcx=x;gcy=y;f=true}}if(!f)return null}
   const s=scy*PW+scx,g=gcy*PW+gcx,h=(cx,cy)=>{const dx=Math.abs(cx-gcx),dy=Math.abs(cy-gcy);return Math.max(dx,dy)+.414*Math.min(dx,dy)};
   gS[s]=0;seen[s]=sid;came[s]=-1;hpush(h(scx,scy),s);let best=s,bestH=1e9,exp=0;
-  while(hpF.length&&exp<2500){const n=hpop();if(closed[n]===sid)continue;closed[n]=sid;exp++;if(n===g){best=n;break}
+  while(hpF.length&&exp<(big>18?9000:2500)){const n=hpop();if(closed[n]===sid)continue;closed[n]=sid;exp++;if(n===g){best=n;break}
     const cx=n%PW,cy=n/PW|0,hn=h(cx,cy);if(hn<bestH){bestH=hn;best=n}
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=PW||y>=PH)continue;const m=y*PW+x,c=cost(m);if(c<0)continue;
       if(dx&&dy&&(cost(cy*PW+x)<0||cost(y*PW+cx)<0))continue;const ng=gS[n]+(dx&&dy?1.414:1)*c;
       if(seen[m]!==sid||ng<gS[m]){seen[m]=sid;gS[m]=ng;came[m]=n;hpush(ng+h(x,y),m)}}}
   const pts=[];let n=best;while(n>=0&&n!==s){pts.push({x:(n%PW)*PS+PS/2,y:(n/PW|0)*PS+PS/2});n=came[n]}
   pts.reverse();if(best===g&&pts.length)pts[pts.length-1]={x:tx,y:ty};
-  const out=[];let ax=sx,ay=sy,i=0;while(i<pts.length){let j=pts.length-1;while(j>i&&!walkLine(ax,ay,pts[j].x,pts[j].y,avoid))j--;out.push(pts[j]);ax=pts[j].x;ay=pts[j].y;i=j+1}
+  const out=[];let ax=sx,ay=sy,i=0;while(i<pts.length){let j=pts.length-1;while(j>i&&!walkLine(ax,ay,pts[j].x,pts[j].y,avoid,big))j--;out.push(pts[j]);ax=pts[j].x;ay=pts[j].y;i=j+1}
   return out;
 }
 
@@ -555,14 +581,14 @@ function astar(sx,sy,tx,ty,avoid){
 function spawn(type,x,y,team,inv,size=1){
   const d=T[type];const u={id:++uid,d,type,x,y,kx:0,ky:0,mvx:0,mvy:0,team,inv:!!inv,size,
     hp:d.hp*size,max:d.hp*size,r:d.r*Math.sqrt(size),cd:Math.random()*d.cd,tgt:null,re:Math.random()*.4,
-    face:Math.random()<.5?-1:1,walk:0,seed:Math.random(),burn:0,poison:0,hit:-1,swing:0,born:0,dead:false,
+    face:Math.random()<.5?-1:1,walk:0,seed:Math.random(),burn:0,poison:0,hit:-1,blink:-1,swing:0,born:0,dead:false,
     state:'fight',stT:0,fear:0,braveT:0,mT:Math.random()*.3,path:null,pathT:0,aim:0,still:0,moving:false,
     hidden:false,build:1,vanish:0,smokeCd:0,ammo:d.mag||0,reload:0,flash:0,charge:0,chargeCd:rnd(0,1),flank:(Math.random()<.5?-1:1)*rnd(.4,.9),trail:[],ritual:0,reveal:0,cT:0,corpse:null,hop:Math.random()*6,dry:0};
   if(type==='snake'){u.tg=3*Math.sqrt(size);u.tl=Math.round(10*(1+.45*Math.log2(Math.max(1,size))));for(let i=0;i<u.tl-1;i++)u.trail.push({x:x-u.face*i*u.tg,y})} // bigger snakes: longer, chunkier tail
   units.push(u);return u;
 }
 function damage(u,amt,src){
-  if(u.dead||u.inv)return;if(amt>=4&&u.hit<-.2)u.hit=.1;if(u.d.ai==='ninja'&&src&&u.hp-amt>0&&u.hp-amt<u.max*.55&&u.smokeCd<=0)smokeBomb(u);if(src&&src.size&&src.size!==1)amt*=Math.sqrt(src.size);u.hp-=amt;
+  if(u.dead||u.inv)return;if(amt>=4&&u.hit<-.2)u.hit=.1;if(amt>=4&&u.blink<-.7)u.blink=.07;if(u.d.ai==='ninja'&&src&&u.hp-amt>0&&u.hp-amt<u.max*.55&&u.smokeCd<=0)smokeBomb(u);if(src&&src.size&&src.size!==1)amt*=Math.sqrt(src.size);u.hp-=amt;
   if(u.d.ai==='croc')u.hidden=false;
   if(src&&(u.type==='ant'||u.d.ai==='nest'))rouse(u.team);
   if(u.hp<=0)kill(u,src);
@@ -698,11 +724,12 @@ function cohesion(u,dir,w){ // the group centre is refreshed a few times a secon
   if(!(clock<u.cohAt)){let ax=0,ay=0,n=0;near(hash,u.x,u.y,90,o=>{if(o!==u&&o.type===u.type&&!isFoe(u,o)){ax+=o.x;ay+=o.y;n++}});u.cohN=n;if(n){u.cohX=ax/n;u.cohY=ay/n}u.cohAt=clock+.25+Math.random()*.15}
   const n=u.cohN;if(!n||!dir)return dir;let tx=u.cohX-u.x,ty=u.cohY-u.y,m=Math.hypot(tx,ty);if(m<20)return dir;dir.x+=tx/m*w;dir.y+=ty/m*w;m=Math.hypot(dir.x,dir.y)||1;dir.x/=m;dir.y/=m;return dir}
 function navigate(u,g){
-  const avoid=!u.d.dumb;
-  if(walkLine(u.x,u.y,g.x,g.y,avoid)){u.path=null;const dx=g.x-u.x,dy=g.y-u.y,m=Math.hypot(dx,dy)||1;return{x:dx/m,y:dy/m}}
-  if((!u.path||u.pathT<=0||(u.pathGoal&&Math.hypot(u.pathGoal.x-g.x,u.pathGoal.y-g.y)>60))&&pathBudget>0){pathBudget--;if(pDirty)rebuildCost();
-    u.path=astar(u.x,u.y,g.x,g.y,avoid);u.pathT=rnd(.8,1.3);u.pathGoal={x:g.x,y:g.y}}
-  if(u.path){while(u.path.length&&Math.hypot(u.path[0].x-u.x,u.path[0].y-u.y)<10)u.path.shift();
+  const avoid=!u.d.dumb,big=wideR(u);if(pDirty)rebuildCost();
+  if(walkLine(u.x,u.y,g.x,g.y,avoid,big)){u.path=null;const dx=g.x-u.x,dy=g.y-u.y,m=Math.hypot(dx,dy)||1;return{x:dx/m,y:dy/m}}
+  // plan again when the target moved, the ground changed, or the unit is stuck
+  if((!u.path||u.pathGen!==costGen||(u.still>.4&&u.pathT<=clock)||(u.pathGoal&&Math.hypot(u.pathGoal.x-g.x,u.pathGoal.y-g.y)>60))&&pathBudget>0){pathBudget--;if(pDirty)rebuildCost();
+    u.path=astar(u.x,u.y,g.x,g.y,avoid,big);u.pathT=clock+rnd(.8,1.3);u.pathGen=costGen;u.pathGoal={x:g.x,y:g.y}}
+  if(u.path){while(u.path.length&&Math.hypot(u.path[0].x-u.x,u.path[0].y-u.y)<(big>18?5:10))u.path.shift();
     if(u.path.length){const p=u.path[0],dx=p.x-u.x,dy=p.y-u.y,m=Math.hypot(dx,dy)||1;return{x:dx/m,y:dy/m}}}
   const dx=g.x-u.x,dy=g.y-u.y,m=Math.hypot(dx,dy)||1;return{x:dx/m,y:dy/m};
 }
@@ -754,12 +781,18 @@ function antInside(u,dt){ // sheltering in the hill: pour out when the colony is
   if(h){const a=rnd(0,7),ex=h.x+Math.cos(a)*(h.r+3),ey=h.y+Math.sin(a)*(h.r*.6+3);if(!blocked(ex,ey,u.r)){u.x=ex;u.y=ey}u.kx=Math.cos(a)*70;u.ky=Math.sin(a)*50;u.face=Math.cos(a)<0?-1:1}
   const kk=hk(u.x/HS|0,u.y/HS|0);let arr=hash.get(kk);if(!arr)hash.set(kk,arr=[]);arr.push(u);
 }
-let nestT=0;
+let nestT=0,quietT=0;
 function planNests(dt){ // a colony of ants that is not under attack starts digging an anthill
   nestT-=dt;if(nestT>0)return;nestT=2;
   const groups=new Map();
-  for(const u of units){if(u.dead)continue;let g=groups.get(u.team);if(!g)groups.set(u.team,g={ants:[],nests:0,building:false});
-    if(u.type==='ant'&&u.state!=='flee')g.ants.push(u);else if(u.d.ai==='nest'){g.nests++;if(u.build<1)g.building=true}}
+  for(const u of units){if(u.dead)continue;let g=groups.get(u.team);if(!g)groups.set(u.team,g={ants:[],nests:0,building:false,other:0});
+    if(u.type==='ant'&&u.state!=='flee')g.ants.push(u);else if(u.d.ai==='nest'){g.nests++;if(u.build<1)g.building=true}else if(u.type!=='ant')g.other++}
+  // when ant colonies are the only ones left and all are sheltering, one of them sends out a raid
+  const live=[...groups.keys()];
+  if(live.length>1&&live.every(t=>{const c=colony.get(t);return c&&c.built&&!alarmOn(t)&&groups.get(t).other===0})){
+    quietT+=2;const can=live.filter(t=>groups.get(t).ants.length>=6);
+    if(quietT>=16&&can.length){quietT=0;rouse(can[Math.random()*can.length|0],Math.hypot(W,H)/40)}}
+  else quietT=0;
   for(const [team,g] of groups){
     if(g.building||g.ants.length<6||g.nests>=1)continue; // one hill per colony
     let sx=0,sy=0;for(const a of g.ants){sx+=a.x;sy+=a.y}sx/=g.ants.length;sy/=g.ants.length;
@@ -855,7 +888,8 @@ function behave(u,dt,t){
         if(bx||by){const tx=(cx+bx+.5)*CS-u.x,ty=(cy+by+.5)*CS-u.y,m=Math.hypot(tx,ty)||1;return{dir:{x:tx/m,y:ty/m},mult:1}}
         return{dir:{x:dx/dist,y:dy/dist},mult:1}}
       // nothing reachable: spread out and patrol the water instead of piling up on the shore
-      if(!u.wander||u.wanderT<=0||Math.hypot(u.wander.x-u.x,u.wander.y-u.y)<8){u.wanderT=rnd(2,4);u.wander=findCell(u.x+rnd(-60,60),u.y+rnd(-60,60),(x,y)=>cellAt(x,y)===WATER&&cellAt(x+8,y)===WATER&&cellAt(x-8,y)===WATER,90)||{x:u.x,y:u.y}}
+      if(!u.wander||u.wanderT<=0||Math.hypot(u.wander.x-u.x,u.wander.y-u.y)<8){u.wanderT=rnd(2,4);u.wander={x:u.x,y:u.y};
+        for(let i=0;i<10;i++){const x=u.x+rnd(-80,80),y=u.y+rnd(-80,80);if(cellAt(x,y)===WATER&&cellAt(x+8,y)===WATER&&cellAt(x-8,y)===WATER&&!blocked(x,y,u.r)){u.wander={x,y};break}}}
       u.wanderT-=dt;const wx=u.wander.x-u.x,wy=u.wander.y-u.y,wm=Math.hypot(wx,wy);return wm<4?null:{dir:{x:wx/wm,y:wy/wm},mult:.45}}
   }
   return null;
@@ -863,7 +897,7 @@ function behave(u,dt,t){
 
 function think(u,dt){
   if(u.inside){antInside(u,dt);return}
-  const d=u.d;u.cd-=dt;u.re-=dt;u.hit-=dt;u.swing-=dt;u.braveT-=dt;u.flash-=dt;u.chargeCd-=dt;u.pondT=(u.pondT||0)-dt;u.hop+=dt*6;u.snowCd=(u.snowCd||0)-dt;u.smokeCd-=dt;u.dodged=(u.dodged||0)-dt;
+  const d=u.d;u.cd-=dt;u.re-=dt;u.hit-=dt;u.blink-=dt;u.swing-=dt;u.braveT-=dt;u.flash-=dt;u.chargeCd-=dt;u.pondT=(u.pondT||0)-dt;u.hop+=dt*6;u.snowCd=(u.snowCd||0)-dt;u.smokeCd-=dt;u.dodged=(u.dodged||0)-dt;
   if(u.chill>0){u.chill-=dt;u.cd+=dt*.5;if(Math.random()<dt*5)parts.push({k:'puff',x:u.x+rnd(-u.r,u.r)*.7,y:u.y-u.r*.5,vx:0,vy:12,life:.7,max:.7,s:1.6,c:'rgba(225,245,255,'})}
   if(u.charge>0)u.charge-=dt;
   if(u.reload>0){u.reload-=dt;if(u.reload<=0)u.ammo=d.mag}
@@ -1321,7 +1355,7 @@ const SPR={
 };
 function drawUnit(c,u,x,y,extra){
   const d=u.d,r=u.r,col=teamColor(u);
-  const o={col:col||d.col,tc:col,walk:u.walk,moving:u.moving,hit:u.hit>0,t:clock,seed:u.seed,aim:0,reload:u.reload,reloadMax:d.reload||1,flash:u.flash,
+  const o={col:col||d.col,tc:col,walk:u.walk,moving:u.moving,hit:u.blink>0,t:clock,seed:u.seed,aim:0,reload:u.reload,reloadMax:d.reload||1,flash:u.flash,
     swing:u.swing,hop:u.hop,scared:u.state==='flee',angry:!!(u.tgt&&u.state!=='flee'&&Math.hypot(u.tgt.x-u.x,u.tgt.y-u.y)<(d.range||30)*1.2),
     cdFrac:Math.max(0,1-u.cd/d.cd),ritual:u.ritual>0,sub:u.hidden&&d.ai==='croc',dry:d.aqua&&cellAt(u.x,u.y)!==WATER,icon:extra&&extra.icon};
   const a=u.aim||0;o.aim=Math.atan2(Math.sin(a),Math.cos(a)*u.face);
@@ -1420,11 +1454,11 @@ function renderTerrain(rect){
     if(v===LAVA){TX.fillStyle='rgba(255,214,102,.65)';for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(grid[cy*GW+cx]===v&&((cx*5+cy*11)%7===0)){TX.beginPath();TX.arc(cx*CS+4,cy*CS+4,2,0,7);TX.fill()}}
     if(v===WATER&&poolrooms){TX.save();TX.beginPath();for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(grid[cy*GW+cx]===v){const x=cx*CS+CS/2,y=cy*CS+CS/2;TX.moveTo(x+CS*.95,y);TX.arc(x,y,CS*.95,0,7)}TX.clip();
       TX.strokeStyle='rgba(235,255,255,.55)';TX.lineWidth=1.3;TX.lineJoin='round';TX.beginPath(); // caustics: a web of wobbly bright lines
-      for(let y=0;y<H;y+=14)for(let x=0;x<W;x+=14){const j=Math.sin(x*.37+y*.21)*4,k=Math.cos(x*.19-y*.33)*4;TX.moveTo(x+j,y+k);TX.quadraticCurveTo(x+7+k,y+3+j,x+14+Math.sin((x+14)*.37+y*.21)*4,y+Math.cos((x+14)*.19-y*.33)*4);
+      for(let y=Math.max(0,((cy0*CS/14|0)-1)*14);y<Math.min(H,cy1*CS+14);y+=14)for(let x=Math.max(0,((cx0*CS/14|0)-1)*14);x<Math.min(W,cx1*CS+14);x+=14){const j=Math.sin(x*.37+y*.21)*4,k=Math.cos(x*.19-y*.33)*4;TX.moveTo(x+j,y+k);TX.quadraticCurveTo(x+7+k,y+3+j,x+14+Math.sin((x+14)*.37+y*.21)*4,y+Math.cos((x+14)*.19-y*.33)*4);
         TX.moveTo(x+j,y+k);TX.quadraticCurveTo(x+3-k,y+7+j,x+Math.sin(x*.37+(y+14)*.21)*4,y+14+Math.cos(x*.19-(y+14)*.33)*4)}
       TX.stroke();TX.restore()}
     if(v===WATER&&aero){TX.save();TX.beginPath();for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(grid[cy*GW+cx]===v){const x=cx*CS+CS/2,y=cy*CS+CS/2;TX.moveTo(x+CS*.72,y);TX.arc(x,y,CS*.72,0,7)}TX.clip();
-      let q=7;const qr=()=>((q=(q*16807)%2147483647)/2147483647);TX.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<W*H/9000;i++){const x=qr()*W,y=qr()*H;for(let k=0;k<4;k++){TX.beginPath();TX.ellipse(x+k*9-14,y+(k%2)*-4,10+qr()*6,6+qr()*3,0,0,7);TX.fill()}}TX.restore()}
+      let q=7;const qr=()=>((q=(q*16807)%2147483647)/2147483647);TX.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<W*H/9000;i++){const x=qr()*W,y=qr()*H,seen=x>cx0*CS-40&&x<cx1*CS+40&&y>cy0*CS-20&&y<cy1*CS+20;for(let k=0;k<4;k++){const rx=10+qr()*6,ry=6+qr()*3;if(!seen)continue;TX.beginPath();TX.ellipse(x+k*9-14,y+(k%2)*-4,rx,ry,0,0,7);TX.fill()}}TX.restore()}
     if(v===WATER&&aero){TX.fillStyle='rgba(255,255,255,.75)';for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(grid[cy*GW+cx]===v&&((cx*7+cy*5)%23===0)){TX.beginPath();TX.arc(cx*CS+4,cy*CS+4,1.6+((cx+cy)%3),0,7);TX.fill()}}
     if(v===WATER&&!poolrooms){TX.strokeStyle='rgba(255,255,255,.65)';TX.lineWidth=1.2;TX.beginPath();for(let cy=cy0;cy<cy1;cy++)for(let cx=cx0;cx<cx1;cx++)if(grid[cy*GW+cx]===v&&((cx*3+cy*17)%11===0)){const x=cx*CS,y=cy*CS+4;TX.moveTo(x,y);TX.quadraticCurveTo(x+3,y-2,x+6,y)}TX.stroke()}
   }
@@ -1433,7 +1467,7 @@ function renderTerrain(rect){
 let rdtR=1/60;
 function render(){
   X.setTransform(DPR,0,0,DPR,0,0);
-  const sh=shake>0?[Math.round(rnd(-shake,shake)),Math.round(rnd(-shake,shake))]:[0,0];
+  const sh=shake>0&&!lessMotion.matches?[Math.round(rnd(-shake,shake)),Math.round(rnd(-shake,shake))]:[0,0];
   X.save();X.translate(sh[0],sh[1]);
   if(terrDirty)renderTerrain();else if(terrRect)renderTerrain(terrRect);
   X.drawImage(terr,0,0,W,H);
@@ -1565,7 +1599,8 @@ C.addEventListener('contextmenu',e=>e.preventDefault());
 let prevTool=null,firstDab=false;
 C.addEventListener('pointerdown',e=>{if(e.button===2){prevTool=tool;tool='erase'}else if(e.button!==0)return;C.setPointerCapture(e.pointerId);mouse.down=true;mouse.x=e.clientX;mouse.y=e.clientY;lastPaint=0;lastStroke=null;shieldMode=null;firstDab=true;buildHash();paintAt(mouse.x,mouse.y,0)});
 C.addEventListener('pointermove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;mouse.in=true;overUI=false});
-C.addEventListener('pointerup',()=>{if(prevTool){tool=prevTool;prevTool=null}mouse.down=false;lastStroke=null;shieldMode=null});
+const endStroke=()=>{if(prevTool){tool=prevTool;prevTool=null}mouse.down=false;lastStroke=null;shieldMode=null};
+C.addEventListener('pointerup',endStroke);C.addEventListener('pointercancel',endStroke);
 C.addEventListener('pointerleave',()=>{mouse.in=false});
 for(const el of [document.getElementById('tray'),document.getElementById('counts'),document.querySelector('header .tools')]){el.addEventListener('pointerenter',()=>overUI=true);el.addEventListener('pointerleave',()=>overUI=false)}
 
@@ -1631,6 +1666,7 @@ usBtns.forEach((b,i)=>b.onclick=()=>setUnitSize(i));
 document.querySelectorAll('.chip').forEach(ch=>ch.onclick=()=>{teamSel=ch.dataset.team;document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===ch));buildTabs()});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b)b.blur()});
 addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return; // leave browser shortcuts alone
   if(e.code==='Space'){e.preventDefault();setPaused(!paused)}
   else if(e.key==='e'||e.key==='E')setTool(tool==='erase'?'paint':'erase');
   else if(e.key==='s'||e.key==='S')setTool(tool==='shield'?'paint':'shield');

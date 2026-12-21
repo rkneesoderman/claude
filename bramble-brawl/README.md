@@ -12,7 +12,7 @@ Open `index.html` in any modern browser. It's a single file with nothing to inst
 
 - **Brushes:** four tabs at the bottom.
   - **Army:** Rifleman (6-round magazine, then reloads), Archer (lobs arrows over walls; aims where its target was a moment ago, so it often misses moving targets), Flamethrower, Sniper (only fires when standing still), Knight, Bomber (lobs grenades over walls; they blow holes in walls too), Cavalry (charges through lines with a lance, then wheels round for another pass) and Ninja (dodges bullets and arrows, throws shuriken, and vanishes in a smoke bomb when hurt, reappearing behind its target).
-  - **Animals:** Boar and Gorilla (both charge), Rat and Ant (swarm; a colony of 6 or more ants that isn't under attack builds an Anthill, which hatches more ants), Anthill (one per colony: when things are calm every ant of the colony goes inside, and the number on the hill shows how many are in there; they pour out when an ant is attacked, the hill is attacked or an enemy comes near, then go back in once it is quiet again), Crocodile (lurks unseen underwater, fast in water), Piranha (water only, flops and dies on land; swims around through connected water to reach enemies near the shore, and patrols when nothing is in reach), Snake (poisons) and Cheetah (sprints, hunts ranged units first).
+  - **Animals:** Boar and Gorilla (both charge), Rat and Ant (swarm; a colony of 6 or more ants that isn't under attack builds an Anthill, which hatches more ants), Anthill (one per colony: when things are calm every ant of the colony goes inside, and the number on the hill shows how many are in there; they pour out when an ant is attacked, the hill is attacked or an enemy comes near, then go back in once it is quiet again; if rival colonies are all that's left, one sends out a raid after a while), Crocodile (lurks unseen underwater, fast in water), Piranha (water only, flops and dies on land; swims around through connected water to reach enemies near the shore, and patrols when nothing is in reach), Snake (poisons) and Cheetah (sprints, hunts ranged units first).
   - **Mythical:** Zombie, Slime (hops, splits in two when it dies), Mage (fireballs aimed at crowds), Necromancer, Giant, Yeti (claws and snowballs that freeze and slow enemies, weak to fire) and Dragon (flies over walls, water and lava and breathes fire in bursts, then lands to catch its breath).
   - **Terrain:** Stone wall, Water (slows most units, puts out fire), Lava, Tree (blocks movement and burns), Landmine and Explosive barrel (they chain-react).
 - **Sides:** by default every unit type is its own side. Pick a color to paint units onto the red, blue, teal or purple team instead, so the same unit type can fight itself.
@@ -24,7 +24,7 @@ Open `index.html` in any modern browser. It's a single file with nothing to inst
 - **Right-click** erases, whatever tool is selected.
 - **Scroll wheel** over the field resizes the brush smoothly.
 - **Hide the brushes** with the arrow at the top right of the tray (or `H`); a small "Show brushes" button brings them back.
-- **Field background:** the field button in the top bar (or `G`) cycles between the meadow, a plain white field, **Aero**, **Backrooms** and **Poolrooms**, a Frutiger Aero theme: smooth sunlit grass with Vista-style light ribbons, a sun star and lens flare, bokeh and dew, crystal-blue water that reflects the sky, big glossy floating bubbles, and glossy blue gel buttons with sky-tinted glass panels. There is also **Backrooms**: damp mustard carpet with stains under a grid of fluorescent light pools that now and then flicker (with a quiet fluorescent hum that sputters along with them; it starts on your first click and `M` mutes it), walls drawn as tall boxes covered in faded yellow striped wallpaper with a baseboard, murky floodwater, and a yellowed office look for the buttons and panels. And **Poolrooms**: endless small white tiles in soft, bright light, white-tiled walls, and glowing turquoise water with rippling light patterns and a teal glow on the tiles around it. Your choice is remembered.
+- **Field background:** the field button in the top bar (or `G`) cycles between the meadow, a plain white field, **Aero**, **Backrooms** and **Poolrooms**. **Aero** is a Frutiger Aero theme: smooth sunlit grass with Vista-style light ribbons, a sun star and lens flare, bokeh and dew, crystal-blue water that reflects the sky, big glossy floating bubbles, and glossy blue gel buttons with sky-tinted glass panels. There is also **Backrooms**: damp mustard carpet with stains under a grid of fluorescent light pools that now and then dim softly, unless your system asks for reduced motion (with a quiet fluorescent hum that sputters along with them; it starts on your first click and `M` mutes it), walls drawn as tall boxes covered in faded yellow striped wallpaper with a baseboard, murky floodwater, and a yellowed office look for the buttons and panels. And **Poolrooms**: endless small white tiles in soft, bright light, white-tiled walls, and glowing turquoise water with rippling light patterns and a teal glow on the tiles around it. Your choice is remembered.
 - **Tools:** Paint, Erase, Shield, brush size (S/M/L), Pause and Clear.
 - **Keys:** `Space` pauses, `B` paint, `E` erase, `S` shield, `I` invincible brush, `U` / `Shift+U` unit size, `[` `]` brush size, `H` hide brushes, `G` field style, `M` mute the Backrooms hum, `1` to `4` switch tabs.
 
@@ -32,7 +32,7 @@ You can paint while the game is paused to set up a battle, then unpause.
 
 ## How units think
 
-- **Pathfinding:** units walk around walls, lava and burning trees. Smart units also step around landmines; rats, ants, zombies, slimes and giants don't.
+- **Pathfinding:** units walk around walls, lava and burning trees, and big units look for openings wide enough for their body. Smart units also step around landmines; rats, ants, zombies, slimes and giants don't.
 - **Water:** land units don't hang around in water: ranged units pick dry firing spots, and anyone left standing in water wades back out.
 - **Lava:** units never walk into lava. If they're knocked in, they head for the nearest way out.
 - **Tactics:**
@@ -54,16 +54,22 @@ You can paint while the game is paused to set up a battle, then unpause.
 Every unit has a cost (rifleman = 10, ant = 1.5, giant = 55, dragon = 60). A brush stroke paints the same total value whatever the unit, so a stroke of ants is a swarm and a stroke of giants is a handful.
 
 Unit health and damage were tuned with an automated tournament (`tools/balance.js`). Every unit fights every other unit with equal-cost armies, on both sides of the field, and each unit's average result is scored from −1 (always loses) to +1 (always wins).
-- Medium battles (about 12 riflemen a side): every unit scores between −0.07 and +0.04.
-- Small battles: between about −0.25 and +0.25.
-- Large battles: between −0.16 and +0.16. Splash-damage units (flamethrower, bomber, giant) do a bit better in big crowds.
+- Medium battles (`1 120`, about 12 riflemen a side): between −0.17 (bomber) and +0.10 (flamethrower); most units are within ±0.06.
+- Small battles (`1 40`): between −0.30 (flamethrower) and +0.33 (snake).
+- Large battles (`1 300`): between −0.16 (slime) and +0.20 (flamethrower).
 
 Individual matchups are deliberately lopsided (snipers beat riflemen, riflemen beat giants, flamethrowers beat ants), so mixing unit types matters.
 
-Run it again after changing units: `node tools/balance.js` (needs Node and Playwright).
+These are from single runs at Normal size, so expect a few hundredths of noise. Necromancer, piranha, anthill and the other sizes aren't covered.
+
+Run it again after changing units: `node tools/balance.js 1 120` (needs Node and Playwright).
+
+## Tests
+
+`node tools/test.js` plays out short battles in a hidden browser and checks things that have broken before: piranhas piling up, big units stuck at gaps, white flashing, resizing the window, ant standoffs, interrupted touches, shortcuts and terrain redraws in every theme. Add part of a test's name to run just that one.
 
 ## Known limits
 
-- No sound yet.
+- The only sound is the Backrooms hum; battles are silent.
 - Very large battles (a couple of thousand units) can still slow down on weaker computers. To keep them fast, unit drawings and fallen bodies are drawn once and reused, sprites are placed on whole pixels, units far from any enemy only sample the field when looking for a target, at most 600 bodies stay on the ground, and painting water, walls or lava (or a blast) only redraws the patch of ground that changed.
 - The field is the size of your browser window (no panning or zooming).
