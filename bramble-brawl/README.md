@@ -25,8 +25,10 @@ Open `index.html` in any modern browser. It's a single file with nothing to inst
 - **Scroll wheel** over the field resizes the brush smoothly.
 - **Hide the brushes** with the arrow at the top right of the tray (or `H`); a small "Show brushes" button brings them back.
 - **Field background:** the field button in the top bar (or `G`) cycles between the meadow, a plain white field, **Aero**, **Backrooms** and **Poolrooms**. **Aero** is a Frutiger Aero theme: smooth sunlit grass with Vista-style light ribbons, a sun star and lens flare, bokeh and dew, crystal-blue water that reflects the sky, big glossy floating bubbles, and glossy blue gel buttons with sky-tinted glass panels. There is also **Backrooms**: damp mustard carpet with stains under a grid of fluorescent light pools that now and then dim softly, unless your system asks for reduced motion (with a quiet fluorescent hum that sputters along with them; it starts on your first click and `M` mutes it), walls drawn as tall boxes covered in faded yellow striped wallpaper with a baseboard, murky floodwater, and a yellowed office look for the buttons and panels. And **Poolrooms**: endless small white tiles in soft, bright light, white-tiled walls, and glowing turquoise water with rippling light patterns and a teal glow on the tiles around it. Your choice is remembered.
-- **Tools:** Paint, Erase, Shield, brush size (S/M/L), Pause and Clear.
-- **Keys:** `Space` pauses, `B` paint, `E` erase, `S` shield, `I` invincible brush, `U` / `Shift+U` unit size, `[` `]` brush size, `H` hide brushes, `G` field style, `M` mute the Backrooms hum, `1` to `4` switch tabs.
+- **Tools:** Paint, Erase, Shield, Undo, Redo, brush size (S/M/L), Saves, Pause and Clear.
+- **Undo and redo:** undo goes back to just before your last stroke, Clear or loaded battle, up to 40 steps (fewer with huge armies). If the battle was running, it rewinds to that moment; redo brings it back.
+- **Saves:** save the whole field (units, health, sizes, shields, terrain and bodies) under a name. Loading starts paused. Saves live in the browser you made them in, so use **Copy code** to keep a backup or move a battle to another browser or the Windows version, then paste it under the list.
+- **Keys:** `Ctrl+Z` undo, `Ctrl+Shift+Z` or `Ctrl+Y` redo, `Space` pauses, `B` paint, `E` erase, `S` shield, `I` invincible brush, `U` / `Shift+U` unit size, `[` `]` brush size, `H` hide brushes, `G` field style, `M` mute the Backrooms hum, `1` to `4` switch tabs.
 
 You can paint while the game is paused to set up a battle, then unpause.
 
@@ -66,7 +68,7 @@ Run it again after changing units: `node tools/balance.js 1 120` (needs Node and
 
 ## Tests
 
-`node tools/test.js` plays out short battles in a hidden browser and checks things that have broken before: piranhas piling up, big units stuck at gaps, white flashing, resizing the window, ant standoffs, interrupted touches, shortcuts and terrain redraws in every theme. Add part of a test's name to run just that one.
+`node tools/test.js` plays out short battles in a hidden browser and checks things that have broken before: piranhas piling up, big units stuck at gaps, white flashing, resizing the window, ant standoffs, interrupted touches, shortcuts, undo, saves and terrain redraws in every theme. Add part of a test's name to run just that one.
 
 ## Known limits
 
