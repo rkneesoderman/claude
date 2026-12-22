@@ -6,9 +6,11 @@ A VR sandbox with Gorilla Tag-style movement: no sticks, you push off the ground
 
 ![Sunny Slides](sunny-slides.jpg)
 
+![Night Slides](night-slides.jpg)
+
 ## Levels
 
-Lobby (test world), Poolrooms, Backrooms, Level 1 (parking garage), Shinkansen, Airport, Airplane, Moon, School and Sunny Slides.
+Lobby (test world), Poolrooms, Backrooms, Level 1 (parking garage), Shinkansen, Airport, Airplane, Moon, School, Sunny Slides and Night Slides.
 
 ## How to play
 
@@ -22,7 +24,7 @@ The full version runs as a Claude artifact. Multiplayer, saved photos, voice typ
 | Use things | Grip to grab, trigger to use | Look at it and click |
 | Spawn menu | Menu button, or hold X | M |
 | Use seats, the bus, slides | Sit or climb in | E |
-| Change level | Walk through a door | Doors, or number keys (0 is Sunny Slides) |
+| Change level | Walk through a door | Doors, or number keys (0 is Sunny Slides, minus is Night Slides) |
 
 ## Making changes
 
