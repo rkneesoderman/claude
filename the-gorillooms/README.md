@@ -17,7 +17,7 @@ A found-footage style Backrooms exploration game made in **Unreal Engine 5.8** w
 
 ## Collectibles
 
-Every level hides three snacks to find: the **Cryman** ball, a **Minute Made lemonade** can and a purple-and-clear bag of **Mejor tortilla scoopers**. Walk into one to collect it.
+Every level hides three snacks to find: the **Cryman** ball, a **Minute Made lemonade** can and a purple-and-clear bag of **Mejor tortilla scoopers**. Walk into one to collect it. The official Cryman look is `Art/Collectibles/Cryman.png` (transparent background); `Cryman_Sheet.jpg` beside it is the original sheet, with a wrap-around texture and a ball preview.
 
 ## VR (Meta Quest)
 
