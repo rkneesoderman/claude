@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="cryman.png" alt="Cryman, the official crying yellow face" width="254">
+</p>
+
 # claude
 
 A place to keep things I make with Claude, so I can get to them from any computer.
