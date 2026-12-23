@@ -1,4 +1,4 @@
-// Arm locomotion physics, taken unchanged from gorillooms-3.
+// Arm locomotion physics from gorillooms-3, plus terrain and rocks for outdoor places.
 // Port of Another-Axiom/GorillaLocomotion (Player.cs), MIT licence, Copyright (c) 2021 Another Axiom.
 // You move by pushing your hands against things. Vectors are [x,y,z] arrays; the world is a list of boxes.
 // Pure math, no three.js. Vectors are [x,y,z] arrays.
@@ -53,8 +53,23 @@ function overlap(w,p,r){
     }
     if(!best||pen>best.pen)best={pen,n,box:b};
   }}
-  return best;
+  return ground(w,p,r,best);
 }
+// Outdoor additions: smooth terrain (w.hf gives the height at x,z) and loose triangles for rocks, filed in 1 m cells.
+const softBox=k=>({c:[0,-99,0],h:[.1,.1,.1],u:[[1,0,0],[0,1,0],[0,0,1]],br:.2,kind:k,fric:8,id:-1}),EARTH=softBox('earth'),STONE=softBox('stone');
+const cell=(x,z)=>x*73856093^z*19349663;
+function addTris(w,v){w.tris??=new Map();for(let i=0;i<v.length;i+=9){const t={a:[v[i],v[i+1],v[i+2]],b:[v[i+3],v[i+4],v[i+5]],c:[v[i+6],v[i+7],v[i+8]],q:0},X=[t.a[0],t.b[0],t.c[0]],Z=[t.a[2],t.b[2],t.c[2]];
+  const e1=sub(t.b,t.a),e2=sub(t.c,t.a);t.n=norm([e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]]);
+  for(let x=Math.floor(Math.min(...X));x<=Math.floor(Math.max(...X));x++)for(let z=Math.floor(Math.min(...Z));z<=Math.floor(Math.max(...Z));z++){const k=cell(x,z);(w.tris.get(k)||w.tris.set(k,[]).get(k)).push(t)}}}
+function closest(p,{a,b,c}){const ab=sub(b,a),ac=sub(c,a),ap=sub(p,a),d1=dot(ab,ap),d2=dot(ac,ap);if(d1<=0&&d2<=0)return a;
+  const bp=sub(p,b),d3=dot(ab,bp),d4=dot(ac,bp);if(d3>=0&&d4<=d3)return b;const vc=d1*d4-d3*d2;if(vc<=0&&d1>=0&&d3<=0)return add(a,mul(ab,d1/(d1-d3)));
+  const cp=sub(p,c),d5=dot(ab,cp),d6=dot(ac,cp);if(d6>=0&&d5<=d6)return c;const vb=d5*d2-d1*d6;if(vb<=0&&d2>=0&&d6<=0)return add(a,mul(ac,d2/(d2-d6)));
+  const va=d3*d6-d5*d4;if(va<=0&&d4>=d3&&d5>=d6)return add(b,mul(sub(c,b),(d4-d3)/((d4-d3)+(d5-d6))));const k=1/(va+vb+vc);return add(a,add(mul(ab,vb*k),mul(ac,vc*k)))}
+function ground(w,p,r,best){
+  if(w.hf){const h=w.hf(p[0],p[2]);if(p[1]-h<r*2){const e=.05,n=norm([w.hf(p[0]-e,p[2])-w.hf(p[0]+e,p[2]),2*e,w.hf(p[0],p[2]-e)-w.hf(p[0],p[2]+e)]),pen=r-(p[1]-h)*n[1];if(pen>0&&(!best||pen>best.pen))best={pen,n,box:EARTH}}}
+  if(w.tris){const q=w.tq=(w.tq||0)+1;for(let x=Math.floor(p[0]-r);x<=Math.floor(p[0]+r);x++)for(let z=Math.floor(p[2]-r);z<=Math.floor(p[2]+r);z++)for(const t of w.tris.get(cell(x,z))||[]){if(t.q===q)continue;t.q=q;
+    const s=dot(sub(p,t.a),t.n);if(s>=r||s<-r)continue;const v=sub(p,closest(p,t)),l=len(v);if(l>=r)continue;const back=s<0,pen=back?r+l:r-l;if(!best||pen>best.pen)best={pen,n:back||l<1e-6?t.n:mul(v,1/l),box:STONE}}}
+  return best}
 // shape = list of {o:[offset], r}; tested at base position P
 function overlapShape(w,P,shape){
   let best=null;
@@ -227,4 +242,4 @@ function stepPlayer(p,headLocal,handsLocal,dt){
 }
 function handVisualPos(p,i){return p.hands[i].last}
 function headWorld(p){return toWorld(p,p.headLocal)}
-export {add,sub,mul,dot,len,norm,projPlane,rotY,createWorld,addBox,overlap,sweep,depen,createPlayer,resetPlayer,turnPlayer,stepPlayer,curHand,headWorld,toWorld};
+export {addTris,add,sub,mul,dot,len,norm,projPlane,rotY,createWorld,addBox,overlap,sweep,depen,createPlayer,resetPlayer,turnPlayer,stepPlayer,curHand,headWorld,toWorld};
