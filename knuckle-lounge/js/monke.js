@@ -66,11 +66,11 @@ export function makeMonke(){
   for(const s of [-1,1]){add(S(0.046,20,14),skin,R.body,[s*0.118,-0.225,-0.145],[1.1,0.55,1.5]);for(let k=-1;k<2;k++)add(S(0.018,12,10),skinHi,R.body,[s*0.118+k*0.027,-0.227,-0.208])}
   const cyl=(a,b)=>{const g=new THREE.CylinderGeometry(b,a,1,18,1,true);g.translate(0,0.5,0);return g};
   R.arms=[0,1].map(()=>({up:add(cyl(0.078,0.06),fur,R.root),fo:add(cyl(0.062,0.058),fur,R.root),el:add(S(0.062),fur,R.root),sh:add(S(0.088),fur,R.root)}));
-  // big leathery hands. Right hand frame: back of hand +x, arm +y, thumb side -z
+  // big leathery hands with three digits: two fingers and a thumb. Right hand frame: back of hand +x, arm +y, thumb side -z
   R.hands=[0,1].map(i=>{const g=new THREE.Group(),m=new THREE.Group();R.root.add(g);g.add(m);m.scale.set(i?1.35:-1.35,1.35,1.35);
     add(S(0.05,24,18),skin,m,[0.012,0.006,0],[0.68,1.05,1]);add(S(0.037),skinHi,m,[-0.012,0.004,0],[0.5,1,1]);
     const finger=(p,r,a,b)=>{const pv=new THREE.Group();pv.position.set(...p);m.add(pv);const g1=new THREE.CapsuleGeometry(r,a,6,12);g1.translate(0,-a/2,0);add(g1,skin,pv);const j=new THREE.Group();j.position.y=-a;pv.add(j);const g2=new THREE.CapsuleGeometry(r*0.96,b,6,12);g2.translate(0,-b/2,0);add(g2,skinHi,j);return {pv,j}};
-    return {g,fingers:[-0.036,-0.012,0.012,0.036].map((z,k)=>finger([0.014,-0.034,z],0.0135,k===1||k===2?0.03:0.026,0.022)),thumb:finger([-0.004,0,-0.044],0.0145,0.022,0.018),curl:[0.2,0.2,0]}});
+    return {g,fingers:[-0.024,0.024].map(z=>finger([0.014,-0.034,z],0.021,0.03,0.022)),thumb:finger([-0.004,0,-0.046],0.019,0.024,0.018),curl:[0.2,0.2,0]}});
   return R;
 }
 const Y=new THREE.Vector3(0,1,0),v=new THREE.Vector3(),q=new THREE.Quaternion();
@@ -85,7 +85,7 @@ export function poseMonke(R,P,dt){
   const right=new THREE.Vector3(1,0,0).applyAxisAngle(Y,P.yaw),fwd=new THREE.Vector3(0,0,-1).applyAxisAngle(Y,P.yaw);
   for(let i=0;i<2;i++){const Hd=R.hands[i],s=i?1:-1,hp=P.hands[i],f=P.fingers[i],k=Math.min(1,dt*18);Hd.g.position.copy(hp.pos);Hd.g.quaternion.copy(hp.q);
     [f.i,f.g,f.t].forEach((t,n)=>Hd.curl[n]+=(t-Hd.curl[n])*k);
-    Hd.fingers.forEach((F,n)=>{const c=Hd.curl[n?1:0];F.pv.rotation.set((n-1.5)*-0.12*(1-c),0,-(0.15+c*1.3));F.j.rotation.z=-(0.15+c*1.4)});Hd.thumb.pv.rotation.set(0.85-Hd.curl[2]*0.7,0,-0.35);Hd.thumb.j.rotation.x=-Hd.curl[2]*0.9;
+    Hd.fingers.forEach((F,n)=>{const c=Hd.curl[n?1:0];F.pv.rotation.set((n-0.5)*-0.2*(1-c),0,-(0.15+c*1.3));F.j.rotation.z=-(0.15+c*1.4)});Hd.thumb.pv.rotation.set(0.85-Hd.curl[2]*0.7,0,-0.35);Hd.thumb.j.rotation.x=-Hd.curl[2]*0.9;
     const Sh=new THREE.Vector3(s*0.185,0.09,0.01).applyQuaternion(R.body.quaternion).add(R.body.position),W=new THREE.Vector3(s*0.012,0.045,0).applyQuaternion(hp.q).add(hp.pos),a=0.33,c=0.34,d=W.distanceTo(Sh);let E;
     if(d>=a+c-1e-4)E=Sh.clone().lerp(W,a/(a+c));
     else{const dir=W.clone().sub(Sh).normalize(),x=(a*a-c*c+d*d)/(2*d),h=Math.sqrt(Math.max(0,a*a-x*x)),pole=right.clone().multiplyScalar(s*0.55).addScaledVector(Y,-0.25).addScaledVector(fwd,-0.8);pole.addScaledVector(dir,-pole.dot(dir)).normalize();E=Sh.clone().addScaledVector(dir,x).addScaledVector(pole,h)}
