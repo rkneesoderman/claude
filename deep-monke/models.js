@@ -43,7 +43,7 @@ float h3(vec3 p){p=fract(p*0.3183099+.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
     .replace('#include <color_fragment>',`float nA=n3(vO*vec3(185.,85.,185.)),nB=n3(vO*22.);
 float tuft=(nA-.5)*.0028;float sk=smoothstep(-.006,.006,vM.x+tuft),dk=smoothstep(-.004,.004,vM.y);float nC=n3(vO*vec3(430.,190.,430.));vec3 fc=uFur*(.56+.36*nA+.36*nC)*(.84+.28*nB);vec3 sc=uSkin*(.62+.3*nA+.32*nC)*(.88+.22*nB);${GORE[o.gore||0]}
-diffuseColor.rgb=mix(mix(mix(fc,sc,sk),vec3(.2,.022,.026)*(.6+.8*nA),clamp(gr,0.,1.)),uDark*${o.gore?'1.':'mix(4.6,.35,smoothstep(-.0935,-.086,vO.y))'},dk);`)
+diffuseColor.rgb=mix(mix(mix(fc,sc,sk),vec3(.2,.022,.026)*(.6+.8*nA),clamp(gr,0.,1.)),uDark*${o.gore?'1.':'mix(.4,6.,smoothstep(-.0835,-.0885,vO.y)*smoothstep(.056,.02,abs(vO.x)))'},dk);`)
     .replace('#include <opaque_fragment>',`float fr=pow(1.0-clamp(dot(normalize(vViewPosition),normal),0.,1.),4.0);outgoingLight+=(uFur*.35+.65)*fr*uRim*(.25+.75*clamp(normal.y*.5+.6,0.,1.))*(1.-dk)*dot(reflectedLight.indirectDiffuse+reflectedLight.directDiffuse,vec3(.5));outgoingLight+=diffuseColor.rgb*uGlow;
 #include <opaque_fragment>`)};
   m.customProgramCacheKey=()=>'fur'+(o.tube?1:0)+(o.gore||'');return m}
@@ -51,22 +51,22 @@ diffuseColor.rgb=mix(mix(mix(fc,sc,sk),vec3(.2,.022,.026)*(.6+.8*nA),clamp(gr,0.
 // ---------- monkey sculpts (metres; head centre at the origin, face towards -z) ----------
 const ss=(a,b,x)=>{x=max(0,min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
 // measured from the reference picture: head 0.244 wide is the ruler, everything else is in that scale (K puts it in the game)
-const K=1.12,BY=.089,EX=.0595,EY=-.0012,EZ=-.074,ER=.0295,ell2=(x,y,a,b)=>(hypot(x/a,y/b)-1)*min(a,b);
-const slit=(open,x,y,z)=>{const my=-.088-open*.008,h=.0046+open*.027,w=.0645-open*.016,X=abs(x);if(!open){const a=max(X-w+.003,0),b=max(abs(y-my)-h+.003,0);return max(hypot(a,b)-.003+min(max(X-w+.003,abs(y-my)-h+.003),0),z+.075)}return max(ell2(x,y-my,w,h),z+.07)};
+const K=1.12,BY=.089,EX=.0562,EY=.0012,EZ=-.075,ER=.0268,ell2=(x,y,a,b)=>(hypot(x/a,y/b)-1)*min(a,b);
+const slit=(open,x,y,z)=>{const my=-.0872-open*.008,h=.0041+open*.0275,w=.0625-open*.016,X=abs(x);if(!open){const a=max(X-w+.003,0),b=max(abs(y-my)-h+.003,0);return max(hypot(a,b)-.003+min(max(X-w+.003,abs(y-my)-h+.003),0),z+.075)}return max(ell2(x,y-my,w,h),z+.07)};
 const HEAD=(open=0)=>(x,y,z)=>{const X=abs(x);
-  const o=Math.pow(Math.pow(X/.1235,2.14)+Math.pow(abs(y)/.1225,2.14),1/2.14);let d=(hypot(o,(z-.006)/.12)-1)*.12;   // the skull is a touch fuller than a ball
+  const o=Math.pow(Math.pow(X/.1235,2.27)+Math.pow(abs(y)/.1225,2.27),1/2.27);let d=(hypot(o,(z-.006)/.12)-1)*.12;   // the skull is a touch fuller than a ball
   d=smin(d,ell(x,y,z,0,-.066,-.062,.079,.05,.06),.05);                                                     // muzzle
   d=smin(d,ell(x,y,z,0,-.097-open*.024,-.068,.058,.0245+open*.01,.052),.022);                               // chin and lower lip
   d=smin(d,ell(x,y,z,0,-.042,-.106,.03,.03,.02),.035);                                                      // bridge down to the nose
-  d=smin(d,cap(X,y,z,[.02,.036,-.108],[.085,.034,-.08],.011),.035);                                          // brow
-  const ex=X-EX,ey=y-EY,q=hypot(ex,ey);d=smax(d,-max(hypot(ex,ey,z+.104)-.0345,-(ex*.6+ey*.8)-.0078),.007); // sockets: the cheek cuts across the inner lower corner
-  let e=ell(X,y,z,.127,.013,.012,.0185,.05,.035);e=smax(e,-ell(X,y,z,.15,.013,-.004,.018,.035,.026),.01);d=smin(d,e,.01); // ears
-  d=smax(d,-sph(X,y,z,.0135,-.047,-.131,.0066),.003);                                                        // nostrils
+  d=smin(d,cap(X,y,z,[.02,.03,-.106],[.08,.03,-.082],.006),.03);                                          // brow
+  const ex=X-EX,ey=y-EY,q=hypot(ex,ey);d=smax(d,-max(hypot(ex-.0022,ey,z+.102)-.0312,-(ex*.52+ey*.854)-.0112),.0035); // sockets: the cheek cuts across the inner lower corner
+  let e=ell(X,y,z,.1285,.013,.012,.0195,.05,.035);e=smax(e,-ell(X,y,z,.15,.013,-.004,.018,.035,.026),.01);d=smin(d,e,.01); // ears
+  d=smax(d,-sph(X,y,z,.0123,-.0492,-.131,.0058),.003);                                                        // nostrils
   return smax(d,-slit(open,x,y,z),.004)};
-const FACE=(x,y,z)=>{const X=abs(x);if(z>-.03)return max(-.04,min(.03,(X-.1225)*2.5));                       // the ears are bare all over
-  const lobe=.0505-hypot(X-.05,y+.006),dip=min(.0035+X*.62-y,y+.05,.06-X);                                          // two lobes over the eyes with a shallow dip between
-  return smax(smax(lobe,dip,.011),-ell2(x,y+.0167,.1004,.1185)-(y>-.0167?(y+.0167)*1.1:0),.012)};
-const MOUTH=open=>(x,y,z)=>z<-.06?max(-.03,-slit(open,x,y,-.1)+.0012,open<9?.0056-hypot(abs(x)-.0135,y+.047):-1):-.03;
+const FACE=(x,y,z)=>{const X=abs(x);if(z>-.03)return max(-.04,min(.03,(X-.1242)*2.5));                       // the ears are bare all over
+  const lobe=.047-hypot(X-.0535,y+.006),dip=min(.0195+X*.3-y,y+.05,.06-X);                                          // two lobes over the eyes with a shallow dip between
+  return smax(smax(lobe,dip,.006),-ell2(x,y+.0167,.0985,.1185)-(y>-.0167?(y+.0167)*1.75:0),.006)};
+const MOUTH=open=>(x,y,z)=>z<-.06?max(-.03,-slit(open,x,y,-.1)+.0034,open<9?.0052-hypot(abs(x)-.0123,y+.0492):-1):-.03;
 const rbox=(x,y,z,a,b,c,r)=>{const X=abs(x)-a+r,Y=abs(y)-b+r,Z=abs(z)-c+r;return hypot(max(X,0),max(Y,0),max(Z,0))+min(max(X,Y,Z),0)-r};
 // half the body's width, read off the picture every few rows from neck to belly: [height, half width]
 const OUT=[[-.05,.06],[-.085,.088],[-.0985,.0945],[-.108,.108],[-.1155,.127],[-.1227,.1455],[-.131,.1605],[-.1394,.1705],[-.1478,.178],[-.1645,.1865],[-.181,.1895],[-.198,.185],[-.2147,.172],[-.231,.155],[-.248,.1395],[-.265,.129],[-.283,.1225],[-.3095,.1185],[-.326,.1145],[-.3485,.11],[-.37,.1083],[-.393,.1078],[-.4155,.1066],[-.4266,.1025],[-.4377,.0965],[-.4489,.0872],[-.46,.0735],[-.4655,.063],[-.4711,.0465],[-.4745,.03],[-.476,0]];
