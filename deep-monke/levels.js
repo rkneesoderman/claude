@@ -1,4 +1,4 @@
-// The five places, their textures and their lighting. Light is worked out once per level, corner by corner with real shadow rays,
+// The places, their textures and their lighting. Light is worked out once per level, corner by corner with real shadow rays,
 // and stored in the walls, so a headset only has to draw plain textures.
 import * as THREE from 'three';
 import {createWorld,addBox,addTris,overlap,sweep} from './locomotion.js';
@@ -21,6 +21,7 @@ const T={
   metal:()=>tex('metal',256,1.6,(g,s,r)=>{fill(g,s,'#6d747c');specks(g,s,r,1800,['#5a6068','#828a92'],3);g.fillStyle='rgba(20,22,26,.6)';for(let i=0;i<4;i++)g.fillRect(0,i*s/4,s,2);g.fillStyle='#3c4148';for(let i=0;i<4;i++)for(let j=0;j<4;j++){g.beginPath();g.arc(i*s/4+10,j*s/4+10,3,0,7);g.fill()}}),
   crate:()=>tex('crate',256,1,(g,s,r)=>{fill(g,s,'#7c5733');for(let i=0;i<6;i++){g.fillStyle=`rgb(${122+r()*26|0},${84+r()*20|0},${48+r()*14|0})`;g.fillRect(0,i*s/6+1,s,s/6-2);g.fillStyle='rgba(50,30,14,.25)';for(let k=0;k<8;k++)g.fillRect(r()*s,i*s/6+r()*s/6,40+r()*80,1.4)}g.strokeStyle='#5a3c20';g.lineWidth=20;g.strokeRect(8,8,s-16,s-16);g.strokeStyle='rgba(30,16,6,.5)';g.lineWidth=2;g.strokeRect(19,19,s-38,s-38)}),
   plank:()=>tex('plank',256,1.2,(g,s,r)=>{fill(g,s,'#8a5e38');for(let i=0;i<70;i++){g.fillStyle=`rgba(${i%2?50:190},${i%2?28:130},${i%2?12:80},${.06+r()*.13})`;g.fillRect(r()*s,0,1+r()*4,s)}specks(g,s,r,500,['rgba(50,28,12,.2)'],2)}),
+  garage:()=>tex('garage',256,1.6,(g,s,r)=>{for(let i=0;i<16;i++){g.fillStyle=i%2?'#c8681c':'#b85c16';g.fillRect(0,i*16,s,16);g.fillStyle='rgba(60,24,4,.55)';g.fillRect(0,i*16,s,2)}specks(g,s,r,500,['rgba(60,30,10,.25)'],3)}),
   hazard:()=>tex('hazard',128,.7,(g,s)=>{fill(g,s,'#f0c21c');g.fillStyle='#17171a';for(let i=-1;i<3;i++){g.beginPath();g.moveTo(i*64,s);g.lineTo(i*64+32,s);g.lineTo(i*64+32+s,0);g.lineTo(i*64+s,0);g.fill()}}),
   paper:()=>tex('paper',512,1.6,(g,s,r)=>{fill(g,s,'#cdc58c');g.strokeStyle='rgba(158,146,86,.2)';g.lineWidth=3.5;for(let y=-40;y<s+40;y+=32)for(let x=0;x<s;x+=64){g.beginPath();g.moveTo(x,y+16);g.lineTo(x+32,y);g.lineTo(x+64,y+16);g.stroke()}g.fillStyle='rgba(236,226,158,.18)';for(let x=0;x<s;x+=128)g.fillRect(x,0,64,s);specks(g,s,r,3000,['rgba(110,98,40,.18)','rgba(255,250,200,.16)'],2);blots(g,s,r,7,'rgba(120,100,30,.15)',80)}),
   carpet:()=>tex('carpet',256,1.6,(g,s,r)=>{fill(g,s,'#cabd8c');specks(g,s,r,16000,['#b8aa78','#dacf9f','#c2b584','#aa9c6b'],1.6)}),
@@ -43,6 +44,9 @@ export function sign(lines,w,h,o={}){const c=document.createElement('canvas'),k=
     g.textAlign='center';g.textBaseline='middle';let H=0;for(const l of L)H+=(l.s||.12)*1.28;let y=(h-H)/2;for(const l of L){const s=(l.s||.12);g.font=`${s*k|0}px ${PIXEL}`;g.fillStyle=l.c||'#fff';g.fillText(l.t,c.width/2,(y+s*.66)*k,c.width-30);y+=s*1.28}t.needsUpdate=true};
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;draw();const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,fog:!o.bright,transparent:!!o.clear}));m.userData.draw=draw;return m}
 
+// your flashlight: a cone from the camera, added to the baked light
+export const FLASH={value:0};
+const torch=s=>{s.uniforms.fl=FLASH;s.vertexShader='varying vec3 vV;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvV=mvPosition.xyz;');s.fragmentShader='varying vec3 vV;uniform float fl;\n'+s.fragmentShader.replace('#include <color_fragment>','float fc=smoothstep(.78,.97,-normalize(vV).z)*fl*1.15/(1.+dot(vV,vV)*.02);diffuseColor.rgb*=vColor+vec3(1.,.96,.86)*fc;')};
 // ---------- level builder ----------
 export class Level{
   constructor(id,name,o){Object.assign(this,{id,name,sky:0x101114,fog:[0x101114,10,60],amb:[.1,.1,.12],world:createWorld(),G:new THREE.Group(),bx:[],lights:[],waters:[],doors:[],buttons:[],touch:[],tick:[],spawn:{p:[0,1,0],yaw:0},spawns:{},res:.85,hemi:1,kill:-12,kind:'tile',...o})}
@@ -52,7 +56,7 @@ export class Level{
   // a wall with doorways: along x (z fixed) or along z (x fixed); gaps [[from,to,height]...]
   wall(ax,at,t,from,to,y0,y1,gaps,mat,o={}){const p=(a,b,c,d)=>{if(b-a<.01||d-c<.01)return;ax==='x'?this.box(a,b,c,d,at-t/2,at+t/2,mat,o):this.box(at-t/2,at+t/2,c,d,a,b,mat,o)};let q=from;for(const [a,b,h] of [...gaps].sort((u,v)=>u[0]-v[0])){p(q,a,y0,y1);p(a,b,y0+h,y1);q=b}p(q,to,y0,y1)}
   light(p,I,c=[1,.97,.9],o={}){this.lights.push({p,I,c,down:o.down??0,R:o.R||Math.sqrt(I*30),sh:o.sh!==false})}
-  panel(x,y,z,w,d,I,c=[1,.97,.9],on=true){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({color:on?new THREE.Color(...c).lerp(new THREE.Color(1,1,1),.5):0x55544c,fog:false}));m.rotation.x=PI/2;m.position.set(x,y-.012,z);this.G.add(m);const f=new THREE.Mesh(new THREE.PlaneGeometry(w+.12,d+.12),new THREE.MeshBasicMaterial({color:0x26272b}));f.rotation.x=PI/2;f.position.set(x,y-.006,z);this.G.add(f);if(on)this.light([x,y-.15,z],I,c,{down:.75})}
+  panel(x,y,z,w,d,I,c=[1,.97,.9],on=true){const q=(a,k)=>{const g=new THREE.PlaneGeometry(w+a,d+a);g.rotateX(PI/2);g.translate(x,y-k,z);return g};(this.pl||=[]).push([q(0,.012),on?new THREE.Color(...c).lerp(new THREE.Color(1,1,1),.5).getHex():0x55544c]);(this.pf||=[]).push([q(.12,.006),0x26272b]);if(on)this.light([x,y-.15,z],I,c,{down:.75})}
   mesh(geo,mat,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);this.G.add(m);return m}
   drum(x,z,r,y0,y1,col,o={}){const h=y1-y0,g=new THREE.CylinderGeometry(r,r,h,o.seg||22,max(1,ceil(h/.8)),!!o.open);this.lit(g,x,(y0+y1)/2,z,col,o);if(!o.ghost){const k=r*.93;for(const a of [0,PI/4])this.hit([x,(y0+y1)/2,z],[k*1.76,h,k*1.0],[0,a,0]);for(const a of [PI/2,PI*.75])this.hit([x,(y0+y1)/2,z],[k*1.76,h,k*1.0],[0,a,0])}if(o.occ!==false)this.occ.push({a:[x-r*.72,y0,z-r*.72],b:[x+r*.72,y1,z+r*.72]})}
   occ=[];late=[];
@@ -72,7 +76,7 @@ export class Level{
   around(x,z){const k=floor(x/2)+floor(z/2)*4096;let c=(this.hash||(this.hash=new Map())).get(k);if(!c){const u=floor(x/2)*2-.7,v=floor(z/2)*2-.7;this.hash.set(k,c=this.occ.filter(b=>b.a[0]<u+3.4&&b.b[0]>u&&b.a[2]<v+3.4&&b.b[2]>v))}return c}
   blocked(p,q,list=this.occ){const d=[q[0]-p[0],q[1]-p[1],q[2]-p[2]];for(const b of list){let t0=.001,t1=.97,ok=true;for(let a=0;a<3;a++){if(abs(d[a])<1e-6){if(p[a]<b.a[a]||p[a]>b.b[a]){ok=false;break}continue}let u=(b.a[a]-p[a])/d[a],v=(b.b[a]-p[a])/d[a];if(u>v){const s=u;u=v;v=s}if(u>t0)t0=u;if(v<t1)t1=v;if(t0>t1){ok=false;break}}if(ok)return true}return false}
   ao(p,n){let h=0;for(const b of this.around(p[0],p[2])){let d2=0,f=0;for(let a=0;a<3;a++){const q=max(b.a[a],min(b.b[a],p[a]+n[a]*.3))-(p[a]+n[a]*.3);d2+=q*q;f+=q*n[a]}if(d2<.09)h=max(h,1-Math.sqrt(d2)/.3)}return 1-.42*h}
-  finish(){for(const b of this.bx)if(!b.o.ghost&&b.o.occ!==false)this.occ.push(b);
+  finish(){for(const [l,fog] of [[this.pl,false],[this.pf,true]])if(l)this.mesh(mergeColored(l),new THREE.MeshBasicMaterial({vertexColors:true,fog}));for(const b of this.bx)if(!b.o.ghost&&b.o.occ!==false)this.occ.push(b);
     const by=new Map(),inside=(p)=>{for(const b of this.around(p[0],p[2]))if(p[0]>b.a[0]&&p[0]<b.b[0]&&p[1]>b.a[1]&&p[1]<b.b[1]&&p[2]>b.a[2]&&p[2]<b.b[2])return true;return false};
     const get=k=>{let B=by.get(k);if(!B)by.set(k,B={P:[],U:[],C:[],I:[]});return B};
     for(const b of this.bx){const B=get(b.mat),tm=T[b.mat]().userData.m*(b.o.ts||1),col=new THREE.Color(b.c);for(let a=0;a<3;a++)for(const s of [-1,1]){const u=(a+1)%3,v=(a+2)%3,U0=b.a[u],U1=b.b[u],W0=b.a[v],W1=b.b[v],pl=s>0?b.b[a]:b.a[a],nu=max(1,min(60,Math.round((U1-U0)/this.res))),nv=max(1,min(60,Math.round((W1-W0)/this.res))),n=[0,0,0];n[a]=s;
@@ -83,7 +87,7 @@ export class Level{
         for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){if(!vis[i+j*nu])continue;const q=base+j*(nu+1)+i,r=q+nu+1;if(s>0)B.I.push(q,q+1,r+1,q,r+1,r);else B.I.push(q,r+1,q+1,q,r,r+1)}}}
     for(const {g,col,mat,o} of this.late){const B=get(mat||'plain'),g2=g.index?g:g,p=g2.attributes.position,n=g2.attributes.normal,base=B.P.length/3,tm=T[mat||'plain']().userData.m,uv=g2.attributes.uv;for(let i=0;i<p.count;i++){const P=[p.getX(i),p.getY(i),p.getZ(i)],N=[n.getX(i),n.getY(i),n.getZ(i)],c=o.glow?[o.glow,o.glow,o.glow]:this.shade([P[0]+N[0]*.25,P[1]+N[1]*.1,P[2]+N[2]*.25],N);B.P.push(...P);B.C.push(c[0]*col.r,c[1]*col.g,c[2]*col.b);o.uv?B.U.push(uv.getX(i)*o.uv[0]/tm,P[1]/tm):B.U.push((P[0]+P[2])/tm,P[1]/tm)}
       if(g2.index)for(const i of g2.index.array)B.I.push(base+i);else for(let i=0;i<p.count;i++)B.I.push(base+i)}
-    for(const [k,B] of by){if(!B.I.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(B.P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(B.U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(B.C,3));g.setIndex(B.I);const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:T[k](),vertexColors:true}));this.G.add(m)}
+    for(const [k,B] of by){if(!B.I.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(B.P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(B.U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(B.C,3));g.setIndex(B.I);const q=new THREE.MeshBasicMaterial({map:T[k](),vertexColors:true});q.onBeforeCompile=torch;this.G.add(new THREE.Mesh(g,q))}
     this.bx.length=this.late.length=0;return this}
   waterAt(x,z){for(const w of this.waters)if(x>w.x0&&x<w.x1&&z>w.z0&&z<w.z1&&!(w.not&&w.not(x,z)))return w;return null}
   // ---- where things can walk: a grid of open floor, for monsters, taggers and hiding places ----
@@ -108,25 +112,30 @@ function gate(L,o){const {ax,at,s,c,w=2.3,h=2.55,label,to,col}=o;const place=(u,
   const a=place(-w/2,0,-D),b=place(w/2,h,-.75);L.door({a:[min(a[0],b[0]),-.5,min(a[2],b[2])],b:[max(a[0],b[0]),h,max(a[2],b[2])],to})}
 const lampRow=(L,xs,zs,y,w,d,I,c,off=()=>false)=>{for(const x of xs)for(const z of zs)L.panel(x,y,z,w,d,I,c,!off(x,z))};
 
-// ================= THE BASE =================
-export function base(S){const on=S.power,L=new Level('base','The base',{sky:0x15161b,fog:[0x191b21,20,75],amb:on?[.24,.24,.25]:[.15,.157,.185],spawn:{p:[0,.9,6.6],yaw:0},area:[-15,-10,27,10]}),X=15,Z=10,H=5.4,r=rng(5),X2=27.5;
+// ---------- things more than one place uses ----------
+const pipe=(L,a,b,rad,col)=>{const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=hypot(...d),g=new THREE.CylinderGeometry(rad,rad,l,14,max(1,ceil(l)));const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(...d).divideScalar(l));g.applyQuaternion(q);const m=[0,1,2].map(k=>(a[k]+b[k])/2);L.lit(g,...m,col,{mat:'dark'});L.hit(m,[0,1,2].map(k=>max(rad*1.75,abs(d[k]))));for(const t of [0,.25,.5,.75,1]){const f=new THREE.CylinderGeometry(rad*1.35,rad*1.35,.11,14);f.applyQuaternion(q);L.lit(f,a[0]+d[0]*t,a[1]+d[1]*t,a[2]+d[2]*t,col,{mat:'dark'})}};
+const tank=(L,x,z)=>{const pts=[[0,2.12],[.16,2.12],[.18,2.02],[.45,1.96],[.62,1.76],[.62,.18],[.68,.16],[.68,0]].reverse().map(q=>new THREE.Vector2(...q));L.lit(new THREE.LatheGeometry(pts,24),x,0,z,0x9a9da6,{mat:'dark'});for(const y of [.55,1.0,1.45])L.drum(x,z,.65,y,y+.05,0xc0c3cc,{mat:'dark',ghost:1,occ:false,open:true});L.hit([x,.98,z],[1.05,1.96,1.05]);L.occ.push({a:[x-.45,0,z-.45],b:[x+.45,1.8,z+.45]})};
+const shelf=(L,x0,x1,z0,z1,seed,top=2)=>{const W={occ:false};for(let z=z0;z<=z1+.01;z+=(z1-z0)/2)for(const x of [x0,x1])L.box(x-.06,x+.06,0,.8+1.2*top,z-.06,z+.06,'metal',W);const q=rng(seed);for(let k=0;k<=top;k++){const y=.45+1.2*k;L.box(x0-.05,x1+.05,y,y+.09,z0-.05,z1+.05,'metal',{occ:k%2===0});let z=z0+.1;while(z<z1-.5){const s=.5+q()*.38;if(q()<(k===top?.25:.72)&&z+s<z1){const w=min(x1-x0-.1,s+.1);L.box(x0+.05+q()*.1,x0+w,y+.09,y+.09+s*.95,z,z+s,q()<.8?'crate':'blue',W)}z+=s+.12}}};
+// the machine that turns loot into bolts
+function recycler(L,x,z){L.box(x-1.5,x+1.5,0,1.25,z-.65,z+.5,'metal');L.box(x-1.2,x+1.2,1.25,1.42,z-.45,z+.3,'metal',{c:0xaab0b8});L.box(x-.8,x+.8,1.42,1.95,z-.4,z+.2,'dark');L.box(x-.62,x+.62,1.95,1.97,z-.3,z+.1,'hazard',{glow:.9,ghost:1,occ:false});
+  for(const u of [-1,1])L.box(x+u-.3,x+u+.3,.42,.92,z+.5,z+.55,'plain',{glow:1,c:0x3dff8a,ghost:1,occ:false});L.light([x,1.1,z+1.3],3,[.4,1,.6],{sh:false,R:5});const s=sign([{t:'RECYCLER',s:.17,c:'#3dff8a'}],1.4,.3);s.position.set(x,1.7,z+.22);L.G.add(s);L.recSign=s;L.rec=[x,z]}
+
+// ================= THE LOBBY =================
+export function base(S){const on=true,L=new Level('base','The lobby',{sky:0x15161b,fog:[0x191b21,20,75],amb:on?[.24,.24,.25]:[.15,.157,.185],spawn:{p:[0,.9,6.6],yaw:0},area:[-15,-10,27,10]}),X=15,Z=10,H=5.4,r=rng(5),X2=27.5;
   L.box(-X-2.5,X2+.5,-1,0,-Z-3.2,Z+.5,'slab');L.box(-X-.5,X+.5,H,H+1,-Z-.5,Z+.5,'concrete');
-  const g=2.3;L.wall('x',-Z-.25,.5,-X-.5,X+.5,0,H,[[-7-g/2,-7+g/2,2.55],[4.9,9.1,3.5]],'concrete');L.wall('x',Z+.25,.5,-X-.5,X+.5,0,H,[],'concrete');
+  const g=2.3;L.wall('x',-Z-.25,.5,-X-.5,X+.5,0,H,[[-7-g/2,-7+g/2,2.55],[7-g/2,7+g/2,2.55]],'concrete');L.wall('x',Z+.25,.5,-X-.5,X+.5,0,H,[],'concrete');
   L.wall('z',-X-.25,.5,-Z,Z,0,H,[[-3-g/2,-3+g/2,2.55],[3.4,7.4,2.6]],'concrete');L.wall('z',X+.25,.5,-Z,Z,0,H,[[-3-g/2,-3+g/2,2.55],[4.4,7.2,2.7]],'concrete');
-  gate(L,{ax:'x',at:-Z,s:1,c:-7,to:'backrooms',col:0xd8c65a,label:[{t:'BACKROOMS',s:.2,c:'#f3dc6a'},{t:S.fuses.backrooms?'FUSE FOUND':'KEEP MOVING',s:.1}]});
-  gate(L,{ax:'z',at:-X,s:1,c:-3,to:'pools',col:0x52b8ff,label:[{t:'THE POOLS',s:.2,c:'#7cc9ff'},{t:S.fuses.pools?'FUSE FOUND':'CLIMB TO THE TOP',s:.1}]});
-  gate(L,{ax:'z',at:X,s:-1,c:-3,to:'school',col:0xff7a4a,label:[{t:'SCHOOL',s:.2,c:'#ff9a6e'},{t:S.fuses.school?'FUSE FOUND':'PLAY TAG',s:.1}]});
-  mineArch(L,7,-Z,S);
+  gate(L,{ax:'x',at:-Z,s:1,c:-7,to:'plant',col:0xe5e9f2,label:[{t:'THE BASE',s:.2,c:'#ffffff'},{t:'LOOT, SELL, STAY QUIET',s:.1}]});
+  gate(L,{ax:'z',at:-X,s:1,c:-3,to:'splash',col:0x52b8ff,label:[{t:'DON\'T SPLASH',s:.2,c:'#7cc9ff'},{t:S.splash?'BEST ROUND '+S.splash:'SEVEN ROUNDS',s:.1}]});
+  gate(L,{ax:'z',at:X,s:-1,c:-3,to:'school',col:0xff7a4a,label:[{t:'SCHOOL',s:.2,c:'#ff9a6e'},{t:'INFECTION TAG',s:.1}]});
+  gate(L,{ax:'x',at:-Z,s:1,c:7,to:'hunt',col:0xff2a1c,label:[{t:'BE THE MONSTER',s:.18,c:'#ff6a5c'},{t:'TWO MINUTES',s:.1}]});
   // beams, skirting, wall pillars
   for(const z of [-5,0,5])L.box(-X,X,H-.36,H,z-.17,z+.17,'dark');for(const x of [-7.5,7.5])L.box(x-.1,x+.1,H-.2,H,-Z,Z,'dark',{occ:false});
   for(const [a,b] of [[-15,-8.45],[-5.55,4.6],[9.4,15]])L.box(a,b,0,.12,-Z,-Z+.05,'dark',{ghost:1,occ:false});L.box(-X,X,0,.12,Z-.05,Z,'dark',{ghost:1,occ:false});
-  for(const x of [-10.9,-1.2,1.2,3.6])L.box(x-.28,x+.28,0,H,-Z,-Z+.22,'concrete',{occ:false});for(const x of [-9.4,9.4])L.box(x-.3,x+.3,0,H,Z-.24,Z,'concrete',{occ:false});
+  for(const x of [-10.9,-5.3])L.box(x-.28,x+.28,0,H,-Z,-Z+.22,'concrete',{occ:false});for(const x of [-9.4,9.4])L.box(x-.3,x+.3,0,H,Z-.24,Z,'concrete',{occ:false});
   lampRow(L,[-10.5,-3.5,3.5,10.5],[-7.4,-2.4,2.6,7.4],H,1.3,.5,on?17:11.5,on?[1,.96,.88]:[.86,.92,1],(x,z)=>!on&&(x*3+z*7|0)%5===0);
   for(const x of [-4.9,4.9]){L.drum(x,-.6,.52,0,H,0xb4b7c0,{mat:'dark',seg:20});for(const [a,b] of [[0,.24],[H-.24,H],[2.5,2.62]])L.drum(x,-.6,.6,a,b,0xc6c9d2,{mat:'dark',ghost:1,occ:false})}
-  // the generator and its fuse box
-  L.box(-1.5,1.5,0,1.25,-1.25,-.1,'metal');L.box(-1.2,1.2,1.25,1.55,-1.05,-.3,'metal',{c:0xaab0b8});for(const x of [-1,1])L.box(x-.28,x+.28,.42,.92,-.12,-.07,'plain',{glow:on?1:.3,c:on?0x3dff8a:0x9c2a24,ghost:1});
-  L.box(-.62,.62,1.55,2.5,-.95,-.72,'dark');L.fuse=[];['backrooms','pools','mines','school'].forEach((k,i)=>{const x=-.42+i*.28,f=S.fuses[k];const m=f?fuseMesh():L.mesh(new THREE.CylinderGeometry(.055,.055,.3,12),M(0x1d1e22));m.position.set(x,2.08,-.68);L.G.add(m);const d=L.mesh(new THREE.CircleGeometry(.032,14),MB(f?0x3dff8a:0xff3b30,{fog:false}),x,2.36,-.715);L.fuse.push([m,d])});
-  const n=Object.values(S.fuses).filter(Boolean).length,fs=sign([{t:on?'POWER ON':`FUSES ${n}/4`,s:.15,c:on?'#3dff8a':'#ff6a5c'}],1.1,.24);fs.position.set(0,1.76,-.71);L.G.add(fs);if(!on){L.light([-1,.8,.4],1.6,[1,.18,.14],{sh:false,R:5});L.light([-X+1.2,3.9,-7.5],15,[1,.12,.1],{R:12});L.box(-X,-X+.07,3.5,4.2,-8,-7.1,'plain',{glow:1,c:0xff3d22,ghost:1})}else L.light([0,1.2,.8],4,[.4,1,.6],{sh:false,R:6});
+  recycler(L,0,-.6);
   for(const x of [-1.9,1.9]){const c=new THREE.CylinderGeometry(.07,.07,H,8);L.lit(c,x,H/2,-1,0x9a9ca4,{mat:'dark'})}
   // a walkway up high, with ladders at both ends
   L.kind='metal';L.box(-11.4,11.4,3.0,3.09,.55,1.75,'metal',{occ:false,c:0xd6dbe2});for(const z of [.55,1.75])L.box(-11.4,11.4,2.86,3.0,z-.05,z+.05,'dark',{occ:false,c:0xc0c4cc});
@@ -134,18 +143,16 @@ export function base(S){const on=S.power,L=new Level('base','The base',{sky:0x15
   for(const x of [-8.6,0,8.6])for(const z of [.6,1.7])L.box(x-.03,x+.03,3.09,H,z-.03,z+.03,'dark',{occ:false,ghost:1});
   for(const s of [-1,1]){L.hit([s*11.55,1.55,1.15],[.08,3.08,1.2]);for(const z of [.6,1.7])L.box(s*11.55-.05,s*11.55+.05,0,3.5,z-.05,z+.05,'metal',{occ:false,c:0xf0c21c});for(let y=.4;y<3;y+=.42)L.box(s*11.55-.05,s*11.55+.05,y,y+.09,.6,1.7,'metal',{occ:false,c:0xf0c21c})}L.kind='tile';
   // pipes
-  const pipe=(a,b,rad,col)=>{const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=hypot(...d),g=new THREE.CylinderGeometry(rad,rad,l,14,max(1,ceil(l)));const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(...d).divideScalar(l));g.applyQuaternion(q);const m=[0,1,2].map(k=>(a[k]+b[k])/2);L.lit(g,...m,col,{mat:'dark'});L.hit(m,[0,1,2].map(k=>max(rad*1.75,abs(d[k]))));for(const t of [0,.25,.5,.75,1]){const f=new THREE.CylinderGeometry(rad*1.35,rad*1.35,.11,14);f.applyQuaternion(q);L.lit(f,a[0]+d[0]*t,a[1]+d[1]*t,a[2]+d[2]*t,col,{mat:'dark'})}};
-  pipe([-14.5,4.5,9.6],[14.8,4.5,9.6],.18,0xb08a72);pipe([-14.55,4.5,9.55],[-14.55,4.5,8.2],.18,0xb08a72);pipe([-14.55,0,8.2],[-14.55,4.5,8.2],.18,0xb08a72);pipe([-14.8,4.7,-9.6],[14.8,4.7,-9.6],.15,0x7f9a86);
-  const tank=(x,z)=>{const pts=[[0,2.12],[.16,2.12],[.18,2.02],[.45,1.96],[.62,1.76],[.62,.18],[.68,.16],[.68,0]].reverse().map(q=>new THREE.Vector2(...q));L.lit(new THREE.LatheGeometry(pts,24),x,0,z,0x9a9da6,{mat:'dark'});for(const y of [.55,1.0,1.45])L.drum(x,z,.65,y,y+.05,0xc0c3cc,{mat:'dark',ghost:1,occ:false,open:true});L.hit([x,.98,z],[1.05,1.96,1.05]);L.occ.push({a:[x-.45,0,z-.45],b:[x+.45,1.8,z+.45]})};tank(-10.1,-9.15);tank(-4.1,-9.15);tank(14.1,-9.1);tank(13.9,8.9);
+  pipe(L,[-14.5,4.5,9.6],[14.8,4.5,9.6],.18,0xb08a72);pipe(L,[-14.55,4.5,9.55],[-14.55,4.5,8.2],.18,0xb08a72);pipe(L,[-14.55,0,8.2],[-14.55,4.5,8.2],.18,0xb08a72);pipe(L,[-14.8,4.7,-9.6],[14.8,4.7,-9.6],.15,0x7f9a86);
+tank(L,-10.1,-9.15);tank(L,13.9,8.9);
   // shelves full of crates: good climbing
-  const shelf=(x0,x1,z0,z1,seed,top=2)=>{const W={occ:false};for(let z=z0;z<=z1+.01;z+=(z1-z0)/2)for(const x of [x0,x1])L.box(x-.06,x+.06,0,.8+1.2*top,z-.06,z+.06,'metal',W);const q=rng(seed);for(let k=0;k<=top;k++){const y=.45+1.2*k;L.box(x0-.05,x1+.05,y,y+.09,z0-.05,z1+.05,'metal',{occ:k%2===0});let z=z0+.1;while(z<z1-.5){const s=.5+q()*.38;if(q()<(k===top?.25:.72)&&z+s<z1){const w=min(x1-x0-.1,s+.1);L.box(x0+.05+q()*.1,x0+w,y+.09,y+.09+s*.95,z,z+s,q()<.8?'crate':'blue',W)}z+=s+.12}}};
-  shelf(-14.8,-13.7,-9.4,-5.4,47,2);
+  shelf(L,-14.8,-13.7,-9.4,-5.4,47,2);
   // the storeroom: tall aisles to climb
   L.box(X+.5,X2,4.4,5.4,-.5,Z,'concrete');L.wall('x',-.25,.5,X+.5,X2+.5,0,4.4,[],'concrete');L.wall('x',Z+.25,.5,X+.5,X2+.5,0,4.4,[],'concrete');L.wall('z',X2+.25,.5,-.5,Z+.5,0,4.4,[],'concrete');
   L.box(X-.1,X,2.7,2.96,4.2,7.4,'hazard',{glow:.9,occ:false,ghost:1});{const t=sign([{t:'STOREROOM',s:.2,c:'#141416'}],1.8,.36,{bg:'#f4f3ee',border:'#141416',bright:1});t.position.set(X-.03,3.22,5.8);t.rotation.y=-PI/2;L.G.add(t)}
-  shelf(18.2,19.4,.7,7.6,31,2);shelf(21.6,22.8,2.2,9.3,63,2);shelf(25.6,26.9,.7,8.6,81,2);for(const x of [17,20.4,24.2])for(const z of [2.5,7.2])L.panel(x,4.4,z,.5,1.3,on?8:5.6,[.9,.95,1]);L.box(19.4,21.6,2.86,2.95,4.2,5,'crate');L.box(22.8,25.6,2.86,2.95,3,3.8,'crate');
+  shelf(L,18.2,19.4,.7,7.6,31,2);shelf(L,21.6,22.8,2.2,9.3,63,2);shelf(L,25.6,26.9,.7,8.6,81,2);for(const x of [17,20.4,24.2])for(const z of [2.5,7.2])L.panel(x,4.4,z,.5,1.3,on?8:5.6,[.9,.95,1]);L.box(19.4,21.6,2.86,2.95,4.2,5,'crate');L.box(22.8,25.6,2.86,2.95,3,3.8,'crate');
   L.box(16,17.2,0,.8,.3,1.2,'crate');L.box(16.1,16.9,.8,1.45,.3,1,'crate');
-  for(const [x,z,s] of [[11.8,-8.8,1.1],[12.9,-8.9,.9],[-1.1,-9.2,.95],[.1,-9.1,1.2]])L.box(x-s/2,x+s/2,0,s,z-s/2,z+s/2,'crate',{ts:s});L.box(11.75,12.55,1.1,1.85,-9.2,-8.4,'crate',{ts:.75});L.box(-.3,.5,1.2,1.95,-9.5,-8.7,'crate',{ts:.8});L.box(13.7,14.9,0,1.2,1.5,2.7,'crate',{ts:1.2});L.box(13.9,14.7,1.2,2,1.7,2.5,'crate',{ts:.8});
+  for(const [x,z,s] of [])L.box(x-s/2,x+s/2,0,s,z-s/2,z+s/2,'crate',{ts:s});L.box(13.7,14.9,0,1.2,1.5,2.7,'crate',{ts:1.2});L.box(13.9,14.7,1.2,2,1.7,2.5,'crate',{ts:.8});
   for(const [x,z,c] of [[-13.5,6.9,0xc78a24],[-12.6,8.9,0x2c5fc4],[-11.7,8.7,0xc78a24],[10.4,8.9,0x2c5fc4],[11.4,9.1,0x8f2f26],[9.6,-1.7,0xc78a24]]){L.drum(x,z,.38,0,1.05,c,{mat:'plain'});for(const y of [.35,.7])L.drum(x,z,.4,y-.025,y+.025,c,{mat:'plain',ghost:1,occ:false})}
   for(const [x,z,q] of [[-15,-1.4,1],[15,-1.45,-1],[15,7.7,-1]]){L.box(min(x,x+q*.1),max(x,x+q*.1),1.35,1.85,z-.13,z+.13,'dark',{ghost:1,occ:false});for(const y of [1.48,1.72])L.glow(x+q*.11,y,z,.02,.17,.17,on?0x3dff8a:0xff2a1c)}
   // the hat stage: coloured spotlights and a carpet
@@ -171,7 +178,48 @@ function mineArch(L,cx,z,S){const h=(a,b)=>{const q=Math.sin(a*127.1+b*311.7)*43
   L.box(cx+2.5,cx+3.5,.35,.95,z+2.4,z+4,'metal',{c:0xb9a08c});L.box(cx+2.62,cx+3.38,.95,1.12,z+2.52,z+3.88,'rock',{c:0x7de8df,glow:.55,ghost:1});for(const a of [2.62,3.38])for(const b of [2.75,3.65]){const w=new THREE.CylinderGeometry(.2,.2,.09,14);w.rotateZ(PI/2);L.lit(w,cx+a,.2,z+b,0x9a9ca4,{mat:'dark'})}
   const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d'),R=rng(91);g.strokeStyle='rgba(30,30,36,.75)';for(let i=0;i<22;i++){let a=PI+R()*PI,x=256+Math.cos(a)*150,y=330+Math.sin(a)*195;g.lineWidth=1+R()*2.4;g.beginPath();g.moveTo(x,y);const n=5+R()*8|0;for(let k=0;k<n;k++){a+=(R()-.5)*1.1;x+=Math.cos(a)*15;y+=Math.sin(a)*15;g.lineTo(x,y)}g.stroke()}
   const t=new THREE.CanvasTexture(c);const m=L.mesh(new THREE.PlaneGeometry(5.6,5.2),MB(0xffffff,{map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),cx,1.85,z+.012);
-  const sg=sign([{t:'DEEP MINES',s:.2,c:'#48f0dc'},{t:S.fuses.mines?'FUSE FOUND':'GEMS LIVE HERE',s:.1}],2.1,.62,{border:'#f0c21c'});sg.position.set(cx,3.98,z+.05);L.G.add(sg);L.light([cx,4.3,z+.9],2.6,[1,1,.95],{sh:false,R:5});L.door({a:[cx-1.8,-.5,z-2.8],b:[cx+1.8,3,z-1.5],to:'mines'})}
+  const sg=sign([{t:'THE CAVES',s:.2,c:'#d9a0ff'},{t:'NEEDS TWO FUSES',s:.1}],2.1,.62,{border:'#f0c21c'});sg.position.set(cx,3.98,z+.05);L.G.add(sg);L.light([cx,4.3,z+.9],2.6,[1,1,.95],{sh:false,R:5});L.door({a:[cx-1.8,-.5,z-2.8],b:[cx+1.8,3,z-1.5],to:'mines'})}
+// ================= THE BASE =================
+export function plant(S){const H=5,L=new Level('plant','The base',{sky:0x0b0c10,fog:[0x0d0e13,12,52],amb:[.05,.055,.072],spawn:{p:[0,.9,5.6],yaw:0},area:[-22.5,-28.5,20.5,8.5]}),W={occ:false},G={ghost:1,occ:false},P0=-17.4,P1=-14.2,R0=3,R1=5.8;
+  for(const [a,b,c,d] of [[-23,21,-30.6,R0],[-23,21,R1,10.4],[-23,P0,R0,R1],[P1,21,R0,R1]])L.box(a,b,-1,0,c,d,'slab');L.box(-23,21,H,H+.6,-30.6,10.4,'concrete');
+  const w=(ax,at,a,b,gaps=[])=>L.wall(ax,at,.4,a,b,0,H,gaps,'concrete');
+  w('x',8.2,-22.4,20.4,[[-1.15,1.15,2.55]]);w('z',-22.2,-6.2,8.4);w('z',20.2,-22.4,8.4);w('z',-8.2,-6,8,[[-1,2,2.8]]);w('z',8.2,-6,8,[[-1,1.8,2.7]]);
+  w('x',-6.2,-22.4,20.4,[[-16,-13.4,2.7],[-7.2,-4.6,2.7],[-1.7,1.7,3.1],[4.6,7.6,2.9],[13,15.6,2.7]]);w('z',-3.2,-28.4,-6.4,[[-13,-10.4,2.7]]);w('z',3.2,-28.4,-6.4,[[-18,-15,2.8]]);
+  w('x',-18.2,-18.4,-3.4,[[-13.1,-8.9,3.5]]);w('z',-18.2,-18.4,-6.4);w('x',-22.2,3.4,20.4);w('x',-28.2,-3.4,3.4,[[-1.15,1.15,2.55]]);
+  for(const [a,b,z,q] of [[-8,-1.3,8,-1],[1.3,8,8,-1],[-3,-1.2,-28,1],[1.2,3,-28,1]])L.box(a,b,0,.12,min(z,z+q*.05),max(z,z+q*.05),'dark',G);
+  for(const z of [-3,3])L.box(-22,20,H-.34,H,z-.16,z+.16,'dark',W);for(const z of [-10,-14.5,-19,-24])L.box(z>-18?-18:-3,z>-22?20:3,H-.34,H,z-.16,z+.16,'dark',W);
+  gate(L,{ax:'x',at:8,s:-1,c:0,to:'base',col:0xdfe8f5,label:[{t:'LOBBY',s:.24}]});gate(L,{ax:'x',at:-28,s:1,c:0,to:'backrooms',col:0xd8c65a,label:[{t:'BACKROOMS',s:.2,c:'#f3dc6a'},{t:'KEYCARD ONLY',s:.1}]});mineArch(L,-11,-18,S);
+  // middle: the recycler between two columns
+  recycler(L,0,-1.6);for(const x of [-3.6,3.6]){L.drum(x,-1.6,.48,0,H,0xb4b7c0,{mat:'dark',seg:20});for(const [a,b] of [[0,.24],[H-.24,H],[2.5,2.62]])L.drum(x,-1.6,.56,a,b,0xc6c9d2,{mat:'dark',...G})}
+  tank(L,-7.2,-5.2);tank(L,7.2,7.1);for(const [x,z,s] of [[5.9,7.3,1.1],[4.7,7.4,.9],[-7.4,-3.6,.9]])L.box(x-s/2,x+s/2,0,s,z-s/2,z+s/2,'crate',{ts:s});L.box(5.5,6.3,1.1,1.85,6.9,7.7,'crate',{ts:.8});
+  pipe(L,[-7.8,4.3,7.7],[7.8,4.3,7.7],.17,0xb08a72);pipe(L,[7.75,4.3,7.6],[7.75,4.3,-5.8],.17,0xb08a72);pipe(L,[-2.75,4.2,-6.6],[-2.75,4.2,-27.8],.2,0xb08a72);pipe(L,[2.8,3.6,-6.6],[2.8,3.6,-14.6],.13,0x7f9a86);
+  for(const x of [-5,0,5])for(const z of [1.4,5.6])L.panel(x,H,z,1.3,.45,x?4.6:6,[.88,.94,1]);
+  // the red hall
+  for(const [z,q] of [[-10,1],[-16.5,-1],[-22.5,1]]){const x=q*2.98;L.box(min(x,x-q*.06),max(x,x-q*.06),3,3.7,z-.35,z+.35,'plain',{glow:1,c:0xff3d22,...G});L.light([q*2.2,3.2,z],11,[1,.11,.08],{R:11})}L.panel(0,H,-26.4,1.2,.45,6,[1,.95,.85]);for(const [x,z] of [[2.3,-20.6],[-2.3,-24.6]])L.box(x-.45,x+.45,0,.9,z-.45,z+.45,'crate',{ts:.9});
+  // the door that wants a keycard
+  const shut=(x,y,z,a,b,col)=>{const m=L.mesh(new THREE.BoxGeometry(a,b,.14),M(col,{map:T.metal(),emissive:0x1a1a1c}),x,y,z);for(const u of [-.32,.32]){const q=new THREE.Mesh(new THREE.BoxGeometry(a*.96,.26,.17),new THREE.MeshBasicMaterial({map:T.hazard()}));q.position.y=b*u;m.add(q)}return {m,b:L.hit([x,y,z],[a,b,.2])}};L.vault=shut(0,1.28,-28.0,2.3,2.55,0xaab0ba);
+  L.box(1.62,2.06,1.05,1.75,-28,-27.9,'dark',G);L.readAt=[1.84,1.4,-27.7];L.readL=L.glow(1.84,1.58,-27.88,.24,.12,.03,0xff3b30);{const t=sign([{t:'CARD',s:.12}],.4,.17);t.position.set(1.84,1.25,-27.88);L.G.add(t)}
+  // locker room: the caves door, its fuse box, and a vending machine
+  L.cave=shut(-11,1.7,-17.62,4.4,3.4,0x8f959f);L.slotAt=[-8,1.5,-17.8];L.box(-8.4,-7.6,1,2.05,-18,-17.86,'dark',G);L.slots={};['vend','garage'].forEach((k,i)=>{const y=1.75-i*.42,m=fuseMesh();m.rotation.z=PI/2;m.scale.setScalar(1.35);m.position.set(-7.94,y,-17.8);L.G.add(m);const e=L.mesh(new THREE.BoxGeometry(.34,.14,.03),MB(0x050506),-7.94,y,-17.85),d=L.mesh(new THREE.CircleGeometry(.035,14),MB(0xff3b30,{fog:false}),-8.27,y,-17.85);L.slots[k]={m,d,e}});
+  for(const [a,b] of [[-17.9,-14.6],[-7,-3.5]])L.box(a,b,0,1.95,a<-10?-17.9:-17.9,-17.35,'locker');L.box(-17.95,-17.4,0,1.95,-15.6,-8.6,'locker');L.box(-12.6,-9.4,.42,.5,-11.4,-10.9,'plank');for(const x of [-12.3,-9.7])L.box(x-.06,x+.06,0,.42,-11.35,-10.95,'metal',W);
+  L.box(-4.5,-3.42,0,2.1,-9.4,-8,'plain',{c:0x2f6fd0});L.box(-4.54,-4.5,.75,1.9,-9.25,-8.45,'plain',{glow:.9,c:0x9fdcff,...G});for(let k=0;k<12;k++)L.box(-4.57,-4.54,.82+(k>>2)*.36,1.02+(k>>2)*.36,-9.18+(k%4)*.18,-9.06+(k%4)*.18,'plain',{glow:1,c:[0xe0421a,0xffc52a,0x3ad860][(k*7)%3],...G});{const t=sign([{t:'SNACKS',s:.17,c:'#ffffff'}],1,.24,{bg:'#1d4f9e',bright:1});t.rotation.y=-PI/2;t.position.set(-4.53,2.0,-8.7);L.G.add(t);L.light([-5.4,1.4,-8.7],2.6,[.45,.75,1],{sh:false,R:5})}
+  for(const [x,z] of [[-13.4,-9],[-7.4,-13.6]])L.panel(x,H,z,1.2,.45,4,[.88,.94,1]);
+  // storage garages
+  for(let k=0;k<3;k++){const z=-21.7+k*4.5;L.box(14.6,20,0,2.7,z,z+4.1,'concrete',{c:0xb9bbc2});L.box(14.55,14.6,.05,2.4,z+.4,z+3.7,'garage',{...G,ts:1});L.box(14.5,14.62,2.4,2.6,z+.2,z+3.9,'dark',W);const t=sign([{t:''+(k+1),s:.3,c:'#ffd23a'}],.5,.4,{clear:1,bg:'rgba(0,0,0,0)'});t.rotation.y=-PI/2;t.position.set(14.5,1.9,z+.8);L.G.add(t)}
+  L.box(12.9,14.2,0,1.2,-8.8,-7.6,'crate',{ts:1.2});L.box(4,5.2,0,1.15,-21.8,-20.6,'crate',{ts:1.2});L.box(5.4,6.4,0,.95,-21.9,-20.9,'crate');L.box(4.1,5,1.15,1.95,-21.7,-20.8,'crate',{ts:.8});for(const [x,z,c] of [[3.95,-8,0xc78a24],[4.8,-7.4,0x2c5fc4],[9.4,-21.4,0x8f2f26]])L.drum(x,z,.38,0,1.05,c,{mat:'plain'});L.box(7.4,9.6,0,.12,-15.4,-13.2,'plank',W);L.box(7.6,8.6,.12,1,-15.2,-14.2,'crate');
+  for(const [x,z] of [[8,-9.6],[11.6,-16],[7,-20]])L.panel(x,H,z,1.2,.45,4,[1,.93,.82]);L.box(20-.06,20,3.2,3.9,-15.4,-14.7,'plain',{glow:1,c:0xff3d22,...G});L.light([19,3.6,-15],8,[1,.13,.09],{R:9});
+  // office: the keycard is on one of these desks
+  const desk=(x,z,q)=>{L.box(x-.9,x+.9,.72,.8,z-.45,z+.45,'plank',W);for(const u of [-.84,.84])L.box(x+u-.04,x+u+.04,0,.72,z-.4,z+.4,'metal',W);L.box(x+.1,x+.75,.95,1.4,z-.1,z-.05,'dark',W);L.box(x+.4,x+.46,.8,.95,z-.1,z-.05,'dark',G);L.glow(x+.425,1.175,z-.045,.58,.37,.01,q?0x2f8f5a:0x2a5fae);L.box(x-.25,x+.25,.44,.5,z+.65,z+1.15,'blue',W);L.box(x-.25,x+.25,.5,1.05,z+1.1,z+1.15,'blue',W);L.box(x-.04,x+.04,0,.44,z+.86,z+.94,'metal',W)};
+  desk(11,3.2,1);desk(14.2,3.2,0);desk(17.4,3.2,1);desk(11,-1.8,0);desk(17.4,-1.8,1);L.cardAt=[16.95,.88,3.25];shelf(L,18.9,19.9,-5.6,-3.2,12,1);shelf(L,9.6,14.4,6.9,7.8,29,1);L.box(18.6,19.8,0,2.0,6.8,7.8,'locker');for(const [x,z] of [[11,1],[16.6,1],[14,-4.4]])L.panel(x,H,z,1.2,.45,x>16?4.6:2.8,[.88,.94,1]);
+  // storeroom, and the hole somebody fell through
+  shelf(L,-21.9,-20.8,-5.4,2.2,31,2);shelf(L,-12.2,-11.1,-5.2,.8,63,2);shelf(L,-18.8,-14.8,-5.9,-5,77,1);L.box(-21.9,-19.2,0,1.95,7.4,7.95,'locker');L.box(-13.4,-9.4,.8,.88,7.1,7.95,'dark',W);for(const x of [-13.2,-9.6])L.box(x-.05,x+.05,0,.8,7.2,7.9,'metal',W);L.box(-9.6,-8.5,0,1.1,4.4,5.5,'crate',{ts:1.1});L.box(-9.5,-8.7,1.1,1.8,4.5,5.3,'crate',{ts:.8});
+  for(const [x,z] of [[-15.8,.6],[-19.6,5.2],[-10,3.6]])L.panel(x,H,z,1.2,.45,x<-19?2.4:4.4,[.88,.94,1]);
+  for(const [a,b,c,d] of [[P0-.6,P0,R0-.6,R1+.6],[P1,P1+.6,R0-.6,R1+.6],[P0,P1,R0-.6,R0],[P0,P1,R1,R1+.6]])L.box(a,b,-4.5,-1,c,d,'rock',{c:0x6b5138});L.box(P0,P1,-5,-4.5,R0,R1,'rock',{c:0x2a2015});L.light([-15.8,-3,4.4],2,[1,.8,.35],{sh:false,R:4});
+  [[-17.7,3.6,.3,.2],[-13.9,4.9,.35,1.1],[-15.2,2.7,.3,2],[-16.6,6.1,.34,.6],[-13.4,3.2,.22,2.6]].forEach(([x,z,q,a])=>L.slab([x,.05,z],[q*2.4,.09,q*1.8],[.06,a,.05],'slab',0xdfe2e8));L.door({a:[P0,-4.4,R0],b:[P1,-1.3,R1],to:'backrooms'});
+  L.floorAt=(x,z)=>x>P0-.5&&x<P1+.5&&z>R0-.5&&z<R1+.5?null:0;L.monster='grinner';
+  L.fusesAt={vend:[-3.95,2.36,-8.7],garage:[17.6,3.0,-20]};
+  // things worth carrying: [where, what]
+  L.loot=[[-21.3,1.9,-3],[-21.3,3.1,.6],[-11.6,.7,-4.2],[-11.6,3.1,-1.6],[-10.8,1,7.5],[-12.4,1,7.5],[-20.6,2.1,7.6],[-9.1,1.95,4.9],[11.4,.95,3.4],[14.6,.95,3.2],[10.6,.95,-1.7],[17,.95,-1.6],[19.2,2.15,7.2],[12,1.85,7.3],[-16,2.1,-17.6],[-17.7,2.1,-12],[-11,.65,-11.1],[-5.2,2.1,-17.6],[17.4,2.85,-10],[16.4,2.85,-15],[18.8,2.85,-18],[4.6,2.1,-21.2],[8.1,1.15,-14.7],[2.3,1.05,-20.6],[-2.3,1.05,-24.6],[5.9,2,7.3],[-7.4,1.05,-3.6],[-19,.15,-1],[6,.15,-12],[-1.8,.15,-14]];L.lootN=15;return L}
 export function fuseMesh(){const g=new THREE.Group();const a=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.2,14),MB(0xe9f7ff,{fog:false})),c=M(0xd99a22,{emissive:0x5a3a06});for(const s of [-1,1]){const e=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.07,14),c);e.position.y=s*.12;g.add(e)}const b=new THREE.Mesh(new THREE.CylinderGeometry(.054,.054,.03,14),M(0x222222));g.add(a,b);return g}
 
 // ================= THE BACKROOMS =================
@@ -191,7 +239,7 @@ export function backrooms(S){const N=11,C=4,h=3.05,t=.2,half=N*C/2,r=rng(4127),X
   for(let i=1;i<N;i++)for(let j=1;j<N;j++){const c=[i-1,i].flatMap(a=>[j-1,j].map(b=>room(a,b))),big=c.every(q=>q===0);if(big?(i+j)%2===0:!touch.has(`${X(i)},${X(j)}`)&&c.every(q=>q<0)&&r()<.65){const w=big?.55:.42;L.box(X(i)-w,X(i)+w,0,big?TOP:h,X(j)-w,X(j)+w,'paper')}}
   // lamps, and ceiling tiles that fell out
   for(let i=0;i<N;i++)for(let j=0;j<N;j++){const x=X(i)+C/2,z=X(j)+C/2,q=room(i,j),dark=hypot(x-14,z-17)<7;if(q===0){L.panel(x,TOP,z,1.5,.75,17,[1,.96,.78],!(i===4&&j===7));continue}const lit=!dark&&(j===0||r()>.12);L.panel(x,h,z,1.25,.62,q>0?5:6,q===2?[1,.8,.62]:[1,.96,.78],lit&&q!==1);
-    if(!lit||r()<.1){for(let k=0;k<4;k++){const a=x+(floor(r()*4)-1.5)*.665,b=z+(floor(r()*4)-1.5)*.665;const m=L.mesh(new THREE.PlaneGeometry(.64,.64),MB(0x14130f),a,h-.004,b);m.rotation.x=PI/2;if(k<2)L.slab([a+.12,h-.3,b],[.62,.03,.62],[.2,0,.95],'ceil',0xf0ecd8,{ghost:1});if(k===2)L.slab([a,.03,b],[.6,.03,.6],[0,a,.03],'ceil',0xf0ecd8,{ghost:1})}}}
+    if(!lit||r()<.1){for(let k=0;k<4;k++){const a=x+(floor(r()*4)-1.5)*.665,b=z+(floor(r()*4)-1.5)*.665;{const g=new THREE.PlaneGeometry(.64,.64);g.rotateX(PI/2);g.translate(a,h-.004,b);(L.pf||=[]).push([g,0x14130f])}if(k<2)L.slab([a+.12,h-.3,b],[.62,.03,.62],[.2,0,.95],'ceil',0xf0ecd8,{ghost:1});if(k===2)L.slab([a,.03,b],[.6,.03,.6],[0,a,.03],'ceil',0xf0ecd8,{ghost:1})}}}
   // furniture
   const W={occ:false},wood=(a,b,c,d,e,f,o)=>L.box(a,b,c,d,e,f,'plank',{...W,...o});
   const chair=(x,z,k,y=0)=>{const w=.23;wood(x-w,x+w,y+.43,y+.49,z-w,z+w);for(const a of [-1,1])for(const b of [-1,1])wood(x+a*w-.03,x+a*w+.03,y,y+.43,z+b*w-.03,z+b*w+.03,{ghost:1});const s=k%2?1:-1;for(const y0 of [.62,.8,.98])k<2?wood(x-w,x+w,y+y0,y+y0+.09,z+s*w-.02,z+s*w+.02,{ghost:1}):wood(x+s*w-.02,x+s*w+.02,y+y0,y+y0+.09,z-w,z+w,{ghost:1});for(const a of [-1,1])k<2?wood(x+a*w-.03,x+a*w+.03,y+.49,y+1.08,z+s*w-.03,z+s*w+.03):wood(x+s*w-.03,x+s*w+.03,y+.49,y+1.08,z+a*w-.03,z+a*w+.03)};
@@ -208,8 +256,9 @@ export function backrooms(S){const N=11,C=4,h=3.05,t=.2,half=N*C/2,r=rng(4127),X
     L.box(hx1-1.5,hx1-.2,0,1.1,hz0+2,hz0+3.3,'crate');L.box(hx1-1.4,hx1-.3,1.1,2.1,hz0+1.9,hz0+2.9,'crate',W);wardrobe(hx1-3,hz0+2.2,'x',1);wood(hx1-6,hx1-4.4,0,1.2,hz0+2,hz0+3.4);L.box(hx0+.2,hx0+1.4,0,1.1,hz1-3.8,hz1-2.6,'crate');L.box(hx0+.2,hx0+1.3,1.1,2.5,hz1-3.9,hz1-2.9,'crate',W);bed(hx0+9.8,hz1-3);chair(hx0+13,hz1-2,2);chair(hx0+6,hz0+8,0);
     for(let k=0;k<5;k++){const x=hx0+3.5+k*3.2;L.box(x-.6,x+.6,4.2,5.2,hz0,hz0+.05,'dark',{ghost:1,occ:false})}}
   for(let k=0;k<20;k++){const i=floor(r()*N),j=1+floor(r()*(N-1));if(room(i,j)>=0)continue;if(k%4===3)wardrobe(X(i)+.5,X(j)+2,'z',1);else if(k%4===2){table(X(i)+1.1,X(j)+1.1,.5,.5);if(k%8===2)lamp(X(i)+1.1,.77,X(j)+1.1)}else chair(X(i)+1+r()*2,X(j)+1+r()*2,k%4)}
-  L.monster='grinner';L.hides=[[hx0+.8,3.95,hz0+2.6],[hx0+3,3.95,hz0+.8],[hx1-9,3.95,hz0+.8]];return L}
-function back(L,o){gate(L,{w:2.3,h:2.35,...o,to:'base',col:0xdfe8f5,label:[{t:'BASE',s:.24}]});if(o.lowSign){}}
+  L.monster='grinner';L.gold=[[hx0+.8,3.62,hz0+2.6],[hx0+3,3.62,hz0+.8],[hx0+3.5,3.62,hz0+.7],[hx1-9,3.62,hz0+.8],[hx1-8.4,3.62,hz0+.9]];
+  L.loot=[];for(let k=0;k<400&&L.loot.length<16;k++){const x=X(0)+1+r()*(half*2-2),z=X(1)+r()*(half*2-6);if(!overlap(L.world,[x,.5,z],.42)&&L.loot.every(q=>hypot(q[0]-x,q[2]-z)>4))L.loot.push([x,.14,z])}L.lootN=11;return L}
+function back(L,o){gate(L,{w:2.3,h:2.35,...o,to:'base',col:0xdfe8f5,label:[{t:'WAY OUT',s:.24}]})}
 
 // ================= THE POOLS =================
 export const WATER={value:0};
@@ -232,7 +281,7 @@ export function pools(){const X=20,Z=22,H=6.4,D=-1.9,WY=-.16,L=new Level('pools'
   deck(-X,X,16.4,Z);deck(-X,-15.5,6,16.4);deck(4.5,11,7.2,12.2);deck(-6.5,-1,4.4,9.6);deck(-13.4,-9.6,-2,2.6);deck(1.8,6.4,-3,1.6);deck(12.6,17.4,-1.6,3.6);deck(-4.4,-.8,-9.6,-5.8);deck(8.4,12.2,-10.4,-7);deck(-X,X,-Z,-16.6);deck(-17,-12.4,-12.4,-8.6);
   // the way out, in the near wall
   L.wall('x',20.9,.4,-1.45,1.45,0,2.95,[[-1.15,1.15,2.35]],'tileW',{c:0xbfe6f5});L.box(-1.45,-1.15,0,2.95,20.7,Z,'tileW');L.box(1.15,1.45,0,2.95,20.7,Z,'tileW');L.box(-1.45,1.45,2.7,2.95,20.7,Z,'tileW');
-  {const p=new THREE.Mesh(new THREE.PlaneGeometry(2.3,2.35),MB(0xf4fbff,{fog:false}));p.position.set(0,1.17,21.9);p.rotation.y=PI;L.G.add(p);const s=sign([{t:'BASE',s:.24}],2.1,.5,{border:'#f0c21c'});s.position.set(0,2.66,20.68);s.rotation.y=PI;L.G.add(s);L.door({a:[-1.15,-.5,21.15],b:[1.15,2.4,21.95],to:'base'})}
+  {const p=new THREE.Mesh(new THREE.PlaneGeometry(2.3,2.35),MB(0xf4fbff,{fog:false}));p.position.set(0,1.17,21.9);p.rotation.y=PI;L.G.add(p);const s=sign([{t:'WAY OUT',s:.24}],2.1,.5,{border:'#f0c21c'});s.position.set(0,2.66,20.68);s.rotation.y=PI;L.G.add(s);L.door({a:[-1.15,-.5,21.15],b:[1.15,2.4,21.95],to:'base'})}
   for(const [x,z,r] of [[8,10.6,1.25],[-3.8,8,1.25],[-11.5,-.4,1.1],[15,1.4,1.25],[-14.6,-10.6,1.25],[-9,12,1.25],[10.4,-14,1.25],[-7.5,-14,1.25],[0,-1.4-12.2,1.25]])L.drum(x,z,r,D,H,0xffffff,{mat:'tileW',seg:34,uv:[2*PI*r,1],open:true});
   // the climb at the far end, with the fuse on top
   L.box(-5.4,-3.2,0,1,-20.4,-18.4,'tileT');L.box(-3.0,-.8,0,2.0,-21,-18.8,'tileT');L.box(-.6,1.6,0,3.0,-21.2,-19,'tileT');L.box(1.9,5.4,3.55,3.85,-21.9,-18.6,'tileT');L.box(3.3,4,0,3.55,-20.7,-20,'tileW');L.box(-7.2,-5.8,0,1.9,-21.9,-20.5,'tileT');
@@ -249,7 +298,7 @@ export function pools(){const X=20,Z=22,H=6.4,D=-1.9,WY=-.16,L=new Level('pools'
   // light falling in
   for(const [x,z] of [[-7,3],[7,-4],[0,-11],[14,10]]){const c=document.createElement('canvas');c.width=4;c.height=64;const g=c.getContext('2d'),q=g.createLinearGradient(0,0,0,64);q.addColorStop(0,'rgba(255,255,255,.5)');q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(0,0,4,64);const b=new THREE.CylinderGeometry(.9,2.2,H,16,1,true),m=L.mesh(b,MB(0xe6fbff,{map:new THREE.CanvasTexture(c),transparent:true,opacity:.32,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false}),x,H/2,z);m.renderOrder=4}
   for(const x of [-14,-7,0,7,14])for(const z of [-18,-11,-4,3,10,18])L.panel(x,H,z,1.7,.8,17,[.86,.96,1]);
-  L.hides=[[4,4.4,-20.2]];L.gemOK=(x,z)=>L.deckL.some(([a,b,c,d])=>x>a+.4&&x<b-.4&&z>c+.4&&z<d-.4);return L}
+  L.gold=[[4,4.0,-20.2],[3.4,4.0,-20.8],[4.6,4.0,-20.9],[-18.4,2.95,-20.4],[-8.4,2.95,-20.6]];L.gemOK=(x,z)=>L.deckL.some(([a,b,c,d])=>x>a+.4&&x<b-.4&&z>c+.4&&z<d-.4);return L}
 
 // ================= THE SCHOOL =================
 export function school(){const X=14,Z=9.5,H=7.4,L=new Level('school','The school gym',{sky:0x23252c,fog:[0x23252c,26,80],amb:[.31,.3,.29],spawn:{p:[0,.9,15],yaw:0},area:[-X,-Z,X,17],res:1.1}),W={occ:false};
@@ -295,27 +344,41 @@ export function mines(){const L=new Level('mines','The deep mines',{sky:0x03080e
   const g=surfaceNets((x,y,z)=>-air(x,y,z),[-40,-17,-74],[38,13,1.5],.72);
   // lights: glowing crystal veins in each hall
   const teal=[.1,.95,.9],green=[.2,1,.35],purple=[.85,.25,1],red=[1,.24,.08],amber=[1,.62,.25];
-  const glow=[[[0,2,-4],3,amber],[[0,1.6,-13],3.4,amber],[[-13,-3,-31],3,purple],[[13,-4,-31],3,teal],[[17,-8,-49],4,red],[[-17,-7,-50],4,red],[[0,4,-26],7,[.1,.35,1]],[[-27,1,-37],8,[.45,.2,1]],[[26,0,-37],7,[.1,.5,1]],[[1.5,-4,-61],9,[1,.2,.05]]];for(const [p,I,c] of glow)L.light(p,I*1.5,c,{sh:false,R:17});
+  const glow=[[[0,2,-4],3,amber],[[0,1.6,-13],3.4,amber],[[-13,-3,-31],3,teal],[[13,-4,-31],3,green],[[17,-8,-49],4,red],[[-17,-7,-50],4,red],[[0,4,-26],7,[.4,.2,1]],[[-27,1,-37],8,[.1,.45,1]],[[26,0,-37],7,[.1,.6,.35]],[[1.5,-4,-61],9,[1,.2,.05]]];for(const [p,I,c] of glow)L.light(p,I*1.5,c,{sh:false,R:17});
   // crystals come first: the big ones light the rock around them
-  const P=g.attributes.position,NN=g.attributes.normal,ix=g.index.array;L.crystals=[];const kinds=[[0x35f2e6,2],[0x4dff6a,3],[0xd457ff,6],[0xff4a1c,12]],pick=(x,z)=>z<-51?3:x<-13?2:x>12?(r()<.5?1:0):(r()<.6?0:1);
+  const P=g.attributes.position,NN=g.attributes.normal,ix=g.index.array;L.crystals=[];const kinds=[['purple crystal',0xc04dff,[30,30,30]],['gold',0xffb020,[30,60,100]],['cyanite',0x2fdcf5,[140,280,450]],['emerald',0x35e85a,[195,390,670]],['ruby',0xff3a1c,[230,470,800]]],pick=(x,z)=>z<-51?4:x<-13?2:x>12?3:r()<.62?0:1;
   L.floorAt=(x,z)=>{const [d,c]=near(x,-3,z);if(!c||c.e>1.5&&air(x,c.cy,z)>-.5)return null;let y=c.cy;if(air(x,y,z)>-.4)return null;for(let k=0;k<60&&air(x,y,z)<-.05;k++)y+=min(-.08,air(x,y,z)*.7);return y};
-  for(let k=0,tr=0;k<104&&tr<9000;tr++){const i=floor(r()*P.count),x=P.getX(i),y=P.getY(i),z=P.getZ(i);if(z>-18||air(x+NN.getX(i),y+NN.getY(i),z+NN.getZ(i))>-.5)continue;const f=L.floorAt(x,z),big=k<30;if(f===null&&NN.getY(i)>.8)continue;if(!big&&f!==null&&y-f>3.4&&r()<.8)continue;const s=big?2.8+r()*2.2:.8+r()*.6;if(L.crystals.some(c=>hypot(c.p[0]-x,c.p[1]-y,c.p[2]-z)<(big?4.2:1.4)))continue;const q=pick(x,z),n=[NN.getX(i),NN.getY(i),NN.getZ(i)];L.crystals.push({p:[x,y,z],n,col:kinds[q][0],val:kinds[q][1]*(big?2:1),hp:big?3:2,s});if(big)L.light([x+n[0]*.9,y+n[1]*.9,z+n[2]*.9],2.2*s,[teal,green,purple,red][q],{sh:false,R:9});k++}
+  for(let k=0,tr=0;k<104&&tr<9000;tr++){const i=floor(r()*P.count),x=P.getX(i),y=P.getY(i),z=P.getZ(i);if(z>-18||air(x+NN.getX(i),y+NN.getY(i),z+NN.getZ(i))>-.5)continue;const f=L.floorAt(x,z),big=k<30;if(f===null&&NN.getY(i)>.8)continue;if(!big&&f!==null&&y-f>3.4&&r()<.8)continue;const s=big?2.8+r()*2.2:.8+r()*.6;if(L.crystals.some(c=>hypot(c.p[0]-x,c.p[1]-y,c.p[2]-z)<(big?4.2:1.4)))continue;const q=pick(x,z),n=[NN.getX(i),NN.getY(i),NN.getZ(i)];L.crystals.push({p:[x,y,z],n,name:kinds[q][0],col:kinds[q][1],val:kinds[q][2][big?2:s>1.05?1:0],hp:1,s});if(big)L.light([x+n[0]*.9,y+n[1]*.9,z+n[2]*.9],2.2*s,[purple,[1,.62,.15],teal,green,red][q],{sh:false,R:9});k++}
   // collision and look
   const C=new Float32Array(P.count*3);for(let i=0;i<P.count;i++){const n=[NN.getX(i),NN.getY(i),NN.getZ(i)],c=L.shade([P.getX(i)+n[0]*.2,P.getY(i)+n[1]*.2,P.getZ(i)+n[2]*.2],n);C.set(c,i*3)}g.setAttribute('color',new THREE.BufferAttribute(C,3));
   const V=new Float32Array(ix.length*3);for(let i=0;i<ix.length;i++){V[i*3]=P.getX(ix[i]);V[i*3+1]=P.getY(ix[i]);V[i*3+2]=P.getZ(ix[i])}addTris(L.world,V);
   const m=new THREE.MeshBasicMaterial({vertexColors:true});m.onBeforeCompile=s=>{s.uniforms.rk={value:T.rock()};s.vertexShader='varying vec3 vP,vQ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;vQ=normal;');s.fragmentShader='varying vec3 vP,vQ;uniform sampler2D rk;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nvec3 w=pow(abs(normalize(vQ)),vec3(4.));w/=w.x+w.y+w.z;vec3 q=vP*.21;float hl=length(vP-cameraPosition);diffuseColor.rgb=(diffuseColor.rgb*1.6+vec3(.15,.17,.2)*exp(-hl*.3))*(texture2D(rk,q.zy).rgb*w.x+texture2D(rk,q.xz).rgb*w.y+texture2D(rk,q.xy).rgb*w.z);')};L.G.add(new THREE.Mesh(g,m));
   // timber frames, and the way out
   for(const [x,y,z,ry] of [[0,-.65,-6,0],[0,-.9,-11,0],[-10,-3.7,-29.7,1.2],[11,-4.6,-29.6,-1.2]]){const G=new THREE.Group();G.position.set(x,y,z);G.rotation.y=ry;const w=M(0x6e4a2a);for(const [sx,sy,sz,px,py] of [[.26,2.9,.26,-1.25,1.3],[.26,2.9,.26,1.25,1.3],[3,.28,.3,0,2.8]]){const b=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),w);b.position.set(px,py,0);G.add(b);const c=new THREE.Vector3(px,py,0).applyAxisAngle(new THREE.Vector3(0,1,0),ry);L.hit([x+c.x,y+c.y,z+c.z],[sx,sy,sz],[0,ry,0])}const l=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),MB(0xffc46a,{fog:false}));l.position.set(.0,2.5,.2);G.add(l);L.G.add(G)}
-  {const p=L.mesh(new THREE.PlaneGeometry(3.4,3),MB(0xdfe8f5,{fog:false}),0,.7,-.72);p.rotation.y=PI;const s=sign([{t:'BASE',s:.24}],1.4,.42,{border:'#f0c21c'});s.position.set(0,1.75,-1.35);s.rotation.y=PI;L.G.add(s);L.door({a:[-2,-2,-1.7],b:[2,3,.5],to:'base'})}
+  {const p=L.mesh(new THREE.PlaneGeometry(3.4,3),MB(0xdfe8f5,{fog:false}),0,.7,-.72);p.rotation.y=PI;const s=sign([{t:'WAY OUT',s:.2}],1.4,.42,{border:'#f0c21c'});s.position.set(0,1.75,-1.35);s.rotation.y=PI;L.G.add(s);L.door({a:[-2,-2,-1.7],b:[2,3,.5],to:'base'})}
   L.monster='grinner';
   // rails, a mine cart, signs, a waterfall and dust in the air
   const bar=(a,b,w,c)=>{const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=hypot(...d),g=new THREE.BoxGeometry(w,w,l);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(...d).divideScalar(l)));g.translate((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);return [g,c]},Q2=[],fy=(x,z)=>{const f=L.floorAt(x,z);return f===null?-1:f};
   for(let z=-3;z>-21;z-=1){for(const x of [-.42,.42])Q2.push(bar([x,fy(x,z)+.13,z],[x,fy(x,z-1)+.13,z-1],.07,0x9a7a62));const y=fy(0,z-.5)+.05,t=new THREE.BoxGeometry(1.4,.08,.2);t.translate(0,y,z-.5);Q2.push([t,0x6b4526])}
   {const X0=3.4,z=-21,y=fy(X0,z)+.35;for(const [w,h,d,a,b,c] of [[1.1,.08,1.6,0,0,0],[.08,.7,1.6,-.55,.35,0],[.08,.7,1.6,.55,.35,0],[1.1,.7,.08,0,.35,-.8],[1.1,.7,.08,0,.35,.8]]){const g=new THREE.BoxGeometry(w,h,d);g.translate(X0+a,y+b,z+c);Q2.push([g,0x6d7680]);L.hit([X0+a,y+b,z+c],[w,h,d])}for(const a of [-.5,.5])for(const b of [-.5,.5]){const g=new THREE.CylinderGeometry(.2,.2,.08,14);g.rotateZ(PI/2);g.translate(X0+a,y-.12,z+b);Q2.push([g,0x33363c])}}
-  const post=(x,z,ry,t,c)=>{const y=fy(x,z),g=new THREE.BoxGeometry(.12,1.5,.12);g.translate(x,y+.7,z);Q2.push([g,0x6e4a2a]);const s=sign([{t,s:.17,c}],1.7,.4,{bg:'#4a2f1a',border:'#7a5230',bright:1});s.position.set(x+Math.sin(ry)*.09,y+1.3,z+Math.cos(ry)*.09);s.rotation.y=ry;L.G.add(s);L.hit([x,y+.7,z],[.14,1.5,.14])};post(-4.4,-25.2,.9,'PURPLE HALL','#e58bff');post(5.2,-26.2,-.9,'GREEN HALL','#7dff94');post(-1.8,-20.6,.2,'RED HALL PAYS MOST','#ff8a5c');
+  const post=(x,z,ry,t,c)=>{const y=fy(x,z),g=new THREE.BoxGeometry(.12,1.5,.12);g.translate(x,y+.7,z);Q2.push([g,0x6e4a2a]);const s=sign([{t,s:.17,c}],1.7,.4,{bg:'#4a2f1a',border:'#7a5230',bright:1});s.position.set(x+Math.sin(ry)*.09,y+1.3,z+Math.cos(ry)*.09);s.rotation.y=ry;L.G.add(s);L.hit([x,y+.7,z],[.14,1.5,.14])};post(-4.4,-25.2,.9,'CYANITE','#7be9ff');post(5.2,-26.2,-.9,'EMERALD','#7dff94');post(-1.8,-20.6,.2,'RUBIES BELOW','#ff8a5c');
   L.G.add(new THREE.Mesh(mergeColored(Q2),new THREE.MeshLambertMaterial({vertexColors:true})));
   {const c=document.createElement('canvas');c.width=128;c.height=256;const g=c.getContext('2d'),q=rng(9);for(let i=0;i<150;i++){g.fillStyle=`rgba(${190+q()*60|0},240,255,${.05+q()*.16})`;const a=q()*128,b=q()*256,w=1+q()*4,h=60+q()*160;g.fillRect(a,b,w,h);g.fillRect(a,b-256,w,h)}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;const x=-1.4,z=-32.6,y=fy(x,z);for(const [w,o] of [[2.6,.75],[1.7,.6]]){const m=L.mesh(new THREE.PlaneGeometry(w,9),MB(0x9fe8ff,{map:t,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}),x,y+4.4,z+(w>2?0:.35));m.renderOrder=2}L.tick.push(dt=>{t.offset.y=(t.offset.y+dt*1.1)%1})}
   {const p=[],q=rng(33);for(const [x,y,z,R] of [[0,0,-26,8],[-27,-3,-37,7],[25.5,-4,-36.5,7],[1.5,-8,-61,8]])for(let i=0;i<70;i++)p.push(x+(q()-.5)*2*R,y+(q()-.5)*R*1.2,z+(q()-.5)*2*R);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));const m=new THREE.Points(g,new THREE.PointsMaterial({color:0xcfeaff,size:.045,transparent:true,opacity:.7,depthWrite:false}));L.G.add(m);let t=0;L.tick.push(dt=>{t+=dt;m.position.set(Math.sin(t*.13)*.5,Math.sin(t*.21)*.35,Math.cos(t*.11)*.5)})}
-  L.hides=[[1.5,-10.8,-64]];const f=L.floorAt(1.5,-64);if(f!==null)L.hides[0][1]=f+.55;return L}
-export const LEVELS={base,backrooms,pools,school,mines};
+  // boarded up until your level is high enough
+  L.gates=[];for(const [x,y,z,dx,dz,lv] of [[-11.4,-2.2,-30.2,-12,-5,3],[11.4,-2.9,-29.8,10,-4,3],[19.6,-7.1,-46.8,-11,-9,6],[-19.4,-6.4,-47.7,15,-12,6]]){const ry=Math.atan2(dx,dz),G=new THREE.Group();G.position.set(x,y,z);G.rotation.y=ry;for(let k=0;k<8;k++){const b=new THREE.Mesh(new THREE.BoxGeometry(6.4,.5,.12),M(k%2?0x7a5230:0x684526));b.position.set(0,-2.6+k*.68,(k%2)*.1);b.rotation.z=(h2(k,x,z)-.5)*.16;G.add(b)}for(const q of [0,PI]){const t=sign([{t:'LEVEL '+lv,s:.3,c:'#ffd23a'}],1.9,.5,{bg:'#4a2f1a',border:'#d9a441',bright:1});t.position.set(0,-.3,q?-.12:.24);t.rotation.y=q;G.add(t)}L.G.add(G);L.gates.push({lv,G,b:L.hit([x,y,z],[7,7,.35],[0,ry,0])})}return L}
+
+// ================= DON'T SPLASH =================
+export function splash(){const X=8,Z=17,H=7,L=new Level('splash',"Don't Splash",{sky:0xa9dcec,fog:[0xa3d8ea,7,40],amb:[.42,.5,.55],spawn:{p:[0,1.4,15.2],yaw:0},area:[-X,-Z,X,Z],res:1.1,echo:1,kill:-9});
+  L.G.add(waterMesh({x0:-X,x1:X,z0:-Z,z1:Z,y:0},0x6cc6f2,0x0f4f9a));L.box(-X-.5,X+.5,-5,-4,-Z-.5,Z+.5,'tileP');L.box(-X-.5,X+.5,H,H+.6,-Z-.5,Z+.5,'tileW');for(const q of [-1,1]){L.wall('x',q*(Z+.25),.5,-X-.5,X+.5,-4,H,q>0?[[-1.15,1.15,7.05]]:[],'tileW')}L.wall('z',-X-.25,.5,-Z,Z,-4,H,[],'tileW');L.wall('z',X+.25,.5,-Z,Z,-4,H,[[13.85,16.15,7.05]],'tileW');
+  for(const [a,b] of [[13,Z],[-Z,-13]]){L.box(-X,X,-4,.5,a,b,'tileT');L.box(-X,X,.4,.53,a>0?a-.04:b-.1,a>0?a+.1:b+.04,'hazard',{glow:.95,ghost:1,occ:false})}
+  for(const q of [-1,1])for(const z of [-9,0,9])L.drum(q*7.6,z,1,-4,H,0xffffff,{mat:'tileW',seg:30,uv:[6.3,1],open:true});for(const x of [-4.5,0,4.5])for(const z of [-15,-9,-3,3,9,15])L.panel(x,H,z,1.5,.7,11,[.86,.96,1]);
+  // both doors stand on the deck
+  const door=(ax,at,s,c,to,t)=>{const pl=(u,y,d)=>ax==='x'?[c+u,y,at+s*d]:[at+s*d,y,c+u],ry=ax==='x'?PI:-PI/2,B=(u0,u1,y0,y1,d0,d1,m,q)=>{const a=pl(u0,y0,d0),b=pl(u1,y1,d1);L.box(min(a[0],b[0]),max(a[0],b[0]),y0,y1,min(a[2],b[2]),max(a[2],b[2]),m,q)};B(-1.45,-1.15,-1,3.4,-1.7,0,'tileW');B(1.15,1.45,-1,3.4,-1.7,0,'tileW');B(-1.15,1.15,3.05,H,-1.7,0,'tileW');B(-1.45,1.45,-1,.5,-1.7,0,'tileT');B(-1.45,1.45,.5,3.4,-2,-1.7,'dark');const p=L.mesh(new THREE.PlaneGeometry(2.3,2.55),MB(0xf4fbff,{fog:false}),...pl(0,1.78,-1.66));p.rotation.y=ry;const g=sign([{t,s:.22}],2.1,.48,{border:'#f0c21c'});g.position.set(...pl(0,3.4,.03));g.rotation.y=ry;L.G.add(g);const a=pl(-1.15,0,-1.7),b=pl(1.15,0,-.7);L.door({a:[min(a[0],b[0]),0,min(a[2],b[2])],b:[max(a[0],b[0]),3,max(a[2],b[2])],to})};
+  door('x',Z,-1,0,'base','WAY OUT');door('z',X,-1,15,'pools','FREE SWIM');
+  L.board=sign([{t:"DON'T SPLASH",s:.34,c:'#7cc9ff'},{t:'CROSS BEFORE THE CLOCK RUNS OUT',s:.14},{t:'PLATFORMS SINK. STAY DRY.',s:.14}],7.4,2.2,{border:'#7cc9ff',k:120,bright:1});L.board.position.set(0,4.5,-Z+.03);L.G.add(L.board);{const b=L.board.clone();b.position.set(0,5.6,Z-.03);b.rotation.y=PI;b.scale.setScalar(.8);L.G.add(b)}
+  // the platforms: nine rows of four, each one a solid block that can go down
+  L.plats=[];const g=new THREE.BoxGeometry(2,.36,1.9),m=new THREE.MeshLambertMaterial({map:T.tileT(),emissive:0x2a6a5a}),wm=new THREE.MeshLambertMaterial({color:0xff9a7a,map:T.tileT(),emissive:0x7a2a1a});for(let j=0;j<9;j++)for(let i=0;i<4;i++){const x=-4.8+i*3.2,z=10.8-j*2.7,q=L.mesh(g,m,x,.17,z);L.plats.push({i,j,x,z,m:q,b:L.hit([x,.17,z],[2,.36,1.9]),t:0,y:0,on:true,mats:[m,wm]})}
+  return L}
+export const LEVELS={base,plant,backrooms,pools,splash,school,mines};
 export {mergeColored};
