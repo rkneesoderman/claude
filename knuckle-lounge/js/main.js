@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {createWorld,addBox,sweep,depen,add,mul,len,projPlane,createPlayer,resetPlayer,turnPlayer,stepPlayer,headWorld} from './locomotion.js';
 import {initLighting,lightMapIntensity,buildFaces,shade,getBake,runBake,roomGeo} from './lighting.js';
+import {initSurfaces,roomMaterial} from './surfaces.js';
 import {setAniso,makeDoor,DOOR,sign} from './kit.js';
 import lounge from './lounge.js';import trail from './trail.js';import school from './school.js';import backrooms from './backrooms.js';
 import {makeMonke,poseMonke,showSelf} from './monke.js';
@@ -8,36 +9,40 @@ import {makeMonke,poseMonke,showSelf} from './monke.js';
 const $=id=>document.getElementById(id);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
-renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');
+renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.xr.setFoveation(1);
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
 document.body.prepend(renderer.domElement);const cv=renderer.domElement;
-initLighting(renderer);
+initLighting(renderer);initSurfaces(renderer);
 const scene=new THREE.Scene(),dolly=new THREE.Group(),camera=new THREE.PerspectiveCamera(78,innerWidth/innerHeight,0.03,200);dolly.add(camera);scene.add(dolly);
 
-await Promise.race([document.fonts.load('40px "Bagel Fat One"').catch(()=>{}),new Promise(r=>setTimeout(r,2500))]);
+await Promise.race([Promise.all([document.fonts.load('600 40px "Barlow Condensed"'),document.fonts.load('40px Caveat')]).catch(()=>{}),new Promise(r=>setTimeout(r,2500))]);
 setAniso(renderer.capabilities.getMaxAnisotropy());
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;   // the trail's shadows are drawn once per mood
 
 // ---------- places: built the first time you go there, then kept ----------
 const PLACES={lounge,trail,school,backrooms},SW=[0.34,0.34,0.1];let place=null,world=null;
-const swMat=new THREE.MeshBasicMaterial({color:0xffa630});
+const swMat=new THREE.MeshBasicMaterial({color:0xa3937a});
 function buildPlace(P){if(P.group)return;const G=P.group=new THREE.Group(),w=P.world=createWorld(),solid=(a,b,kind,o={})=>addBox(w,a.map((v,i)=>(v+b[i])/2),a.map((v,i)=>b[i]-v),[0,0,0],{kind,...o});
   scene.add(G);let MR=null;if(P.mirror){MR=P.mirrored=new THREE.Group();MR.scale.z=-1;MR.position.z=2*P.mirror.z;G.add(MR)}
   const both=o=>{G.add(o);if(MR)MR.add(o.clone())};P.mats=[];P.decals=[];P.lamps=[];
   for(const b of P.boxes)solid(b.min,b.max,b.kind);for(const [a,b] of P.glass)solid(a,b,'glass');
   if(P.outdoor){w.hf=P.hf;P.build(G,w)}
   else{const TEX=P.textures(),L=P.moods[0],F=buildFaces(L);P.faces=F.faces;P.used=F.used;const geos=roomGeo(L,F.faces,F.used,f=>f.kind!=='mirror');
-    for(const m in geos){const mat=new THREE.MeshBasicMaterial({map:TEX[m]});P.mats.push(mat);both(new THREE.Mesh(geos[m],mat))}
+    for(const m in geos){const mat=roomMaterial(TEX[m],P.trims?.[m]);mat.userData.kind=m;P.mats.push(mat);both(new THREE.Mesh(geos[m],mat))}
     L.light.areas.filter(a=>a.lamp).forEach(a=>{const mat=new THREE.MeshBasicMaterial(),o=new THREE.Mesh(a.n?new THREE.BoxGeometry(a.w,a.d,0.1):new THREE.BoxGeometry(a.w,0.08,a.d),mat);o.position.set(a.x,a.y+(a.n?0:0.03),a.z+(a.n?0.03:0));P.lamps.push(mat);both(o)});
     P.extras?.((o,decal)=>{both(o);if(decal)P.decals.push(o.material)})}
-  if(MR){const m=P.mirror,g=new THREE.Mesh(new THREE.PlaneGeometry(m.x1-m.x0,m.y1-m.y0),new THREE.MeshBasicMaterial({color:0xbfe6e0,transparent:true,opacity:0.07}));g.position.set((m.x0+m.x1)/2,(m.y0+m.y1)/2,m.z+0.002);G.add(g);P.twin=makeMonke();P.twin.root.traverse(o=>o.frustumCulled=false);MR.add(P.twin.root)}
-  if(P.switch){const p=P.switch.p;solid(p.map((v,i)=>v-SW[i]/2),p.map((v,i)=>v+SW[i]/2),'switch',{btn:true});const b=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.17,SW[2],32),swMat);b.rotation.x=Math.PI/2;b.position.set(...p);both(b);const s=sign('Lights',0.6,0.17,'#3a2350','#fff4e0');s.position.set(p[0],p[1]+0.34,p[2]-0.04*P.switch.n);s.rotation.y=P.switch.n<0?Math.PI:0;both(s)}
-  for(const d of P.doors){G.add(makeDoor(d));if(d.slab){const o=new THREE.Mesh(new THREE.BoxGeometry(1.7,2.7,0.16),new THREE.MeshLambertMaterial({color:0x7d532e}));o.position.set(d.x,d.y+1.3,d.z+0.1);o.castShadow=true;G.add(o);addBox(w,[d.x,d.y+1.3,d.z+0.1],[1.7,2.7,0.16],[0,0,0],{kind:'wood'})}}}
-let skyMesh;const skyU={top:{value:new THREE.Color()},low:{value:new THREE.Color()},hill:{value:new THREE.Color()},night:{value:0}};
+  if(MR){const m=P.mirror,g=new THREE.Mesh(new THREE.PlaneGeometry(m.x1-m.x0,m.y1-m.y0),new THREE.MeshBasicMaterial({color:0xcfd8d6,transparent:true,opacity:0.045}));g.position.set((m.x0+m.x1)/2,(m.y0+m.y1)/2,m.z+0.002);G.add(g);P.twin=makeMonke();P.twin.root.traverse(o=>o.frustumCulled=false);MR.add(P.twin.root)}
+  if(P.switch){const p=P.switch.p;solid(p.map((v,i)=>v-SW[i]/2),p.map((v,i)=>v+SW[i]/2),'switch',{btn:true});const b=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.17,SW[2],32),swMat);b.rotation.x=Math.PI/2;b.position.set(...p);both(b);const s=sign('Lights',0.6,0.17,'#1f2224','#e6e1d4');s.position.set(p[0],p[1]+0.34,p[2]-0.04*P.switch.n);s.rotation.y=P.switch.n<0?Math.PI:0;both(s)}
+  for(const d of P.doors){G.add(makeDoor(d));if(d.slab){const o=new THREE.Mesh(new THREE.BoxGeometry(1.7,2.7,0.16),P.slabMat);o.position.set(d.x,d.y+1.3,d.z+0.1);o.castShadow=true;G.add(o);addBox(w,[d.x,d.y+1.3,d.z+0.1],[1.7,2.7,0.16],[0,0,0],{kind:'wood'})}}}
+let skyMesh;const skyU={top:{value:new THREE.Color()},low:{value:new THREE.Color()},hill:{value:new THREE.Color()},night:{value:0},sunD:{value:new THREE.Vector3(0,1,0)},sunK:{value:1}};
 {const m=new THREE.Mesh(new THREE.SphereGeometry(120,48,32),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:skyU,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader:`varying vec3 d;uniform vec3 top,low,hill;uniform float night;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
-  void main(){vec3 n=normalize(d);float a=atan(n.z,n.x);vec3 c=mix(low,top,smoothstep(0.0,0.6,n.y));vec2 g=vec2(a*60.0,n.y*60.0),i=floor(g);float s=h(i);c+=night*step(0.975,s)*smoothstep(0.16,0.0,length(fract(g)-0.5))*smoothstep(0.05,0.3,n.y);
-  float r1=0.09+0.035*sin(a*5.0)+0.02*sin(a*11.0+1.0),r2=0.03+0.03*sin(a*7.0+2.0)+0.012*sin(a*19.0);float e=0.002;c=mix(c,mix(hill,low,0.45),smoothstep(r1+e,r1-e,n.y));c=mix(c,hill,smoothstep(r2+e,r2-e,n.y));gl_FragColor=vec4(c,1.0);
+  fragmentShader:`varying vec3 d;uniform vec3 top,low,hill,sunD;uniform float night,sunK;float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+  float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+  float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
+  void main(){vec3 n=normalize(d);float mu=max(dot(n,sunD),0.),y=max(n.y,0.);vec3 c=mix(low,top,1.-exp(-y*3.2));vec3 sc=mix(vec3(1.),low*1.15,.45);c+=sc*sunK*(.10*pow(mu,8.)+.35*pow(mu,90.));c=mix(c,vec3(1.,.95,.86)*(night>.5?1.1:4.),smoothstep(.99955,.9998,mu)*(night>.5?.9:1.));
+  vec2 g=n.xz/max(n.y,.02)*220.*.2,gi=floor(g);float s=h(gi);c+=night*step(.988,s)*smoothstep(.2,0.,length(fract(g)-.5))*fract(s*91.)*smoothstep(.08,.35,n.y);
+  if(n.y>0.){vec2 p=n.xz/(n.y+.12)*1.35;float q=fb(p+3.),q2=fb(p+3.+sunD.xz*.12),m=smoothstep(.47,.74,q)*smoothstep(.02,.22,n.y);vec3 cl=mix(low*.62,mix(vec3(1.),low,.35)*1.12,clamp(.62+(q-q2)*4.5,0.,1.));cl*=mix(1.,.22,night);c=mix(c,cl,m*.88);}
+  float a=atan(n.z,n.x),r1=.075+.05*(fb(vec2(a*3.+9.,1.))-.4)+.004*vn(vec2(a*220.,2.)),r2=.02+.06*(fb(vec2(a*4.,4.))-.4)+.008*vn(vec2(a*170.,7.));c=mix(c,mix(hill,low,.72),smoothstep(r1+.002,r1-.002,n.y));vec3 near=mix(hill*(.75+.5*fb(vec2(a*70.,n.y*150.))),low,.4);c=mix(c,near,smoothstep(r2+.002,r2-.002,n.y));gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
   }`}));m.renderOrder=-1;scene.add(m);skyMesh=m}
 
@@ -50,8 +55,13 @@ function showMood(){const P=place,L=P.moods[mood];
   if(P.outdoor){P.setMood(L);hemi.color.set(L.hemi[0]);hemi.groundColor.set(L.hemi[1]);hemi.intensity=L.hemi[2];sunL.color.set(L.sun[1]);sunL.intensity=L.sun[2];const d=P.sunDir(L);sunL.target.position.set(0,0,0);sunL.position.set(...d.map(v=>-v*130));renderer.shadowMap.needsUpdate=true}
   else{const t=getBake(L.id,L,P.faces,L.atlas[0],P.used).tex;for(const m of P.mats){m.lightMap=t;m.lightMapIntensity=lightMapIntensity();m.needsUpdate=true}
     const ar=L.light.areas.filter(a=>a.lamp);P.lamps.forEach((m,i)=>{const a=ar[i],k=a.I?Math.min(1.6,0.75+a.I*0.12):0.025;m.color.setRGB(...a.c.map(v=>v*k))});for(const m of P.decals)m.color.setScalar(L.decal);hemi.intensity=Math.PI;probeT=0}
-  sunL.castShadow=!!P.outdoor;scene.fog=L.fog?new THREE.Fog(...L.fog):null;skyU.top.value.set(L.sky[0]);skyU.low.value.set(L.sky[1]);skyU.hill.value.set(L.sky[2]);skyU.night.value=L.night?1:0;
-  document.querySelectorAll('[data-mood]').forEach((b,i)=>b.textContent=P.moods[i].name);press('mood',mood);press('place',P.id);hum();ready=true;$('load').hidden=true}
+  sunL.castShadow=!!P.outdoor;scene.fog=L.fog?new THREE.Fog(...L.fog):null;skyU.top.value.set(L.sky[0]);skyU.low.value.set(L.sky[1]);skyU.hill.value.set(L.sky[2]);skyU.night.value=L.night?1:0;{const s=L.sun||L.light?.sun,d=P.outdoor?P.sunDir(L):s?.d;skyU.sunD.value.set(...(d||[0.4,-0.5,0.5]).map(v=>-v)).normalize();skyU.sunK.value=L.night?0.25:1}
+  document.querySelectorAll('[data-mood]').forEach((b,i)=>b.textContent=P.moods[i].name);press('mood',mood);press('place',P.id);if(!P.outdoor)photographRooms(P);hum();ready=true;$('load').hidden=true}
+// take a small panorama in each room: floors and shiny things reflect it
+function photographRooms(P){P.cubes??=P.probes.map(()=>{const t=new THREE.WebGLCubeRenderTarget(P.probes.length>1?128:256,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});return {t,c:new THREE.CubeCamera(0.05,150,t)}});
+  const seen=self.root.visible,b=blob.visible;self.root.visible=blob.visible=false;for(const m of P.mats)m.userData.u.envK.value=0;
+  P.probes.forEach((p,i)=>{const c=P.cubes[i].c;c.position.set(...p.min.map((v,k)=>k===1?1.5:(v+p.max[k])/2));skyMesh.position.copy(c.position);scene.add(c);c.update(renderer,scene);scene.remove(c)});self.root.visible=seen;blob.visible=b;
+  for(const m of P.mats){let i=P.probes.findIndex(p=>p.kind===m.userData.kind);const own=i>=0||P.probes.length===1;if(i<0)i=0;const u=m.userData.u,p=P.probes[i];u.env.value=P.cubes[i].t.texture;u.bMin.value.set(...p.min);u.bMax.value.set(...p.max);u.pC.value.copy(P.cubes[i].c.position);u.envK.value=own?1:0.35}}
 // go somewhere: cover the view, build it, bake it, then uncover
 function travel(id){if(trip||job||!PLACES[id])return;trip=1;ready=false;$('loadName').textContent=PLACES[id].name;$('bar').style.width='0';$('load').hidden=false;
   setTimeout(()=>{if(place?.group)place.group.visible=false;place=PLACES[id];buildPlace(place);place.group.visible=true;world=player.w=place.world;skyMesh.visible=id!=='backrooms';if(place.mirrored)place.group.add(place.mirrored);respawn();trip=0;cool=0.8;setMood(mood)},60)}
@@ -150,7 +160,7 @@ $('play').onclick=()=>{respawn();play(true)};
 // ---------- loop ----------
 let last=performance.now(),fresh=false,shown=null;const Y=new THREE.Vector3(0,1,0),ZZ=new THREE.Vector3(0,0,1),ZV=new THREE.Vector3();
 // while a place loads in VR you see a calm purple room with its name
-const veilScene=new THREE.Scene(),veil=new THREE.Group();veilScene.background=new THREE.Color(0x3a2350);veilScene.add(veil);{const s=sign('Loading',1.4,0.4,'','#ffd27a');s.name='s';veil.add(s)}
+const veilScene=new THREE.Scene(),veil=new THREE.Group();veilScene.background=new THREE.Color(0x15171a);veilScene.add(veil);{const s=sign('Loading',1.4,0.4,'','#e6e1d4');s.name='s';veil.add(s)}
 function vrView(frame){const vp=frame.getViewerPose(renderer.xr.getReferenceSpace());if(!vp)return;const {position:p,orientation:o}=vp.transform;headL=[p.x,p.y,p.z];headQ.set(o.x,o.y,o.z,o.w);const q=new THREE.Quaternion().setFromAxisAngle(Y,player.yaw).multiply(headQ);veil.children[0].quaternion.copy(q);veil.children[0].position.set(0,0,-1.8).applyQuaternion(q).add(ZV.set(...headWorld({...player,headLocal:headL})))}
 function placeCamera(hw,hq,t){dolly.position.set(...player.P);dolly.rotation.y=player.yaw;
   if(renderer.xr.isPresenting)return;
@@ -170,7 +180,7 @@ renderer.setAnimationLoop((_,frame)=>{const now=performance.now(),dt=Math.min(1/
   const first=vr||(playing&&!W.third);if(first!==shown){shown=first;showSelf(self,first)}
   probe(hw,dt);const g=sweep(world,hw,[0,-6,0],[{o:[0,0,0],r:0.05}],0.1),gy=(g?g.pos[1]:0.05)-0.05,hgt=hw[1]-gy;blob.position.set(hw[0],gy+0.02,hw[2]);blob.scale.setScalar(0.85+hgt*0.3);blob.material.opacity=Math.max(0,1.15-hgt*0.45);blob.visible=!!g;if(g)blob.quaternion.setFromUnitVectors(ZZ,ZV.set(...g.n));skyMesh.position.set(...hw);
   if(!ready)return;
-  placeCamera(hw,hq,t);renderer.render(scene,camera)});
+  place.tick?.(t,vr);placeCamera(hw,hq,t);renderer.render(scene,camera)});
 addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 // keep your place when the page updates itself
 const start=d=>{mood=d?.mood??saved.mood??1;travel(PLACES[d?.place]?d.place:PLACES[saved.place]?saved.place:'lounge')};
