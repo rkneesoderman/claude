@@ -38,6 +38,7 @@ const TEX = {
   scale: [`radial-gradient(circle at 50% 0,transparent 56%,${K(.28)} 58% 66%,transparent 68%)`, '33.3% 25%', 'd'],
   crater: [`radial-gradient(circle at 30% 34%,${K(.14)} 13%,transparent 15%),radial-gradient(circle at 72% 66%,${K(.12)} 18%,transparent 20%),radial-gradient(circle at 74% 22%,${K(.12)} 7%,transparent 9%)`, ''],
   rain2: [`repeating-linear-gradient(135deg,rgba(255,180,205,.4) 0 12%,rgba(255,240,160,.5) 12% 24%,rgba(170,225,190,.45) 24% 36%)`, '', 'l'],
+  scrib: [line('M-2 14L20 -2M-2 28L40 -2M-2 42L60 -2M6 58L62 14M24 60L62 30M42 60L62 46', 60, 60, 1.5, .5, '#5b77a8'), '100%', 'd'],
   fade: [`linear-gradient(${W(.28)},${K(.16)})`, ''],
   split2: [`linear-gradient(45deg,transparent 50%,${W(.2)} 50%)`, '', 'd'],
 };
@@ -56,12 +57,16 @@ function sqStyle(s, dark, i) {
 
 /* ---------- state ---------- */
 let style = STYLES[0], cat = 'All', flipped = false, moves = [], states = [fromFen(START)];
+let vs = 'medium', me = true; // computer level (or 'friend'), and whether you play White
+let V = null, loading = null, thinking = 0, worker = null;
+const is3 = () => !!(V && style.d3);
+const nudge = (el, v) => is3() ? V.kick(el, v) : kick(el, v);
 let sel = -1, focus = 52, options = legal(states[0]), end = verdict(states), els = {}, drag = null, pending = null;
 const now = () => states[states.length - 1];
 const pos = i => { const j = flipped ? 63 - i : i; return [j & 7, j >> 3]; };
-const place = (el, i) => { const [x, y] = pos(i); el.style.transform = `translate(${x * 100}%,${y * 100}%)`; };
+const place = (el, i) => { if (is3()) return V.place(el, i); const [x, y] = pos(i); el.style.transform = `translate(${x * 100}%,${y * 100}%)`; };
 const coord = i => 'abcdefgh'[i & 7] + (8 - (i >> 3));
-const data = () => ({ style: style.id, flipped, moves: moves.map(m => [m.f, m.t, m.pr || '']) });
+const data = () => ({ style: style.id, flipped, vs, me, moves: moves.map(m => [m.f, m.t, m.pr || '']) });
 const save = () => { try { localStorage.setItem('chess-101', JSON.stringify(data())); } catch {} };
 
 /* ---------- drawing ---------- */
@@ -73,12 +78,12 @@ function squares() {
   }).join('');
 }
 function pieces() {
-  els = {}; $('pcs').innerHTML = '';
+  els = {}; $('pcs').innerHTML = ''; if (is3()) V.empty();
   now().b.forEach((p, i) => { if (p) addPiece(p, i); });
 }
 function addPiece(p, i) {
   const el = document.createElement('div');
-  el.className = 'pc'; el.dataset.p = p; el.innerHTML = drawPiece(p, style); place(el, i);
+  el.className = 'pc'; el.dataset.p = p; if (is3()) V.add(el, p, i); else { el.innerHTML = drawPiece(p, style); place(el, i); }
   $('pcs').append(el); els[i] = el;
 }
 function marks() {
@@ -90,19 +95,27 @@ function marks() {
     q.tabIndex = i === focus ? 0 : -1;
     q.setAttribute('aria-label', coord(i) + (p ? `, ${isW(p) ? 'white' : 'black'} ${NAMES[p.toLowerCase()]}` : ', empty') + (t ? ', can move here' : ''));
   }
-  $('msg').textContent = end.text;
+  if (is3()) {
+    const list = []; for (const q of $('sqs').children) for (const k of ['last', 'chk', 'sel', 'to', 'hit']) if (q.classList.contains(k)) list.push([+q.dataset.i, k]);
+    const f = document.activeElement; if (f?.classList.contains('sq') && f.matches(':focus-visible')) list.push([focus, 'focus']);
+    V.marks(list);
+  }
+  $('msg').textContent = thinking ? 'Computer is thinking' : end.over || vs === 'friend' ? end.text : inCheck(s) ? 'You are in check' : 'Your move';
   $('undo').disabled = !moves.length;
   const lost = [];
   moves.forEach((m, n) => { const p = states[n].b[m.t] || (m.ep ? (states[n].w ? 'p' : 'P') : ''); if (p) lost.push(p); });
   $('lost').innerHTML = lost.sort((a, b) => isW(b) - isW(a) || 'qrbnp'.indexOf(a.toLowerCase()) - 'qrbnp'.indexOf(b.toLowerCase())).map(p => drawPiece(p, style)).join('');
 }
 function setStyle(s, keep) {
-  style = s;
+  style = s; $('note').textContent = '';
+  if (s.d3 && !V) load3D(s);
+  $('stage').classList.toggle('three', is3());
+  if (is3()) V.setStyle(s, flipped);
   const v = { page: s.page, ink: inkOn(s.page), frame: s.frame, fink: inkOn(s.frame), light: s.light, dark: s.dark, w: s.w, b: s.b };
   const dk = v.ink === '#ffffff'; v.soft = dk ? W(.15) : K(.1); v.soft2 = dk ? W(.28) : K(.2);
   for (const k in v) document.documentElement.style.setProperty('--' + k, v[k]);
   document.documentElement.style.colorScheme = dk ? 'dark' : 'light';
-  $('board').className = s.shape; $('name').textContent = s.name; $('shake').hidden = s.set !== 'jelly';
+  $('board').className = s.shape; $('name').textContent = s.name; $('shake').hidden = !wobbly(); $('turn').hidden = !is3();
   squares(); pieces(); marks();
   if (cat !== 'All' && s.group !== cat) { cat = 'All'; gallery(); }
   for (const b of $('list').children) {
@@ -111,13 +124,13 @@ function setStyle(s, keep) {
   }
   if (location.hash !== '#' + s.id) try { history.replaceState(null, '', '#' + s.id); } catch {}
   save();
-  if (s.set === 'jelly') wobble(.7);
+  if (wobbly()) wobble(.7);
 }
 const shown = () => STYLES.filter(s => cat === 'All' || s.group === cat);
 function gallery() {
-  $('cats').innerHTML = ['All', 'Jelly', ...Object.keys(GROUPS)].map(c => `<button aria-pressed="${c === cat}">${c}</button>`).join('');
-  $('list').innerHTML = shown().map(s => `<button class="th" data-id="${s.id}" aria-pressed="${s === style}"><div class="mini ${s.shape}" style="--frame:${s.frame}">${
-    [0, 1, 1, 0].map((d, i) => `<div class="sq" style="${sqStyle(s, !!d, i)}">${i === 1 ? drawPiece('N', s) : i === 2 ? drawPiece('q', s) : ''}</div>`).join('')}</div>${s.name}</button>`).join('');
+  $('cats').innerHTML = ['All', 'Jelly', '3D', 'Objects', ...Object.keys(GROUPS)].map(c => `<button aria-pressed="${c === cat}">${c}</button>`).join('');
+  $('list').innerHTML = shown().map(s => `<button class="th" data-id="${s.id}" aria-pressed="${s === style}">${s.d3 ? `<img class="mini" src="thumbs/${s.id}.jpg" alt="" loading="lazy" width="168" height="168">` : `<div class="mini ${s.shape}" style="--frame:${s.frame}">${
+    [0, 1, 1, 0].map((d, i) => `<div class="sq" style="${sqStyle(s, !!d, i)}">${i === 1 ? drawPiece('N', s) : i === 2 ? drawPiece('q', s) : ''}</div>`).join('')}</div>`}${s.name}</button>`).join('');
 }
 
 /* ---------- jelly reactions ---------- */
@@ -126,26 +139,27 @@ function ripple(from, power) { // neighbours get shoved away from a landing
   for (const [i, el] of Object.entries(els)) {
     if (+i === from) continue;
     const [a, b] = pos(+i), d = Math.hypot(a - x, b - y);
-    if (d < 3.7) setTimeout(() => kick(el, { lean: Math.sign(a - x) * 7 * power / d, sq: -2.4 * power / d, rip: 6 * power / d }), d * 45);
+    if (d < 3.7) setTimeout(() => nudge(el, { lean: Math.sign(a - x) * 7 * power / d, sq: -2.4 * power / d, rip: 6 * power / d }), d * 45);
   }
 }
+const wobbly = () => style.set === 'jelly' || (is3() && style.d3.mat === 'jelly');
 function wobble(p = 1) {
-  if (style.set !== 'jelly') return;
-  for (const [i, el] of Object.entries(els)) { const [x, y] = pos(+i); setTimeout(() => kick(el, { lean: 13 * p, sq: 4 * p * (i % 2 ? 1 : -1), rip: 9 * p }), (x + y) * 28); }
+  if (!wobbly()) return;
+  for (const [i, el] of Object.entries(els)) { const [x, y] = pos(+i); setTimeout(() => nudge(el, { lean: 13 * p, sq: 4 * p * (i % 2 ? 1 : -1), rip: 9 * p }), (x + y) * 28); }
 }
 
 /* ---------- playing ---------- */
 function advance(m) { moves.push(m); states.push(apply(now(), m)); options = legal(now()); end = verdict(states); }
 function play(m, dropped) {
   const el = els[m.f], cap = m.ep ? m.t + (now().w ? 8 : -8) : m.t, dead = els[cap], [x0] = pos(m.f), [x1] = pos(m.t);
-  if (dead) { delete els[cap]; dead.classList.add('gone'); kick(dead, { sq: -14 }); setTimeout(() => dead.remove(), 220); }
+  if (dead) { delete els[cap]; dead.classList.add('gone'); if (is3()) V.gone(dead); nudge(dead, { sq: -14 }); setTimeout(() => dead.remove(), 220); }
   delete els[m.f]; els[m.t] = el; el.classList.remove('drag'); place(el, m.t);
-  if (m.rook) { const r = els[m.rook[0]]; delete els[m.rook[0]]; els[m.rook[1]] = r; place(r, m.rook[1]); kick(r, { lean: 10 }); }
+  if (m.rook) { const r = els[m.rook[0]]; delete els[m.rook[0]]; els[m.rook[1]] = r; place(r, m.rook[1]); nudge(r, { lean: 10 }); }
   advance(m); sel = -1; focus = m.t;
-  if (m.pr) { el.dataset.p = now().b[m.t]; el.innerHTML = drawPiece(el.dataset.p, style); }
-  if (!dropped) kick(el, { lean: -9 * Math.sign(x1 - x0), sq: 3 });
-  setTimeout(() => { if (els[m.t] === el) { kick(el, { sq: -8, rip: 8, lean: 6 * Math.sign(x1 - x0) }); ripple(m.t, dead ? 1.5 : 1); } }, dropped ? 60 : 190);
-  marks(); save();
+  if (m.pr) { el.dataset.p = now().b[m.t]; if (is3()) V.swap(el, el.dataset.p); else el.innerHTML = drawPiece(el.dataset.p, style); }
+  if (!dropped) nudge(el, { lean: -9 * Math.sign(x1 - x0), sq: 3 });
+  setTimeout(() => { if (els[m.t] === el) { nudge(el, { sq: -8, rip: 8, lean: 6 * Math.sign(x1 - x0) }); ripple(m.t, dead ? 1.5 : 1); } }, dropped ? 60 : is3() ? 330 : 190);
+  marks(); save(); think();
 }
 function tryMove(f, t, dropped) {
   const ms = options.filter(m => m.f === f && m.t === t);
@@ -164,43 +178,48 @@ $('promo').onclick = e => {
   const m = pending[b.dataset.n]; pending = null; $('promo').hidden = true; play(m);
 };
 $('promo').onkeydown = e => { if (e.key === 'Escape') cancelPromo(); };
-const mine = i => !end.over && own(now().b[i], now().w);
+const mine = i => !end.over && (vs === 'friend' || now().w === me) && own(now().b[i], now().w);
 function tap(i) {
   if (sel >= 0 && sel !== i && tryMove(sel, i)) return;
   sel = mine(i) && sel !== i ? i : -1; focus = i; marks();
-  kick(els[i], { lean: 7, sq: -4, rip: 6 });
+  nudge(els[i], { lean: 7, sq: -4, rip: 6 });
 }
-function hitSquare(e) {
+function hitSquare(e, ground) {
+  if (is3()) return V.pick(e.clientX, e.clientY, ground);
   const r = $('in').getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * 8), y = Math.floor((e.clientY - r.top) / r.height * 8);
   if (x < 0 || y < 0 || x > 7 || y > 7) return -1;
   return flipped ? 63 - (y * 8 + x) : y * 8 + x;
 }
 $('in').onpointerdown = e => {
   if (e.button || pending || drag) return;
-  const i = hitSquare(e);
-  if (i < 0) return;
+  const i = hitSquare(e, sel >= 0 && options.some(m => m.f === sel && m.t === V?.pick?.(e.clientX, e.clientY, true)));
+  if (i < 0 && !is3()) return;
   drag = { i, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, on: false, id: e.pointerId };
   $('in').setPointerCapture(e.pointerId);
 };
 $('in').onpointermove = e => {
-  if (!drag || e.pointerId !== drag.id || !mine(drag.i)) return;
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!mine(drag.i)) { // nothing to pick up here, so in 3D this turns the board
+    if (is3() && (drag.orbit ||= Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5)) { V.orbit(e.clientX - drag.lx, e.clientY - drag.ly); drag.lx = e.clientX; drag.ly = e.clientY; }
+    return;
+  }
   const el = els[drag.i];
   if (!drag.on) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
-    drag.on = true; sel = drag.i; marks(); el.classList.add('drag'); kick(el, { sq: 5 });
+    drag.on = true; sel = drag.i; marks(); el.classList.add('drag'); nudge(el, { sq: 5 });
   }
   const r = $('in').getBoundingClientRect(), s = r.width / 8;
-  el.style.transform = `translate(${e.clientX - r.left - s / 2}px,${e.clientY - r.top - s / 2}px)`;
-  kick(el, { lean: -(e.clientX - drag.lx) / s * 6, sq: -(e.clientY - drag.ly) / s * 2.4 });
+  if (is3()) V.drag(el, e.clientX, e.clientY); else el.style.transform = `translate(${e.clientX - r.left - s / 2}px,${e.clientY - r.top - s / 2}px)`;
+  nudge(el, { lean: -(e.clientX - drag.lx) / s * 6, sq: -(e.clientY - drag.ly) / s * 2.4 });
   drag.lx = e.clientX; drag.ly = e.clientY;
 };
 function drop(e, cancel) {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
-  if (!d.on) { if (!cancel) tap(d.i); return; }
-  const t = cancel ? -1 : hitSquare(e);
+  if (!d.on) { if (!cancel && !d.orbit) { if (d.i >= 0) tap(d.i); else { sel = -1; marks(); } } return; }
+  const t = cancel ? -1 : hitSquare(e, true);
   if (t >= 0 && t !== d.i && tryMove(d.i, t, true)) return;
-  const el = els[d.i]; el.classList.remove('drag'); place(el, d.i); sel = -1; marks(); kick(el, { sq: -7, rip: 7 });
+  const el = els[d.i]; el.classList.remove('drag'); place(el, d.i); sel = -1; marks(); nudge(el, { sq: -7, rip: 7 });
 }
 $('in').onpointerup = e => drop(e); $('in').onpointercancel = e => drop(e, true);
 $('sqs').onclick = e => { if (e.detail === 0) { const q = e.target.closest('.sq'); if (q) { tap(+q.dataset.i); $('sqs').querySelector('[tabindex="0"]')?.focus(); } } };
@@ -217,28 +236,63 @@ $('sqs').onkeydown = e => {
 
 /* ---------- controls ---------- */
 function reset(ms = []) {
-  cancelPromo(); drag = null; moves = []; states = [fromFen(START)]; sel = -1; options = legal(now());
+  cancelPromo(); drag = null; thinking = 0; moves = []; states = [fromFen(START)]; sel = -1; options = legal(now());
   for (const [f, t, pr] of ms) { const m = options.find(m => m.f === f && m.t === t && (m.pr || '') === (pr || '')); if (!m) break; moves.push(m); states.push(apply(now(), m)); options = legal(now()); }
   end = verdict(states);
 }
 const redraw = () => { squares(); pieces(); marks(); save(); };
-$('new').onclick = () => { reset(); redraw(); wobble(.6); };
-$('undo').onclick = () => { const d = data().moves; d.pop(); reset(d); redraw(); };
-$('flip').onclick = () => { cancelPromo(); flipped = !flipped; redraw(); };
+$('new').onclick = () => { reset(); redraw(); wobble(.6); think(); };
+$('undo').onclick = () => { const d = data().moves; d.pop(); while (vs !== 'friend' && d.length && (d.length % 2 === 0) !== me) d.pop(); reset(d); redraw(); think(); };
+$('flip').onclick = () => { cancelPromo(); flipped = !flipped; if (is3()) V.flip(flipped); redraw(); };
 $('shake').onclick = () => wobble(1.2);
 const step = d => { cancelPromo(); const l = shown(), i = l.indexOf(style); setStyle(l[(i + d + l.length) % l.length]); };
 $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
 $('rand').onclick = () => { cancelPromo(); const l = STYLES.filter(s => s !== style); setStyle(l[Math.floor(Math.random() * l.length)]); };
 $('list').onclick = e => { const b = e.target.closest('.th'); if (b) { cancelPromo(); setStyle(STYLES.find(s => s.id === b.dataset.id), true); } };
 $('cats').onclick = e => { const b = e.target.closest('button'); if (b) { cat = b.textContent; gallery(); $('list').scrollTo(0, 0); } };
+$('vs').onchange = e => { vs = e.target.value; thinking = 0; $('me').disabled = vs === 'friend'; sel = -1; marks(); save(); think(); };
+$('me').onchange = e => { cancelPromo(); me = e.target.value === 'w'; thinking = 0; sel = -1; if (flipped === me) $('flip').onclick(); else marks(); save(); think(); };
+
+/* ---------- computer opponent ---------- */
+const eng = chessEngine();
+function think() {
+  if (vs === 'friend' || end.over || now().w === me || thinking) return;
+  const id = thinking = Math.random(), t0 = Date.now(), s = now(), level = vs;
+  const seen = states.filter(x => x.w !== s.w).map(eng.boardString);
+  marks();
+  const answer = r => setTimeout(() => {
+    if (thinking !== id) return; // undone, restarted or switched meanwhile
+    thinking = 0;
+    play(options.find(m => m.f === r?.f && m.t === r?.t && (m.pr || '') === r?.pr) || options[0]);
+  }, Math.max(0, 600 - (Date.now() - t0)));
+  const here = () => setTimeout(() => answer(eng.pick(s, level, seen)), 60);
+  try {
+    worker ||= new Worker(URL.createObjectURL(new Blob([`const e=(${chessEngine})();onmessage=m=>postMessage([m.data[3],e.pick(...m.data)])`], { type: 'text/javascript' })));
+    worker.onmessage = e => { if (e.data[0] === id) answer(e.data[1]); };
+    worker.onerror = e => { e.preventDefault(); here(); };
+    worker.postMessage([s, level, seen, id]);
+  } catch { here(); }
+}
+
+/* ---------- 3D ---------- */
+function load3D() {
+  $('note').textContent = 'Loading 3D';
+  loading ||= new Promise((ok, no) => { const t = document.createElement('script'); t.src = 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js'; t.onload = ok; t.onerror = no; document.head.append(t); })
+    .then(() => { V = make3D($('gl3')); self.V3 = V; })
+    .then(() => { if (style.d3) { cancelPromo(); setStyle(style, true); } })
+    .catch(() => { loading = null; V = null; if (style.d3) $('note').textContent = '3D could not start here, so this is the flat version'; });
+}
+$('turn').onclick = () => V.orbit(-70, 0);
 const byHash = () => STYLES.find(s => s.id === location.hash.slice(1));
 addEventListener('hashchange', () => { const s = byHash(); if (s && s !== style) setStyle(s); });
 
 function start(d) {
   if (!d?.moves) try { d = JSON.parse(localStorage.getItem('chess-101')); } catch {}
   if (Array.isArray(d?.moves)) reset(d.moves);
-  flipped = !!d?.flipped;
-  gallery(); setStyle(byHash() || STYLES.find(s => s.id === d?.style) || STYLES[0]);
+  flipped = !!d?.flipped; me = d?.me !== false;
+  vs = ['friend', 'easy', 'medium', 'hard'].includes(d?.vs) ? d.vs : moves.length ? 'friend' : 'medium'; // games saved before the computer existed were for two
+  $('vs').value = vs; $('me').value = me ? 'w' : 'b'; $('me').disabled = vs === 'friend';
+  gallery(); setStyle(byHash() || STYLES.find(s => s.id === d?.style) || STYLES[0]); think();
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(data);

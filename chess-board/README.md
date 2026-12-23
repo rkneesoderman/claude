@@ -1,10 +1,18 @@
 # 101 chess boards
 
-A two-player chess board with 100 visual styles, plus **Jelly**, where the pieces are wobbly gummies.
+A chess game with 100 visual styles, plus **Jelly**, where the pieces are wobbly gummies. Play the computer (easy, medium or hard) or a friend on the same screen.
 
-Open `index.html` in a browser. Drag or tap pieces to move; pick a style from the gallery or press Shuffle.
+- 25 styles are real 3D boards you can turn: cities, planets, robots, cakes, rubber ducks and more
+- 14 use objects as pieces: animals, hats, vehicles, fruit, potions and more
+- 61 are flat boards, including playing cards, dominoes and pixel art
+
+Open `index.html` in a browser. Drag or tap pieces to move. On a 3D board, drag an empty spot to turn it. The 3D boards load three.js from the internet; without it they fall back to a flat version.
 
 - `rules.js`: legal moves, check, mate and draws
+- `engine.js`: the computer opponent
 - `styles.js`: the styles, one per line. Add a line to add a style
-- `pieces.js`: piece shapes, finishes and the jelly physics
+- `pieces.js`: flat piece shapes, finishes and the jelly physics
+- `objects.js`: the object piece sets
+- `three-d.js`: the 3D boards and pieces
 - `app.js`: board, square textures and controls
+- `thumbs/`: gallery pictures of the 3D styles. A new 3D style needs one, named after its id

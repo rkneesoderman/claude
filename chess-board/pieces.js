@@ -62,9 +62,45 @@ const poly = pts => 'M' + pts.map(p => f1(p[0]) + ' ' + f1(p[1])).join('L') + 'Z
 
 const outline = (set, k) => set === 'geo' ? GEO[k] : set === 'pix' ? pixPath(k) : set === 'cut' ? poly(corners(k)) : set === 'soft' ? smooth(points(k, 44)) : SHAPE[k];
 
+const LETTER = k => k.toUpperCase(), type = (x, y, size, f, t, a = '') => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Gabarito,Arial,sans-serif" font-weight="800" font-size="${size}" fill="${f}" ${a}>${t}</text>`;
+const art = {};
+// Sets drawn in their own way
+const SPECIAL = {
+  obj(k, c, o, white, s) { // things, with a small letter saying which piece it is
+    const set = art[s.fin + c] ??= OBJECTS[s.fin](c, o, mix(c, '#5a3a20', white ? .22 : .35));
+    return `<ellipse cx="50" cy="92" rx="36" ry="5" fill="#000" opacity=".2"/><g fill="${c}" stroke="${o}" stroke-width="2.6" stroke-linejoin="round" transform="translate(4 0) scale(.92)">${set[k]}</g><circle cx="89" cy="86" r="11.5" fill="${o}" stroke="${c}" stroke-width="2"/>${type(89, 91.5, 16, c, LETTER(k))}`;
+  },
+  card(k, c) {
+    const suit = c === '#c8202f' ? 'M0 6C-14 -4 -9 -14 0 -7C9 -14 14 -4 0 6Z' : 'M0 -13C12 -3 11 6 2 3L4 9H-4L-2 3C-11 6 -12 -3 0 -13Z';
+    return `<rect x="18" y="8" width="68" height="88" rx="8" opacity=".3"/><rect x="15" y="4" width="68" height="88" rx="8" fill="#fffdf7" stroke="#cfc8b8" stroke-width="1.5"/>${type(49, 58, 46, c, LETTER(k))}<g fill="${c}"><path d="${suit}" transform="translate(28 20)"/><path d="${suit}" transform="translate(49 78) scale(1.25)"/><path d="${suit}" transform="translate(70 20)"/></g>`;
+  },
+  pips(k, c, o) { // more pips, stronger piece
+    const n = { p: 1, n: 2, b: 3, r: 4, q: 5, k: 6 }[k], at = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[n];
+    return `<rect x="24" y="6" width="58" height="90" rx="10" opacity=".28"/><rect x="21" y="3" width="58" height="90" rx="10" fill="${c}" stroke="${o}" stroke-width="3"/><path d="M30 60H70" stroke="${o}" stroke-width="3"/>${at.map(([x, y]) => `<circle cx="${50 + x * 16}" cy="${32 + y * 16}" r="6.5" fill="${o}"/>`).join('')}${type(50, 86, 24, o, LETTER(k))}`;
+  },
+  doodle(k, c, o, white) {
+    const wob = (n, a) => poly(points(k, 34).map((p, i) => [p[0] + Math.sin(i * 2.7 + n) * a, p[1] + Math.cos(i * 3.9 + n * 2) * a]));
+    const ink = '#3c4a63', id = 'dz' + k;
+    return `<clipPath id="${id}"><path d="${wob(1, 1)}"/></clipPath><path d="${wob(1, 1)}" fill="#fff"/>${white ? '' : `<path clip-path="url(#${id})" d="M0 20L30 0M0 34L50 0M0 48L70 0M0 62L90 0M0 76L100 8M0 90L100 22M5 100L100 36M25 100L100 50M45 100L100 64M65 100L100 78" stroke="${ink}" stroke-width="5" fill="none"/>`}<path d="${wob(1, 1.3)}M50 0${wob(4, 1.7)}" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round" opacity=".9"/>`;
+  },
+  move(k, c, o) { // the tile shows how the piece moves
+    const arm = (a, len, w = 6) => `<g transform="rotate(${a} 50 50)"><path d="M50 50V${50 - len + 6}" stroke="${o}" stroke-width="${w}"/><path d="M50 ${50 - len - 5}l8 12h-16z" fill="${o}"/></g>`;
+    const d = { p: arm(0, 28, 9), r: [0, 90, 180, 270].map(a => arm(a, 31)).join(''), b: [45, 135, 225, 315].map(a => arm(a, 37)).join(''), q: [0, 45, 90, 135, 180, 225, 270, 315].map(a => arm(a, a % 90 ? 37 : 31, 5)).join(''), k: [0, 45, 90, 135, 180, 225, 270, 315].map(a => arm(a, a % 90 ? 21 : 17, 5)).join(''), n: `<path d="M38 74V34H60" fill="none" stroke="${o}" stroke-width="9"/><path d="M76 34l-17 -12v24z" fill="${o}"/>` }[k];
+    return `<rect x="8" y="8" width="84" height="84" rx="12" fill="${c}" stroke="${o}" stroke-width="3"/>${d}${k === 'n' ? '' : `<circle cx="50" cy="50" r="9" fill="${c}" stroke="${o}" stroke-width="5"/>`}`;
+  },
+  word(k, c, o) {
+    const w = NAMES[k].toUpperCase(), tall = { p: 1.5, r: 1.9, n: 1.9, b: 2.1, q: 2.5, k: 2.8 }[k];
+    return `<g transform="translate(50 92) scale(1 ${tall})">${type(0, 0, 40, c, w, `textLength="94" lengthAdjust="spacingAndGlyphs" stroke="${o}" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round"`)}</g>`;
+  },
+  rings(k, c, o) { // a bullseye per piece value, letter in the middle
+    const n = { p: 1, n: 2, b: 2, r: 3, q: 4, k: 5 }[k], R = 20 + n * 5.4;
+    return Array.from({ length: n }, (_, i) => `<circle cx="50" cy="50" r="${R - i * 5.4}" fill="${i % 2 ? '#fff' : c}" stroke="${i ? 'none' : '#fff'}" stroke-width="2.5"/>`).join('') + `<circle cx="50" cy="50" r="${R - n * 5.4 + 2}" fill="${n % 2 ? '#fff' : c}"/>` + type(50, 59.5, 27, n % 2 ? c : '#fff', LETTER(k));
+  },
+};
 function drawPiece(p, s) {
   const white = p < 'a', k = p.toLowerCase(), c = white ? s.w : s.b, o = white ? s.b : s.w;
   if (s.set === 'jelly') return jellySvg(k, c, white);
+  if (SPECIAL[s.set]) return `<svg viewBox="0 0 100 100" aria-hidden="true">${SPECIAL[s.set](k, c, o, white, s)}</svg>`;
   const P = (d, a) => `<path d="${d}" ${a}/>`;
   const over = (d, id, x = '') => P(d, `fill="url(#${id})" ${x}`);
   let d = outline(s.set, k), extra = '', det = '';

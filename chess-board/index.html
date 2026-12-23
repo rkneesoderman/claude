@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>101 chess boards</title>
-<meta name="claude:search" content="A playable two-player chess board that can be switched between 100 visual styles, plus a Jelly style where the pieces are wobbly translucent gummies. Pick a style from the gallery, filter by category or shuffle, then drag or tap pieces to play with full legal moves, undo and flip. The page colours change with each style. Also a chess set gallery or chess theme picker.">
+<meta name="claude:search" content="A playable chess board that can be switched between 100 visual styles, plus a Jelly style where the pieces are wobbly gummies. Play the computer at three levels or a friend on one screen. Some boards are real 3D you can turn, some use animals, hats, vehicles or cakes as pieces. The page colours change with each style. Also a chess game, chess set gallery or theme picker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700;800&display=swap">
 <style>
@@ -16,7 +16,7 @@ h1{margin:0;flex:1;font-size:clamp(26px,5vw,44px);line-height:1.05;font-weight:8
 .btn{min-height:44px;min-width:44px;padding:0 15px;border-radius:12px;background:var(--soft);font-weight:700}
 .btn:hover{background:var(--soft2)}.btn:disabled{opacity:.45;cursor:default}
 .btn svg{display:block;width:20px;height:20px;margin:auto}
-#stage{grid-area:stage;container-type:size;display:grid;place-items:center}
+#stage{position:relative;grid-area:stage;container-type:size;display:grid;place-items:center}
 #board{position:relative;width:min(100cqw,100cqh);aspect-ratio:1;padding:4.2%;background:var(--frame);border-radius:10px;box-shadow:0 2px 0 rgba(255,255,255,.25) inset,0 10px 26px rgba(0,0,0,.28);touch-action:none;user-select:none;-webkit-user-select:none}
 #in{position:relative;width:100%;height:100%}
 #sqs,.mini{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;height:100%}
@@ -29,6 +29,8 @@ h1{margin:0;flex:1;font-size:clamp(26px,5vw,44px);line-height:1.05;font-weight:8
 .sq.chk::after{background:radial-gradient(circle,rgba(255,0,30,.95) 20%,rgba(255,0,30,.15) 72%)}
 .sq.to::after{inset:35%;border-radius:50%;background:var(--b);box-shadow:0 0 0 2px var(--w);opacity:.85}
 .sq.hit::after{inset:3%;border-radius:50%;background:none;box-shadow:inset 0 0 0 4px var(--b),inset 0 0 0 6px var(--w)}
+#gl3{display:none;position:absolute;inset:0}#gl3 canvas{display:block;width:100%;height:100%}
+.three #gl3{display:block}.three #board{position:absolute;inset:0;width:auto;aspect-ratio:auto;padding:0;background:none;box-shadow:none;cursor:grab}.three #sqs,.three #pcs,.three #xy{opacity:0;pointer-events:none}
 #pcs{position:absolute;inset:0;pointer-events:none}
 .pc{position:absolute;left:0;top:0;width:12.5%;height:12.5%;transition:transform .2s ease-out,opacity .2s}
 .pc svg{display:block;width:100%;height:100%;padding:5%;overflow:visible}
@@ -38,6 +40,8 @@ h1{margin:0;flex:1;font-size:clamp(26px,5vw,44px);line-height:1.05;font-weight:8
 .xy span{position:absolute;display:grid;place-items:center}
 #bar{grid-area:bar;display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:center}
 #say{flex:1 1 170px;font-weight:700;font-size:18px;min-height:44px;display:flex;flex-direction:column;justify-content:center}
+#note{font-size:14px}#note:empty{display:none}
+select{font:inherit;font-size:16px;font-weight:700;color:var(--ink);background:var(--soft);border:0;min-height:44px;border-radius:12px;padding:0 10px;cursor:pointer}select:disabled{opacity:.45}option{color:#17130f;background:#fff}
 #lost{display:flex;height:20px}#lost svg{width:20px;height:20px;margin-right:-5px;overflow:visible}#lost:empty{display:none}
 #pick{grid-area:pick;display:flex;flex-direction:column;gap:8px}
 #cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:3px}
@@ -45,13 +49,13 @@ h1{margin:0;flex:1;font-size:clamp(26px,5vw,44px);line-height:1.05;font-weight:8
 #cats [aria-pressed=true]{background:var(--ink);color:var(--page)}
 #list{display:grid;grid-auto-flow:column;grid-auto-columns:84px;gap:8px;overflow-x:auto;padding:4px;scrollbar-color:var(--soft2) transparent;scrollbar-width:thin}
 .th{display:flex;flex-direction:column;justify-content:flex-start;padding:0;text-align:center;font-size:13px;line-height:1.15;border-radius:10px}
-.th .mini{grid-template:repeat(2,1fr)/repeat(2,1fr);height:auto;aspect-ratio:1;padding:5px;background:var(--frame);border-radius:10px;margin-bottom:5px;contain:strict;box-shadow:0 0 0 1px var(--soft2)}
+img.mini{display:block;width:100%;object-fit:cover}.th .mini{grid-template:repeat(2,1fr)/repeat(2,1fr);height:auto;aspect-ratio:1;padding:5px;background:var(--frame);border-radius:10px;margin-bottom:5px;contain:strict;box-shadow:0 0 0 1px var(--soft2)}
 .th .sq svg{display:block;width:100%;height:100%;padding:4%;position:relative;overflow:visible}
 .th[aria-pressed=true] .mini{box-shadow:0 0 0 4px var(--ink)}
 #promo{position:absolute;inset:0;z-index:9;display:grid;place-content:center;background:rgba(0,0,0,.45)}#promo[hidden]{display:none}
 #promo div{display:flex;gap:6px;padding:8px;background:var(--light);border-radius:14px}
 #promo button{width:clamp(56px,15cqmin,92px);aspect-ratio:1;padding:3px;border-radius:10px;background:var(--dark)}
-@media(max-width:500px){#say{flex-basis:100%}#bar .btn{flex:1;padding:0 8px}}
+@media(max-width:500px){#say{flex-basis:100%}#bar .btn,#bar select{flex:1 1 auto;padding:0 8px}}
 .hide{position:absolute;width:0;height:0;overflow:hidden}
 @media(min-width:760px){
   body{grid-template:"top pick" auto "stage pick" minmax(0,1fr) "bar pick" auto / minmax(0,1fr) clamp(290px,31vw,430px);gap:14px 28px;padding:20px 24px}
@@ -77,9 +81,12 @@ h1{margin:0;flex:1;font-size:clamp(26px,5vw,44px);line-height:1.05;font-weight:8
 <button class="btn" id="prev" aria-label="Previous style"><svg viewBox="0 0 20 20"><path d="M13 3L6 10L13 17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <button class="btn" id="next" aria-label="Next style"><svg viewBox="0 0 20 20"><path d="M7 3L14 10L7 17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <button class="btn" id="rand">Shuffle</button></header>
-<main id="stage"><div id="board"><div class="xy" id="xy"></div><div id="in"><div id="sqs" role="group" aria-label="Chess board"></div><div id="pcs"></div></div><div id="promo" role="dialog" aria-label="Promote pawn to" hidden><div></div></div></div></main>
-<section id="bar" aria-label="Game"><div id="say"><span id="msg" role="status">White to move</span><span id="lost"></span></div>
+<main id="stage"><div id="gl3" aria-hidden="true"></div><div id="board"><div class="xy" id="xy"></div><div id="in"><div id="sqs" role="group" aria-label="Chess board"></div><div id="pcs"></div></div><div id="promo" role="dialog" aria-label="Promote pawn to" hidden><div></div></div></div></main>
+<section id="bar" aria-label="Game"><div id="say"><span id="msg" role="status">White to move</span><span id="note"></span><span id="lost"></span></div>
+<select id="vs" aria-label="Opponent"><option value="easy">Easy computer</option><option value="medium">Medium computer</option><option value="hard">Hard computer</option><option value="friend">A friend</option></select>
+<select id="me" aria-label="Your colour"><option value="w">Play White</option><option value="b">Play Black</option></select>
+<button class="btn" id="turn">Turn</button>
 <button class="btn" id="shake">Wobble</button><button class="btn" id="undo">Undo</button><button class="btn" id="flip">Flip</button><button class="btn" id="new">New game</button></section>
 <section id="pick" aria-label="Styles"><div id="cats"></div><div id="list"></div></section>
-<script src="rules.js"></script><script src="styles.js"></script><script src="pieces.js"></script><script src="app.js"></script>
+<script src="rules.js"></script><script src="engine.js"></script><script src="styles.js"></script><script src="objects.js"></script><script src="pieces.js"></script><script src="three-d.js"></script><script src="app.js"></script>
 </body></html>
