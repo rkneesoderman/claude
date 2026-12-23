@@ -11,9 +11,9 @@ const ell=(x,y,z,cx,cy,cz,rx,ry,rz)=>{const X=(x-cx)/rx,Y=(y-cy)/ry,Z=(z-cz)/rz,
 const sph=(x,y,z,cx,cy,cz,r)=>hypot(x-cx,y-cy,z-cz)-r;
 const cap=(x,y,z,a,b,r0,r1=r0)=>{const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],px=x-a[0],py=y-a[1],pz=z-a[2],t=max(0,min(1,(px*dx+py*dy+pz*dz)/(dx*dx+dy*dy+dz*dz)));return hypot(px-dx*t,py-dy*t,pz-dz*t)-(r0+(r1-r0)*t)};
 // naive surface nets: a smooth mesh round everywhere f<0
-export function surfaceNets(f,mn,mx,c){
-  const n=[0,1,2].map(a=>Math.ceil((mx[a]-mn[a])/c)+1),[nx,ny,nz]=n,D=new Float32Array(nx*ny*nz),st=[1,nx,nx*ny];
-  for(let k=0,q=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)D[q++]=f(mn[0]+i*c,mn[1]+j*c,mn[2]+k*c);
+export function surfaceNets(f,mn,mx,c,grid){
+  const n=[0,1,2].map(a=>Math.ceil((mx[a]-mn[a])/c)+1),[nx,ny,nz]=n,D=grid||new Float32Array(nx*ny*nz),st=[1,nx,nx*ny];
+  if(!grid)for(let k=0,q=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)D[q++]=f(mn[0]+i*c,mn[1]+j*c,mn[2]+k*c);
   const vi=new Int32Array(D.length).fill(-1),P=[],N=[],I=[],co=[0,1,nx,nx+1,st[2],st[2]+1,st[2]+nx,st[2]+nx+1],E=[];
   for(let a=0;a<8;a++)for(let b=0;b<3;b++)if(!(a>>b&1))E.push([a,a|1<<b]);
   for(let k=0;k<nz-1;k++)for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const q=i+j*nx+k*st[2];let m=0;for(let a=0;a<8;a++)if(D[q+co[a]]<0)m|=1<<a;if(!m||m===255)continue;

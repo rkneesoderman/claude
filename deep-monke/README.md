@@ -1,11 +1,19 @@
 # Deep Monke
 
-An unofficial fan game inspired by GILLA and Gorilla Tag, for the browser and VR headsets, published as a claude.ai artifact. Not connected to Play Gilla or Another Axiom.
+An unofficial fan game inspired by GILLA and Gorilla Tag, for the browser and VR headsets, made as a claude.ai artifact. Not connected to Play Gilla or Another Axiom.
 
-- `index.html` page, menu and on-screen display
-- `game.js` input, loot and bolts, shop, monster, the modes, levels and quests, sound
-- `levels.js` the lobby, base, Backrooms, caves, Don't Splash hall, Pools and school, plus baked lighting
+One cave: break gems with a pickaxe, pick up the pieces, put them in your bag, sell them at the mine cart, and don't let the Grinner hear you.
+
+- `index.html` page, loading screen, menu and on-screen display
+- `game.js` input, pickaxe swings, gem pieces and bag, camp shop, monster, sound
+- `cave.js` the cave's shape, stalactites, props, gems, walk map, and what gets lit
+- `bake.js` the ray tracer: runs once on the graphics chip while loading, then its result is stored on the mesh
+- `rock.js` PBR materials, including the rock shader that never shows a repeat
+- `gear.js` pickaxes, backpacks, flashlight, gem pieces
 - `models.js` the monkey, its hats and the Grinner, all sculpted in code
 - `locomotion.js` the arm movement engine from Gorillooms 3 (a port of Another Axiom's MIT licensed GorillaLocomotion)
+- `tex/` photo scans from Poly Haven (CC0): rock_08, dark_rock_02, rocky_trail, rough_wood, rust_coarse_01, brown_leather, hessian_230. In the `n` files red and green are the normal and blue is the roughness; `rockh.jpg` holds the three rock heights.
 
-There is no build step. Serve the folder with any static server and open `index.html`. Three.js loads from a CDN. Play needs WebGL, and VR needs a WebXR browser over HTTPS.
+Headsets and phones get a lighter version (smaller scans, no live shadows). Add `#low` to the address to see it on a computer.
+
+There is no build step. Serve the folder with any static server and open `index.html`. Three.js loads from a CDN. Play needs WebGL 2, and VR needs a WebXR browser over HTTPS.

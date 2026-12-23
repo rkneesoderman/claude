@@ -1,70 +1,75 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Deep Monke</title>
-<meta name="claude:search" content="Deep Monke is an unofficial fan game inspired by GILLA and Gorilla Tag that runs in the browser and in VR headsets. You move only with your arms, loot an abandoned base, sell the loot at a recycler for bolts, buy pickaxes, open the caves with two fuses and mine crystals. A monster called the Grinner hunts by sound. It also has Be the Monster, Don't Splash, infection tag, levels, daily quests and hats.">
+<meta name="claude:search" content="Deep Monke is an unofficial fan game inspired by GILLA and Gorilla Tag, set in one realistic cave, for the browser and VR headsets. You move only with your arms, light the way with a flashlight, break gems with a pickaxe, pick up the pieces, drop them in your bag and sell them at a mine cart for better pickaxes and backpacks. A nearly blind monster hunts by sound. The lighting is ray traced once while it loads.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&family=Saira+Stencil+One&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#141416;--paper:#f4f3ee;--red:#d9361a;--dim:#55555a;--px:"Silkscreen","Courier New",monospace}
+:root{color-scheme:dark;--ink:#0a0908;--bone:#f1e8d8;--dim:#b9ad9b;--lamp:#ffc46b;--st:"Saira Stencil One",Rubik,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#15161b;color:var(--paper);font:400 16px/1.45 Rubik,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#050505;color:var(--bone);font:400 16px/1.45 Rubik,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
-button{font:inherit;color:inherit;cursor:pointer}
-:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px var(--ink)}
+button,select{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 6px var(--ink)}
 [hidden]{display:none!important}
-#menu{position:fixed;inset:0;display:flex;align-items:center;padding:max(20px,env(safe-area-inset-top)) clamp(16px,5vw,72px);overflow:auto;touch-action:pan-y}
-.card{width:min(430px,100%);margin:auto 0;background:var(--paper);color:var(--ink);border:5px solid var(--ink);padding:26px 26px 20px;box-shadow:0 0 0 3px var(--paper)}
-h1{font:700 clamp(38px,8vw,58px)/.92 var(--px);margin:0 0 12px;letter-spacing:-.03em}
-.card p{margin:0 0 16px}
-.go{display:flex;flex-direction:column;gap:10px;margin-bottom:18px}
-.go button{min-height:54px;border:4px solid var(--ink);background:var(--paper);font:400 20px/1 var(--px);padding:8px 12px 12px}
-.go button.main{background:var(--red);color:#fff}
-.go button:hover{background:var(--ink);color:var(--paper)}
-#vrnote{font-size:14px;color:var(--dim);margin:-6px 0 14px}
+#menu{position:fixed;inset:0;display:flex;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) clamp(20px,6vw,84px);overflow:auto;touch-action:pan-y;background:linear-gradient(90deg,rgba(5,4,3,.93),rgba(5,4,3,.82) 34%,rgba(5,4,3,0) 66%)}
+.card{width:min(440px,100%);margin:auto 0}
+h1{font:400 clamp(48px,9vw,78px)/.9 var(--st);margin:0 0 14px}
+.card p{margin:0 0 18px;max-width:38ch}
+.go{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
+.go button{min-height:58px;border:2px solid var(--bone);background:rgba(10,9,8,.5);font:400 22px/1 var(--st);padding:8px 18px}
+.go button.main{background:var(--bone);color:var(--ink)}
+.go button:hover{background:var(--lamp);border-color:var(--lamp);color:var(--ink)}
+#vrnote{font-size:15px;color:var(--dim);max-width:none!important}
 table{border-collapse:collapse;width:100%;font-size:15px;margin-bottom:14px}
-td{padding:4px 0;vertical-align:top}td:first-child{width:43%;font-weight:700;padding-right:10px}
-.set{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px;margin-bottom:12px}
+td{padding:4px 0;vertical-align:top}td:first-child{width:42%;font-weight:600;padding-right:12px}td:last-child{color:var(--dim)}
+.set{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:15px;margin-bottom:10px;align-items:center}
 .set label{display:flex;align-items:center;gap:8px;min-height:44px}
-input[type=range]{width:120px;accent-color:var(--red)}input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
-.fine{font-size:13px;color:var(--dim);margin:0!important}
-#hud{position:fixed;inset:0;pointer-events:none}
-.tl{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));max-width:min(330px,56vw)}
-.gems{font:400 28px/1 var(--px);display:flex;align-items:center;gap:9px;text-shadow:0 3px 0 rgba(0,0,0,.65)}
-.gems svg{width:24px;height:24px}
-#obj{margin-top:9px;font-size:15px;line-height:1.35;width:fit-content;background:rgba(20,20,22,.72);padding:6px 10px}
-#fuses{display:flex;gap:6px;margin-top:9px}#fuses i{width:12px;height:24px;border:2px solid #0b0b0c;background:#4b4b50}#fuses i.on{background:#e9f7ff;box-shadow:inset 0 5px 0 #d99a22,inset 0 -5px 0 #d99a22}#fuses i.car{background:#ffe07a;animation:bl .8s steps(2) infinite}@keyframes bl{50%{opacity:.35}}
-#hud .tl::before{content:'';position:absolute;z-index:-1;inset:-6px -10px -6px -8px;background:rgba(11,11,12,.55)}#bagl{display:flex;gap:14px;margin-top:8px;font-size:15px;font-weight:500}#noise[hidden],#fuses[hidden],#bag[hidden]{display:none!important}#noise{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:14px;text-shadow:0 1px 3px #000}#noise b{width:92px;height:9px;border:2px solid #0b0b0c;background:#4b4b50;overflow:hidden}#nz{display:block;height:100%;background:var(--red);transform-origin:left;transform:scaleX(0)}
-#map{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 60px);width:clamp(92px,22vw,150px);height:auto;border:3px solid var(--ink)}
-#toast{position:absolute;left:50%;top:21%;transform:translateX(-50%);width:max-content;max-width:88vw;text-align:center;background:var(--paper);color:var(--ink);border:4px solid var(--ink);padding:9px 18px 13px;font:400 20px/1.2 var(--px);opacity:0;transition:opacity .2s}#toast.on{opacity:1}
-#dot{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.55)}#dot.hot{width:18px;height:18px;margin:-9px;background:transparent;border:3px solid #fff}
-#fade{position:fixed;inset:0;background:#08080a;opacity:1;pointer-events:none;display:grid;place-items:center;font:400 22px var(--px)}
-#pause{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:48px;height:48px;pointer-events:auto;border:3px solid var(--ink);background:var(--paper);color:var(--ink);display:grid;place-items:center}
-#tc button{position:absolute;pointer-events:auto;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:rgba(20,20,22,.45);color:#fff;font:400 15px var(--px);touch-action:none}
-#bj{right:22px;bottom:34px;width:88px;height:88px}#bg{right:122px;bottom:26px;width:74px;height:74px}#bl{right:34px;bottom:136px;width:62px;height:62px}
-#st{position:absolute;left:26px;bottom:30px;width:124px;height:124px;border-radius:50%;border:3px solid rgba(255,255,255,.55);background:rgba(20,20,22,.3)}#st i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,255,255,.85)}
-#err{position:fixed;inset:auto 0 0 0;background:var(--red);color:#fff;padding:12px 16px}
+input[type=range]{width:120px;accent-color:var(--lamp)}input[type=checkbox]{width:20px;height:20px;accent-color:var(--lamp)}
+select{min-height:44px;font-size:16px;background:#1b1815;border:1px solid #5a5146;padding:0 10px}
+#fur{display:flex;flex-wrap:wrap;gap:2px}#fur button{width:44px;height:44px;border:9px solid transparent;background-clip:padding-box;border-radius:50%;padding:0}#fur button[aria-pressed=true]{border-width:5px;outline:2px solid var(--bone);outline-offset:-3px}
+.fine{font-size:13px;color:var(--dim);margin:0 0 8px!important;max-width:52ch!important}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.7)}
+.tl{position:absolute;left:max(18px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));max-width:min(330px,58vw)}
+.gems{font:700 30px/1 Rubik,sans-serif;display:flex;align-items:center;gap:9px;color:var(--lamp)}
+.gems i{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9b4,#d18f2a 60%,#7a4c10);box-shadow:0 1px 3px #000}
+#bag{margin-top:7px;font-weight:500;font-size:15px}
+#noise{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:14px}#noise b{width:92px;height:6px;border-radius:3px;background:rgba(255,255,255,.22);overflow:hidden}#nz{display:block;height:100%;background:#ff6a4a;transform-origin:left;transform:scaleX(0)}
+#obj{margin-top:9px;font-size:15px;line-height:1.35}
+#toast{position:absolute;left:50%;top:20%;transform:translateX(-50%);width:max-content;max-width:88vw;text-align:center;background:rgba(10,9,8,.8);padding:10px 20px;font-weight:600;font-size:19px;line-height:1.25;opacity:0;transition:opacity .2s}#toast.on{opacity:1}
+#dot{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 0 0 1px rgba(0,0,0,.5)}#dot.hot{width:20px;height:20px;margin:-10px;background:transparent;border:2px solid #fff}#dot::after{content:attr(data-t);position:absolute;left:50%;top:26px;transform:translateX(-50%);white-space:nowrap;font-size:14px;font-weight:500}
+#fade{position:fixed;inset:0;background:#050506;opacity:0;pointer-events:none}
+#load{position:fixed;inset:0;background:#050505;display:grid;place-content:center;justify-items:start;gap:14px;padding:24px}#load h2{font:400 clamp(44px,9vw,78px)/.9 var(--st);margin:0}#load b{display:block;width:min(320px,80vw);height:4px;background:#2a2622;overflow:hidden}#loadB{display:block;height:100%;background:var(--lamp);transform-origin:left;transform:scaleX(0);transition:transform .15s}#loadT{color:var(--dim)}
+#pause{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:48px;height:48px;pointer-events:auto;border:0;border-radius:50%;background:rgba(10,9,8,.6);color:var(--bone);display:grid;place-items:center;fill:currentColor}
+#tc button{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(10,9,8,.45);color:#fff;font-weight:600;font-size:15px;touch-action:none;padding:0}
+#bj{right:22px;bottom:34px;width:88px;height:88px}#bg{right:122px;bottom:26px;width:78px;height:78px}#bl{right:34px;bottom:136px;width:62px;height:62px}
+#st{position:absolute;left:26px;bottom:30px;width:124px;height:124px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(10,9,8,.3)}#st i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,255,255,.75)}
+#err{position:fixed;inset:auto 0 0 0;background:#a62a16;color:#fff;padding:12px 16px}
+@media(max-width:760px){#menu{background:rgba(5,4,3,.72)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head><body>
 <canvas id="c" tabindex="-1" aria-label="Game view"></canvas>
 <div id="hud" hidden>
- <div class="tl"><div class="gems"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 1.500h10L22.500 12 17 22.500H7L1.500 12z" fill="#ffc52a" stroke="#0b0b0c" stroke-width="2"/><circle cx="12" cy="12" r="4.200" fill="#0b0b0c"/></svg><span id="gem">0</span></div><div id="bagl"><span id="lvl"></span><span id="bag"></span></div><div id="noise" role="img" aria-label="How loud you are"><span>Noise</span><b><i id="nz"></i></b></div><div id="fuses" role="img" aria-label="Fuses"><i></i><i></i></div><div id="obj"></div></div>
+ <div class="tl"><div class="gems"><i></i><span id="gem">0</span></div><div id="bag"></div><div id="noise" role="img" aria-label="How loud you are"><span>Noise</span><b><i id="nz"></i></b></div><div id="obj"></div></div>
  <div id="dot"></div><div id="toast" role="status"></div>
  <button id="pause" aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 1h4v16H3zM11 1h4v16h-4z"/></svg></button>
- <canvas id="map" width="220" height="220" hidden aria-label="Map"></canvas>
- <div id="tc" hidden><div id="st"><i></i></div><button id="bl">Light</button><button id="bg">Grab</button><button id="bj">Jump</button></div>
+ <div id="tc" hidden><div id="st"><i></i></div><button id="bl">Light</button><button id="bg">Use</button><button id="bj">Jump</button></div>
 </div>
-<div id="fade">Loading</div>
+<div id="fade"></div>
+<div id="load"><h2>Deep Monke</h2><b><i id="loadB"></i></b><span id="loadT" role="status">Loading</span></div>
 <main id="menu" hidden><div class="card"><h1>Deep Monke</h1>
- <p>Loot the base, sell it for bolts and dig in the caves. Move softly. The Grinner is nearly blind, but it hears everything.</p>
- <div class="go"><button id="play" class="main">Play</button><button id="vr" hidden>Play in VR</button></div>
+ <p>Break gems out of the rock, pick up the pieces and carry them home in your bag. The Grinner is nearly blind, but it hears every swing.</p>
+ <div class="go"><button id="play" class="main">Go in</button><button id="vr" hidden>Go in with your headset</button></div>
  <p id="vrnote">Open this page in your headset's browser to play in VR.</p>
- <table id="keys"><tr><td>W A S D, mouse</td><td>Run and look</td></tr><tr><td>Space</td><td>Jump. Hold it at a wall to climb</td></tr><tr><td>Mouse buttons, or Q and E</td><td>Reach with that hand: slap, grab, press</td></tr><tr><td>Shift</td><td>Go fast, but loud</td></tr><tr><td>Z, X, C</td><td>Bend thumb, first, second finger</td></tr><tr><td>F, V</td><td>Light, see your monke</td></tr></table>
- <table id="keysT" hidden><tr><td>Left thumb</td><td>Walk. Push further to run, which is loud</td></tr><tr><td>Right side</td><td>Look</td></tr><tr><td>Jump</td><td>Hold it at a wall to climb</td></tr><tr><td>Grab</td><td>Slap, grab, press buttons</td></tr></table>
- <div class="set"><label><input type="checkbox" id="snd"> Sound</label><label>Look speed <input type="range" id="sens" min="0.3" max="2.5" step="0.1"></label></div>
- <p class="fine">Unofficial fan game inspired by GILLA and Gorilla Tag. Not made by or connected to Play Gilla or Another Axiom. The arm movement is ported from Another Axiom's open source locomotion code.</p>
+ <table id="keys"><tr><td>W A S D, mouse</td><td>Move and look</td></tr><tr><td>Click a gem</td><td>Swing your pickaxe. Hold to keep going</td></tr><tr><td>Click a piece</td><td>Pick it up. Click again to bag it</td></tr><tr><td>Space</td><td>Jump. Hold it at a wall to climb</td></tr><tr><td>Shift</td><td>Go fast, but loud</td></tr><tr><td>F, V</td><td>Flashlight, see your monke</td></tr></table>
+ <table id="keysT" hidden><tr><td>Left thumb</td><td>Walk. Push further to run, which is loud</td></tr><tr><td>Right side</td><td>Look. Tap a gem or a piece to use it</td></tr><tr><td>Use</td><td>Swing, pick up, put in your bag</td></tr><tr><td>Jump</td><td>Hold it at a wall to climb</td></tr></table>
+ <div id="fur" role="group" aria-label="Fur colour"></div>
+ <div class="set"><label><input type="checkbox" id="snd"> Sound</label><label>Look speed <input type="range" id="sens" min="0.3" max="2.5" step="0.1"></label><label>Arms <select id="feel"><option value="mine">My feel</option><option value="gtag">Gorilla Tag feel</option></select></label></div>
+ <p class="fine" id="rt"></p>
+ <p class="fine">Unofficial fan game inspired by GILLA and Gorilla Tag. Not made by or connected to Play Gilla or Another Axiom. The arm movement is ported from Another Axiom's open source locomotion code. Rock, wood and metal scans are from Poly Haven (CC0).</p>
 </div></main>
 <div id="err" hidden role="alert"></div>
 <script type="module">
