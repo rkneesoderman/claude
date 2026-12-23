@@ -27,12 +27,16 @@ export function surfaceNets(f,mn,mx,c){
 function paint(g,skin,dark){const p=g.attributes.position,a=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);a[i*2]=skin?skin(x,y,z):-1;a[i*2+1]=dark?dark(x,y,z):-1}g.setAttribute('aM',new THREE.BufferAttribute(a,2));return g}
 
 // ---------- fur ----------
-const GORE={0:'float gr=0.;',hand:'float gr=(.8+.35*nB)*(1.-sk);',arm:'float gr=smoothstep(.385,.47,vO.y+(nB-.5)*.13+(nA-.5)*.05);',
+const GORE={0:'float gr=0.;',hand:'float gr=(.8+.35*nB)*(1.-sk);',arm:'float gr=smoothstep(.385,.47,vO.y+(nB-.5)*.13+(nA-.5)*.05);if(vO.x<0.)gr+=smoothstep(.026,.014,length(vec2(vO.z,(vO.y-.03)*.8))+(nB-.5)*.03);',
   body:`vec3 g=vO-vec3(0.,.089,0.);float w=(nB-.5);float gr=smoothstep(.0,.05,-.315-g.y+w*.07);
 if(g.z<.03){vec2 a=g.xy-vec2(-.078,-.17),b=vec2(.095,-.15);float t=clamp(dot(a,b)/dot(b,b),0.,1.);gr+=smoothstep(.062,.022,length(a-b*t)+w*.07)*.9;
-gr+=smoothstep(.027,.014,length(g.xy-vec2(.152,-.196))+w*.02);gr+=smoothstep(.03,.016,length((g.xy-vec2(-.15,-.17))*vec2(1.,.8))+w*.02)+smoothstep(.009,.005,length(vec2(g.x+.153,max(abs(g.y+.215)-.028,0.)))+w*.004);}`,
-  head:`float X=vO.x*vO.x;float gm=max(vO.y+.09-X*3.9,-.15+X*11.8-vO.y);float w=(nB-.5);float fz=vO.z<-.02?1.:0.;float gr=fz*smoothstep(.02,.004,gm+w*.02)*(1.-sk*.6);
-gr+=smoothstep(.055,.02,length((vO-vec3(-.072,.075,-.075))*vec3(1.,.7,1.))+w*.05)*.9;gr+=fz*smoothstep(.008,.004,length(vec2(abs(vO.x+.002)-.039,max(abs(vO.y+.045)-.02,0.)))+w*.003);if(abs(vO.x)>.128&&vO.z<.012)gr+=.95;sc*=.72+.4*step(.45,fract(vO.y*150.+nB*.6));`};
+}`,
+  head:`float ax=abs(vO.x),X=vO.x*vO.x,w=(nB-.5),fz=smoothstep(.0,-.03,vO.z);float up=vO.y+.088-X*4.6,dn=(-.141+X*10.4-vO.y)/sqrt(1.+433.*X);
+float gr=fz*smoothstep(.04,.03,dn+w*.012)*smoothstep(.011,.004,up+w*.012);
+gr+=fz*smoothstep(.022,.008,abs(ax-.099-(vO.y+.04)*.12)+w*.02)*smoothstep(-.07,-.05,vO.y)*smoothstep(.035,-.02,vO.y+w*.05)*.8;
+gr+=smoothstep(.078,.03,length((vO-vec3(-.083,.045,-.075))*vec3(1.25,.72,1.))+w*.085+(nA-.5)*.03)*(.72+.5*(nA-.5))+fz*smoothstep(.035,.012,length(vO.xy-vec2(.07,.045))+w*.05)*.5;
+gr+=fz*smoothstep(1.12,.9,length((vec2(ax,vO.y)-vec2(.041,-.046))/vec2(.0098,.032)))*.8;
+float eu=ax-.137-(vO.y-.05)*.2,ew=vO.z-.004;vec3 E=vec3(eu*.86-ew*.51,vO.y-.05,eu*.51+ew*.86);float ear=smoothstep(1.03,.93,length(E.yz/vec2(.051,.035)))*step(-.012,E.x)*step(.118,ax);gr=max(gr*(1.-step(.125,ax)*.7),ear);sc*=.95+.09*step(.5,fract(vO.y*230.+nB));`};
 export function furMat(fur,skin=0xb6bbbd,o={}){
   const m=new THREE.MeshLambertMaterial({color:0xffffff,side:o.side||THREE.FrontSide});m.userData={fur:{value:new THREE.Color(fur)},skin:{value:new THREE.Color(skin)},dark:{value:new THREE.Color(o.dark??0x16090a)},rim:{value:o.rim??0.55},glow:{value:o.glow??0}};
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uFur:m.userData.fur,uSkin:m.userData.skin,uDark:m.userData.dark,uRim:m.userData.rim,uGlow:m.userData.glow});
@@ -54,16 +58,16 @@ const ss=(a,b,x)=>{x=max(0,min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
 const K=1.12,BY=.089,EX=.0562,EY=.0012,EZ=-.075,ER=.0268,ell2=(x,y,a,b)=>(hypot(x/a,y/b)-1)*min(a,b);
 const slit=(open,x,y,z)=>{const my=-.0872-open*.008,h=.0041+open*.0275,w=.0625-open*.016,X=abs(x);if(!open){const a=max(X-w+.003,0),b=max(abs(y-my)-h+.003,0);return max(hypot(a,b)-.003+min(max(X-w+.003,abs(y-my)-h+.003),0),z+.075)}return max(ell2(x,y-my,w,h),z+.07)};
 const HEAD=(open=0)=>(x,y,z)=>{const X=abs(x);
-  const o=Math.pow(Math.pow(X/.1235,2.27)+Math.pow(abs(y)/.1225,2.27),1/2.27);let d=(hypot(o,(z-.006)/.12)-1)*.12;   // the skull is a touch fuller than a ball
+  const o=Math.pow(Math.pow(X/(.1235*(1+.075*Math.exp(-(((y-.066)/.027)**2)))),2.27)+Math.pow(abs(y)/.1225,2.27),1/2.27);let d=(hypot(o,(z-.006)/.12)-1)*.12;   // the skull is a touch fuller than a ball
   d=smin(d,ell(x,y,z,0,-.066,-.062,.079,.05,.06),.05);                                                     // muzzle
   d=smin(d,ell(x,y,z,0,-.097-open*.024,-.068,.058,.0245+open*.01,.052),.022);                               // chin and lower lip
   d=smin(d,ell(x,y,z,0,-.042,-.106,.03,.03,.02),.035);                                                      // bridge down to the nose
   d=smin(d,cap(X,y,z,[.02,.03,-.106],[.08,.03,-.082],.006),.03);                                          // brow
   const ex=X-EX,ey=y-EY,q=hypot(ex,ey);d=smax(d,-max(hypot(ex-.0022,ey,z+.102)-.0312,-(ex*.52+ey*.854)-.0112),.0035); // sockets: the cheek cuts across the inner lower corner
-  let e=ell(X,y,z,.1285,.013,.012,.0195,.05,.035);e=smax(e,-ell(X,y,z,.15,.013,-.004,.018,.035,.026),.01);d=smin(d,e,.01); // ears
+  const xs=X+(y-.0155)*.09;let e=ell(xs,y,z,.1185,.0135,.014,.034,.0515,.034);e=smax(e,-ell(xs,y,z,.1665,.0135,.012,.0205,.033,.02),.007);d=smin(d,e,.006); // ears
   d=smax(d,-sph(X,y,z,.0123,-.0492,-.131,.0058),.003);                                                        // nostrils
   return smax(d,-slit(open,x,y,z),.004)};
-const FACE=(x,y,z)=>{const X=abs(x);if(z>-.03)return max(-.04,min(.03,(X-.1242)*2.5));                       // the ears are bare all over
+const FACE=(x,y,z)=>{const X=abs(x);if(z>-.03)return max(-.04,min(.03,(X-.1266-.35*max(0,abs(y-.0155)-.03))*2.5));                       // the ears are bare all over
   const lobe=.047-hypot(X-.0535,y+.006),dip=min(.0195+X*.3-y,y+.05,.06-X);                                          // two lobes over the eyes with a shallow dip between
   return smax(smax(lobe,dip,.006),-ell2(x,y+.0167,.0985,.1185)-(y>-.0167?(y+.0167)*1.75:0),.006)};
 const MOUTH=open=>(x,y,z)=>z<-.06?max(-.03,-slit(open,x,y,-.1)+.0034,open<9?.0052-hypot(abs(x)-.0123,y+.0492):-1):-.03;
@@ -97,7 +101,7 @@ function skin(g,C){const p=g.attributes.position,n=p.count,I=new Uint16Array(n*4
   g.setAttribute('skinIndex',new THREE.BufferAttribute(I,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(W,4));return g}
 const flipX=g=>{const h=g.clone(),p=h.attributes.position,n=h.attributes.normal,ix=h.index.array;for(let i=0;i<p.count;i++){p.setX(i,-p.getX(i));n.setX(i,-n.getX(i))}for(let i=0;i<ix.length;i+=3){const t=ix[i];ix[i]=ix[i+1];ix[i+1]=t}return h};
 const G={};const lazy=(k,f)=>G[k]||(G[k]=f());
-const headGeo=o=>lazy('head'+o,()=>paint(surfaceNets(HEAD(o),[-.16,-.16,-.15],[.16,.14,.142],.0062),FACE,MOUTH(o)));
+const headGeo=o=>lazy('head'+o,()=>paint(surfaceNets(HEAD(o),[-.17,-.16,-.15],[.17,.14,.142],.0062),FACE,MOUTH(o)));
 const torsoGeo=()=>lazy('torso',()=>paint(surfaceNets(TORSO,[-.22,-.4,-.12],[.22,.16,.13],.0105),CHEST));
 const palmSkin=(x,y,z)=>{let b=9,v=0;for(const f of CH.monke.f){const [t,l,X]=along(f,x,y,z);if(t>.004&&l<b){b=l;v=X}}return min((b<.021?v:x)-.0035,(.034-z)*.8)};
 const nail=(x,y,z)=>{const f=CH.claw.f[0],[t,l]=along(f,x,y,z);return l<.03?t-.082:-.05};
@@ -141,7 +145,7 @@ export function makeMonkey(o={}){
   let eyes=null;if(!o.noEyes){eyes=[-1,1].map(s=>{const q=new THREE.Mesh(eyeGeo(o.iris),EM),l=new THREE.Mesh(lidGeo(),LM);q.position.set(s*EX,EY,EZ);l.position.copy(q.position);l.rotation.x=1.2;head.add(q,l);return {q,l,s}})}
   const body=new THREE.Mesh(o.bodyGeo||torsoGeo(),mat);body.scale.setScalar(S*K);root.add(body);
   const arms=[0,1].map(()=>{const m=armMesh(tube,(o.armR||[.056,.0545,.0525,.05,.0475,.045,.042,.038,.0315]).map(v=>v*S*K));root.add(m);return m}),hands=[0,1].map(i=>{const g=new THREE.Group(),h=makeHand(i,o.claw?'claw':'monke',hd);g.add(h.m);g.scale.setScalar(S*K);root.add(g);return Object.assign(h,{g})});
-  const hat=new THREE.Group();hat.position.y=-.016;head.add(hat);
+  const hat=new THREE.Group();hat.position.y=-.012;hat.scale.set(1.06,1,1.05);head.add(hat);
   return {root,head,face,eyes,body,arms,hands,hat,mat,S,blink:Math.random()*4,gz:[0,0,0],claw:!!o.claw,bz:o.bz||.035,bodyQ:new THREE.Quaternion(),armLen:(o.armLen||.545)*S,sh:o.sh||[.163,-.1105,.01],H:o.H||.63,W:o.W||.25,
     setFur(c){mat.userData.fur.value.set(c)},setOpen(k){face.geometry=headGeo(k)},setHat(id){hat.clear();if(id&&HATS[id]){const h=HATS[id].make();hat.add(h)}},
     show(first){head.visible=body.visible=!first}}}
@@ -193,16 +197,18 @@ export const HATS={
 // ---------- monsters ----------
 const tooth=(L,x,y,z,len,r,rx,rz=0)=>{const g=new THREE.ConeGeometry(r,len,6);g.rotateX(rx);g.rotateZ(rz);g.translate(x,y,z);L.push([g,0xe9dfc0])};
 // The Grinner: no eyes, a grin from ear to ear, half a body and arms like tree trunks
-const GT=x=>-.09+x*x*3.9,GB=x=>-.15+x*x*11.8;   // top and bottom of the grin
+const GT=x=>-.088+x*x*4.6,GB=x=>-.141+x*x*10.4;   // top and bottom of the grin
+const EAR=(X,y,z)=>{const u=X-.137-(y-.05)*.2,v=y-.05,w=z-.004;return [u*.86-w*.51,v,u*.51+w*.86]};   // an ear's own space: out of the dish, up, across
 export function makeGrinner(){
-  const grin=(x,y,z)=>max(max(y-GT(x),GB(x)-y)*.75,z+.05);
-  const f=(x,y,z)=>{const X=abs(x);let d=ell(x,y,z,0,0,.004,.118,.157,.128);d=smin(d,ell(x,y,z,0,-.098,-.05,.082,.056,.078),.05);d=smin(d,cap(X,y,z,[.02,.054,-.112],[.076,.03,-.09],.012),.035);
-    const c=.98,q=.2,u=(X-.136)*c-(y-.048)*q,v=(X-.136)*q+(y-.048)*c;let e=ell(u,v,z,0,0,.018,.026,.062,.036);e=smax(e,-ell(u,v,z,.019,.002,-.004,.023,.048,.031),.008);d=smin(d,e,.014);
-    return smax(d,-grin(x,y,z),.006)};
+  const grin=(x,y,z)=>max(max(y-GT(x),GB(x)-y)*.62,z+.045);
+  const skull=(x,y,z)=>{let d=ell(x,y,z,0,.034,.004,.12,.121,.128);return smin(d,ell(x,y,z,0,-.086,-.036,.094,.096,.1),.06)};
+  const f=(x,y,z)=>{const [a,v,b]=EAR(abs(x),y,z);let d=skull(x,y,z),e=ell(a,v,b,0,0,0,.021,.063,.046);e=smin(e,cap(abs(x),y,z,[.1,.04,.01],[.122,.046,.012],.016),.02);e=smax(e,-ell(a,v,b,.021,0,0,.026,.052,.036),.006);d=smin(d,e,.008);
+    return smax(d,-grin(x,y,z),.007)};
   const torso=(x,y0,z)=>{const X=abs(x),y=y0-BY;let d=ell(x,y,z,0,-.225,.012,.142,.15,.1);d=smin(d,cap(X,y,z,[.05,-.152,.012],[.165,-.16,.012],.075,.058),.08);d=smin(d,cap(x,y,z,[0,-.05,-.015],[0,-.15,.012],.062,.085),.06);return smax(d,-(y+.352+.017*Math.sin(x*58)+.013*Math.sin(x*117+1.3)+.007*Math.sin(z*90)+.006*Math.sin(x*231)),.009)};
-  const jag=(x,y)=>.0095*Math.sin(x*92+.6)+.007*Math.sin(x*211)+.004*Math.sin(y*170);
-  const head=lazy('grin',()=>paint(surfaceNets(f,[-.185,-.18,-.15],[.185,.175,.15],.0068),(x,y,z)=>z<-.03?min(.08-abs(x)+.0035*Math.sin(y*110+x*20),.046+jag(x,y)-y,y-GT(x)+.004):-1,(x,y,z)=>-grin(x,y,-.1)+.001));
-  const M=makeMonkey({fur:0x7b8fa3,skin:0x2f3b47,headGeo:head,bodyGeo:lazy('ripped',()=>paint(surfaceNets(torso,[-.28,-.33,-.12],[.28,.13,.135],.0092))),claw:true,noEyes:true,scale:1.3,rim:.5,dark:0x2c0508,gore:1,armR:[.073,.073,.0725,.0705,.067,.0655,.068,.064,.052,.043,.0385],armLen:.99,sh:[.196,-.09,.012],H:1.25,W:.265,bz:.075});
-  const T=[],on=(x,y)=>{const q=1-(x/.118)**2-(y/.157)**2;return Math.min(-.128*sqrt(max(0,q)),-.05-.078*sqrt(max(0,1-(x/.082)**2-((y+.098)/.056)**2)))};
-  for(let k=-8;k<=8;k++){const h=abs(Math.sin(k*2.3+.7)),x=k*.0094,u=GT(x)+.003,b=GB(x)-.002,l=.011+.012*h;if(u-b<.012)continue;tooth(T,x,u,on(x,u)+.005,min(l*1.25,(u-b)*.5),.006,Math.PI,(h-.5)*.3);tooth(T,x+.0045,b,on(x,b)+.005,min(.014+.012*(1-h),(u-b)*.5),.0058,0,(h-.5)*.35)}
+  const jag=(x,y)=>.007*Math.tanh(4*Math.sin(x*70+2.2))+.004*Math.sin(x*171)+.0025*Math.sin(y*170+x*300);
+  const head=lazy('grin',()=>paint(surfaceNets(f,[-.205,-.19,-.15],[.205,.17,.15],.0062),(x,y,z)=>z<-.03?min(.083-abs(x)+min(0,y+.03)*.12+.004*Math.sin(y*75+x*20),.05+jag(x,y)-y,y-GT(x)+.004):-1,(x,y,z)=>-grin(x,y,-.1)+.002));
+  const M=makeMonkey({fur:0x7b8fa3,skin:0x45525f,headGeo:head,bodyGeo:lazy('ripped',()=>paint(surfaceNets(torso,[-.28,-.33,-.12],[.28,.13,.135],.0092))),claw:true,noEyes:true,scale:1.3,rim:.5,dark:0x4c1d20,gore:1,armR:[.073,.073,.0725,.0705,.067,.0655,.068,.064,.052,.043,.0385],armLen:.99,sh:[.196,-.09,.012],H:1.25,W:.265,bz:.075});
+  const T=[],on=(x,y)=>{let z=-.17;for(let i=0;i<40;i++){const d=skull(x,y,z);if(d<.0004||z>-.02)break;z+=d*.8}return z};   // walk in from the front till we touch the face
+  for(let k=-13;k<=13;k++){const h=abs(Math.sin(k*2.3+.7)),g=abs(Math.sin(k*4.1+.2)),x=k*.0064,u=GT(x)+.002,b=GB(x)-.001,n=u-b,sl=x*7;if(n<.009)continue;
+    tooth(T,x,u-.002,on(x,u)+.0085,min(.009+.007*h,n*.5),.0036+.0012*g,Math.PI,(h-.5)*.4);tooth(T,x+.004*(g-.5),b+.0035,on(x,b)+.0105,min(.008+.012*g*g*g,n*.5),.0032+.0014*h,0,-sl*.5+(g-.5)*.5)}
   M.head.add(new THREE.Mesh(merge(T),new THREE.MeshLambertMaterial({vertexColors:true,emissive:0x1c1a14})));return M}
