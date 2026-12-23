@@ -33,7 +33,7 @@ if(g.z<.03){vec2 a=g.xy-vec2(-.078,-.17),b=vec2(.095,-.15);float t=clamp(dot(a,b
 gr+=smoothstep(.027,.014,length(g.xy-vec2(.152,-.196))+w*.02);gr+=smoothstep(.03,.016,length((g.xy-vec2(-.15,-.17))*vec2(1.,.8))+w*.02)+smoothstep(.009,.005,length(vec2(g.x+.153,max(abs(g.y+.215)-.028,0.)))+w*.004);}`,
   head:`float X=vO.x*vO.x;float gm=max(vO.y+.09-X*3.9,-.15+X*11.8-vO.y);float w=(nB-.5);float fz=vO.z<-.02?1.:0.;float gr=fz*smoothstep(.02,.004,gm+w*.02)*(1.-sk*.6);
 gr+=smoothstep(.055,.02,length((vO-vec3(-.072,.075,-.075))*vec3(1.,.7,1.))+w*.05)*.9;gr+=fz*smoothstep(.008,.004,length(vec2(abs(vO.x+.002)-.039,max(abs(vO.y+.045)-.02,0.)))+w*.003);if(abs(vO.x)>.128&&vO.z<.012)gr+=.95;sc*=.72+.4*step(.45,fract(vO.y*150.+nB*.6));`};
-export function furMat(fur,skin=0xb2b3b6,o={}){
+export function furMat(fur,skin=0xb6bbbd,o={}){
   const m=new THREE.MeshLambertMaterial({color:0xffffff,side:o.side||THREE.FrontSide});m.userData={fur:{value:new THREE.Color(fur)},skin:{value:new THREE.Color(skin)},dark:{value:new THREE.Color(o.dark??0x16090a)},rim:{value:o.rim??0.55},glow:{value:o.glow??0}};
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uFur:m.userData.fur,uSkin:m.userData.skin,uDark:m.userData.dark,uRim:m.userData.rim,uGlow:m.userData.glow});
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aM;attribute vec3 aO;varying vec2 vM;varying vec3 vO;').replace('#include <begin_vertex>','#include <begin_vertex>\nvM=aM;vO='+(o.tube?'aO':'position')+';');
@@ -41,43 +41,46 @@ export function furMat(fur,skin=0xb2b3b6,o={}){
 varying vec2 vM;varying vec3 vO;uniform vec3 uFur,uSkin,uDark;uniform float uRim,uGlow;
 float h3(vec3 p){p=fract(p*0.3183099+.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
-    .replace('#include <color_fragment>',`float nA=n3(vO*vec3(170.,60.,170.)),nB=n3(vO*22.);
-float tuft=(nA-.5)*.006;float sk=smoothstep(-.006,.006,vM.x+tuft),dk=smoothstep(-.004,.004,vM.y);float nC=n3(vO*vec3(430.,95.,430.));vec3 fc=uFur*(.66+.3*nA+.22*nC)*(.84+.28*nB);vec3 sc=uSkin*(.74+.2*nA+.2*nC)*(.88+.22*nB);${GORE[o.gore||0]}
-diffuseColor.rgb=mix(mix(mix(fc,sc,sk),vec3(.2,.022,.026)*(.6+.8*nA),clamp(gr,0.,1.)),uDark*${o.gore?'1.':'mix(3.4,.35,smoothstep(-.081,-.071,vO.y))'},dk);`)
+    .replace('#include <color_fragment>',`float nA=n3(vO*vec3(185.,85.,185.)),nB=n3(vO*22.);
+float tuft=(nA-.5)*.0028;float sk=smoothstep(-.006,.006,vM.x+tuft),dk=smoothstep(-.004,.004,vM.y);float nC=n3(vO*vec3(430.,190.,430.));vec3 fc=uFur*(.56+.36*nA+.36*nC)*(.84+.28*nB);vec3 sc=uSkin*(.62+.3*nA+.32*nC)*(.88+.22*nB);${GORE[o.gore||0]}
+diffuseColor.rgb=mix(mix(mix(fc,sc,sk),vec3(.2,.022,.026)*(.6+.8*nA),clamp(gr,0.,1.)),uDark*${o.gore?'1.':'mix(4.6,.35,smoothstep(-.0935,-.086,vO.y))'},dk);`)
     .replace('#include <opaque_fragment>',`float fr=pow(1.0-clamp(dot(normalize(vViewPosition),normal),0.,1.),4.0);outgoingLight+=(uFur*.35+.65)*fr*uRim*(.25+.75*clamp(normal.y*.5+.6,0.,1.))*(1.-dk)*dot(reflectedLight.indirectDiffuse+reflectedLight.directDiffuse,vec3(.5));outgoingLight+=diffuseColor.rgb*uGlow;
 #include <opaque_fragment>`)};
   m.customProgramCacheKey=()=>'fur'+(o.tube?1:0)+(o.gore||'');return m}
 
 // ---------- monkey sculpts (metres; head centre at the origin, face towards -z) ----------
+const ss=(a,b,x)=>{x=max(0,min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
 // measured from the reference picture: head 0.244 wide is the ruler, everything else is in that scale (K puts it in the game)
-const K=1.12,BY=.089,EX=.0615,EY=.0125,EZ=-.074,ER=.0295,ell2=(x,y,a,b)=>(hypot(x/a,y/b)-1)*min(a,b);
-const slit=(open,x,y,z)=>{const my=-.0745-open*.012,h=.0052+open*.027,w=.0645-open*.016,X=abs(x);if(!open){const a=max(X-w+.003,0),b=max(abs(y-my)-h+.003,0);return max(hypot(a,b)-.003+min(max(X-w+.003,abs(y-my)-h+.003),0),z+.075)}return max(ell2(x,y-my,w,h),z+.07)};
+const K=1.12,BY=.089,EX=.0595,EY=-.0012,EZ=-.074,ER=.0295,ell2=(x,y,a,b)=>(hypot(x/a,y/b)-1)*min(a,b);
+const slit=(open,x,y,z)=>{const my=-.088-open*.008,h=.0046+open*.027,w=.0645-open*.016,X=abs(x);if(!open){const a=max(X-w+.003,0),b=max(abs(y-my)-h+.003,0);return max(hypot(a,b)-.003+min(max(X-w+.003,abs(y-my)-h+.003),0),z+.075)}return max(ell2(x,y-my,w,h),z+.07)};
 const HEAD=(open=0)=>(x,y,z)=>{const X=abs(x);
-  let d=ell(x,y,z,0,0,.006,.122,.1225,.12);
-  d=smin(d,ell(x,y,z,0,-.06,-.062,.081,.05,.06),.05);                                                      // muzzle
-  d=smin(d,ell(x,y,z,0,-.093-open*.024,-.068,.06,.026+open*.01,.052),.022);                                 // chin and lower lip
-  d=smin(d,ell(x,y,z,0,-.03,-.106,.03,.03,.02),.035);                                                       // bridge down to the nose
-  d=smin(d,cap(X,y,z,[.02,.049,-.106],[.085,.047,-.078],.0125),.03);                                         // brow
-  const ex=X-EX,ey=y-EY,q=hypot(ex,ey);d=smax(d,-max(hypot(ex,ey,z+.104)-.0345,-(ex*.72+ey*.7)-.0105),.007); // sockets: the cheek cuts across the inner lower corner
+  const o=Math.pow(Math.pow(X/.1235,2.14)+Math.pow(abs(y)/.1225,2.14),1/2.14);let d=(hypot(o,(z-.006)/.12)-1)*.12;   // the skull is a touch fuller than a ball
+  d=smin(d,ell(x,y,z,0,-.066,-.062,.079,.05,.06),.05);                                                     // muzzle
+  d=smin(d,ell(x,y,z,0,-.097-open*.024,-.068,.058,.0245+open*.01,.052),.022);                               // chin and lower lip
+  d=smin(d,ell(x,y,z,0,-.042,-.106,.03,.03,.02),.035);                                                      // bridge down to the nose
+  d=smin(d,cap(X,y,z,[.02,.036,-.108],[.085,.034,-.08],.011),.035);                                          // brow
+  const ex=X-EX,ey=y-EY,q=hypot(ex,ey);d=smax(d,-max(hypot(ex,ey,z+.104)-.0345,-(ex*.6+ey*.8)-.0078),.007); // sockets: the cheek cuts across the inner lower corner
   let e=ell(X,y,z,.127,.013,.012,.0185,.05,.035);e=smax(e,-ell(X,y,z,.15,.013,-.004,.018,.035,.026),.01);d=smin(d,e,.01); // ears
-  d=smax(d,-sph(X,y,z,.0135,-.035,-.13,.0062),.003);                                                        // nostrils
+  d=smax(d,-sph(X,y,z,.0135,-.047,-.131,.0066),.003);                                                        // nostrils
   return smax(d,-slit(open,x,y,z),.004)};
 const FACE=(x,y,z)=>{const X=abs(x);if(z>-.03)return max(-.04,min(.03,(X-.1225)*2.5));                       // the ears are bare all over
-  return max(.0545-hypot(X-.0455,y-.0125),-ell2(x,y+.05,.0925,.088))};
-const MOUTH=open=>(x,y,z)=>z<-.06?-slit(open,x,y,-.1)+.0012:-1;
+  const lobe=.0505-hypot(X-.05,y+.006),dip=min(.0035+X*.62-y,y+.05,.06-X);                                          // two lobes over the eyes with a shallow dip between
+  return smax(smax(lobe,dip,.011),-ell2(x,y+.0167,.1004,.1185)-(y>-.0167?(y+.0167)*1.1:0),.012)};
+const MOUTH=open=>(x,y,z)=>z<-.06?max(-.03,-slit(open,x,y,-.1)+.0012,open<9?.0056-hypot(abs(x)-.0135,y+.047):-1):-.03;
 const rbox=(x,y,z,a,b,c,r)=>{const X=abs(x)-a+r,Y=abs(y)-b+r,Z=abs(z)-c+r;return hypot(max(X,0),max(Y,0),max(Z,0))+min(max(X,Y,Z),0)-r};
-const TORSO=(x,y0,z)=>{const X=abs(x),y=y0-BY;let d=ell(x,y,z,0,-.225,.01,.128,.135,.096);
-  d=smin(d,rbox(x,y+.352,z-.006,.104,.119,.084,.062),.07);                                                    // squared-off belly
-  d=smin(d,cap(X,y,z,[.04,-.162,.012],[.13,-.166,.012],.062,.04),.06);                                       // shoulders
-  return smin(d,cap(x,y,z,[0,-.03,.012],[0,-.14,.012],.072,.085),.05)};
-const CHEST=(x,y0,z)=>z<0?(1-Math.pow(abs(x/.083)**3.2+abs((y0-BY+.316)/.112)**3.2,1/3.2))*.08:-.06;
+// half the body's width, read off the picture every few rows from neck to belly: [height, half width]
+const OUT=[[-.05,.06],[-.085,.088],[-.0985,.0945],[-.108,.108],[-.1155,.127],[-.1227,.1455],[-.131,.1605],[-.1394,.1705],[-.1478,.178],[-.1645,.1865],[-.181,.1895],[-.198,.185],[-.2147,.172],[-.231,.155],[-.248,.1395],[-.265,.129],[-.283,.1225],[-.3095,.1185],[-.326,.1145],[-.3485,.11],[-.37,.1083],[-.393,.1078],[-.4155,.1066],[-.4266,.1025],[-.4377,.0965],[-.4489,.0872],[-.46,.0735],[-.4655,.063],[-.4711,.0465],[-.4745,.03],[-.476,0]];
+const outline=y=>{const n=OUT.length;if(y>=OUT[0][0])return OUT[0][1];if(y<=OUT[n-1][0])return (y-OUT[n-1][0])*3;let k=0;while(y<OUT[k+1][0])k++;const [a,p]=OUT[k],[b,q]=OUT[k+1],f=(y-a)/(b-a),l=k?OUT[k-1]:OUT[k],m=k<n-2?OUT[k+2]:OUT[k+1],s=(q-p),c0=l===OUT[k]?s:(q-l[1])*(b-a)/(b-l[0]),c1=m===OUT[k+1]?s:(m[1]-p)*(b-a)/(m[0]-a),g=f*f,h=g*f;return p*(2*h-3*g+1)+c0*(h-2*g+f)+q*(3*g-2*h)+c1*(h-g)};
+const TORSO=(x,y0,z)=>{const y=y0-BY,X=abs(x),w=outline(y),e=(outline(y+.002)-outline(y-.002))/.004,dp=w>.001?smin(w*.82,.095,.03)/w:.82;   // round at the neck and belly, flatter where it swells into the shoulders
+  return (Math.pow(Math.pow(X,2.12)+Math.pow(abs(z-.006)/dp,2.12),1/2.12)-w)/hypot(1,min(9,abs(e)))};
+const CHEST=(x,y0,z)=>z<0?(1-Math.pow(Math.pow(abs(x)/.0795,2.5)+Math.pow(abs(y0-BY+.317)/.111,2.5),1/2.5))*.08:-.06;
 // ---------- hands with real fingers ----------
 // a left hand, fingers along -z, palm facing +x, thumb on top. Three chains (thumb, first, second) of three joints each
 const unit=v=>{const l=hypot(...v);return v.map(a=>a/l)};
 const CH={monke:{palm:[0,0,.008,.0195,.039,.045],wr:[.0285,.031],k:.011,f:[
     {b:[.004,.027,.014],d:unit([.2,.74,-.64]),l:[.029,.025,.02],r:[.018,.0172,.0158,.0135],to:[.7,-.45,-.55]},
-    {b:[0,.0195,-.026],d:unit([0,.07,-1]),l:[.035,.028,.024],r:[.0178,.0168,.0158,.0137],to:[1,0,0]},
-    {b:[0,-.0205,-.024],d:unit([0,-.1,-1]),l:[.033,.027,.023],r:[.0178,.0168,.0158,.0137],to:[1,0,0]}]},
+    {b:[0,.0195,-.026],d:unit([0,.07,-1]),l:[.035,.028,.024],r:[.0178,.0168,.0161,.0148],to:[1,0,0]},
+    {b:[0,-.0205,-.024],d:unit([0,-.1,-1]),l:[.033,.027,.023],r:[.0178,.0168,.0161,.0148],to:[1,0,0]}]},
   claw:{palm:[0,0,.012,.023,.041,.046],wr:[.033,.037],k:.013,arch:[-.4,.5,.42],f:[
     {b:[.004,.026,.02],d:unit([.12,.8,-.6]),l:[.044,.036,.045],r:[.021,.019,.0165,.0032],to:[.8,-.4,-.45]},
     {b:[0,.021,-.024],d:unit([0,.13,-1]),l:[.05,.042,.052],r:[.021,.0185,.016,.003],to:[1,0,0]},
@@ -89,7 +92,6 @@ const HAND=C=>(x,y,z)=>{const [a,b,c,rx,ry,rz]=C.palm;let d=smin(ell(x,y,z,a,b,c
     for(let k=1;k<3;k++)e=smin(e,sph(x,y,z,p[k][0]-.0022,p[k][1],p[k][2],r[k]*.985),.004);                    // knuckles
     if(r[3]>.01)e=smin(e,sph(x,y,z,p[3][0]+.003,p[3][1],p[3][2],r[3]*.95),.006);fs=n?smin(fs,e,.0045):e});       // finger pads
   d=smin(d,fs,C.k);return smax(d,-ell(x,y,z,.03,-.002,-.002,.0135,.024,.026),.012)};                        // hollow of the palm
-const ss=(a,b,x)=>{x=max(0,min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
 function skin(g,C){const p=g.attributes.position,n=p.count,I=new Uint16Array(n*4),W=new Float32Array(n*4),h=.0095;for(let i=0;i<n;i++){let bf=0,bd=9,bt=0;C.f.forEach((f,j)=>{const [t,l]=along(f,p.getX(i),p.getY(i),p.getZ(i)),d=l-f.r[0]+max(0,-t)*.8;if(d<bd){bd=d;bf=j;bt=t}});
     const f=C.f[bf],m=ss(.014,.003,bd),a=ss(-h*.6,h,bt)*m,b=ss(f.l[0]-h,f.l[0]+h,bt),c=ss(f.l[0]+f.l[1]-h,f.l[0]+f.l[1]+h,bt),k=1+bf*3;I.set([0,k,k+1,k+2],i*4);W.set([1-a,a*(1-b),a*b*(1-c),a*b*c],i*4)}
   g.setAttribute('skinIndex',new THREE.BufferAttribute(I,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(W,4));return g}
@@ -113,13 +115,13 @@ const merge=list=>{const P=[],N=[],C=[],I=[];let b=0;for(const [g0,col] of list)
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(I);return g};
 export const mergeColored=merge;
 // eyes: a white ball with a big black pupil that looks about, and an eyelid
-const eyeGeo=(iris=0x050506)=>lazy('eye'+iris,()=>{const w=new THREE.SphereGeometry(ER,22,16),p=new THREE.SphereGeometry(ER*1.012,24,8,0,Math.PI*2,0,.74);p.rotateX(-Math.PI/2);return merge([[w,0xf2efe9],[p,iris]])});
+const eyeGeo=(iris=0x050506)=>lazy('eye'+iris,()=>{const w=new THREE.SphereGeometry(ER,22,16),p=new THREE.SphereGeometry(ER*1.012,28,8,0,Math.PI*2,0,.83);p.rotateX(-Math.PI/2);return merge([[w,0xf2efe9],[p,iris]])});
 const lidGeo=()=>lazy('lid',()=>{const g=new THREE.SphereGeometry(ER*1.035,20,10,0,Math.PI*2,0,Math.PI/2);return g});
 
 // ---------- bendy arms ----------
 const RN=26,SN=14,CP=5;   // the first CP rings close the shoulder into a ball
 function armMesh(mat,prof){const g=new THREE.BufferGeometry(),n=RN*(SN+1);g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(n*3),3).setUsage(THREE.DynamicDrawUsage));
-  const o=new Float32Array(n*3),m=new Float32Array(n*2).fill(-1),I=[];for(let i=0;i<RN;i++)for(let j=0;j<=SN;j++){const q=i*(SN+1)+j,a=j/SN*Math.PI*2;o.set([Math.cos(a)*.05,max(0,i-CP)/(RN-1-CP)*.62,Math.sin(a)*.05],q*3);if(i<RN-1&&j<SN)I.push(q,q+1,q+SN+1,q+1,q+SN+2,q+SN+1)}
+  const o=new Float32Array(n*3),m=new Float32Array(n*2).fill(-1),I=[];for(let i=0;i<RN;i++)for(let j=0;j<=SN;j++){const q=i*(SN+1)+j,a=j/SN*Math.PI*2;const e=i<CP?Math.sin(i/CP*Math.PI/2):1;o.set([Math.cos(a)*.05*e,i<CP?-.055*Math.cos(i/CP*Math.PI/2):(i-CP)/(RN-1-CP)*.62,Math.sin(a)*.05*e],q*3);if(i<RN-1&&j<SN)I.push(q,q+1,q+SN+1,q+1,q+SN+2,q+SN+1)}
   g.setAttribute('aO',new THREE.BufferAttribute(o,3));g.setAttribute('aM',new THREE.BufferAttribute(m,2));g.setIndex(I);const M=new THREE.Mesh(g,mat);M.frustumCulled=false;M.userData.r=Array.from({length:RN},(_,i)=>{const u=max(0,i-CP)/(RN-1-CP)*(prof.length-1),k=min(prof.length-2,Math.floor(u)),f=u-k,p=q=>prof[max(0,min(prof.length-1,q))],a=p(k-1),b=p(k),c=p(k+1),d=p(k+2);return b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a)))});return M}
 const _e=V3(),_d=V3(),_p=V3(),_t=V3(),_a=V3(),_b=V3(),_q=V3(),_g=V3(),_h=V3();
 function poseArm(M,S,W,pole,len){_d.copy(W).sub(S);const L=_d.length()||1e-4;len=max(min(len,L*1.25),L*1.012);const u=len/2,h=sqrt(max(0,u*u-L*L/4));_d.divideScalar(L);_p.copy(pole).addScaledVector(_d,-pole.dot(_d)).normalize();
@@ -138,9 +140,9 @@ export function makeMonkey(o={}){
   const head=new THREE.Group(),face=new THREE.Mesh(o.headGeo||headGeo(o.open||0),hm);head.add(face);head.scale.setScalar(S*K);root.add(head);
   let eyes=null;if(!o.noEyes){eyes=[-1,1].map(s=>{const q=new THREE.Mesh(eyeGeo(o.iris),EM),l=new THREE.Mesh(lidGeo(),LM);q.position.set(s*EX,EY,EZ);l.position.copy(q.position);l.rotation.x=1.2;head.add(q,l);return {q,l,s}})}
   const body=new THREE.Mesh(o.bodyGeo||torsoGeo(),mat);body.scale.setScalar(S*K);root.add(body);
-  const arms=[0,1].map(()=>{const m=armMesh(tube,(o.armR||[.05,.048,.0455,.0435,.0425,.0415,.0395,.0355,.032]).map(v=>v*S*K));root.add(m);return m}),hands=[0,1].map(i=>{const g=new THREE.Group(),h=makeHand(i,o.claw?'claw':'monke',hd);g.add(h.m);g.scale.setScalar(S*K);root.add(g);return Object.assign(h,{g})});
+  const arms=[0,1].map(()=>{const m=armMesh(tube,(o.armR||[.056,.0545,.0525,.05,.0475,.045,.042,.038,.0315]).map(v=>v*S*K));root.add(m);return m}),hands=[0,1].map(i=>{const g=new THREE.Group(),h=makeHand(i,o.claw?'claw':'monke',hd);g.add(h.m);g.scale.setScalar(S*K);root.add(g);return Object.assign(h,{g})});
   const hat=new THREE.Group();hat.position.y=-.016;head.add(hat);
-  return {root,head,face,eyes,body,arms,hands,hat,mat,S,blink:Math.random()*4,gz:[0,0,0],claw:!!o.claw,bz:o.bz||.035,bodyQ:new THREE.Quaternion(),armLen:(o.armLen||.6)*S,sh:o.sh||[.152,-.09,.012],H:o.H||.63,W:o.W||.25,
+  return {root,head,face,eyes,body,arms,hands,hat,mat,S,blink:Math.random()*4,gz:[0,0,0],claw:!!o.claw,bz:o.bz||.035,bodyQ:new THREE.Quaternion(),armLen:(o.armLen||.545)*S,sh:o.sh||[.163,-.1105,.01],H:o.H||.63,W:o.W||.25,
     setFur(c){mat.userData.fur.value.set(c)},setOpen(k){face.geometry=headGeo(k)},setHat(id){hat.clear();if(id&&HATS[id]){const h=HATS[id].make();hat.add(h)}},
     show(first){head.visible=body.visible=!first}}}
 const _y=V3(0,1,0),_sh=V3(),_wr=V3(),_po=V3(),_qq=new THREE.Quaternion(),_ee=new THREE.Euler();
@@ -150,8 +152,8 @@ export function poseMonkey(M,p,dt=0){const S=M.S;M.head.position.copy(p.head);M.
   M.body.quaternion.copy(M.bodyQ);M.body.position.copy(p.head).add(_sh.set(0,-.1*S,M.bz*S).applyQuaternion(M.bodyQ));
   for(let i=0;i<2;i++){const s=i?1:-1,H=M.hands[i],h=p.hands[i];H.g.position.copy(h.pos);H.g.quaternion.copy(h.q);for(let j=0;j<3;j++){const c=h.f?h.f[j]:h.grip||0;H.curl[j]=dt?H.curl[j]+(c-H.curl[j])*(1-Math.exp(-(26-j*3)*dt)):c}bendHand(H);
     _sh.set(s*M.sh[0]*S,M.sh[1]*S,M.sh[2]*S).applyQuaternion(M.bodyQ).add(M.body.position);_wr.set(0,0,.06*S*K).applyQuaternion(h.q).add(h.pos);_po.set(s*.75,-.25,.6).applyQuaternion(M.bodyQ);poseArm(M.arms[i],_sh,_wr,_po,M.armLen)}
-  if(M.eyes){M.blink-=dt;M.gz[2]-=dt;if(M.gz[2]<0){M.gz=[(Math.random()-.5)*.36,(Math.random()-.5)*.16,.5+Math.random()*2.5]}const k=M.blink<.14?1-min(1,abs(M.blink-.07)/.07):0;
-    for(const e of M.eyes){e.q.rotation.y+=(M.gz[0]+e.s*.17-e.q.rotation.y)*min(1,dt*18);e.q.rotation.x+=(M.gz[1]-.1-e.q.rotation.x)*min(1,dt*18);e.l.rotation.x=1.2-k*2.45}if(M.blink<0)M.blink=2+Math.random()*4}}
+  if(M.eyes){M.blink-=dt;M.gz[2]-=dt;if(M.gz[2]<0){M.gz=[(Math.random()-.5)*.26,(Math.random()-.5)*.12,.5+Math.random()*2.5]}const k=M.blink<.14?1-min(1,abs(M.blink-.07)/.07):0;
+    for(const e of M.eyes){e.q.rotation.y+=(M.gz[0]+e.s*.27-e.q.rotation.y)*min(1,dt*18);e.q.rotation.x+=(M.gz[1]-.2-e.q.rotation.x)*min(1,dt*18);e.l.rotation.x=1.2-k*2.45}if(M.blink<0)M.blink=2+Math.random()*4}}
 
 // ---------- walking for everyone who isn't the player: hands plant and pull, like a real monke ----------
 const _hq=new THREE.Quaternion(),_h2=new THREE.Quaternion(),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),TAU=Math.PI*2,HOLD=.58;
@@ -182,7 +184,7 @@ export const HATS={
   party:{name:'Party hat',cost:0,make:()=>{const L=[];for(let k=0;k<12;k++){const g=new THREE.ConeGeometry(.068,.17,4,1,true,k*Math.PI/6,Math.PI/6);g.translate(0,.1,0);L.push([g,[0xe8362c,0xffc928,0x2f9e58,0x2d6cdf][k%4]])}const p=new THREE.SphereGeometry(.02,10,8);p.translate(0,.19,0);L.push([p,0xffe27a]);return hat(L)}},
   straw:{name:'Straw hat',cost:100,make:()=>hat([[lathe([[.0,.12],[.06,.085],[.13,.03],[.2,-.015],[.198,-.022],[.12,.02],[0,.1]],28),0xc9a25c],[tor(.108,.008,.044),0x7a4a22]])},
   bucket:{name:'Bucket',cost:150,make:()=>hat([[lathe([[0,.2],[.082,.2],[.115,0],[.135,-.004],[.135,-.012],[.11,-.008],[.078,.194],[0,.194]]),0x8d959c],[tor(.092,.005,.14),0x5e666d],[tor(.105,.005,.06),0x5e666d]],.075)},
-  beanie:{name:'Beanie',cost:250,make:()=>{const p=new THREE.SphereGeometry(.034,12,10);p.translate(0,.125,0);return hat([[lathe([[0,.1],[.05,.092],[.095,.056],[.118,0],[.12,-.03]]),0xc4232b],[tor(.119,.02,-.02),0xf0ece4],[p,0xf0ece4]],.066)}},
+  beanie:{name:'Beanie',cost:250,make:()=>{const p=new THREE.SphereGeometry(.034,12,10);p.translate(0,.125,0);const h=hat([[lathe([[0,.1],[.05,.092],[.095,.056],[.118,0],[.12,-.03]]),0xc4232b],[tor(.119,.02,-.02),0xf0ece4],[p,0xf0ece4]],.074);h.position.z=.002;h.scale.set(1.07,1.03,1.16);return h}},
   shades:{name:'Shades',cost:300,make:()=>{const L=[];for(const s of [-1,1]){const g=new THREE.SphereGeometry(.036,16,12);g.scale(1.12,.8,.4);g.translate(s*.044,.012,-.13);L.push([g,0x0c0d12]);const t=new THREE.BoxGeometry(.006,.01,.13);t.rotateY(s*-.2);t.translate(s*.1,.024,-.065);L.push([t,0x0c0d12])}const b=new THREE.BoxGeometry(.03,.009,.012);b.translate(0,.024,-.137);L.push([b,0x0c0d12]);const m=new THREE.Mesh(merge(L),hatM());return m}},
   wizard:{name:'Wizard hat',cost:500,make:()=>{const L=[[lathe([[0,.31],[.02,.24],[.055,.13],[.1,.02],[.112,0],[.2,-.012],[.215,-.004],[.2,-.02],[.1,-.012]],30),0x4a2aa6],[tor(.107,.013,.014),0xf2a21c]];for(let k=0;k<9;k++){const g=new THREE.OctahedronGeometry(.011,0),a=k*2.4,h=.05+k*.021;g.translate(Math.cos(a)*(.092-h*.27),h,Math.sin(a)*(.092-h*.27));L.push([g,0xffd84a])}return hat(L,.092)}},
   crown:{name:'Gold crown',cost:1500,make:()=>{const L=[[lathe([[.1,0],[.108,.06],[.102,.06],[.094,0]]),0xf5b81c],[tor(.099,.009,.004),0xd9930e]];for(let k=0;k<7;k++){const a=k/7*6.283,g=new THREE.ConeGeometry(.026,.06,4);g.translate(Math.cos(a)*.104,.085,Math.sin(a)*.104);L.push([g,0xf5b81c]);const j=new THREE.OctahedronGeometry(.012,0);j.translate(Math.cos(a)*.112,.034,Math.sin(a)*.112);L.push([j,k%2?0xe2264a:0x22c3e6])}return hat(L,.1)}},
