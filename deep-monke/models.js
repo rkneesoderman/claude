@@ -63,17 +63,17 @@ const TORSO=(x,y,z)=>{const X=abs(x);let d=ell(x,y,z,0,-.2,.012,.135,.14,.098);d
 const CHEST=(x,y,z)=>z<0?(1-Math.pow(abs(x/.086)**2.8+abs((y+.285)/.125)**2.8,1/2.8))*.08:-.06;
 const HAND=fist=>(x,y,z)=>{ // a left hand: fingers along -z, palm faces +x, thumb on top (+y)
   let d=ell(x,y,z,0,0,.004,.021,.045,.05);d=smin(d,cap(x,y,z,[0,0,.02],[0,0,.1],.03,.034),.03);
-  for(let i=0;i<4;i++){const fy=-.033+i*.0215,l=[.052,.066,.07,.062][i],sp=(i-1.6)*.0055*(fist?0:1);let e;
-    if(fist){e=min(cap(x,y,z,[-.004,fy,-.036],[.004,fy,-.07],.0125),cap(x,y,z,[.004,fy,-.07],[.034,fy,-.068],.0122),cap(x,y,z,[.034,fy,-.068],[.036,fy,-.036],.0115))}
-    else e=min(cap(x,y,z,[0,fy,-.034],[.003,fy+sp,-.034-l*.55],.0128,.0122),cap(x,y,z,[.003,fy+sp,-.034-l*.55],[.014,fy+sp*2,-.036-l],.0122,.0105));
-    d=smin(d,e,.01)}
-  const t=fist?[[.012,.036,.012],[.034,.042,-.03],[.046,.018,-.052]]:[[.008,.036,.014],[.018,.066,-.012],[.024,.082,-.044]];
-  d=smin(d,min(cap(x,y,z,t[0],t[1],.0145,.0135),cap(x,y,z,t[1],t[2],.0135,.0115)),.014);return d};
+  for(let i=0;i<2;i++){const fy=-.021+i*.041,l=[.066,.072][i],sp=(i-.5)*.016*(fist?0:1);let e;   // two thick fingers and a thumb
+    if(fist){e=min(cap(x,y,z,[-.004,fy,-.036],[.004,fy,-.07],.0195),cap(x,y,z,[.004,fy,-.07],[.034,fy,-.068],.019),cap(x,y,z,[.034,fy,-.068],[.036,fy,-.036],.018))}
+    else e=min(cap(x,y,z,[0,fy,-.034],[.003,fy+sp,-.034-l*.55],.0205,.0195),cap(x,y,z,[.003,fy+sp,-.034-l*.55],[.014,fy+sp*1.6,-.036-l],.0195,.0165));
+    d=smin(d,e,.008)}
+  const t=fist?[[.012,.036,.012],[.034,.042,-.03],[.046,.018,-.052]]:[[.008,.036,.014],[.018,.07,-.01],[.024,.092,-.042]];
+  d=smin(d,min(cap(x,y,z,t[0],t[1],.0185,.0175),cap(x,y,z,t[1],t[2],.0175,.0145)),.012);return d};
 const flipX=g=>{const h=g.clone(),p=h.attributes.position,n=h.attributes.normal,ix=h.index.array;for(let i=0;i<p.count;i++){p.setX(i,-p.getX(i));n.setX(i,-n.getX(i))}for(let i=0;i<ix.length;i+=3){const t=ix[i];ix[i]=ix[i+1];ix[i+1]=t}return h};
 const G={};const lazy=(k,f)=>G[k]||(G[k]=f());
 const headGeo=o=>lazy('head'+o,()=>paint(surfaceNets(HEAD(o),[-.17,-.17,-.175],[.17,.17,.15],.0072),FACE,MOUTH(o)));
 const torsoGeo=()=>lazy('torso',()=>paint(surfaceNets(TORSO,[-.23,-.5,-.13],[.23,.07,.14],.013),CHEST));
-const handGeo=(i,fist)=>lazy('hand'+i+fist,()=>i?flipX(handGeo(0,fist)):paint(surfaceNets(HAND(fist),[-.05,-.07,-.13],[.07,.11,.14],.0062),(x,y,z)=>x>.006&&z<.03?.012*(x>.012?1:.2):-.02));
+const handGeo=(i,fist)=>lazy('hand'+i+fist,()=>i?flipX(handGeo(0,fist)):paint(surfaceNets(HAND(fist),[-.05,-.07,-.14],[.07,.125,.14],.0062),(x,y,z)=>x>.006&&z<.03?.012*(x>.012?1:.2):-.02));
 const merge=list=>{const P=[],N=[],C=[],I=[];let b=0;for(const [g0,col] of list){const g=g0.index?g0:g0,c=new THREE.Color(col),p=g.attributes.position,n=g.attributes.normal;for(let i=0;i<p.count;i++){P.push(p.getX(i),p.getY(i),p.getZ(i));N.push(n.getX(i),n.getY(i),n.getZ(i));C.push(c.r,c.g,c.b)}
     if(g.index)for(const i of g.index.array)I.push(i+b);else for(let i=0;i<p.count;i++)I.push(i+b);b+=p.count}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(I);return g};
@@ -151,7 +151,7 @@ export function makeGrinner(){const sm=(x,y)=>y+.062-x*x*3.6;
   const f=(x,y,z)=>{const X=abs(x);let d=ell(x,y,z,0,.02,.0,.118,.135,.125);d=smin(d,ell(x,y,z,0,-.07,-.05,.09,.06,.075),.05);d=smin(d,cap(X,y,z,[.02,.07,-.1],[.07,.04,-.092],.012),.03);let e=ell(X,y,z,.128,.05,.03,.024,.062,.034);e=smax(e,-sph(X,y,z,.152,.05,.004,.03),.012);d=smin(d,e,.018);
     d=smax(d,-(hypot(sm(x,y)/.036,x/.108,(z+.13)/.085)-1)*.036,.008);return d};
   const torso=(x,y,z)=>{const X=abs(x);let d=ell(x,y,z,0,-.19,.012,.15,.13,.1);d=smin(d,cap(X,y,z,[.05,-.1,.012],[.2,-.12,.012],.078,.082),.07);d=smin(d,cap(x,y,z,[0,.03,.012],[0,-.12,.012],.058,.08),.07);return smax(d,-(y+.275+.016*Math.sin(x*62)+.012*Math.sin(x*121+1.3)+.006*Math.sin(z*90)),.012)};
-  const claw=(x,y,z)=>{let d=ell(x,y,z,0,0,.01,.024,.042,.05);d=smin(d,cap(x,y,z,[0,0,.02],[0,0,.1],.03,.036),.03);for(let i=0;i<3;i++){const k=(i-1)*.03;d=smin(d,min(cap(x,y,z,[-.004,k,-.03],[-.012,k*1.5,-.075],.0165,.014),cap(x,y,z,[-.012,k*1.5,-.075],[.018,k*1.75,-.15],.014,.0022)),.012)}
+  const claw=(x,y,z)=>{let d=ell(x,y,z,0,0,.01,.024,.042,.05);d=smin(d,cap(x,y,z,[0,0,.02],[0,0,.1],.03,.036),.03);for(let i=0;i<2;i++){const k=(i-.5)*.042;d=smin(d,min(cap(x,y,z,[-.004,k,-.03],[-.012,k*1.5,-.075],.021,.018),cap(x,y,z,[-.012,k*1.5,-.075],[.018,k*1.75,-.15],.018,.0022)),.012)}
     return smin(d,min(cap(x,y,z,[.004,.03,.015],[.0,.078,-.018],.016,.013),cap(x,y,z,[.0,.078,-.018],[.02,.1,-.075],.013,.002)),.014)};
   const head=lazy('grin',()=>paint(surfaceNets(f,[-.19,-.18,-.18],[.19,.17,.16],.0075),(x,y,z)=>z<-.04?min(.055-abs(x)+.006*Math.sin(y*160),.028-abs(y-.028+.008*Math.sin(x*110))):-1,(x,y,z)=>-(hypot(sm(x,y)/.039,x/.11,(z+.13)/.09)-1)*.036));
   const c0=()=>lazy('claw0',()=>paint(surfaceNets(claw,[-.05,-.08,-.17],[.05,.125,.15],.0065))),c1=()=>lazy('claw1',()=>flipX(c0()));
