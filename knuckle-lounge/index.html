@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Knuckle Lounge</title>
+<meta name="claude:search" content="A small 3D game for VR headsets, computers and phones: you are Fig, a purple monke with a cream face and an orange crest, in one lounge with a mirror, tall windows, a loft and soft blocks to climb. In VR you move only by pushing off things with your hands; elsewhere you gallop, jump and wall-kick. Three ray-traced lighting moods: noon, golden hour and night. Also called an arm locomotion or gorilla movement test room.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@500;700&display=swap">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#3a2350;color:#fff4e0;font:500 16px/1.45 Figtree,system-ui,sans-serif}
+canvas{display:block;touch-action:none;position:fixed;inset:0}
+button{font:700 16px/1 Figtree,system-ui,sans-serif;border:0;border-radius:14px;min-height:44px;padding:0 16px;cursor:pointer;color:#fff4e0;background:#4b2f66}
+button:hover{background:#5d3c7d}button:focus-visible{outline:3px solid #ffa630;outline-offset:3px}
+#ui{position:fixed;right:clamp(16px,6vw,96px);top:50%;transform:translateY(-50%);width:min(400px,calc(100vw - 32px));background:#3a2350;border-radius:26px;padding:28px}
+h1{font:400 clamp(40px,5vw,52px)/.95 "Bagel Fat One",system-ui,sans-serif;margin:0 0 12px}p{margin:0 0 18px}
+#play,#vr{width:100%;height:60px;font-size:20px;background:#ffa630;color:#2c1740;margin-bottom:10px}#play:hover,#vr:hover{background:#ffbb5c}
+#moods{display:flex;gap:6px;margin:8px 0 16px}#moods button{flex:1;padding:0 6px;font-size:14px}#moods [aria-pressed=true]{background:#fff4e0;color:#3a2350}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:14px}dt{font-weight:700;color:#ffc879}dd{margin:0}
+#hud{position:fixed;left:16px;top:16px;display:none;gap:8px}#hud button{background:#3a2350e0}
+#dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #0006;display:none;pointer-events:none}
+#jump{position:fixed;right:28px;bottom:36px;width:88px;height:88px;border-radius:50%;background:#ffa630e6;color:#2c1740;display:none}
+.playing #ui{display:none}.playing #hud{display:flex}.playing #dot{display:block}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:#3a2350}#load div{width:240px;height:10px;border-radius:5px;background:#5d3c7d;overflow:hidden}#bar{display:block;height:100%;width:0;background:#ffa630}
+@media(pointer:coarse){.playing #jump{display:block}.playing #dot{display:none}}
+@media(max-width:820px){#ui{top:auto;bottom:12px;right:16px;transform:none;padding:18px 20px}h1{font-size:34px;margin-bottom:6px}p{margin-bottom:12px;font-size:15px}#play,#vr{height:50px}#moods{margin:4px 0 10px}dl{font-size:13px}}
+</style>
+</head>
+<body>
+<section id="ui">
+<h1>Knuckle Lounge</h1>
+<p>You are Fig. This is your room. Climb it.</p>
+<button id="vr" hidden>Enter VR</button>
+<button id="play">Play</button>
+<div id="moods" role="group" aria-label="Lighting"><button data-mood="0">Noon</button><button data-mood="1">Golden hour</button><button data-mood="2">Night</button></div>
+<dl><dt>VR</dt><dd>Push off things with your hands. Right stick turns, A or X changes the lights.</dd><dt>Keys</dt><dd>WASD and mouse, Shift to run, Space to jump and to kick off walls. V camera, L lights, R restart.</dd><dt>Touch</dt><dd>Left side moves, right side looks.</dd></dl>
+<div id="note" role="status"></div>
+</section>
+<div id="hud"><button id="menu">Menu</button><button id="view">Camera</button><button id="light">Lights</button></div>
+<div id="dot"></div><button id="jump">Jump</button>
+<div id="load"><span>Lighting the room</span><div><i id="bar"></i></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
