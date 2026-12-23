@@ -42,9 +42,8 @@ const headSDF=p=>{const q={x:Math.abs(p.x),y:p.y,z:p.z};let d=ell(q,[0,0.055,0.0
 const headPaint=(p,c)=>{const x=Math.abs(p.x),eye=Math.hypot((x-0.04)/1.25,p.y-0.02)-0.046,muz=Math.hypot(x/1.25,p.y+0.055)-0.068,f=Math.min(eye,muz);
   c.copy(col.fur).lerp(col.furHi,0.55*step(0.1,0.2,p.y));c.lerp(col.skin,(1-step(-0.004,0.005,f))*(1-step(-0.025,-0.01,p.z)));
   if(p.z<-0.05)c.lerp(col.skinHi,0.4*(1-step(0.01,0.05,Math.hypot(x,(p.y+0.075)*1.2))));return Math.max(step(0.002,0.03,f),step(-0.03,0,p.z))};
-const bodySDF=p=>{const q={x:Math.abs(p.x),y:p.y,z:p.z};let d=ell(q,[0,0.03,0.01],[0.185,0.155,0.14]);d=smin(d,ell(q,[0,-0.1,-0.005],[0.165,0.135,0.15]),0.08);
-  d=smin(d,ell(q,[0.16,0.09,0.01],[0.092,0.085,0.09]),0.06);d=smin(d,ell(q,[0,0.14,0.03],[0.105,0.075,0.085]),0.07);d=smin(d,ell(q,[0.066,0.035,-0.095],[0.075,0.055,0.05]),0.03);
-  return smin(d,ell(q,[0.112,-0.185,-0.055],[0.078,0.062,0.105]),0.03)};
+const bodySDF=p=>{const q={x:Math.abs(p.x),y:p.y,z:p.z};let d=ell(q,[0,0.03,0.01],[0.185,0.155,0.14]);d=smin(d,ell(q,[0,-0.09,0],[0.145,0.13,0.13]),0.09);
+  d=smin(d,ell(q,[0.16,0.09,0.01],[0.092,0.085,0.09]),0.06);d=smin(d,ell(q,[0,0.14,0.03],[0.105,0.075,0.085]),0.07);return smin(d,ell(q,[0.066,0.035,-0.095],[0.075,0.055,0.05]),0.03)};
 const bodyPaint=(p,c)=>{c.copy(col.fur);const w=0.012*Math.sin(p.x*70)+0.01*Math.sin(p.x*131);c.lerp(col.silver,step(0.0,0.07,p.z)*step(-0.2+w,-0.13+w,p.y)*(1-step(0.09+w,0.15+w,p.y)));
   const b=Math.hypot(p.x/0.135,(p.y-0.035)/0.062)-1;const k=p.z<-0.05?1-step(-0.1,0.12,b):0;c.lerp(col.skin,0.85*k);return 1-0.9*k};
 // put something on the face: the z of the surface at (x,y)
@@ -74,7 +73,6 @@ export function makeMonke(){
     for(let i=0;i<28;i++){const a=i/28*Math.PI*2;pts.push(out(0.205-0.036*(1-Math.cos(a)),a))}add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,true),80,0.013,10,true),scarf,R.body);
     const N=14,v=[],id=[];for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const t=j/N,x=(i/N*2-1)*0.105*(1-t),y=0.128-0.15*t;let z=-0.3;while(z<0&&bodySDF({x,y,z})>0.024)z+=0.001;v.push(x,y,z);if(i<N&&j<N){const k=j*(N+1)+i;id.push(k,k+1,k+N+1,k+1,k+N+2,k+N+1)}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(id);g.computeVertexNormals();add(g,scarf,R.body)}
-  for(const s of [-1,1]){add(S(0.046,20,14),skin,R.body,[s*0.118,-0.225,-0.145],[1.1,0.55,1.5]);for(let k=-1;k<2;k++)add(S(0.018,12,10),skinHi,R.body,[s*0.118+k*0.027,-0.227,-0.208])}
   // limbs: a muscled tube of unit length, stretched to fit
   const cyl=(a,b,k)=>{const g=new THREE.CylinderGeometry(1,1,1,30,12,true);g.translate(0,0.5,0);const P=g.attributes.position;for(let i=0;i<P.count;i++){const y=P.getY(i),q=a+(b-a)*y+k*Math.sin(Math.PI*Math.min(1,y*1.25));P.setX(i,P.getX(i)*q);P.setZ(i,P.getZ(i)*q)}return allFur(g,(x,y)=>1-0.6*step(0.86,1,y)*(k>0.008?1:0))},ball=q=>allFur(S(q,26,18));
   const furred=(g,m)=>{const o=add(g,under,R.root);pelt(g,m,o);return o};

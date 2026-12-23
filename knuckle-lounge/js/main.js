@@ -59,7 +59,7 @@ function showMood(){const P=place,L=P.moods[mood];
   document.querySelectorAll('[data-mood]').forEach((b,i)=>b.textContent=P.moods[i].name);press('mood',mood);press('place',P.id);if(!P.outdoor)photographRooms(P);hum();ready=true;$('load').hidden=true}
 // take a small panorama in each room: floors and shiny things reflect it
 function photographRooms(P){P.cubes??=P.probes.map(()=>{const t=new THREE.WebGLCubeRenderTarget(P.probes.length>1?128:256,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});return {t,c:new THREE.CubeCamera(0.05,150,t)}});
-  const seen=self.root.visible,b=blob.visible;self.root.visible=blob.visible=false;for(const m of P.mats)m.userData.u.envK.value=0;
+  const seen=self.root.visible,b=blob.visible;self.root.visible=blob.visible=false;for(const m of P.mats){m.userData.u.envK.value=0;m.userData.u.env.value=null}
   P.probes.forEach((p,i)=>{const c=P.cubes[i].c;c.position.set(...p.min.map((v,k)=>k===1?1.5:(v+p.max[k])/2));skyMesh.position.copy(c.position);scene.add(c);c.update(renderer,scene);scene.remove(c)});self.root.visible=seen;blob.visible=b;
   for(const m of P.mats){let i=P.probes.findIndex(p=>p.kind===m.userData.kind);const own=i>=0||P.probes.length===1;if(i<0)i=0;const u=m.userData.u,p=P.probes[i];u.env.value=P.cubes[i].t.texture;u.bMin.value.set(...p.min);u.bMax.value.set(...p.max);u.pC.value.copy(P.cubes[i].c.position);u.envK.value=own?1:0.35}}
 // go somewhere: cover the view, build it, bake it, then uncover
@@ -89,6 +89,8 @@ function tap(speed,i,kind){haptic(i,Math.min(1,0.15+speed*0.15),35);if(!ac)retur
 function click(){if(!ac)return;[440,660].forEach((f,k)=>{const t=ac.currentTime+k*0.06,o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(0.12,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.15);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+0.16)})}
 function haptic(i,s,ms){try{pads[i]?.hapticActuators?.[0]?.pulse(s,ms)?.catch?.(()=>{})}catch(e){}}
 let buzz=null;function hum(){if(!ac)return;if(!buzz){const o=ac.createOscillator(),p=ac.createOscillator(),f=ac.createBiquadFilter();buzz=ac.createGain();o.type='sawtooth';o.frequency.value=120;p.frequency.value=60;f.type='lowpass';f.frequency.value=420;buzz.gain.value=0;o.connect(f);p.connect(f);f.connect(buzz).connect(ac.destination);o.start();p.start()}buzz.gain.setTargetAtTime(place?.hum?[0.022,0.014,0.006][mood]:0,ac.currentTime,0.3)}
+// falling water gets louder as you come closer
+let rush=null;function roar(hw){if(!ac)return;const f=place?.falls,v=f&&ready?Math.min(0.32,3.2/(8+Math.hypot(hw[0]-f[0],hw[1]-f[1],hw[2]-f[2])**2)*2.2):0;if(!rush){if(!v)return;const n=ac.sampleRate*3,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){l=l*0.86+(Math.random()*2-1)*0.14;d[i]=l*2.4}const s=ac.createBufferSource(),q=ac.createBiquadFilter();s.buffer=b;s.loop=true;q.type='lowpass';q.frequency.value=2600;rush=ac.createGain();rush.gain.value=0;s.connect(q).connect(rush).connect(ac.destination);s.start()}rush.gain.setTargetAtTime(v,ac.currentTime,0.25)}
 let swCD=0;function pressSwitch(){const n=performance.now();if(n-swCD<500)return;swCD=n;click();setMood(mood+1)}
 
 // ---------- player ----------
@@ -180,7 +182,7 @@ renderer.setAnimationLoop((_,frame)=>{const now=performance.now(),dt=Math.min(1/
   const first=vr||(playing&&!W.third);if(first!==shown){shown=first;showSelf(self,first)}
   probe(hw,dt);const g=sweep(world,hw,[0,-6,0],[{o:[0,0,0],r:0.05}],0.1),gy=(g?g.pos[1]:0.05)-0.05,hgt=hw[1]-gy;blob.position.set(hw[0],gy+0.02,hw[2]);blob.scale.setScalar(0.85+hgt*0.3);blob.material.opacity=Math.max(0,1.15-hgt*0.45);blob.visible=!!g;if(g)blob.quaternion.setFromUnitVectors(ZZ,ZV.set(...g.n));skyMesh.position.set(...hw);
   if(!ready)return;
-  place.tick?.(t,vr);placeCamera(hw,hq,t);renderer.render(scene,camera)});
+  place.tick?.(t,vr);roar(hw);placeCamera(hw,hq,t);renderer.render(scene,camera)});
 addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 // keep your place when the page updates itself
 const start=d=>{mood=d?.mood??saved.mood??1;travel(PLACES[d?.place]?d.place:PLACES[saved.place]?saved.place:'lounge')};

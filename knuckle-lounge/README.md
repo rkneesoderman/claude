@@ -5,7 +5,7 @@ A browser game: you are **Fig**, an original silverback gorilla with an orange n
 ## Places
 
 - **Lounge**: a mirror, tall windows, a loft and soft blocks
-- **Trail**: open hills with a creek and bridge, a tree house, and a lookout at the end
+- **Trail**: open hills with a creek and bridge, a waterfall you can walk behind or climb above, a tree house, and a lookout at the end
 - **School**: lockers, a classroom, a library, a canteen and a gym
 - **Back rooms**: a hushed, faded green-papered office maze
 

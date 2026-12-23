@@ -27,6 +27,14 @@ export function waterMaterial(){return world(new THREE.MeshPhongMaterial({color:
     .replace('#include <normal_fragment_maps>','vec2 q=vW.xz;float w0=wv(q),ds=length(cameraPosition-vW),am=.75/(1.+ds*.06);vec3 nW=normalize(vec3((w0-wv(q+vec2(.05,0.)))*am,1.,(w0-wv(q+vec2(0.,.05)))*am));normal=normalize(mat3(viewMatrix)*nW);')
     .replace('#include <opaque_fragment>','vec3 Vw=normalize(cameraPosition-vW);float F=.03+.97*pow(1.-max(dot(Vw,nW),0.),5.);vec3 rr=reflect(-Vw,nW);outgoingLight=outgoingLight*(1.-F)+mix(skyB,skyA,1.-exp(-max(rr.y,0.)*3.2))*F;diffuseColor.a=clamp(.62+F,0.,.97);\n#include <opaque_fragment>')})}
 
+// falling water: ragged streaks that speed up on the way down. uv.y runs along the flow in metres
+const flow=(m,key,frag)=>{m.onBeforeCompile=s=>{s.uniforms.time=clock;s.vertexShader=s.vertexShader.replace('void main() {','varying vec2 vF;\nvoid main() {vF=uv;');
+  s.fragmentShader=s.fragmentShader.replace('void main() {','varying vec2 vF;uniform float time;'+NOISE+'void main() {').replace('#include <map_fragment>',frag).replace('#include <normal_fragment_begin>','vec3 normal=normalize(mat3(viewMatrix)*vec3(.35,.9,.1)),nonPerturbedNormal=normal;')};m.customProgramCacheKey=()=>key;return m};
+export const fallMaterial=k=>flow(new THREE.MeshLambertMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide}),'fall'+k,`float dn=smoothstep(3.6,5.2,vF.y),y=vF.y-time*mix(1.6,5.2,dn),x=vF.x*4.4+.12*nn(vec2(vF.x*6.,y*.8))+${k}.7;
+      float a=nn(vec2(x*7.,y*.55)),b=nn(vec2(x*19.,y*1.1+5.)),c=nn(vec2(x*2.2,y*.35+9.)),st=a*.45+b*.3+c*.35,ed=min(vF.x,1.-vF.x)+(nn(vec2(vF.x*9.,y*.7))-.5)*.09,foam=smoothstep(.44,.8,st+dn*.08);
+      diffuseColor.rgb=mix(vec3(.13,.19,.19),vec3(.86,.9,.92),mix(foam*.45,foam,dn));diffuseColor.a=smoothstep(.0,.07,ed)*mix(.72,.16+.8*foam,dn)*smoothstep(0.,.5,vF.y);`);
+export const foamMaterial=()=>flow(new THREE.MeshLambertMaterial({transparent:true,depthWrite:false}),'foam',`vec2 q=(vF-.5)*2.;q.y*=1.;float R=length(q),w=nn(q*7.-normalize(q+1e-4)*time*.9)*.55+nn(q*19.-normalize(q+1e-4)*time*1.6)*.45;diffuseColor.rgb=vec3(.85,.9,.91);diffuseColor.a=smoothstep(.38+R*.42,.62+R*.42,w+.22*(1.-R))*(1.-smoothstep(.7,1.,R))*.9;`);
+
 // ---------- plants ----------
 const r=rng(501),hsl=(h,s,l)=>`hsl(${h} ${s}% ${l}%)`;
 const leafTex=()=>cutout(512,[120,128,96],(g,s)=>{g.translate(s/2,0);g.lineCap='round';const tips=[];const twig=(x,y,a,l,w,n)=>{const X=x+Math.sin(a)*l,Y=y+Math.cos(a)*l;g.strokeStyle='#5b5040';g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke();for(let k=0;k<=5;k++)tips.push([x+(X-x)*k/5,y+(Y-y)*k/5,a]);if(n)for(let k=0;k<4;k++)twig(x+(X-x)*(.3+k*.23),y+(Y-y)*(.3+k*.23),a+(k%2?1:-1)*(.5+r()*.5),l*.52,w*.6,n-1)};
