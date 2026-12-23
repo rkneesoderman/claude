@@ -9,8 +9,8 @@ const dist=(a,b)=>hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),v3=a=>new THREE.Vector3(.
 
 // ---------- save ----------
 const FEELS={mine:{name:'My feel',p:{maxJumpSpeed:0,jumpMultiplier:1.3,bodyDrop:.25,grip:0}},gtag:{name:'Gorilla Tag feel',p:{maxJumpSpeed:6.5,jumpMultiplier:1.1,bodyDrop:.55,grip:0}}};
-const S={gems:0,fuses:{backrooms:false,pools:false,mines:false,school:false},slots:{vend:false,garage:false},card:false,open:false,pick:0,pack:false,tablet:false,lvl:1,xp:0,splash:0,map:'backrooms',role:'random',day:'',quests:[],fur:0x4a9c1e,hat:'',owned:['party'],feel:'mine',sound:true,sens:1};
-try{Object.assign(S,JSON.parse(localStorage.getItem('deep-monke')||'{}'))}catch(e){}
+const S={gems:0,fuses:{backrooms:false,pools:false,mines:false,school:false},slots:{vend:false,garage:false},card:false,open:false,pick:0,pack:false,tablet:false,lvl:1,xp:0,splash:0,map:'backrooms',role:'monster',rv:1,day:'',quests:[],fur:0x4a9c1e,hat:'',owned:['party'],feel:'mine',sound:true,sens:1};
+try{const j=JSON.parse(localStorage.getItem('deep-monke')||'{}');if(!j.rv)delete j.role;Object.assign(S,j)}catch(e){}   // older saves had the side picked by a button that could skip past your choice
 const save=()=>{try{localStorage.setItem('deep-monke',JSON.stringify(S))}catch(e){}};
 const NAMES={base:'The lobby',plant:'The base',backrooms:'The Backrooms',pools:'The Pools',splash:"Don't Splash",mines:'The caves',school:'The school'};
 const PICKS=[null,{name:'Wooden pickaxe',cost:40,hits:4,col:0x9a6a3a},{name:'Metal pickaxe',cost:400,hits:2,col:0xaab4c0},{name:'Obsidian pickaxe',cost:800,hits:1,col:0x4a2a6a}],PACK=180,TABLET=60,cap=()=>S.pack?20:6;
@@ -182,8 +182,11 @@ function lobbyBoards(){const B=(x,y,w,h,lines,c)=>{const m=sign(lines(),w,h,{bor
   S.quests.forEach((q,i)=>btn(-3.8+i*1.1,1.3,-9.94,'z+','CLAIM '+(i+1),()=>{const Q=QUESTS[q.id];if(q.done||q.n<Q[1]){SFX.no();toast(q.done?'Already claimed':`${Q[0]}: ${q.n} of ${Q[1]}`);return}q.done=true;SFX.fuse();toast(`+${Q[2]} XP`);addXP(Q[2]);all()},1));
   B(1.7,2.35,3.2,1.5,()=>[{t:'LEVEL '+S.lvl,s:.34,c:'#3dff8a'},{t:`${S.xp}/${S.lvl*100} XP`,s:.16},{t:'3: CYANITE AND EMERALD',s:.12,c:S.lvl>=3?'#7a7d85':'#ffffff'},{t:'6: THE RUBY HALL',s:.12,c:S.lvl>=6?'#7a7d85':'#ffffff'}],'#3dff8a');
   btn(1.7,1.3,-9.94,'z+','BUY XP WITH BOLTS',()=>{const n=min(S.gems,S.lvl*100-S.xp);if(n<=0){SFX.no();toast('You have no bolts');return}S.gems-=n;SFX.press();toast(`+${n} XP`);addXP(n);all()},2.6);
-  const maps=[['backrooms','BACKROOMS'],['mines','CAVES'],['school','SCHOOL'],['plant','BASE']],R0=['random','monster','gilla'],RN={random:'ROLE: RANDOM',monster:'ROLE: MONSTER',gilla:'ROLE: MONKE'};B(11.9,2.75,4.2,1.1,()=>[{t:'BE THE MONSTER',s:.24,c:'#ff6a5c'},{t:'MAP: '+maps.find(m=>m[0]===S.map)[1],s:.17},{t:'ONE HUNTS. EVERYONE ELSE HIDES.',s:.11,c:'#9aa0aa'}],'#ff3b30');
-  maps.forEach(([k,n],i)=>btn(10.15+i*1.16,1.9,-9.94,'z+',n,()=>{S.map=k;SFX.press();save();all()},1.1));const b=btn(11.9,1.45,-9.94,'z+',RN[S.role],()=>{S.role=R0[(R0.indexOf(S.role)+1)%3];b.userData.draw([{t:RN[S.role],s:.15,c:'#141416'}]);SFX.press();save()},2.6);
+  const maps=[['backrooms','BACKROOMS'],['mines','CAVES'],['school','SCHOOL'],['plant','BASE']],RN={monster:'MONSTER',gilla:'MONKE',random:'RANDOM'},pick=()=>{const u=[];return {add(k,cur,b,t){u.push(()=>{const on=cur()===k;b.userData.draw([{t:(on?'> ':'')+t,s:.14,c:on?'#ff3b30':'#141416'}])})},up(){u.forEach(f=>f())}}},ch=pick();
+  B(11.9,1.86,4.2,1.1,()=>[{t:'BE THE MONSTER',s:.24,c:'#ff6a5c'},{t:`YOU: ${RN[S.role]}   MAP: ${maps.find(m=>m[0]===S.map)[1]}`,s:.16},{t:'PICK, THEN PRESS START',s:.12,c:'#9aa0aa'}],'#ff3b30');
+  maps.forEach(([k,n],i)=>ch.add(k,()=>S.map,btn(10.13+i*1.18,1.1,-9.94,'z+',n,()=>{S.map=k;SFX.press();save();all();ch.up()},1.12),n));
+  ['monster','gilla','random'].forEach((k,i)=>ch.add(k,()=>S.role,btn(10.17+i*1.3,.74,-9.94,'z+',RN[k],()=>{S.role=k;SFX.press();save();all();ch.up();toast(k==='random'?'Random side':`You will be the ${RN[k].toLowerCase()}`)},1.2),RN[k]));ch.up();
+  btn(14.12,.74,-9.94,'z+','START',()=>go('hunt'),1,'#ff6a5c');
   L.light([-.5,3.6,-8.4],6,[1,.96,.88],{sh:false,R:8});L.light([11.9,3.6,-8.6],5,[1,.7,.62],{sh:false,R:7})}
 
 // ----- the base: loot, the recycler and what bolts buy -----
@@ -299,7 +302,9 @@ function drawMap(H){const on=S.tablet&&!HN&&['plant','backrooms','mines'].includ
 function aim(){const p=headWorld(P),cp=cos(look.pitch),d=[-sin(look.yaw)*cp,sin(look.pitch),-cos(look.yaw)*cp];let best=null,bt=2.5;for(const b of L.buttons){let t0=0,t1=bt,ok=true;for(let a=0;a<3;a++){const l=b.c[a]-b.h[a]-.05-p[a],h=b.c[a]+b.h[a]+.05-p[a];if(abs(d[a])<1e-6){if(l>0||h<0)ok=false;continue}const u=min(l/d[a],h/d[a]),v=max(l/d[a],h/d[a]);t0=max(t0,u);t1=min(t1,v)}if(ok&&t0<t1&&t0<bt){bt=t0;best={btn:b}}}
   for(const c of crys){if(c.hp<=0)continue;const q=sub(c.mid,p),t=q[0]*d[0]+q[1]*d[1]+q[2]*d[2];if(t<.05||t>bt)continue;if(dist(c.mid,add(p,mul(d,t)))<.32*c.s+.06){bt=t;best={cry:c}}}return best}
 function act(i){inp.hand[i]=max(inp.hand[i],1);pulse[i]=.2;const a=aim();if(!a)return;if(a.btn)setTimeout(()=>state==='play'&&press(a.btn,i),90);else setTimeout(()=>hitCrystal(a.cry,i),90)}
-const pulse=[0,0],heldB=[false,false];let pressT=0;function press(b,i){if(now-pressT<.35)return;pressT=now;haptic(i,.8,40);b.press()}
+// a hand sliding across a button on its way somewhere else does not count, only one that pushes it or rests on it
+function pushed(i,f,dt){const b=L.buttons.find(b=>b.press===f),a=prevHand[i];if(!b||!a)return true;const d=sub(P.hands[i].last,a),n=b.h[0]<b.h[2]?0:2,into=abs(d[n])/dt,along=hypot(d[1],d[2-n])/dt;return along<.9||into>along}
+const pulse=[0,0],heldB=[false,false];let pressT=0;function press(b,i){if(now-pressT<.2)return false;pressT=now;haptic(i,.8,40);b.press();return true}
 
 // ---------- every frame ----------
 let last=0,acc=0;
@@ -308,7 +313,7 @@ function step(dt,fr){now+=dt;WATER.value=now;const h0=headWorld(P);
   {const g=sweep(L.world,h0,[0,-6,0],[{o:[0,0,0],r:.05}],.12);ground=g?g.pos[1]-.05:null}
   for(let i=0;i<2;i++)prevHand[i]=P.hands[i].last.slice();
   stepPlayer(P,hl,hands,dt);water(dt,prevHW);const H=headWorld(P);prevHW=H.slice();
-  for(const e of P.events){tapT[e.hand]=tapT[e.hand]||0;if(now-tapT[e.hand]>.09){tapT[e.hand]=now;const sp=xr?e.speed:min(e.speed,2.2);tapSound(sp,e.box&&e.box.kind);haptic(e.hand,min(1,.12+sp*.15),min(60,20+sp*10));if(xr)loud=max(loud,clamp((e.speed-1)/4,.1,1))}if(e.box&&e.box.btn)press({press:e.box.btn},e.hand)}
+  for(const e of P.events){tapT[e.hand]=tapT[e.hand]||0;if(now-tapT[e.hand]>.09){tapT[e.hand]=now;const sp=xr?e.speed:min(e.speed,2.2);tapSound(sp,e.box&&e.box.kind);haptic(e.hand,min(1,.12+sp*.15),min(60,20+sp*10));if(xr)loud=max(loud,clamp((e.speed-1)/4,.1,1))}if(e.box&&e.box.btn){const f=e.box.btn,held=now-(f.t??-9)<.3;if(held||pushed(e.hand,f,dt)&&press({press:f},e.hand))f.t=now}}
   for(const c of crys){if(c.hp<=0)continue;if(c.wob>0){c.wob-=dt;place(c,c.s*(1+sin(c.wob*60)*.12*max(0,c.wob)*4))}for(let i=0;i<2;i++){const h=P.hands[i].last;if(dist(h,c.mid)<.17+.15*c.s+(i&&S.pick?.3:0)&&prevHand[i]&&(xr?dist(h,prevHand[i])/dt>1.3||P.hands[i].speed>1.8:inp.hand[i]>0))hitCrystal(c,i)}}
   hear(dt);swing=max(0,swing-dt*4);if(!busy&&!HN)stepLoot(H);drawMap(H);if(HN&&L)stepHunt(dt,H);if(SP)stepSplash(dt,H);
   for(const f of L.tick)f(dt);if(L.id==='base')stepBase(dt,H);if(mon&&!busy)stepMon(dt,H);if(T)stepTag(dt,H);
@@ -334,7 +339,7 @@ function draw(dt){const H=headWorld(P);yQ.setFromAxisAngle(Y,P.yaw);pose.head.se
     else if(third){const cp=cos(look.pitch-.12),b=[sin(look.yaw)*cp,-sin(look.pitch-.12),cos(look.yaw)*cp],h=sweep(L.world,H,mul(b,2),[{o:[0,0,0],r:.12}],.1),l=h?dist(h.pos,H):2;cam.position.set(H[0]+b[0]*l,camY+.12+b[1]*l,H[2]+b[2]*l);cam.rotation.set(look.pitch-.12,look.yaw,0,'YXZ')}
     else{cam.position.set(H[0],camY,H[2]);cam.rotation.set(look.pitch,look.yaw,0,'YXZ')}}
   fingers(dt);av.show(xr||state==='play'&&!third);me.root.visible=av===me;poseMonkey(av,pose,dt);{const h=pose.hands[1];pickG.visible=pickOn()&&state!=='menu';if(pickG.visible){pickG.position.copy(h.pos);pickG.quaternion.setFromEuler(_e.set((xr?0:look.pitch)-(swing>0?sin(swing*PI)*1.1:0),xr?0:look.yaw,0,'YXZ'));if(xr)pickG.quaternion.copy(h.q)}}
-  {const lit=torchOn&&(L.id==='plant'||L.id==='backrooms'&&HN);FLASH.value=lerp(FLASH.value,lit?1:0,.2)}
+  {const lit=torchOn&&(L.id==='plant'||L.id==='backrooms'&&HN);FLASH.value=lerp(FLASH.value,lit?L.id==='plant'?.35:1:0,.2)}
   if(twin){const on=H[0]<-9;twin.root.visible=on;if(on){const mx=L.mirror*2,fl=(a,b)=>{b.pos?0:0};mir.head.set(mx-pose.head.x,pose.head.y,pose.head.z);mir.headQ.set(pose.headQ.x,-pose.headQ.y,-pose.headQ.z,pose.headQ.w);for(let i=0;i<2;i++){const a=pose.hands[1-i],b=mir.hands[i];b.pos.set(mx-a.pos.x,a.pos.y,a.pos.z);b.q.set(a.q.x,-a.q.y,-a.q.z,a.q.w);b.f=a.f}poseMonkey(twin,mir,dt)}}
   if(ground!==null){myBlob.visible=true;myBlob.position.set(H[0],ground+.02,H[2]);myBlob.material.opacity=clamp(1.3-(H[1]-ground)*.4,.1,1)}else myBlob.visible=false;
   const g=L.glowAt(H[0],H[1],H[2]),m=max(...g,.001),lv=clamp(m,.34,1.15);hemi.color.setRGB(...g.map(v=>lerp(1,v/m,.55)));hemi.groundColor.copy(hemi.color).multiplyScalar(.45);hemi.intensity=lerp(hemi.intensity,2.5*lv,.1);sun.intensity=hemi.intensity*.45;sun.position.set(H[0]+.4,H[1]+1,H[2]+.5);sun.target.position.set(...H);
