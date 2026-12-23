@@ -56,7 +56,7 @@ let hudK='';
 
 // ---------- the player ----------
 const HL=[0,1.6,0];   // on a screen, the "headset" sits still and the arms do the work
-let L=null,P=null,state='menu',xr=false,third=false,now=0,run={bag:[],pour:0},loud=0,torchOn=true,fadeV=1,fadeTo=0,busy=false;
+let L=null,P=null,state='menu',xr=false,third=false,now=0,run={bag:[],pour:0},torchOn=true,fadeV=1,fadeTo=0,busy=false;
 const look={yaw:0,pitch:0},inp={x:0,y:0,run:false,jump:false,hand:[0,0]},keys=new Set();
 let hl=HL.slice(),hq=new THREE.Quaternion(),hands=[[-.25,1.2,-.3],[.25,1.2,-.3]],hQ=[new THREE.Quaternion(),new THREE.Quaternion()],grip=[0,0],camY=0;
 const D={off:[[-.25,-.3,-.25],[.25,-.3,-.25]],ph:['swing','swing'],act:0,t:[0,0],v:[0,0,0],jt:0,mode:'',climb:0,sw:0,stuck:0,best:-1e9,sm:false,q:[new THREE.Quaternion(),new THREE.Quaternion()],ready:0};
@@ -67,7 +67,16 @@ let ground=null,tapT=[0,0];
 
 // ----- arms on a screen: the game moves two hands, the engine does the rest -----
 const W_AHEAD=[{o:[0,0,0],r:.1}],SLIDE=[{o:[0,0,0],r:.17}];
+// on a screen: walk into a ladder and you climb it, hand over hand, then step off at the top
+const LD={q:null,ph:0};
+function ladder(dt,H,wx,wz,amt){let q=LD.q;if(!q){if(amt<.1)return false;q=L.ladders.find(q=>{const a=H[0]-q.p[0],b=H[2]-q.p[2],u=a*q.d[0]+b*q.d[1],w=-a*q.d[1]+b*q.d[0];return u>-.1&&u<.75&&abs(w)<.7&&H[1]>q.p[1]&&H[1]<q.top+.2&&-(wx*q.d[0]+wz*q.d[1])/amt>.5});if(!q)return false;LD.q=q;LD.ph=0}
+  const [dx,dz]=q.d,a=H[0]-q.p[0],b=H[2]-q.p[2],u=a*dx+b*dz,w=-a*dz+b*dx,go=amt>.1?-(wx*dx+wz*dz)/amt:inp.jump?1:0,over=H[1]>q.top+.62;
+  if(go<-.3||u>1.1||over&&u<-.9||H[1]>q.top+1.4){LD.q=null;return false}
+  const up=over?0:go>.2?2.3:0,vu=over?-2.6*max(0,go):(.42-u)*6,vw=-w*5;P.vel=[dx*vu-dz*vw,up+9.8*dt*.5+(over?clamp((q.top+.72-H[1])*8,-1,1):0),dz*vu+dx*vw];LD.ph+=up*dt/.42;
+  for(let i=0;i<2;i++){const s=i?1:-1,k=((LD.ph+i)%2)/2,y=(k<.75?.36-k*1.05:-.43+(k-.75)*3.16),sw=k<.75?0:sin((k-.75)*4*PI)*.1,f=u-.17-sw,o=[-dx*f-dz*-s*.2*1,over?-.35:y,-dz*f+dx*-s*.2];D.off[i]=D.off[i].map((v,j)=>lerp(v,o[j],1-exp(-22*dt)));hands[i]=add(hl,D.off[i]);P.hands[i].stick=false;_q.setFromEuler(_e.set(.35,Math.atan2(dx,dz),0,'YXZ'));D.q[i].slerp(_q,1-exp(-18*dt));hQ[i].copy(D.q[i]);grip[i]=0}
+  D.mode='run';D.v[0]=D.v[1]=D.v[2]=0;D.ph=['swing','swing'];hq.setFromEuler(_e.set(look.pitch,look.yaw,0,'YXZ'));return true}
 function drive(dt){const f=[-sin(look.yaw),0,-cos(look.yaw)],r=[cos(look.yaw),0,-sin(look.yaw)],H=add(P.P,hl);let wx=f[0]*inp.y+r[0]*inp.x,wz=f[2]*inp.y+r[2]*inp.x,amt=min(1,hypot(wx,wz));
+  if(ladder(dt,H,wx,wz,amt))return;
   const cp=cos(look.pitch),lk=[f[0]*cp,sin(look.pitch),f[2]*cp];D.climb=max(0,D.climb-dt);D.jt=max(0,D.jt-dt);D.ready=max(0,D.ready-dt);
   let wall=null;D.tk=D.tk||[0,0];if(inp.jump){const d=amt>.1?[wx/amt,0,wz/amt]:f;for(const y of D.mode==='climb'?[0,-.25]:[0]){const h=sweep(L.world,add(H,[0,y,0]),mul(d,.72),W_AHEAD,.07);if(h&&abs(h.n[1])<.55){wall={d,n:h.n,l:hypot(h.pos[0]-H[0],h.pos[2]-H[2])};break}}}
   D.out=max(0,(D.out||0)-dt);if(wall){if(sweep(L.world,H,[0,.3,0],W_AHEAD,.07)){D.out=.4;wall.c=1}const sd=[-wall.d[2]*.16,0,wall.d[0]*.16];wall.k=[1,-1].map(q=>sweep(L.world,add(H,[0,.26,0]),add(mul(wall.d,.95),mul(sd,q)),HAND,.05)?.16:.02)}
@@ -138,21 +147,22 @@ function furnish(){const price=(r,name,cost)=>r.own()?[{t:name,s:.062},{t:r.on()
   for(let l=1;l<=5;l++){const u=(l-3)*.6,q=L.rackA(u,.64,.12),o={name:PICKS[l].name,cost:PICKS[l].cost,own:()=>S.picks.includes(l),on:()=>S.pk===l,get(){if(!S.picks.includes(l))S.picks.push(l)},wear(){S.pk=l},make:()=>{const g=new THREE.Group(),t=makePick(l,envT);t.rotation.y=PI/2*1;t.rotation.z=0;g.add(t);g.rotation.y=PI/2;return g}};item(o,q,PI/2,L.rackA(u,.3,.1));o.p=L.rackA(u,.78,.14);
     const v=(l-3)*.62,b=L.rackB(v,.92,.17),e={name:BAGS[l].name+', holds '+BAGS[l].cap,cost:BAGS[l].cost,own:()=>S.bags.includes(l),on:()=>S.bg===l,get(){if(!S.bags.includes(l))S.bags.push(l)},wear(){S.bg=l},make:()=>{const g=new THREE.Group(),t=makeBag(l,envT);t.userData.open(false);g.add(t);g.rotation.y=PI/2;t.position.z=.02;return g}};item(e,b,-PI/2,L.rackB(v,.3,.1),.58);e.p=L.rackB(v,.8,.2)}
   Object.keys(HATS).forEach((k,i)=>{const H=HATS[k],p=L.hatAt[i],o={hat:k,name:H.name,cost:H.cost,own:()=>S.owned.includes(k),on:()=>S.hat===k,get(){if(!S.owned.includes(k))S.owned.push(k)},wear(){S.hat=k;me.setHat(k)},make:()=>{const h=H.make(),g=new THREE.Group();h.scale.setScalar(1.12);h.position.set(0,0,0);h.rotation.x=0;const b=new THREE.Box3().setFromObject(h);h.position.y=-b.min.y;g.add(h);return g}};const yaw=Math.atan2(.2-p[0],-4.6-p[2]);item(o,p,yaw,[p[0]+sin(yaw)*.47,p[1]-.26,p[2]+cos(yaw)*.47],.42);o.p=[p[0],p[1]+.1,p[2]]});
-  const [x,y,z]=L.cart.p,c=own(board([{t:'Gems in, coins out',s:.07}],.76,.13));c.position.set(x-L.cart.w-.03,y-.2,z);c.rotation.y=-PI/2;for(const r of rack)r.show()}
+  const [x,y,z]=L.cart.p,c=own(board([{t:'Gems in, coins out',s:.07}],.76,.13));c.position.set(x-L.cart.w-.03,y-.2,z);c.rotation.y=-PI/2;for(const q of L.signs){const b=own(board([{t:'Long drop',s:.1},{t:'Grinner below',s:.062,c:'#ffb38a'}],.8,.26));b.position.set(q.p[0]-sin(q.yaw)*-.16,q.p[1]+.18,q.p[2]+cos(q.yaw)*.16);b.rotation.y=q.yaw}for(const r of rack)r.show()}
 const refresh=()=>rack.forEach(r=>r.show());
 function take(o){if(o.on()){if(o.hat){S.hat='';me.setHat('');SFX.press();save();refresh()}return}if(!o.own()){if(S.gems<o.cost){SFX.no();toast(`${o.name.split(',')[0]} costs ${o.cost} coins. You have ${S.gems}`);return}S.gems-=o.cost;o.get();SFX.fuse();burst(o.p,[0xffd84a,0xffffff],18,1.6,.02)}else SFX.press();
   if(o.name.startsWith(BAGS[1].name)||/holds/.test(o.name)){const c=BAGS.find(b=>b&&o.name.startsWith(b.name)).cap;if(run.bag.length>c){SFX.no();toast('Empty your bag into the cart first');refresh();save();hud();return}}
   o.wear();if(!o.hat)outfit();else refresh();save();hud();toast(o.name.split(',')[0])}
-function addMon(){const N=L.nav(),far=[],F=L.field([N.near(0,-11)]),need=max(...F)*.4;for(let k=0;k<N.Y.length;k+=3)if(F[k]>need)far.push(k);if(!mon){const M=makeGrinner();own(M.root);M.root.traverse(m=>m.castShadow=true);mon={M,b:blob(.8)}}Object.assign(mon,{k:far[random()*far.length|0],st:{speed:0,yaw:0},mode:'roam',D:null,t:0,see:0,grace:6,step:0});const p=N.pos(mon.k);Object.assign(mon.st,{x:p[0],y:p[1],z:p[2]});gait(mon.M,mon.st,.01)}
+function addMon(){const N=L.nav(),R=L.round;if(!mon){const M=makeGrinner();own(M.root);M.root.traverse(m=>m.castShadow=true);mon={M,b:blob(.8)}}const w=R.length*.45|0;Object.assign(mon,{k:R[w],w,st:{speed:0,yaw:0},mode:'loop',D:null,t:0,run:0,rest:3,step:0});const p=N.pos(mon.k);Object.assign(mon.st,{x:p[0],y:p[1],z:p[2]});gait(mon.M,mon.st,.01)}
 const inCamp=H=>H[2]>-9.8;
-function goal(){const H=P?headWorld(P):[0,0,0],n=run.bag.length,next=PICKS.findIndex((p,i)=>i>S.pk&&!S.picks.includes(i));if(mon&&mon.mode==='chase')return 'It heard you. Get away, then keep still.';if(carry[0]||carry[1])return xr?'Reach over your shoulder and let go. It drops in your backpack.':'Put it in your backpack: click again.';if(n>=cap())return 'Your bag is full. Carry it up to the mine cart in camp.';
-  if(inCamp(H)){if(n)return 'Go to the mine cart to tip your gems in.';if(next>0&&S.gems>=PICKS[next].cost)return `You can afford the ${PICKS[next].name.toLowerCase()}. Take it off the rack.`;return 'Follow the rails down. Break gems, bag the pieces, bring them back.'}
-  return n?'Break more gems, or take these up to the cart.':'Break a gem with your pickaxe. It is loud, so listen after.'}
+function goal(){const H=P?headWorld(P):[0,0,0],n=run.bag.length,next=PICKS.findIndex((p,i)=>i>S.pk&&!S.picks.includes(i));if(mon&&mon.mode==='chase')return 'It saw you. It gets tired quickly, so keep away or climb.';if(carry[0]||carry[1])return xr?'Reach over your shoulder and let go. It drops in your backpack.':'Put it in your backpack: click again.';if(n>=cap())return 'Your bag is full. Carry it up to the mine cart in camp.';
+  if(inCamp(H)){if(n)return 'Go to the mine cart to tip your gems in.';if(next>0&&S.gems>=PICKS[next].cost)return `You can afford the ${PICKS[next].name.toLowerCase()}. Take it off the rack.`;return (S.pk>=3?'Your pickaxe can break rubies now. They are down in the pit, with the Grinner.':'Follow the rails down. Break gems, bag the pieces, bring them back.')}
+  if(H[1]<-13.4)return (n&&xr?'To get out, grip the ladder rungs and pull yourself up.':n?'To get out, walk into a ladder and keep going.':'You are in the pit. The Grinner walks a loop, so stay behind it.');
+  return n?'Break more gems, or take these up to the cart.':'Break a gem with your pickaxe. The best ones are down in the pit.'}
 
 // ---------- gem pieces: they fall, bounce, roll to a stop, get picked up, and go in the bag ----------
 const carry=[null,null];
 function piece(k,p,v){p=p.slice();for(let j=0;j<24&&L.air(...p)>-.07;j++)p[1]+=.05;   // never start one inside the rock
-  let q=pieces.length<PX?null:pieces.find(q=>q.s==='cart')||pieces.find(q=>q.s==='free');if(!q){if(pieces.length>=PX)return null;q={i:pieces.length};pieces.push(q)}return Object.assign(q,{k,p:p.slice(),v:v.slice(),q:new THREE.Quaternion().random(),w:[random()*14-7,random()*14-7,random()*14-7],s:'free',rest:false,t:0,size:.85+random()*.4})}
+  let q=pieces.find(q=>q.s==='gone')||(pieces.length<PX?null:pieces.find(q=>q.s==='cart')||pieces.find(q=>q.s==='free'));if(!q){if(pieces.length>=PX)return null;q={i:pieces.length};pieces.push(q)}return Object.assign(q,{k,p:p.slice(),v:v.slice(),q:new THREE.Quaternion().random(),w:[random()*14-7,random()*14-7,random()*14-7],s:'free',rest:false,t:0,size:.85+random()*.4})}
 const drawPiece=q=>{const s=q.s==='gone'?0:q.size;_m.compose(_t.set(...q.p),q.q,_s3.set(s,s,s));pieceM.setMatrixAt(q.i,_m);pieceM.setColorAt(q.i,_c.set(COLS[q.k]))},_s3=new THREE.Vector3(),PS=[{o:[0,0,0],r:.028}];
 function stepPieces(dt){let any=false;for(const q of pieces){if(q.s==='gone'||q.s==='free'&&q.rest||q.s==='cart'&&q.rest)continue;any=true;q.t+=dt;
     if(q.s==='free'||q.s==='cart'&&!q.fly){q.v[1]-=9.8*dt;let mv=mul(q.v,dt);const h=len(mv)>1e-5&&sweep(L.world,q.p,mv,PS,.05);if(h){q.p=add(h.pos,mul(h.n,.002));const n=h.n,vn=q.v[0]*n[0]+q.v[1]*n[1]+q.v[2]*n[2],hit=-vn;q.v=sub(q.v,mul(n,vn*1.34));q.v=mul(q.v,.72);q.w=q.w.map(v=>v*.6);if(hit>.9)SFX.clink(q.k,min(.25,hit*.05));if(len(q.v)<.28&&n[1]>.3)q.rest=true}else q.p=add(q.p,mv);if(q.t>9)q.rest=true;if(q.p[1]<L.kill)q.s='gone';_qq.setFromEuler(_e.set(q.w[0]*dt,q.w[1]*dt,q.w[2]*dt));if(!q.rest)q.q.premultiply(_qq)}
@@ -171,34 +181,37 @@ const lift={t:0,i:0,q:null}; // on a screen the bag swings up in front of you, t
 // tip the bag into the cart, one piece at a time
 let pourT=0,pouring=false;function pour(dt,H){const C=L.cart,near=hypot(H[0]-C.p[0],H[2]-C.p[2])<1.75&&abs(H[1]-C.p[1])<1.6;if(!near||!run.bag.length){if(pouring&&!run.bag.length){pouring=false;save();refresh();setTimeout(()=>hud(),500)}return}pourT-=dt;if(pourT>0)return;pouring=true;pourT=max(.05,.16-run.pour*.006);run.pour++;const k=run.bag.pop();fillBag();bagHop=.2;const q=piece(k,mouth(),[0,0,0]);if(!q){pay(k);return}cartIn(q)}
 function cartIn(q){const C=L.cart;send(q,'cart',()=>[C.p[0]+(random()-.5)*.02,C.p[1]+.12,C.p[2]],.34,.35,q=>{pay(q.k);q.v=[(random()-.5)*1.4,-.6,(random()-.5)*2];q.t=0})}
-function pay(k){S.gems+=GEMS[k].val;SFX.coin(run.pour);hud();if(!run.bag.length){run.pour=0;loud=max(loud,.3)}}
+function pay(k){S.gems+=GEMS[k].val;SFX.coin(run.pour);hud();if(!run.bag.length){run.pour=0;}}
 
 // ---------- breaking gems ----------
 const PICKHIT=.2,SW=.44;let sw=null;
 function swing(c){if(sw)return;sw={t:0,c,hit:false}}
 function stepSwing(dt){if(!sw)return;sw.t+=dt;if(!sw.hit&&sw.t>=PICKHIT){sw.hit=true;const H=headWorld(P);if(sw.c&&sw.c.hp>0&&dist(H,sw.c.mid)<3.2)strike(sw.c,1);else{const d=lookDir(),h=sweep(L.world,H,mul(d,1.5),[{o:[0,0,0],r:.03}],.1);if(h)knock(h.pos,h.n)}}if(sw.t>SW)sw=null}
-function knock(p,n){burst(p,[0xffd9a0,0xfff2d8,0x6b6258],7,1.9,.012,.6);SFX.rock();haptic(1,.6,40);loud=max(loud,.55)}
-function strike(c,i){if(now-(c.last||-1)<.2)return;c.last=now;const G=GEMS[c.k],K=PICKS[S.pk],p=c.mid;haptic(i,.9,60);if(c.big||S.pk<G.need){SFX.rock();loud=max(loud,.7);burst(p,[0xffffff,G.col],5,1.6,.012,.5);toast(c.big?'Too big to break. Try the small ones round it':`${G.name} is too hard for this. You need the ${PICKS[G.need].name.toLowerCase()}`,2.2);return}
-  c.hp-=K.pow;loud=1;c.wob=.22;SFX.shard(c.k,c.hp<=0);burst(p,G.col,c.hp<=0?22:9,2.2,.016,.8);L.place(c,c.hp<=0?0:c.s*(.72+.28*c.hp/G.hp));
+function knock(p,n){burst(p,[0xffd9a0,0xfff2d8,0x6b6258],7,1.9,.012,.6);SFX.rock();haptic(1,.6,40);}
+function strike(c,i){if(now-(c.last||-1)<.2)return;c.last=now;const G=GEMS[c.k],K=PICKS[S.pk],p=c.mid;haptic(i,.9,60);if(c.big||S.pk<G.need){SFX.rock();;burst(p,[0xffffff,G.col],5,1.6,.012,.5);toast(c.big?'Too big to break. Try the small ones round it':`${G.name} is too hard for this. You need the ${PICKS[G.need].name.toLowerCase()}`,2.2);return}
+  c.hp-=K.pow;c.wob=.22;SFX.shard(c.k,c.hp<=0);burst(p,G.col,c.hp<=0?22:9,2.2,.016,.8);L.place(c,c.hp<=0?0:c.s*(.72+.28*c.hp/G.hp));
   if(c.hp<=0){c.back=now+200+random()*120;const n=2+floor(c.s*1.6+random()*.6);for(let j=0;j<n;j++){const o=[(random()-.5)*.16,(random()-.5)*.16,(random()-.5)*.16];piece(c.k,add(add(p,mul(c.n,.12)),o),add(mul(c.n,.8+random()*.9),[(random()-.5)*1.3,.7+random(),(random()-.5)*1.3]))}hud()}}
 const lookDir=()=>{const cp=cos(look.pitch);return [-sin(look.yaw)*cp,sin(look.pitch),-cos(look.yaw)*cp]};
 const angle=a=>{a=(a+PI)%(2*PI);return a<0?a+PI:a-PI};
 
-// ---------- the Grinner: nearly blind, hears everything ----------
+// ---------- the Grinner: walks the same round in the pit, and only runs if you are right in front of it ----------
 function sees(a,b){const n=Math.ceil(dist(a,b)/.7);for(let i=1;i<n;i++){const t=i/n;if(L.air(lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t))>.1)return false}return true}
-function stepMon(dt,H){const N=L.nav(),s=mon.st,hd=[s.x,s.y+1.2,s.z],d=dist(hd,H);mon.grace-=dt;mon.t-=dt;mon.see-=dt;
-  if(mon.grace<0&&!inCamp(H)&&d<18&&(mon.lt=(mon.lt||0)-dt)<0){mon.lt=.15;const fx=-sin(s.yaw)*(H[0]-s.x)-cos(s.yaw)*(H[2]-s.z),smell=d<2.4&&fx>0&&sees(hd,H);if(loud*17>d||smell){if(mon.mode!=='chase'){mon.mode='chase';SFX.near();haptic(0,.2,80);haptic(1,.2,80);toast('It heard you. Move away',2)}mon.heard=H.slice();mon.see=smell?2:4;mon.t=min(mon.t,.1)}}
-  if(mon.mode==='chase'&&(mon.see<0||inCamp(H))){mon.mode='roam';mon.t=0}
-  if(mon.t<0){if(mon.mode==='chase'){mon.t=.4;const k=N.near(mon.heard[0],mon.heard[2]);if(k>=0)mon.D=L.field([k])}else if(!mon.D||mon.D[mon.k]<=1||mon.D[mon.k]<0||mon.t<-14){let g=-1;for(let q=0;q<60&&g<0;q++){const k=random()*N.Y.length|0;if(!Number.isNaN(N.Y[k])&&dist(N.pos(k),H)<26&&true)g=k}if(g>=0){mon.D=L.field([g]);if(mon.D[mon.k]<0)mon.D=null}mon.t=.5}}
-  const want=mon.mode==='chase'?3.35:1.5;let tp=null;if(mon.D){const c=N.at(s.x,s.z);if(c>=0&&mon.D[c]>=0)mon.k=c;const nx=L.step(mon.k,mon.D,q=>-q);tp=mon.mode==='chase'&&d<2.2?mon.heard:N.pos(nx)}
-  if(tp){const dx=tp[0]-s.x,dz=tp[2]-s.z,l=hypot(dx,dz);if(l>.15){s.speed=lerp(s.speed,want,min(1,dt*3));s.yaw+=clamp(angle(Math.atan2(-dx,-dz)-s.yaw)*min(1,dt*7),-4.5*dt,4.5*dt);const m=min(l,s.speed*dt);s.x+=dx/l*m;s.z+=dz/l*m}else s.speed=lerp(s.speed,0,min(1,dt*3))}
+const LOOP=1.05,RUN=1.9,RUNFOR=5,TIRED=4,FRONT=.64,SEE=8;   // walking and running speed, how long it runs, how long until it can again, how wide and how far it sees
+function stepMon(dt,H){const N=L.nav(),s=mon.st,hd=[s.x,s.y+1.2,s.z],d=dist(hd,H);mon.t-=dt;mon.run-=dt;mon.rest-=dt;
+  const out=H[1]-s.y>2.6||L.deep[N.near(H[0],H[2])]<0;   // up on a ledge or the ladder it can't reach you
+  if(mon.mode==='loop'&&mon.rest<0&&!out&&d<SEE&&(mon.lt=(mon.lt||0)-dt)<0){mon.lt=.12;const fx=(-sin(s.yaw)*(H[0]-s.x)-cos(s.yaw)*(H[2]-s.z))/(hypot(H[0]-s.x,H[2]-s.z)||1);if(fx>FRONT&&sees(hd,H)){mon.mode='chase';mon.run=RUNFOR;mon.t=0;SFX.near();haptic(0,.2,80);haptic(1,.2,80);toast('It saw you. Get out of its way',2)}}
+  if(mon.mode==='chase'&&(mon.run<0||out)){mon.mode='loop';mon.rest=TIRED;mon.t=0;let b=1e9;L.round.forEach((k,i)=>{const p=N.pos(k),e=hypot(p[0]-s.x,p[2]-s.z);if(e<b){b=e;mon.w=i}})}
+  const goal=L.round[mon.w];if(mon.mode==='loop'){const p=N.pos(goal);if(hypot(p[0]-s.x,p[2]-s.z)<1.1){mon.w=(mon.w+1)%L.round.length;mon.t=0}}
+  if(mon.t<0||!mon.D){mon.t=mon.mode==='chase'?.35:9;mon.D=L.field([mon.mode==='chase'?N.near(H[0],H[2]):L.round[mon.w]])}
+  const at=N.at(s.x,s.z);if(at>=0&&mon.D[at]>=0)mon.k=at;let nx=L.step(mon.k,mon.D,q=>-q);if(mon.D[nx]>1)nx=L.step(nx,mon.D,q=>-q);
+  const want=mon.mode==='chase'?RUN:LOOP,tp=mon.mode==='chase'&&d<2.2?H:N.pos(nx);
+  {const dx=tp[0]-s.x,dz=tp[2]-s.z,l=hypot(dx,dz);if(l>.15){s.speed=lerp(s.speed,want,min(1,dt*3));s.yaw+=clamp(angle(Math.atan2(-dx,-dz)-s.yaw)*min(1,dt*7),-3*dt,3*dt);const m=min(l,s.speed*dt);s.x+=dx/l*m;s.z+=dz/l*m}else s.speed=lerp(s.speed,0,min(1,dt*3))}
   const c=N.at(s.x,s.z);if(c>=0&&!Number.isNaN(N.Y[c]))s.y=lerp(s.y,N.Y[c],min(1,dt*7));
   s.look=mon.mode==='chase'?Math.atan2(-(H[0]-s.x),-(H[2]-s.z)):s.yaw+sin(now*.9)*.7;s.pitch=mon.mode==='chase'?clamp(Math.atan2(H[1]-hd[1],hypot(H[0]-s.x,H[2]-s.z)),-.8,.6):0;s.reach=0;s.up=0;
   gait(mon.M,s,dt);mon.b.position.set(s.x,s.y+.03,s.z);const st=floor(s.ph/PI);if(st!==mon.step){mon.step=st;const g=clamp(1-d/18,0,1);if(g>0)SFX.thud(g*g*.7)}
-  if(d<1.75&&mon.grace<0&&!busy)caught()}
+  if(d<1.75&&H[1]-s.y<2.4&&!busy)caught()}
 // no jumpscares: it never gets in your face. The picture fades, you wake up in camp, and your gems are lying where you fell
-async function caught(){if(busy)return;busy=true;SFX.lost();mon.grace=99;fadeTo=1;$('fade').textContent='';const H=headWorld(P),n=run.bag.length;await wait(450);for(const i of [0,1])if(carry[i])drop(i);sw=null;lift.t=0;let g=0;for(const k of run.bag){const a=g++*2.4;if(!piece(k,[H[0]+cos(a)*.3,H[1]+.05,H[2]+sin(a)*.3],[cos(a)*.7,.6,sin(a)*.7]))break}run.bag=[];fillBag();spawn();addMon();mon.mode='roam';fadeTo=0;await wait(150);busy=false;toast(n?'It caught you. Your gems are lying where you fell':'It caught you. You are back in camp',3.6);hud()}
-let fallV=0;function hear(dt){loud=max(0,loud-dt*1.4);if(!xr&&state!=='menu'){const mv=min(1,hypot(inp.x,inp.y)),on=P.hands[0].was||P.hands[1].was;if(mv>.2&&D.mode==='run')loud=max(loud,inp.run?.95:.28);if(D.mode==='jump')loud=max(loud,.7);if(on&&fallV<-4)loud=1;fallV=on?0:P.vel[1]}$('nz').style.transform=`scaleX(${clamp(loud,0,1)})`}
+async function caught(){if(busy)return;busy=true;SFX.lost();fadeTo=1;$('fade').textContent='';const H=headWorld(P),n=run.bag.length;await wait(450);for(const i of [0,1])if(carry[i])drop(i);sw=null;lift.t=0;let g=0;for(const k of run.bag){const a=g++*2.4;if(!piece(k,[H[0]+cos(a)*.3,H[1]+.05,H[2]+sin(a)*.3],[cos(a)*.7,.6,sin(a)*.7]))break}run.bag=[];fillBag();spawn();addMon();fadeTo=0;await wait(150);busy=false;toast(n?'It caught you. Your gems are lying where you fell':'It caught you. You are back in camp',3.6);hud()}
 
 // ---------- pointing at things on a screen ----------
 function aim(){const p=headWorld(P),d=lookDir();let best=null,bs=1e9;const tryIt=(c,r,reach,o)=>{const q=sub(c,p),t=q[0]*d[0]+q[1]*d[1]+q[2]*d[2];if(t<.05||t>reach)return;const off=dist(c,add(p,mul(d,t)));if(off>r+t*.05)return;const s=t+off*1.5;if(s<bs){bs=s;best=o}};
@@ -209,12 +222,18 @@ function act(i){const a=aim();if(!(a&&a.c)&&carry[0]){if(a&&a.cart){const q=carr
 const pulse=[0,0],heldB=[false,false];
 
 // ---------- hands in a headset: grip near something picks it up, letting go drops it ----------
-const VR={bag:-1,in:[false,false],g:[false,false],pick:true,torch:false,tip:null,tv:[0,0,0],hv:[[0,0,0],[0,0,0]],ph:[null,null]};
+const VR={climb:[null,null],bag:-1,in:[false,false],g:[false,false],pick:true,torch:false,tip:null,tv:[0,0,0],hv:[[0,0,0],[0,0,0]],ph:[null,null]};
 const bodyAt=(x,y,z)=>{_e.setFromQuaternion(pose.headQ,'YXZ');const a=_e.y;return [pose.head.x+cos(a)*x+sin(a)*z,pose.head.y+y,pose.head.z-sin(a)*x+cos(a)*z]};
 // is this hand reaching behind you, to the backpack? The headset can't see hands back there well, so the space is roomy
 const behind=(h,k=0)=>{_t.set(...h).sub(pose.head).applyQuaternion(_qq.copy(av.bodyQ).invert());return abs(_t.x)<.4&&_t.y<.34&&(_t.y>-.36?_t.z>-.03-k:_t.y>-.62&&_t.z>.1)};
+// in a headset: grip a ladder rung and pull. The body goes wherever keeps that hand where it took hold
+const onLadder=h=>L.ladders.some(q=>{const a=h[0]-q.p[0],b=h[2]-q.p[2],u=a*q.d[0]+b*q.d[1];return abs(-a*q.d[1]+b*q.d[0])<1&&h[1]>q.p[1]&&h[1]<q.top+.95&&u<.34&&u>(h[1]>q.top-.25?-1.3:-.34)});
+const freeHand=i=>_t.set(...hands[i]).applyAxisAngle(Y,P.yaw).toArray().map((v,j)=>v+P.P[j]);
+function vrClimb(dt){const e=[0,0,0];let n=0;for(let i=0;i<2;i++){const f=freeHand(i),c=VR.climb[i];if(!c){if(grip[i]>.6&&!VR.g[i]&&!carry[i]&&onLadder(f)){VR.climb[i]=f;VR.g[i]=true;SFX.press();haptic(i,.6,30)}}else if(grip[i]<.3||dist(f,c)>1.1){VR.climb[i]=null;VR.g[i]=grip[i]>.3;haptic(i,.2,15)}
+    if(VR.climb[i]){n++;for(let j=0;j<3;j++)e[j]+=VR.climb[i][j]-f[j]}}
+  if(!n)return;let v=mul(e,1/(n*dt));const l=len(v);if(l>5)v=mul(v,5/l);v[1]+=9.8*dt*.5;P.vel=v;for(let i=0;i<2;i++)if(VR.climb[i])hands[i]=[hl[0]*1+(i?.12:-.12),hl[1]-.2,hl[2]]}   // the hand itself is drawn on the rung
 function vrHands(dt){for(let i=0;i<2;i++){const z=!!carry[i]&&(VR.bag<0?behind(P.hands[i].last):VR.bag!==i&&dist(P.hands[i].last,mouth())<.26);if(z&&!VR.in[i])haptic(i,.35,25);VR.in[i]=z}   // a tick in your hand says the bag is there
-  for(let i=0;i<2;i++){const h=P.hands[i].last;if(VR.ph[i])VR.hv[i]=VR.hv[i].map((v,j)=>lerp(v,(h[j]-VR.ph[i][j])/dt,.35));VR.ph[i]=h.slice();const g=VR.g[i]?grip[i]>.3:grip[i]>.6;if(g===VR.g[i])continue;VR.g[i]=g;
+  for(let i=0;i<2;i++){const h=P.hands[i].last;if(VR.ph[i])VR.hv[i]=VR.hv[i].map((v,j)=>lerp(v,(h[j]-VR.ph[i][j])/dt,.35));VR.ph[i]=h.slice();if(VR.climb[i])continue;const g=VR.g[i]?grip[i]>.3:grip[i]>.6;if(g===VR.g[i])continue;VR.g[i]=g;
     if(g){if(carry[i]||VR.bag===i)continue;if(i&&dist(h,bodyAt(.22,-.42,.02))<.2){VR.pick=!VR.pick;SFX.press();haptic(1,.5,40);continue}
       let b=null,bd=.2;for(const q of pieces)if(q.s==='free'){const d=dist(q.p,h);if(d<bd){bd=d;b=q}}if(b&&!(i&&VR.pick)){grab(b,i);continue}
       const r=rack.find(r=>(!r.on()||r.hat)&&hypot(r.p[0]-h[0],r.p[2]-h[2])<.27&&abs(r.p[1]-h[1])<.38);if(r){take(r);haptic(i,.6,50);continue}if(!i&&dist(h,bodyAt(-.17,-.2,-.09))<.18){VR.torch=true;SFX.press();continue}
@@ -228,10 +247,10 @@ let last=0,goalT=0;
 function step(dt,fr){now+=dt;TIME.value=now;const h0=headWorld(P);
   if(xr){if(!xrInput(fr))return}else{for(const i of [0,1]){pulse[i]=max(0,pulse[i]-dt);inp.hand[i]=!i&&(heldB[0]||pulse[0]>0)&&!carry[0]||i===0&&pulse[0]>0?1:0}drive(dt)}
   {const g=sweep(L.world,h0,[0,-6,0],[{o:[0,0,0],r:.05}],.12);ground=g?g.pos[1]-.05:null}
-  stepPlayer(P,hl,hands,dt);const H=headWorld(P);
-  for(const e of P.events){tapT[e.hand]=tapT[e.hand]||0;if(now-tapT[e.hand]>.09){tapT[e.hand]=now;const sp=xr?e.speed:min(e.speed,2.2),wet=e.pos[1]<L.wy+.05&&hypot(e.pos[0]-LAKE[0],e.pos[2]-LAKE[1])<LAKE[2]+1.7;tapSound(sp);if(wet){SFX.splash(min(1,sp*.2));burst([e.pos[0],L.wy,e.pos[2]],0xbfe6f0,7,1,.014,.9)}haptic(e.hand,min(1,.12+sp*.15),min(60,20+sp*10));if(xr)loud=max(loud,clamp((e.speed-1)/4,.1,1))}}
+  if(xr)vrClimb(dt);stepPlayer(P,hl,hands,dt);const H=headWorld(P);
+  for(const e of P.events){tapT[e.hand]=tapT[e.hand]||0;if(now-tapT[e.hand]>.09){tapT[e.hand]=now;const sp=xr?e.speed:min(e.speed,2.2),wet=e.pos[1]<L.wy+.05&&hypot(e.pos[0]-LAKE[0],e.pos[2]-LAKE[1])<LAKE[2]+1.7;tapSound(sp);if(wet){SFX.splash(min(1,sp*.2));burst([e.pos[0],L.wy,e.pos[2]],0xbfe6f0,7,1,.014,.9)}haptic(e.hand,min(1,.12+sp*.15),min(60,20+sp*10))}}
   for(const c of L.crystals){if(c.hp<=0){if(!c.big&&c.back&&now>c.back&&dist(c.p,H)>16){c.hp=GEMS[c.k].hp;c.back=0;L.place(c)}continue}if(c.wob>0){c.wob-=dt;L.place(c,c.s*(.72+.28*c.hp/GEMS[c.k].hp)*(1+sin(c.wob*70)*.05))}}
-  hear(dt);stepSwing(dt);if(!sw&&!xr&&state==='play'&&(heldB[0]||heldB[1])){const a=aim();if(a&&a.c&&!a.c.big)swing(a.c)}
+  stepSwing(dt);if(!sw&&!xr&&state==='play'&&(heldB[0]||heldB[1])){const a=aim();if(a&&a.c&&!a.c.big)swing(a.c)}
   if(lift.t>0){lift.t-=dt;if(lift.q&&lift.t<.62){if(carry[lift.i]===lift.q)pocket(lift.q,lift.i);lift.q=null}}bagHop=max(0,bagHop-dt);
   if(xr)vrHands(dt);stepPieces(dt);if(!busy)pour(dt,H);
   if(mon&&!busy)stepMon(dt,H);if(!busy&&H[1]<L.kill)spawn();
@@ -260,7 +279,7 @@ function wearBag(dt){const [,bh,bd]=BAGS[S.bg].s,B=av.body.position,Q=av.bodyQ,o
     const s=sin(k*PI)*.34;bagG.position.lerp(bagS.p,k).add(_t.set(xr&&VR.last?s:-s,-s*.3,0).applyQuaternion(Q));bagG.quaternion.slerp(bagS.q,k)}   // round your side, never through you
   bagG.scale.setScalar(lerp(1,.8,xr?0:k));bagG.userData.open(k>.3||bagHop>0||pouring||VR.in[0]||VR.in[1]);
   strapG.position.copy(B);strapG.quaternion.copy(Q);strapG.visible=k<.05}
-function draw(dt){const H=headWorld(P);yQ.setFromAxisAngle(Y,P.yaw);pose.head.set(...H);pose.headQ.copy(yQ).multiply(hq);camQ.copy(pose.headQ);for(let i=0;i<2;i++){const h=pose.hands[i];h.pos.set(...P.hands[i].last);const lo=!xr&&D.mode==='run'&&!P.hands[i].was&&D.ph[i]!=='reach'&&ground!==null?clamp(P.hands[i].last[1]-ground-.15,0,.22):0;dropV[i]=lerp(dropV[i],lo,1-exp(-16*dt));h.pos.y-=dropV[i];h.q.copy(yQ).multiply(hQ[i]);h.grip=grip[i]}
+function draw(dt){const H=headWorld(P);yQ.setFromAxisAngle(Y,P.yaw);pose.head.set(...H);pose.headQ.copy(yQ).multiply(hq);camQ.copy(pose.headQ);for(let i=0;i<2;i++){const h=pose.hands[i];h.pos.set(...(xr&&VR.climb[i]||P.hands[i].last));const lo=!xr&&D.mode==='run'&&!P.hands[i].was&&D.ph[i]!=='reach'&&ground!==null?clamp(P.hands[i].last[1]-ground-.15,0,.22):0;dropV[i]=lerp(dropV[i],lo,1-exp(-16*dt));h.pos.y-=dropV[i];h.q.copy(yQ).multiply(hQ[i]);h.grip=grip[i]}
   if(xr){dolly.position.set(...P.P);dolly.rotation.y=P.yaw}else{dolly.position.set(0,0,0);dolly.rotation.y=0;camY=abs(H[1]-camY)>.8?H[1]:lerp(camY,H[1],1-exp(-(calm?12:26)*dt));if(state==='menu'){const a=.5+(calm?0:sin(now*.13)*.22),wide=innerWidth>760;cam.position.set(H[0]+sin(a+PI)*1.9,H[1]+.1,H[2]+cos(a+PI)*1.9);cam.lookAt(H[0]+(wide?.75:0),H[1]-(wide?.05:.6),H[2]+(wide?-.45:0))}
     else if(third){const cp=cos(look.pitch-.12),b=[sin(look.yaw)*cp,-sin(look.pitch-.12),cos(look.yaw)*cp],h=sweep(L.world,H,mul(b,2),[{o:[0,0,0],r:.12}],.1),l=h?dist(h.pos,H):2;cam.position.set(H[0]+b[0]*l,camY+.12+b[1]*l,H[2]+b[2]*l);cam.rotation.set(look.pitch-.12,look.yaw,0,'YXZ')}
     else{cam.position.set(H[0],camY,H[2]);cam.rotation.set(look.pitch,look.yaw,0,'YXZ')}}
@@ -314,7 +333,7 @@ let started=false;function pause(){if(state!=='play'||xr)return;state='pause';ke
 $('play').onclick=play;$('pause').onclick=pause;document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 $('snd').checked=S.sound;$('snd').onchange=e=>{S.sound=e.target.checked;if(out)out.gain.value=S.sound?.9:0;save()};$('sens').value=S.sens;$('sens').oninput=e=>{S.sens=+e.target.value;save()};
 // headset
-if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(!ok)return;$('vr').hidden=false;$('vr').className='main';$('play').className='';$('play').textContent='Play on screen';$('vrnote').textContent='Push off floors and walls with your hands. Swing the pickaxe at a gem. Grip picks up a piece, then reach over your shoulder and let go to drop it in your backpack. Grip behind your shoulder to take the backpack off and look inside. Right stick turns, B is the light, A puts the pickaxe away.'}).catch(()=>{});
+if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(!ok)return;$('vr').hidden=false;$('vr').className='main';$('play').className='';$('play').textContent='Play on screen';$('vrnote').textContent='Push off floors and walls with your hands. Swing the pickaxe at a gem. Grip picks up a piece, then reach over your shoulder and let go to drop it in your backpack. Grip behind your shoulder to take the backpack off and look inside. Right stick turns, B is the light, A puts the pickaxe away. Grip ladder rungs to climb out of the pit.'}).catch(()=>{});
 $('vr').onclick=async()=>{audio();try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});R.xr.setReferenceSpaceType('local-floor');await R.xr.setSession(s);xr=true;started=true;state='play';third=false;$('menu').hidden=true;$('hud').hidden=true;let n=0;const w=()=>{if(++n<12&&hq.lengthSq()===1&&hl[1]===1.6)return setTimeout(w,60);spawn();hud();toast('Follow the rails down',4)};setTimeout(w,200);
   s.addEventListener('end',()=>{xr=false;pads=[null,null];cam.position.set(0,0,0);state='play';spawn({p:headWorld(P),yaw:look.yaw});pause();size()})}catch(e){$('vrnote').textContent='The headset said no to VR. Allow VR for this page and try again.'}};
 
@@ -330,4 +349,4 @@ try{
   outfit();furnish();spawn();addMon();say('Ready',1);const s=L.stats;$('rt').textContent=`Light in this cave: ${(s.rays/1e6).toFixed(0)} million rays, traced on your graphics chip in ${s.trace<1000?s.trace.toFixed(0)+' ms':(s.trace/1000).toFixed(1)+' s'} while it loaded, then stored.`;
   draw(1/60);R.compile(scene,cam);R.render(scene,cam);$('load').hidden=true;$('menu').hidden=false;fadeTo=0;R.setAnimationLoop(frame);
 }catch(e){$('load').hidden=true;throw e}
-window.DM={scene,cam,R,xr(v){xr=v},get s(){return {state,L,P,look,inp,run,S,D,mon,pieces,carry,rack,ground,busy,heldB,loud,lift,sw,VR,pose,grip,pickG,bagG,spot,small:SMALL}},act,aim,step,draw,turn,play,spawn,take,strike,piece,grab,goal,bagIt,vrHands,caught,view(k){third=k},torch,now:()=>now};
+window.DM={scene,cam,R,xr(v){xr=v},get s(){return {state,L,P,look,inp,run,S,D,mon,pieces,carry,rack,ground,busy,heldB,lift,sw,VR,pose,grip,pickG,bagG,spot,small:SMALL}},act,aim,step,draw,turn,play,spawn,take,strike,piece,grab,goal,bagIt,vrHands,caught,view(k){third=k},torch,now:()=>now};

@@ -2,7 +2,7 @@
 
 An unofficial fan game inspired by GILLA and Gorilla Tag, for the browser and VR headsets, made as a claude.ai artifact. Not connected to Play Gilla or Another Axiom.
 
-One cave, mostly winding tunnels with loops and dead ends between a few chambers: break gems with a pickaxe, pick up the pieces, put them in the backpack on your back, sell them at the mine cart, and don't let the Grinner hear you.
+One cave, mostly winding tunnels with loops and dead ends between a few chambers: break gems with a pickaxe, pick up the pieces, put them in the backpack on your back, sell them at the mine cart, and keep out of the Grinner's way. Rubies and diamonds are in a pit below three ledges with log ladders. The Grinner walks a fixed loop down there, can't climb out, and runs for a few seconds if you are right in front of it.
 
 - `index.html` page, loading screen, menu and on-screen display
 - `game.js` input, pickaxe swings, gem pieces and bag, camp shop, monster, sound
