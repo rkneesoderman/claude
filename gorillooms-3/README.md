@@ -12,9 +12,15 @@ A VR sandbox with Gorilla Tag-style movement: no sticks, you push off the ground
 
 ![The Rotunda](rotunda.jpg)
 
+![Levels 2 to 10](levels-2-to-10.jpg)
+
+![Aero](aero.jpg)
+
 ## Levels
 
-Lobby (test world), Poolrooms, Backrooms, Level 1 (parking garage), Shinkansen, Airport, Airplane, Moon, School, Sunny Slides, Night Slides, Level 892, Level 33, Level -37 and the Rotunda.
+Lobby (test world), Poolrooms, Backrooms, Levels 1 to 10, The Hub, Shinkansen, Airport, Airplane, Moon, School, Sunny Slides, Night Slides, Level 892, Level 33, Level -37, the Rotunda, the Spa, Palm, Grassrooms and Aero (brought over from the DreamTapes Unreal project).
+
+Levels 2 to 10 are based on the level descriptions on the Backrooms Fandom wiki. The elevator goes to all of them.
 
 ## How to play
 
@@ -28,7 +34,7 @@ The full version runs as a Claude artifact. Multiplayer, saved photos, voice typ
 | Use things | Grip to grab, trigger to use | Look at it and click |
 | Spawn menu | Menu button, or hold X | M |
 | Use seats, the bus, slides | Sit or climb in | E |
-| Change level | Walk through a door | Doors, or number keys (0 is Sunny Slides, minus is Night Slides, = Level 892, [ Level 33, ] Level -37, \\ Rotunda) |
+| Change level | Ride the elevator | The elevator, or the number keys for some levels |
 
 ## Making changes
 
