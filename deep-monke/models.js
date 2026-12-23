@@ -55,7 +55,7 @@ diffuseColor.rgb=mix(mix(mix(fc,sc,sk),vec3(.2,.022,.026)*(.6+.8*nA),clamp(gr,0.
 // ---------- monkey sculpts (metres; head centre at the origin, face towards -z) ----------
 const ss=(a,b,x)=>{x=max(0,min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
 // measured from the reference picture: head 0.244 wide is the ruler, everything else is in that scale (K puts it in the game)
-const K=1.12,BY=.089,EX=.0562,EY=.0012,EZ=-.075,ER=.0268,ell2=(x,y,a,b)=>(hypot(x/a,y/b)-1)*min(a,b);
+export const K=1.12,BY=.089,EX=.0562,EY=.0012,EZ=-.075,ER=.0268,ell2=(x,y,a,b)=>(hypot(x/a,y/b)-1)*min(a,b);
 const slit=(open,x,y,z)=>{const my=-.0872-open*.008,h=.0041+open*.0275,w=.0625-open*.016,X=abs(x);if(!open){const a=max(X-w+.003,0),b=max(abs(y-my)-h+.003,0);return max(hypot(a,b)-.003+min(max(X-w+.003,abs(y-my)-h+.003),0),z+.075)}return max(ell2(x,y-my,w,h),z+.07)};
 const HEAD=(open=0)=>(x,y,z)=>{const X=abs(x);
   const o=Math.pow(Math.pow(X/(.1235*(1+.075*Math.exp(-(((y-.066)/.027)**2)))),2.27)+Math.pow(abs(y)/.1225,2.27),1/2.27);let d=(hypot(o,(z-.006)/.12)-1)*.12;   // the skull is a touch fuller than a ball
@@ -75,7 +75,7 @@ const rbox=(x,y,z,a,b,c,r)=>{const X=abs(x)-a+r,Y=abs(y)-b+r,Z=abs(z)-c+r;return
 // half the body's width, read off the picture every few rows from neck to belly: [height, half width]
 const OUT=[[-.05,.06],[-.085,.088],[-.0985,.0945],[-.108,.108],[-.1155,.127],[-.1227,.1455],[-.131,.1605],[-.1394,.1705],[-.1478,.178],[-.1645,.1865],[-.181,.1895],[-.198,.185],[-.2147,.172],[-.231,.155],[-.248,.1395],[-.265,.129],[-.283,.1225],[-.3095,.1185],[-.326,.1145],[-.3485,.11],[-.37,.1083],[-.393,.1078],[-.4155,.1066],[-.4266,.1025],[-.4377,.0965],[-.4489,.0872],[-.46,.0735],[-.4655,.063],[-.4711,.0465],[-.4745,.03],[-.476,0]];
 const outline=y=>{const n=OUT.length;if(y>=OUT[0][0])return OUT[0][1];if(y<=OUT[n-1][0])return (y-OUT[n-1][0])*3;let k=0;while(y<OUT[k+1][0])k++;const [a,p]=OUT[k],[b,q]=OUT[k+1],f=(y-a)/(b-a),l=k?OUT[k-1]:OUT[k],m=k<n-2?OUT[k+2]:OUT[k+1],s=(q-p),c0=l===OUT[k]?s:(q-l[1])*(b-a)/(b-l[0]),c1=m===OUT[k+1]?s:(m[1]-p)*(b-a)/(m[0]-a),g=f*f,h=g*f;return p*(2*h-3*g+1)+c0*(h-2*g+f)+q*(3*g-2*h)+c1*(h-g)};
-const TORSO=(x,y0,z)=>{const y=y0-BY,X=abs(x),w=outline(y),e=(outline(y+.002)-outline(y-.002))/.004,dp=w>.001?smin(w*.82,.095,.03)/w:.82;   // round at the neck and belly, flatter where it swells into the shoulders
+export const TORSO=(x,y0,z)=>{const y=y0-BY,X=abs(x),w=outline(y),e=(outline(y+.002)-outline(y-.002))/.004,dp=w>.001?smin(w*.82,.095,.03)/w:.82;   // round at the neck and belly, flatter where it swells into the shoulders
   return (Math.pow(Math.pow(X,2.12)+Math.pow(abs(z-.006)/dp,2.12),1/2.12)-w)/hypot(1,min(9,abs(e)))};
 const CHEST=(x,y0,z)=>z<0?(1-Math.pow(Math.pow(abs(x)/.0795,2.5)+Math.pow(abs(y0-BY+.317)/.111,2.5),1/2.5))*.08:-.06;
 // ---------- hands with real fingers ----------

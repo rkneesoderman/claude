@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Deep Monke</title>
-<meta name="claude:search" content="Deep Monke is an unofficial fan game inspired by GILLA and Gorilla Tag, set in one realistic cave, for the browser and VR headsets. You move only with your arms, light the way with a flashlight, break gems with a pickaxe, pick up the pieces, drop them in your bag and sell them at a mine cart for better pickaxes and backpacks. A nearly blind monster hunts by sound. The lighting is ray traced once while it loads.">
+<meta name="claude:search" content="Deep Monke is an unofficial fan game inspired by GILLA and Gorilla Tag, set in one realistic cave, for the browser and VR headsets. You move only with your arms, light the way with a flashlight, break gems with a pickaxe, pick up the pieces, drop them in the backpack on your back and sell them at a mine cart for better pickaxes and backpacks. A nearly blind monster hunts by sound. The lighting is ray traced once while it loads.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&family=Saira+Stencil+One&display=swap" rel="stylesheet">
@@ -61,11 +61,11 @@ select{min-height:44px;font-size:16px;background:#1b1815;border:1px solid #5a514
 <div id="fade"></div>
 <div id="load"><h2>Deep Monke</h2><b><i id="loadB"></i></b><span id="loadT" role="status">Loading</span></div>
 <main id="menu" hidden><div class="card"><h1>Deep Monke</h1>
- <p>Break gems out of the rock, pick up the pieces and carry them home in your bag. The Grinner is nearly blind, but it hears every swing.</p>
+ <p>Break gems out of the rock, pick up the pieces and carry them home in the backpack on your back. The Grinner is nearly blind, but it hears every swing.</p>
  <div class="go"><button id="play" class="main">Go in</button><button id="vr" hidden>Go in with your headset</button></div>
  <p id="vrnote">Open this page in your headset's browser to play in VR.</p>
- <table id="keys"><tr><td>W A S D, mouse</td><td>Move and look</td></tr><tr><td>Click a gem</td><td>Swing your pickaxe. Hold to keep going</td></tr><tr><td>Click a piece</td><td>Pick it up. Click again to bag it</td></tr><tr><td>Space</td><td>Jump. Hold it at a wall to climb</td></tr><tr><td>Shift</td><td>Go fast, but loud</td></tr><tr><td>F, V</td><td>Flashlight, see your monke</td></tr></table>
- <table id="keysT" hidden><tr><td>Left thumb</td><td>Walk. Push further to run, which is loud</td></tr><tr><td>Right side</td><td>Look. Tap a gem or a piece to use it</td></tr><tr><td>Use</td><td>Swing, pick up, put in your bag</td></tr><tr><td>Jump</td><td>Hold it at a wall to climb</td></tr></table>
+ <table id="keys"><tr><td>W A S D, mouse</td><td>Move and look</td></tr><tr><td>Click a gem</td><td>Swing your pickaxe. Hold to keep going</td></tr><tr><td>Click a piece</td><td>Pick it up. Click again to put it in your backpack</td></tr><tr><td>Space</td><td>Jump. Hold it at a wall to climb</td></tr><tr><td>Shift</td><td>Go fast, but loud</td></tr><tr><td>F, V</td><td>Flashlight, see your monke</td></tr></table>
+ <table id="keysT" hidden><tr><td>Left thumb</td><td>Walk. Push further to run, which is loud</td></tr><tr><td>Right side</td><td>Look. Tap a gem or a piece to use it</td></tr><tr><td>Use</td><td>Swing, pick up, put in your backpack</td></tr><tr><td>Jump</td><td>Hold it at a wall to climb</td></tr></table>
  <div id="fur" role="group" aria-label="Fur colour"></div>
  <div class="set"><label><input type="checkbox" id="snd"> Sound</label><label>Look speed <input type="range" id="sens" min="0.3" max="2.5" step="0.1"></label><label>Arms <select id="feel"><option value="mine">My feel</option><option value="gtag">Gorilla Tag feel</option></select></label></div>
  <p class="fine" id="rt"></p>

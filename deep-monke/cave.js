@@ -9,31 +9,62 @@ export const rng=s=>()=>(s=(s*16807)%2147483647)/2147483647;
 export const GEMS=[ // what a piece is worth, how strong a pickaxe has to be, and how much hitting it takes
   {id:'quartz',name:'Quartz',col:0xe6e2f5,val:6,need:1,hp:2.6},{id:'amethyst',name:'Amethyst',col:0xa650ff,val:11,need:1,hp:3.6},{id:'sapphire',name:'Sapphire',col:0x2f7dff,val:24,need:2,hp:6},
   {id:'emerald',name:'Emerald',col:0x1fdc6a,val:32,need:2,hp:7},{id:'ruby',name:'Ruby',col:0xff2a3c,val:65,need:3,hp:11},{id:'diamond',name:'Diamond',col:0xa8f4ff,val:170,need:4,hp:18}];
-export const F0=-3.35,CART=[1.7,F0,-2.2],LAKE=[2,-37.5,4.4];   // camp floor, where you sell, the lake
-const Q=[ // from, to, size at each end
-  [[0,0,-3.4],[0,0,-6.6],5.2,5.2],[[0,-1.95,-10],[2,-4.9,-22],2.25,2.7],[[0,-2.5,-33],[3,-2.5,-38.5],12,11.4],
-  [[-9,-5.2,-37],[-23,-6.9,-42],2.5,2.6],[[-31,-4.7,-45],[-33,-4.7,-50],8.4,8.4],[[13,-5.2,-38],[23,-6.8,-42],2.5,2.6],[[31,-4.5,-44],[33,-4.5,-49],8,8.4],
-  [[-30,-7.6,-56],[-12,-12,-70],2.5,2.8],[[29,-7.4,-55],[13,-12,-70],2.5,2.8],[[3,-5.6,-48],[1,-11.8,-66],2.3,2.6],[[-2,-9,-76],[4,-9,-80],12,11],[[7,-12.2,-88],[11,-12.5,-97],1.9,2],[[13,-10.8,-102],[13.5,-10.8,-104],4.8,4.8],[[1,4,-34],[1,16,-34],2.3,1.7]];
-for(const q of Q){const r=max(q[2],q[3])+4;q.push(min(q[0][0],q[1][0])-r,max(q[0][0],q[1][0])+r,min(q[0][2],q[1][2])-r,max(q[0][2],q[1][2])+r)}
+export const F0=-3.35,CART=[1.7,F0,-2.2],LAKE=[2.4,-36.2,2.5];   // camp floor, where you sell, the lake
+// chambers: from, to (x, z), radius, floor
+const ROOM=[[[0,-3.4],[0,-6.6],5.2,F0],[[.4,-33],[1.8,-35.6],6.6,-7.06],[[-31.6,-47],[-33,-49],4.3,-9.1],[[33,-46],[34,-48],4.1,-8.7],[[0,-77.5],[2.6,-79.5],5,-13.6],[[12,-103.4],[13,-104.6],3.6,-14.7]];
+// tunnels: where each one bends. They cross and join, some loop back round, and some just end
+const WAY=[
+  [[0,-8],[-.4,-10.6],[-3.6,-14],[-2.8,-18.4],[2.6,-20.4],[4.6,-24.4],[1.6,-29.5]],                                                             // 0 camp down to the lake, with the rails
+  [[-3.6,-14],[-9,-14.4],[-14,-17.6],[-12.4,-23.6],[-17.6,-27.6],[-24,-25],[-29.6,-28.8],[-26.8,-34.6],[-31.4,-39.6],[-31.8,-45]],             // 1 the back way west
+  [[-4,-35],[-10.5,-34.4],[-15,-38.6],[-12.4,-44],[-17,-48.4],[-22.6,-45],[-27,-47.6],[-30.6,-47.4]],                                          // 2 lake to the blue chamber
+  [[5.4,-33],[12.6,-29.8],[18.4,-33.4],[16.8,-39.6],[22.4,-43],[27.4,-38.8],[31.6,-41.6],[33,-45]],                                            // 3 lake to the green chamber
+  [[12.6,-29.8],[14.6,-23.6],[21,-21],[24.4,-26.4],[30,-28],[32.6,-22.2],[38.6,-24.6],[39,-32],[37,-38.6],[38.8,-44.4],[35,-47]],              // 4 the back way east
+  [[2.6,-39.6],[5.4,-46],[.4,-50.4],[-4.6,-54.4],[-1.6,-60],[4.6,-62],[5.6,-67.4],[1.6,-74]],                                                  // 5 lake down to the red chamber
+  [[-32.6,-50.4],[-37.6,-57],[-34,-62.8],[-27,-61.6],[-22.8,-66.8],[-26.4,-73],[-20.6,-77.4],[-14.6,-73.4],[-9,-76],[-3.6,-78]],               // 6 blue to red
+  [[34,-50],[38.6,-55.6],[35,-61.6],[28.4,-60],[23.8,-64.6],[27,-70.6],[21.4,-74.6],[15.4,-71],[10.4,-75],[5,-78.6]],                          // 7 green to red
+  [[-12.4,-44],[-11.4,-51],[-16.4,-56.6],[-11.4,-61.6],[-6,-59.6],[-2.6,-57.6]],                                                              // 8 cut through, west
+  [[5,-63.6],[10.8,-61.2],[12,-55],[17.6,-52.4],[18.4,-46.4],[16.8,-39.6]],                                                                    // 9 cut through, east
+  [[.4,-82],[-3,-87.4],[-9,-87.6],[-12.4,-93],[-7.6,-98.4],[-1,-95.4],[4,-99.6],[7,-104.4],[11.4,-104]],                                       // 10 down to the diamonds
+  [[5,-81],[11.8,-83],[17,-87.6],[12.6,-92.6],[17.4,-97.4],[13.6,-102]],                                                                       // 11 and the other way down
+  [[-34,-62.8],[-40,-66.4],[-38.6,-72.4],[-33.4,-74.8],[-34.6,-81],[-29,-84]],                                                                 // 12 dead end
+  [[27,-70.6],[33.4,-72],[36.4,-77.4],[31,-82.4],[24.4,-81.6]],                                                                                // 13 dead end
+  [[-14,-17.6],[-20.6,-16.4],[-25.6,-19],[-31.6,-16.6],[-36.6,-20.6],[-37,-27]],                                                               // 14 dead end
+  [[14.6,-23.6],[9.6,-19],[12.4,-13.4],[19,-12.6]]];                                                                                           // 15 dead end
+const SG=[],HALL=[],TUN=[],PATH=[],half62=r=>min(r*.62,3.6+r*.08);   // every piece of the cave as a short fat line with a floor under it
+const flat=(q,x,z)=>{const dx=q.b[0]-q.a[0],dz=q.b[1]-q.a[1];return clamp(((x-q.a[0])*dx+(z-q.a[1])*dz)/(dx*dx+dz*dz||1),0,1)};
+// the piece whose middle line is nearest, looking straight down
+const col=(x,z,L=SG)=>{let b=null,e0=1e9,t0=0;for(const q of L){if(q.shaft)continue;const t=flat(q,x,z),R=q.r0+(q.r1-q.r0)*t,e=hypot(x-q.a[0]-(q.b[0]-q.a[0])*t,z-q.a[1]-(q.b[1]-q.a[1])*t)-R;if(e<e0){e0=e;b=q;t0=t}}if(!b||e0>1)return null;const R=b.r0+(b.r1-b.r0)*t0,fl=b.f0+(b.f1-b.f0)*t0;return {fl,cy:fl+half62(R),R,room:b.room}};
+ROOM.forEach(([a,b,r,f],i)=>{const q={id:i,room:true,a,b,r0:r,r1:r,f0:f,f1:f};SG.push(q);HALL.push(q)});
+WAY.forEach((w,n)=>{const P=[],g=i=>w[clamp(i,0,w.length-1)];for(let i=0;i<w.length-1;i++)for(let k=0;k<6;k++){const t=k/6,[a,b,c,d]=[g(i-1),g(i),g(i+1),g(i+2)];P.push([0,1].map(j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t*t*t)))}P.push(g(99).slice());
+  const S=[0];for(let i=1;i<P.length;i++)S.push(S[i-1]+hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const len=S.at(-1),c0=col(...P[0]),c1=col(...P.at(-1)),f0=c0?c0.fl:-9,dead=!c1,f1=dead?f0-1.2:c1.fl,h=n*2.3;
+  const at=P.map((p,i)=>{const s=S[i],u=s/len,e=min(1,s/4,(dead?9:len-s)/4),r=n===0?1.95+.2*sin(s*.4):max(1.35,1.72+.38*sin(s*.31+h)+.26*sin(s*.83+h*2)+(dead&&u>.88?.8:0));return {p,s,r,f:f0+(f1-f0)*(u*u*(3-2*u)*.4+u*.6)+e*(n?.4:.12)*sin(s*.42+h)}});
+  for(let i=0;i<at.length-1;i++){const a=at[i],b=at[i+1],q={id:10+n,a:a.p,b:b.p,r0:a.r,r1:b.r,f0:a.f,f1:b.f};SG.push(q);TUN.push(q)}
+  PATH.push(s=>{let i=0;while(i<at.length-2&&at[i+1].s<s)i++;const a=at[i],b=at[i+1],t=clamp((s-a.s)/(b.s-a.s||1),0,1),l=hypot(b.p[0]-a.p[0],b.p[1]-a.p[1])||1;return {x:a.p[0]+(b.p[0]-a.p[0])*t,z:a.p[1]+(b.p[1]-a.p[1])*t,dx:(b.p[0]-a.p[0])/l,dz:(b.p[1]-a.p[1])/l,r:a.r+(b.r-a.r)*t,len}})});
+SG.push({id:99,shaft:true,a:[1,-34],b:[1,-34],r0:2.3,r1:1.7,f0:1,f1:16});
+// which pieces are close to each patch of ground, so a point only looks at a few of them
+const BK=5,BX=-50,BZ=-116,BN=21,BM=25,BU=Array.from({length:BN*BM},()=>[]);for(const q of SG){const m=max(q.r0,q.r1)+3.6;for(let k=0;k<BM;k++)for(let i=0;i<BN;i++){const cx=BX+(i+.5)*BK,cz=BZ+(k+.5)*BK,t=flat(q,cx,cz);if(hypot(cx-q.a[0]-(q.b[0]-q.a[0])*t,cz-q.a[1]-(q.b[1]-q.a[1])*t)<m+BK*.71)BU[i+k*BN].push(q)}}
 // quick noise from a shuffled table
 const PT=new Uint8Array(512),PF=new Float32Array(256);{const r=rng(4242),a=[...Array(256).keys()];for(let i=255;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}for(let i=0;i<512;i++)PT[i]=a[i&255];for(let i=0;i<256;i++)PF[i]=r()-.5}
 const ns=(x,y,z)=>{const i=floor(x),j=floor(y),k=floor(z);let u=x-i,v=y-j,w=z-k;u=u*u*(3-2*u);v=v*v*(3-2*v);w=w*w*(3-2*w);const I=i&255,J=j&255,K=k&255,h=(a,b,c)=>PF[PT[PT[PT[I+a&255]+J+b&255]+K+c&255]];
   const a=h(0,0,0)+(h(1,0,0)-h(0,0,0))*u,b=h(0,1,0)+(h(1,1,0)-h(0,1,0))*u,c=h(0,0,1)+(h(1,0,1)-h(0,0,1))*u,d=h(0,1,1)+(h(1,1,1)-h(0,1,1))*u;return (a+(b-a)*v)*(1-w)+(c+(d-c)*v)*w};
-const seg=(q,x,z)=>{const [a,b]=q,dx=b[0]-a[0],dz=b[2]-a[2];return clamp(((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz||1),0,1)};
-const near=(x,y,z)=>{let d=99,c=null;for(const q of Q){if(x<q[4]||x>q[5]||z<q[6]||z>q[7])continue;const [a,b,r0,r1]=q,shaft=q===Q[13],t=shaft?clamp((y-a[1])/(b[1]-a[1]),0,1):seg(q,x,z),R=r0+(r1-r0)*t,cy=a[1]+(b[1]-a[1])*t,e=hypot(x-a[0]-(b[0]-a[0])*t,(y-cy)*(shaft?1:1.12),z-a[2]-(b[2]-a[2])*t)-R;
-    let fl=cy-min(R*.62,3.6+R*.08);if(q===Q[0])fl=F0;if(q===Q[2]){const l=clamp((LAKE[2]+1.6-hypot(x-LAKE[0],z-LAKE[1]))/2.6,0,1);fl-=.62*l*l*(3-2*l)}
-    const v=shaft?e:smax(e,fl-y,q===Q[0]?.5:.9);if(!shaft&&e<(c?c.e:1e9))c={e,cy,R,fl};d=d>90?v:smin(d,v,q===Q[0]?.9:1.8)}return [d,c]};
+const near=(x,y,z)=>{const U=BU[clamp(floor((x-BX)/BK),0,BN-1)+clamp(floor((z-BZ)/BK),0,BM-1)*BN];let d=99,c=null;
+  for(let i=0;i<U.length;){const id=U[i].id;let e=1e9,R=0,fl=0,cy=0,room=false,shaft=false;   // along one tunnel the nearest piece counts, so bends stay smooth
+    for(;i<U.length&&U[i].id===id;i++){const q=U[i];if(q.shaft){shaft=true;const t=clamp((y-q.f0)/(q.f1-q.f0),0,1);R=q.r0+(q.r1-q.r0)*t;e=hypot(x-q.a[0],y-clamp(y,q.f0,q.f1),z-q.a[1])-R;continue}
+      const t=flat(q,x,z),r=q.r0+(q.r1-q.r0)*t,f=q.f0+(q.f1-q.f0)*t,k=f+half62(r),g=hypot(x-q.a[0]-(q.b[0]-q.a[0])*t,(y-k)*(q.room?1.12:1),z-q.a[1]-(q.b[1]-q.a[1])*t)-r;if(g<e){e=g;R=r;fl=f;cy=k;room=!!q.room}}
+    if(id===1){const l=clamp((LAKE[2]+1.6-hypot(x-LAKE[0],z-LAKE[1]))/2.6,0,1);fl-=.62*l*l*(3-2*l)}
+    const v=shaft?e:smax(e,fl-y,room&&id?.8:.45);if(!shaft&&e<(c?c.e:1e9))c={e,cy,R,fl};d=d>90?v:smin(d,v,1.1)}return [d,c]};
 // pillars [x,z,r] and boulders [x,y,z,rx,ry,rz]
-const PIL=[[-6.4,-30.6,1.05],[9.6,-31.5,.95],[-5,-43.5,1.1],[-35.6,-44,.95],[-28.6,-51,.8],[36,-47.6,1],[28.4,-43.8,.75],[-6.5,-80.5,1.35],[7.5,-74.6,1.1],[1,-84,.9]],
-ROCK=[[-9.8,-6.4,-29.2,2,1.5,2.1],[10.4,-6.1,-42.4,2.6,2.1,2.2],[7.4,-6.6,-28,1.7,1.1,1.6],[-3.6,-6.7,-26.6,1.5,1.2,1.3],[-37.4,-8.4,-50.4,2.2,1.7,2],[-26.4,-8.6,-45.6,1.5,1.1,1.4],[37.4,-7.9,-43.4,2,1.9,2.1],[37,-8.2,-52.6,1.7,1.3,1.6],[-9.6,-12.6,-75.6,2.3,2,2],[11.2,-12.3,-81.6,2.5,2.4,2.2],[4,-13.2,-70.8,1.6,1.1,1.4],[-4.5,-13.1,-85.4,1.8,1.3,1.6]];
+const PIL=[[-3.6,-37.2,.6],[5.4,-31.2,.55],[-34.6,-45.6,.5],[35.6,-49,.5],[-2.6,-80.6,.75],[4.4,-76.2,.65]],
+ROCK=[[-3.4,-29.4,-7,1.3,.9,1.2],[-29.6,-50.2,-9,1.2,.9,1.1],[31.2,-48.8,-8.6,1.1,1,1.2],[4.6,-82.6,-13.5,1.5,1.2,1.3],[-3.8,-74.6,-13.5,1.3,1.1,1.2]].map(([x,z,y,u,v,w])=>[x,y+.1,z,u,v,w]);
 const air=(x,y,z)=>{let [d,c]=near(x,y,z);if(d>2.6||!c&&d>2)return d;
   for(const [a,b,q] of PIL){const e=hypot(x-a,z-b);if(e<q+2.8)d=smax(d,q+.5*max(0,abs(y-(c?c.cy:y))/4-.4)+.22*sin(y*1.3+a)+.12*sin(Math.atan2(z-b,x-a)*3+y)-e,1.4)}
   for(const [a,b,k,u,v,w] of ROCK){if(abs(x-a)>u+1.5||abs(y-b)>v+1.5||abs(z-k)>w+1.5)continue;const e=(hypot((x-a)/u,(y-b)/v,(z-k)/w)-1)*min(u,v,w);if(e<1.4)d=smax(d,-e+.5*ns(x*1.3,y*1.3,z*1.3),.35)}
   if(d<-2.8)return d;
   // rough walls, gentle floors: big lumps, broken ledges in layers, small knocks
-  const fl=c?c.fl:-99,hi=clamp((y-fl-.35)/1.7,0,1),k=.13+hi,camp=z>-9.2?.45:1,n1=ns(x*.36,y*.4,z*.36),n2=ns(x*.95+9,y*1.05,z*.95);d+=(n1*2.1+(abs(n2)*2-.42)*.95)*k*camp;
+  const fl=c?c.fl:-99,hi=clamp((y-fl-.35)/1.7,0,1),k=.13+hi,camp=z>-9.2?.45:c?clamp(c.R/3.6,.46,1):1,n1=ns(x*.36,y*.4,z*.36),n2=ns(x*.95+9,y*1.05,z*.95);d+=(n1*2.1+(abs(n2)*2-.42)*.95)*k*camp;
   const s=y*.72+n1*2.4,t=s-floor(s);d+=(t<.72?t/.72:(1-t)/.28)*.34*hi*camp*clamp(n1*4+.6,0,1);return z>-1.4?smax(d,z+.4,.3):d};
 
+export const ways=()=>PATH;
 export async function buildCave({small,env,tick=()=>{}}){
   const L={id:'cave',world:createWorld(),G:new THREE.Group(),buttons:[],tick:[],spawn:{p:[0,F0+.72,-3.4],yaw:0},area:[-44,-110,46,0],kill:-22,crystals:[],lamps:[],stats:{}},r=rng(77);
   const cell=.4,mn=[-43.5,-17.6,-110],mx=[45,14.4,.8],n=[0,1,2].map(a=>ceil((mx[a]-mn[a])/cell)+1),[nx,ny,nz]=n,D=new Float32Array(nx*ny*nz),t0=performance.now();
@@ -49,19 +80,22 @@ export async function buildCave({small,env,tick=()=>{}}){
   const g=surfaceNets((x,y,z)=>at(x,y,z),mn,mx,cell,D);tick(.45);await new Promise(f=>setTimeout(f));
   const P=Array.from(g.attributes.position.array),N=Array.from(g.attributes.normal.array,v=>-v),I=[];{const a=g.index.array;for(let i=0;i<a.length;i+=3)I.push(a[i],a[i+2],a[i+1])}
   const solid=[];const hitTris=(from)=>{const v=new Float32Array((I.length-from)*3);for(let i=from,o=0;i<I.length;i++){const k=I[i]*3;v[o++]=P[k];v[o++]=P[k+1];v[o++]=P[k+2]}addTris(L.world,v)};hitTris(0);const base=P.length/3;L.stats.shape=performance.now()-t0;
-  L.floorAt=(x,z)=>{const c=near(x,-3,z)[1];if(!c)return null;let y=c.cy;if(at(x,y,z)>-.3){y=c.fl+1.1;if(at(x,y,z)>-.3)return null}for(let k=0;k<80;k++){const d=at(x,y,z);if(d>-.04)break;y+=min(-.04,d*.6)}return y<mn[1]+.6?null:y};
-  const roofAt=(x,z)=>{const c=near(x,-3,z)[1];if(!c)return null;let y=c.cy;if(at(x,y,z)>-.3)return null;for(let k=0;k<80;k++){const d=at(x,y,z);if(d>-.04)return y;y-=min(-.04,d*.6)}return null};
+  L.floorAt=(x,z)=>{const c=col(x,z);if(!c)return null;let y=c.cy;if(at(x,y,z)>-.3){y=c.fl+1.1;if(at(x,y,z)>-.3)return null}for(let k=0;k<80;k++){const d=at(x,y,z);if(d>-.04)break;y+=min(-.04,d*.6)}return y<mn[1]+.6?null:y};
+  const roofAt=(x,z)=>{const c=col(x,z);if(!c)return null;let y=c.cy;if(at(x,y,z)>-.3)return null;for(let k=0;k<80;k++){const d=at(x,y,z);if(d>-.04)return y;y-=min(-.04,d*.6)}return null};
   // adds a closed shape to the rock itself, so it is textured, lit and shadowed like the walls
   const grow=(pts,seg,hard)=>{const b=P.length/3,from=I.length,R=pts.length,q=pts.flat();for(let i=0;i<R;i++)for(let j=0;j<seg;j++)P.push(...pts[i][j]);const nn=new Float32Array(R*seg*3),tri=[];
     for(let i=0;i<R-1;i++)for(let j=0;j<seg;j++){const a=i*seg+j,c=i*seg+(j+1)%seg;tri.push([a,a+seg,c],[c,a+seg,c+seg])}let vol=0;const O=q[0];for(const [a,c,d] of tri){const A=q[a],C=q[c],E=q[d],x=A[0]-O[0],y=A[1]-O[1],z=A[2]-O[2],u=C[0]-O[0],v=C[1]-O[1],w=C[2]-O[2],k=E[0]-O[0],l=E[1]-O[1],m=E[2]-O[2];vol+=x*(v*m-w*l)-y*(u*m-w*k)+z*(u*l-v*k)}if(vol<0)for(const t of tri)t.reverse();
     for(const [a,c,d] of tri){const A=q[a],C=q[c],E=q[d],ux=C[0]-A[0],uy=C[1]-A[1],uz=C[2]-A[2],vx=E[0]-A[0],vy=E[1]-A[1],vz=E[2]-A[2],m=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx];for(const k of [a,c,d])for(let s=0;s<3;s++)nn[k*3+s]+=m[s];I.push(a+b,c+b,d+b)}
     for(let i=0;i<R*seg;i++){const l=hypot(nn[i*3],nn[i*3+1],nn[i*3+2])||1;N.push(nn[i*3]/l,nn[i*3+1]/l,nn[i*3+2]/l)}if(hard)hitTris(from)};
   const spike=(x,y,z,len,rad,dir,hard)=>{const S=9,R=9,s=r()*99,pts=[],lx=(r()-.5)*.12,lz=(r()-.5)*.12;for(let i=0;i<=R;i++){const t=i/R,a=rad*((1-t)**(dir<0?1.25:1.05)*(1+.22*sin(t*17+s)*(1-t))+.012)+(i===0?rad*.7:i===1?rad*.18:0),h=y+dir*(len*t-(i===0?.25:0)),row=[];for(let j=0;j<S;j++){const o=(dir>0?-1:1)*j/S*PI*2,k=a*(1+.16*sin(o*3+s+t*4)+.1*sin(o*5-s));row.push([x+cos(o)*k+lx*t*len,h,z+sin(o)*k+lz*t*len])}pts.push(row)}grow(pts,S,hard)};
-  const HALL=[Q[2],Q[4],Q[6],Q[10],Q[12]],spot=(h,k=1)=>{const a=r()*PI*2,d=Math.sqrt(r())*(h[2]+.5)*k,t=r();return [h[0][0]+(h[1][0]-h[0][0])*t+cos(a)*d,h[0][2]+(h[1][2]-h[0][2])*t+sin(a)*d]};
-  for(let c=0;c<44;c++){const h=HALL[c%5],[cx,cz]=spot(h,.95);if(hypot(cx-1,cz+34)<3.6)continue;for(let i=0,m=2+r()*6;i<m;i++){const x=cx+(r()-.5)*3.2,z=cz+(r()-.5)*3.2,y=roofAt(x,z);if(y===null)continue;const f=L.floorAt(x,z),room=f===null?2:y-f,b=r()**2.2,len=min(room*.62,.35+b*2.9),rad=.05+len*(.075+r()*.05);if(room<1.6)continue;spike(x,y+.1,z,len,rad,-1,false);
+  const spot=(q,k=1)=>{const a=r()*PI*2,d=Math.sqrt(r())*max(q.r0,q.r1)*k,t=r();return [q.a[0]+(q.b[0]-q.a[0])*t+cos(a)*d,q.a[1]+(q.b[1]-q.a[1])*t+sin(a)*d]},pick=a=>a[r()*a.length|0];
+  for(let c=0;c<26;c++){const h=HALL[1+c%5],[cx,cz]=spot(h,.95);if(hypot(cx-1,cz+34)<3.2)continue;for(let i=0,m=2+r()*6;i<m;i++){const x=cx+(r()-.5)*2.6,z=cz+(r()-.5)*2.6,y=roofAt(x,z);if(y===null)continue;const f=L.floorAt(x,z),room=f===null?2:y-f,b=r()**2.2,len=min(room*.5,.3+b*2.2),rad=.05+len*(.075+r()*.05);if(room<1.6)continue;spike(x,y+.1,z,len,rad,-1,false);
       if(f!==null&&len>.8&&r()<.62&&hypot(x-LAKE[0],z-LAKE[1])>LAKE[2]+1)spike(x+(r()-.5)*.1,f-.12,z,len*(.25+r()*.4),rad*1.35,1,true)}}
+  // tunnels: short ones overhead, and taller ones only against the walls so there is always a way through
+  for(let c=0;c<150;c++){const q=pick(TUN);if(q.id===10)continue;const [x,z]=spot(q,.95),y=roofAt(x,z),f=L.floorAt(x,z);if(y===null||f===null)continue;const g=y-f,w=col(x,z),side=at(x,f+.7,z)>-.5;if(g<1.5)continue;const len=min(side?g*.5:max(.12,g-1.75),.18+r()**2*1.1);spike(x,y+.08,z,len,.035+len*(.08+r()*.05),-1,false);if(side&&r()<.4)spike(x,f-.1,z,.2+r()*.5,.07+r()*.07,1,true)}
+  const railNear=(x,z)=>{let b=z>-9?abs(x):9;for(const q of TUN){if(q.id!==10)break;const t=flat(q,x,z);b=min(b,hypot(x-q.a[0]-(q.b[0]-q.a[0])*t,z-q.a[1]-(q.b[1]-q.a[1])*t))}return b};
   // fallen rock: lots of little stones, some big enough to push off
-  for(let i=0;i<(small?260:460);i++){const all=i<30?Q[0]:i<80?Q[1]:Q[2+(r()*11|0)],t=r(),a=r()*PI*2,d=Math.sqrt(r())*(all[2]+.4),x=all[0][0]+(all[1][0]-all[0][0])*t+cos(a)*d,z=all[0][2]+(all[1][2]-all[0][2])*t+sin(a)*d,y=L.floorAt(x,z);if(y===null)continue;const wall=at(x,y+.4,z)>-.55,big=r()<(wall?.26:.03),s=big?.14+r()*.3:.035+r()*.09;if(hypot(x,z+4.8)<4.2&&s>.1||i<80&&abs(x-seg(Q[1],x,z)*2)<.75&&s>.07)continue;
+  for(let i=0;i<(small?330:560);i++){const [x,z]=spot(i<30?HALL[0]:i%4===0?HALL[1+(r()*5|0)]:pick(TUN),1.02),y=L.floorAt(x,z);if(y===null)continue;const wall=at(x,y+.4,z)>-.55,big=r()<(wall?.26:.03),s=big?.14+r()*.3:.035+r()*.09;if(hypot(x,z+4.8)<4.2&&s>.1||s>.07&&railNear(x,z)<.75)continue;
     const S=big?9:6,R=big?6:4,q=r()*99,e=[.8+r()*.5,.55+r()*.4,.8+r()*.5],pts=[];for(let u=0;u<=R;u++){const th=u/R*PI,row=[];for(let v=0;v<S;v++){const o=v/S*PI*2,X=sin(th)*cos(o),Y=cos(th),Z=sin(th)*sin(o),k=s*(1+.5*ns(X*1.7+q,Y*1.7,Z*1.7)+.35*ns(X*4+q,Y*4,Z*4));row.push([x+X*k*e[0],y+s*.25+Y*k*e[1],z+Z*k*e[2]])}pts.push(row)}grow(pts.map(w=>w.slice().reverse()),S,big)}
   const rockN=P.length/3;
 
@@ -74,10 +108,12 @@ export async function buildCave({small,env,tick=()=>{}}){
   const cyl=(m,p,r0,r1,h,o={})=>{const g=new THREE.CylinderGeometry(r0,r1,h,o.s||16,1,!!o.open);if(o.rx)g.rotateX(o.rx);if(o.rz)g.rotateZ(o.rz);if(o.ry)g.rotateY(o.ry);g.translate(...p);put(m,g)};
   const lampG=[];const lantern=(x,y,z,I,hook=.3)=>{cyl('iron',[x,y-.13,z],.075,.085,.035);cyl('iron',[x,y+.13,z],.03,.08,.06);cyl('iron',[x,y+.175,z],.012,.012,.04);for(let k=0;k<4;k++){const a=k*PI/2+.4;cyl('iron',[x+cos(a)*.07,y,z+sin(a)*.07],.005,.005,.24,{s:5})}cyl('iron',[x,y+.18+hook/2,z],.005,.005,hook,{s:5});lampG.push([x,y,z]);L.lamps.push({p:[x,y,z],r:.07,c:[1,.56,.22],I,R:15})};
   const frame=(x,z,yaw,w,h,lamp)=>{const f=L.floorAt(x,z);if(f===null)return;const c=cos(yaw),s=sin(yaw),p=(u,y,v=0)=>[x+c*u+s*v,f+y,z-s*u+c*v],j=()=>(r()-.5)*.09;beam(p(-w+j(),-.3),p(-w+.12+j(),h),.2,.22);beam(p(w+j(),-.3),p(w-.12+j(),h),.2,.22);beam(p(-w-.3,h+.1+j()),p(w+.3,h+.1+j()),.24,.22);beam(p(-w+.1,h-.55),p(-w+.6,h),.1,.1);beam(p(w-.1,h-.55),p(w-.6,h),.1,.1);for(let k=-2;k<=2;k++)beam(p(k*w/2.3,h+.25,-.75),p(k*w/2.3+j(),h+.24,.75),.24,.035,'wood',false);if(lamp){const q=p(.45,h-.42);lantern(...q,lamp,.24)}};
-  frame(0,-9.7,0,1.45,2.05,7);frame(.7,-14,-.17,1.55,2.1,0);frame(1.35,-18.2,-.17,1.6,2.15,7);frame(2.05,-22.4,-.17,1.7,2.3,0);frame(-14,-38.8,1.2,1.5,2.05,5);frame(17,-39.6,-1.2,1.5,2.05,5);frame(-22,-62.2,.85,1.5,2.1,4.5);frame(21.4,-62.4,-.85,1.5,2.1,0);frame(2,-56,.1,1.4,2,4.5);
-  // rails from camp down to the big hall
-  {const path=[];for(let z=-1.6;z>=-26;z-=.5){const t=clamp((-10-z)/12,0,1),x=z>-10?.0:2*t+(z<-22?(-22-z)*.12:0),y=L.floorAt(x,z);if(y!==null)path.push([x+.0,y,z])}for(let k=2;k<path.length-2;k++)path[k][1]=(path[k-2][1]+path[k-1][1]+path[k][1]+path[k+1][1]+path[k+2][1])/5;
-    for(let k=0;k<path.length-1;k++){const [a,b]=[path[k],path[k+1]];for(const s of [-.34,.34])beam([a[0]+s,a[1]+.03,a[2]],[b[0]+s,b[1]+.03,b[2]-.01],.045,.07,'rust',false);if(k%2===0)beam([a[0]-.55,a[1]-.02,a[2]+(r()-.5)*.1],[a[0]+.55,a[1]-.015,a[2]+(r()-.5)*.1],.15,.07,'wood',false)}}
+  // timber sets hold up the tunnels, turned square to whichever way each one runs: [tunnel, metres along, lantern]
+  for(const [n,m,l] of [[0,1.6,7],[0,7.6,0],[0,12.4,6],[0,18,0],[0,23,6.5],[1,7,5],[1,24,0],[1,40,4.5],[2,7,5],[2,22,0],[2,31,4],[3,8,5],[3,24,0],[3,33,4],[4,16,4.5],[4,37,0],[5,6,5],[5,18,0],[5,29,4.5],[6,12,4.5],[6,33,0],[7,12,4.5],[7,34,0],[8,9,4],[9,14,4],[10,10,0],[10,27,4],[11,12,4],[12,14,0],[13,10,4],[14,12,4]]){const q=PATH[n](m);frame(q.x,q.z,Math.atan2(q.dx,q.dz),min(1.5,q.r*.8),min(2.05,q.r*1.2),l)}
+  // rails from camp down to the lake, following every bend
+  {const path=[];for(let z=-1.6;z>-8;z-=.5)path.push([0,0,z]);const E=PATH[0](0).len;for(let m=0;m<E-1;m+=.5){const q=PATH[0](m);path.push([q.x,0,q.z])}for(const q of path)q[1]=L.floorAt(q[0],q[2])??F0;for(let e=0;e<3;e++)for(let k=1;k<path.length-1;k++)for(const a of [0,1,2])path[k][a]=(path[k-1][a]+path[k][a]*2+path[k+1][a])/4;
+    const S=path.map((q,k)=>{const a=path[max(0,k-1)],b=path[min(path.length-1,k+1)],l=hypot(b[0]-a[0],b[2]-a[2])||1;return [-(b[2]-a[2])/l,(b[0]-a[0])/l]}),pt=(k,w,h)=>[path[k][0]+S[k][0]*w,path[k][1]+h,path[k][2]+S[k][1]*w];
+    for(let k=0;k<path.length-1;k++){for(const s of [-.34,.34])beam(pt(k,s,.03),pt(k+1,s,.03),.045,.07,'rust',false);if(k%2===0)beam(pt(k,-.55,-.02),pt(k,.55,-.015),.15,.07,'wood',false)}}
   // the mine cart that buys your gems
   {const [x,y,z]=CART,w=.42,l=.62,b=y+.24,t=y+.68;const side=(a,c)=>beam(a,c,.035,.46,'rust',false);for(const s of [-1,1]){beam([x+s*(w-.02),(b+t)/2,z-l],[x+s*(w-.02),(b+t)/2,z+l],.035,.44,'rust',false);beam([x-w,(b+t)/2,z+s*(l-.02)],[x+w,(b+t)/2,z+s*(l-.02)],.035,.44,'rust',false);beam([x-w-.03,t,z+s*l],[x+w+.03,t,z+s*l],.05,.05,'iron',false);beam([x+s*(w+.01),t,z-l],[x+s*(w+.01),t,z+l],.05,.05,'iron',false);for(const k of [-1,1])cyl('rust',[x+s*.34,y+.13,z+k*.36],.13,.13,.05,{rz:PI/2,s:18})}
     beam([x,b,z-l],[x,b,z+l],w*2,.04,'rust',false);for(const s of [-1,1]){addBox(L.world,[x+s*w,(b+t)/2-.1,z],[.06,.7,l*2]);addBox(L.world,[x,(b+t)/2-.1,z+s*l],[w*2,.7,.06])}addBox(L.world,[x,b-.02,z],[w*2,.06,l*2]);L.cart={p:[x,t,z],w,l,b}}
@@ -90,11 +126,11 @@ export async function buildCave({small,env,tick=()=>{}}){
 
   // ---------- gems ----------
   // the biggest crystals can't be broken: they are the light deep down. The ones you mine sit round them
-  const cand=[];for(let i=0;i<base;i+=3){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];if(z>-24)continue;const nn=[N[i*3],N[i*3+1],N[i*3+2]];if(at(x+nn[0]*.8,y+nn[1]*.8,z+nn[2]*.8)>-.5)continue;const f=L.floorAt(x+nn[0]*.4,z+nn[2]*.4);if(f===null)continue;cand.push({p:[x,y,z],n:nn,h:y-f})}
-  const zone=(x,z)=>z<-97?5:z<-68?4:x<-22?2:x>22?3:z<-50?1:r()<.6?0:1,far=(c,d)=>L.crystals.every(q=>hypot(q.p[0]-c.p[0],q.p[1]-c.p[1],q.p[2]-c.p[2])>d*(q.big?1.5:1));
-  const add=(c,big,s)=>{const k=zone(c.p[0],c.p[2]),G=GEMS[k];L.crystals.push({...c,k,big,s,hp:G.hp,yaw:r()*6});if(big){const C=new THREE.Color(G.col),m=max(C.r,C.g,C.b);L.lamps.push({p:c.p.map((v,i)=>v+c.n[i]*.55*s*.55),r:.3,c:[C.r,C.g,C.b].map(v=>.2+.8*v/m),I:(k===0?5:13)*s*.5,R:20})}};
-  for(let t=0,b=0;t<6000&&b<17;t++){const c=cand[r()*cand.length|0];if(c.h<.4||c.h>5.5||c.n[1]<-.7||!far(c,6.5)||hypot(c.p[0]-LAKE[0],c.p[2]-LAKE[1])<6)continue;add(c,true,1.9+r()*1.3);b++}
-  const cnt=[0,0,0,0,0,0],want=[15,14,13,13,15,8];for(let t=0;t<16000&&cnt.some((v,i)=>v<want[i]);t++){const c=cand[r()*cand.length|0];if(c.h>1.75||c.n[1]>.93&&r()<.7||hypot(c.p[0]-LAKE[0],c.p[2]-LAKE[1])<LAKE[2])continue;const k=zone(c.p[0],c.p[2]);if(cnt[k]>=want[k]||!far(c,1.5))continue;add(c,false,.8+r()*.45);L.crystals.at(-1).k=k;cnt[k]++}
+  const cand=[];for(let i=0;i<base;i+=3){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];if(z>-12.5)continue;const nn=[N[i*3],N[i*3+1],N[i*3+2]];if(at(x+nn[0]*.8,y+nn[1]*.8,z+nn[2]*.8)>-.5)continue;const f=L.floorAt(x+nn[0]*.4,z+nn[2]*.4);if(f===null)continue;cand.push({p:[x,y,z],n:nn,h:y-f,tight:!(col(x,z)||{}).room})}
+  const zone=(x,z)=>z<-96?5:z<-68?4:x<-21&&z<-24?2:x>21&&z<-24?3:z<-46?1:r()<.6?0:1,far=(c,d)=>L.crystals.every(q=>hypot(q.p[0]-c.p[0],q.p[1]-c.p[1],q.p[2]-c.p[2])>d*(q.big?1.5:1));
+  const add=(c,big,s)=>{const k=zone(c.p[0],c.p[2]),G=GEMS[k];L.crystals.push({...c,k,big,s,hp:G.hp,yaw:r()*6});if(big){const C=new THREE.Color(G.col),m=max(C.r,C.g,C.b);L.lamps.push({p:c.p.map((v,i)=>v+c.n[i]*.55*s*.55),r:.3,c:[C.r,C.g,C.b].map(v=>.2+.8*v/m),I:(k===0?5:12)*(.35+s*.36),R:20})}};
+  for(let t=0,b=0;t<9000&&b<27;t++){const c=cand[r()*cand.length|0];if(c.h<.4||c.h>5.5||c.n[1]<-.7||!far(c,6)||hypot(c.p[0]-LAKE[0],c.p[2]-LAKE[1])<6)continue;add(c,true,c.tight?1.15+r()*.7:1.9+r()*1.1);b++}
+  const cnt=[0,0,0,0,0,0],want=[18,20,20,20,20,9];for(let t=0;t<16000&&cnt.some((v,i)=>v<want[i]);t++){const c=cand[r()*cand.length|0];if(c.h>1.75||c.n[1]>.93&&r()<.7||hypot(c.p[0]-LAKE[0],c.p[2]-LAKE[1])<LAKE[2])continue;const k=zone(c.p[0],c.p[2]);if(cnt[k]>=want[k]||!far(c,1.5))continue;add(c,false,.8+r()*.45);L.crystals.at(-1).k=k;cnt[k]++}
   // daylight falls through a hole in the roof
   L.lamps.push({p:[1,13.6,-34],r:1.5,c:[.72,.86,1],I:3600,R:60,dir:[0,-1,0],cone:.955});L.lamps.push({p:[1,8.4,-34],r:1.4,c:[.6,.8,1],I:90,R:34});
 
@@ -121,7 +157,7 @@ export async function buildCave({small,env,tick=()=>{}}){
   const sky=new THREE.Mesh(new THREE.CircleGeometry(2.6,24),new THREE.MeshBasicMaterial({color:new THREE.Color(5,6,7.4),fog:false}));sky.rotation.x=PI/2;sky.position.set(1,13.4,-34);L.G.add(sky);
   const ray=new THREE.Mesh(new THREE.CylinderGeometry(1.7,3.9,20.4,40,1,true).translate(1,3.1,-34),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{t:TIME},vertexShader:'varying vec3 w,n;void main(){w=position;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 w,n;uniform float t;void main(){vec3 v=normalize(cameraPosition-w);float e=abs(dot(normalize(v*vec3(1.,.25,1.)),normalize(n)));float a=atan(w.z+34.,w.x-1.);float s=.6+.25*sin(a*7.+t*.11)+.2*sin(a*17.-t*.07);gl_FragColor=vec4(vec3(.62,.8,1.)*pow(e,2.4)*s*.2*smoothstep(-7.2,-3.,w.y)*(.55+.45*smoothstep(-7.,9.,w.y)),1.);}'}));ray.renderOrder=4;L.G.add(ray);
   // dust hanging in the air
-  {const c=small?500:1100,p=new Float32Array(c*3),s=new Float32Array(c);for(let i=0;i<c;i++){const h=r()<.35?Q[2]:Q[r()*13|0],[x,z]=spot(h,.9),f=L.floorAt(x,z);const y=(f??-5)+r()*4;p.set([x,y,z],i*3);s[i]=r()*99}const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.BufferAttribute(p,3));q.setAttribute('s',new THREE.BufferAttribute(s,1));const l=new Float32Array(c*3);for(let i=0;i<c;i++)l.set(L.glowAt(p[i*3],p[i*3+1],p[i*3+2]),i*3);q.setAttribute('l',new THREE.BufferAttribute(l,3));
+  {const c=small?500:1100,p=new Float32Array(c*3),s=new Float32Array(c);for(let i=0;i<c;i++){const h=r()<.3?HALL[1]:r()<.3?pick(HALL):pick(TUN),[x,z]=spot(h,.9),f=L.floorAt(x,z);const y=(f??-9)+r()*(h.room?4:2);p.set([x,y,z],i*3);s[i]=r()*99}const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.BufferAttribute(p,3));q.setAttribute('s',new THREE.BufferAttribute(s,1));const l=new Float32Array(c*3);for(let i=0;i<c;i++)l.set(L.glowAt(p[i*3],p[i*3+1],p[i*3+2]),i*3);q.setAttribute('l',new THREE.BufferAttribute(l,3));
     L.dust=new THREE.Points(q,new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{t:TIME,fp:{value:V()},fd:{value:V(0,0,-1)},on:{value:1},px:{value:900}},vertexShader:'attribute float s;attribute vec3 l;varying vec3 c;uniform float t,on,px;uniform vec3 fp,fd;void main(){vec3 p=position+vec3(sin(t*.13+s),sin(t*.09+s*1.7),cos(t*.11+s*2.3))*.6;vec4 m=viewMatrix*vec4(p,1.);vec3 v=p-fp;float d=length(v);c=min(l*.25,vec3(.5))+on*vec3(1.,.93,.8)*smoothstep(.86,.97,dot(v/d,fd))*2.2/(1.+d*d*.25);c*=smoothstep(.2,.9,-m.z);gl_Position=projectionMatrix*m;gl_PointSize=clamp(px*.011/-m.z,1.,9.);}',fragmentShader:'varying vec3 c;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(c*smoothstep(.5,.1,d)*.6,1.);}'}));L.dust.frustumCulled=false;L.G.add(L.dust)}
   // crystals: a clump of six-sided prisms, one draw call for all of them
   {const geo=clump(),m=new THREE.InstancedMesh(geo,gemMat(env,{vertexColors:true}),L.crystals.length),c=new THREE.Color();m.castShadow=false;m.frustumCulled=false;L.gemMesh=m;L.crystals.forEach((q,i)=>{q.i=i;q.id=i;q.q=new THREE.Quaternion().setFromUnitVectors(V(0,1,0),V(...q.n)).multiply(new THREE.Quaternion().setFromAxisAngle(V(0,1,0),q.yaw));q.mid=q.p.map((v,j)=>v+q.n[j]*.17*q.s);q.wob=0;m.setColorAt(i,c.set(GEMS[q.k].col).multiplyScalar(q.big?1.35:1));L.place(q)});L.G.add(m)}
@@ -129,7 +165,7 @@ export async function buildCave({small,env,tick=()=>{}}){
   // ---------- where things can walk ----------
   const [x0,z0,x1,z1]=L.area,nc=.8,NX=ceil((x1-x0)/nc),NZ=ceil((z1-z0)/nc),Y=new Float32Array(NX*NZ).fill(NaN);for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const x=x0+(i+.5)*nc,z=z0+(j+.5)*nc;if(z>-10.6)continue;const y=L.floorAt(x,z);if(y===null||overlap(L.world,[x,y+.78,z],.3))continue;Y[i+j*NX]=y}
   const N2=L.N={cell:nc,x0,z0,nx:NX,nz:NZ,Y,at:(x,z)=>{const i=floor((x-x0)/nc),j=floor((z-z0)/nc);return i<0||j<0||i>=NX||j>=NZ?-1:i+j*NX},pos:k=>[x0+(k%NX+.5)*nc,Y[k],z0+(floor(k/NX)+.5)*nc],near(x,z){const k=this.at(x,z);if(k>=0&&!Number.isNaN(Y[k]))return k;let b=-1,bd=1e9;for(let q=0;q<Y.length;q++){if(Number.isNaN(Y[q]))continue;const p=this.pos(q),d=hypot(p[0]-x,p[2]-z);if(d<bd){bd=d;b=q}}return b}};
-  {const F=L.field([N2.near(.5,-12)]);for(let k=0;k<Y.length;k++)if(F[k]<0)Y[k]=NaN}   // forget floor nobody can walk to
+  {const F=L.field([N2.near(-1.6,-12)]);for(let k=0;k<Y.length;k++)if(F[k]<0)Y[k]=NaN}   // forget floor nobody can walk to
   tick(1);return L}
 const _m=new THREE.Matrix4(),_s=new THREE.Vector3(),_v=new THREE.Vector3();
 // six-sided crystals with cut tips, leaning out of one root

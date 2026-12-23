@@ -2,9 +2,10 @@
 // A pickaxe is held at the origin, handle up +y, point towards -z. A bag's origin is the middle of its open mouth.
 import * as THREE from 'three';
 import {pbr,gemMat} from './rock.js';
+import {TORSO,K} from './models.js';
 const {sin,cos,PI,max,min,abs,floor}=Math;
 export const PICKS=[null,{name:'Stone pickaxe',cost:0,pow:1},{name:'Iron pickaxe',cost:120,pow:1.8},{name:'Steel pickaxe',cost:480,pow:3},{name:'Obsidian pickaxe',cost:1400,pow:5},{name:'Diamond pickaxe',cost:3600,pow:9}];
-export const BAGS=[null,{name:'Pouch',cost:0,cap:6,s:[.18,.15,.11]},{name:'Satchel',cost:90,cap:12,s:[.25,.18,.15]},{name:'Backpack',cost:360,cap:20,s:[.27,.24,.17]},{name:"Miner's pack",cost:1100,cap:32,s:[.31,.28,.2]},{name:'Hauler',cost:2800,cap:50,s:[.36,.33,.23]}];
+export const BAGS=[null,{name:'Small pack',cost:0,cap:6,s:[.18,.15,.11]},{name:'Day pack',cost:90,cap:12,s:[.25,.18,.15]},{name:'Backpack',cost:360,cap:20,s:[.27,.24,.17]},{name:"Miner's pack",cost:1100,cap:32,s:[.31,.28,.2]},{name:'Hauler',cost:2800,cap:50,s:[.36,.33,.23]}];
 export const TIP=new THREE.Vector3(0,.33,-.27);
 let mats=null;
 function M(env){if(mats)return mats;const metal=(color,rough,o={})=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:1,envMap:env,envMapIntensity:.5,...o});
@@ -30,20 +31,29 @@ export function makeBag(l,env){const m=M(env),[w,h,d]=BAGS[l].s,G=new THREE.Grou
   const p=[],u=[],I=[];rows.forEach((r,i)=>r.forEach((q,j)=>{p.push(...q);u.push(j/S*(w+d)*7,(q[1]+i*.02)*7);if(i<rows.length-1&&j<S){const k=i*(S+1)+j;I.push(k,k+S+1,k+1,k+1,k+S+1,k+S+2)}}));const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setIndex(I);g.computeVertexNormals();add(g,body);
   const belt=(x,y0,y1,z,ww=.022,k='leatherD')=>{const b=tube(t=>({x,y:y0+(y1-y0)*t,z:z-.006*sin(t*PI),w:ww/2,h:.003,n:[0,0,1]}),5,6,1);return add(b,k)};
   // the flap is thrown open, away from you
-  const fl=tube(t=>({x:0,y:.012+sin(min(1,t*2.2)*PI/2)*.016-max(0,t-.25)*h*.75,z:-d*.47-sin(min(1,t*1.8)*PI/2)*.03-t*.012,w:w*.44*(1-t*t*.12),h:.004,n:[0,.35,-1]}),10,8,1);add(fl,l===1?'leatherD':body);
+  const fo=tube(t=>({x:0,y:.012+sin(min(1,t*2.2)*PI/2)*.016-max(0,t-.25)*h*.75,z:-d*.47-sin(min(1,t*1.8)*PI/2)*.03-t*.012,w:w*.44*(1-t*t*.12),h:.004,n:[0,.35,-1]}),10,8,1),lidO=add(fo,l===1?'leatherD':body);
+  // and the same flap shut: from your back, over the top, down the outside
+  const lidC=add(tube(t=>{const a=min(1,t/.62),b=max(0,(t-.62)/.38),q=1-b*.12;return {x:0,y:.02+sin(a*PI)*.028-b*h*.36,z:-d*.5+a*(d*1.06)+sin(b*PI)*.006,w:w*.47*q,h:.004,n:b>0?[0,.2,1]:[0,1,(a-.5)*.9]}},16,10,1),l===1?'leatherD':body);lidC.visible=false;G.userData.open=k=>{lidO.visible=k;lidC.visible=!k;grab.visible=k};
   const buckle=(x,y,z)=>{const t=add(new THREE.TorusGeometry(.013,.0028,5,4),'gold',x,y,z);t.rotation.z=PI/4;return t};
   if(l===1){const c=add(new THREE.TorusGeometry(1,.02,6,30),'cord',0,-.012,0);c.scale.set(w*.5,d*.5,.2);c.rotation.x=PI/2}
   if(l>=2)for(const s of l>2?[-1,1]:[0]){belt(s*w*.26,-h*.95,-.01,d*.52);buckle(s*w*.26,-h*.32,d*.535)}
   if(l>=3){const k=add(new THREE.SphereGeometry(.5,18,12),body,0,-h*.62,d*.5);k.scale.set(w*.62,h*.5,d*.36);const f=add(new THREE.CylinderGeometry(.5,.5,1,18,1,false,0,PI),'leatherD',0,-h*.42,d*.5);f.rotation.set(0,-PI/2,0);f.scale.set(d*.4,.02,w*.64)}
   if(l>=4){for(const s of [-1,1]){const k=add(new THREE.SphereGeometry(.5,14,10),body,s*w*.52,-h*.6,0);k.scale.set(d*.36,h*.5,d*.62);const f=add(new THREE.CylinderGeometry(.007,.007,h*1.25,8),l===5?'gold':'dark',s*w*.4,-h*.5,-d*.56);f.rotation.z=0}const r=add(new THREE.CylinderGeometry(.036,.036,w*.95,16),l===5?'cloth':'red',0,-h-.022,.01);r.rotation.z=PI/2;for(const s of [-1,1]){const t=add(new THREE.TorusGeometry(.037,.004,6,16),'leatherD',s*w*.28,-h-.022,.01);t.rotation.y=PI/2}}
   if(l===5){const c=add(new THREE.TorusGeometry(.05,.008,8,20),'cord',w*.42,-h*.35,d*.42);c.rotation.y=.5;add(new THREE.CylinderGeometry(.007,.007,w*.86,8),'gold',0,.05,-d*.56).rotation.z=PI/2}
-  // the strap that goes over your shoulder
-  add(tube(t=>{const a=t*PI;return {x:-cos(a)*w*.42,y:sin(a)*.13,z:-d*.4,w:.004,h:.013,n:[0,0,1]}},16,6,1.5),'leatherD');
+  // a loop to carry it by
+  const grab=add(tube(t=>{const a=t*PI;return {x:-cos(a)*w*.42,y:sin(a)*.13,z:-d*.4,w:.004,h:.013,n:[0,0,1]}},16,6,1.5),'leatherD');
   // the heap inside: real pieces, as many as you put in
   const heap=new THREE.InstancedMesh(pieceGeo(),gemMat(env,{color:0xb0b0b0}),BAGS[l].cap);heap.frustumCulled=false;heap.count=0;G.add(heap);const A=max(2,floor(w*.8/.062)),B=max(1,floor(d*.78/.062)),q=new THREE.Quaternion(),e=new THREE.Euler(),M4=new THREE.Matrix4(),sc=new THREE.Vector3(),v=new THREE.Vector3(),c=new THREE.Color();
   G.userData.fill=(list,cols)=>{const n=heap.count=min(list.length,BAGS[l].cap),lay=A*B,tot=Math.ceil(BAGS[l].cap/lay),top=Math.ceil(n/lay);
     for(let i=0;i<n;i++){const L=floor(i/lay),k=i%lay,o=(L%2)*.5;const yT=-h*(.5-.42*n/BAGS[l].cap);v.set(((k%A)+.5+(o-.25)*.5)/A*w*.78-w*.39,0,((floor(k/A))+.5)/B*d*.72-d*.36+sin(i*3.1)*.008);v.y=max(-h*.88+.02,yT-(top-1-L)*min(.048,h*.85/tot)+sin(i*7.3)*.006);M4.compose(v,q.setFromEuler(e.set(i*1.7,i*2.9,i*.7)),sc.setScalar(.92));heap.setMatrixAt(i,M4);heap.setColorAt(i,c.set(cols[list[i]]))}heap.instanceMatrix.needsUpdate=true;if(heap.instanceColor)heap.instanceColor.needsUpdate=true};
   G.userData.gem=heap.material;return G}
+// the two shoulder straps, laid on the monkey's own shape: over each shoulder, down the chest, under the arm and back
+export function makeStraps(l,env){const m=M(env),G=new THREE.Group(),h=BAGS[l].s[1]/K,W=.013+l*.0014,C=[0,-.19,.012],hit=d=>{const n=Math.hypot(...d);d=d.map(v=>v/n);let t=.02;for(let i=0;i<60;i++){const e=TORSO(C[0]+d[0]*t,C[1]+d[1]*t,C[2]+d[2]*t);if(e>-.0004)break;t+=max(.0015,-e*.7)}return d.map((v,j)=>C[j]+v*(t+.006))};
+  for(const s of [-1,1]){const pts=[[.42,.34,1],[.46,.72,.8],[.5,.98,.3],[.5,.95,-.25],[.5,.6,-.75],[.56,.15,-1],[.72,-.2,-.9],[.95,-.42,-.35],[.95,-.5,.3],[.6,-.55,.95]].map(d=>new THREE.Vector3(...hit([d[0]*s,d[1],d[2]])));
+    const c=new THREE.CatmullRomCurve3(pts),N=44,p=[],u=[],I=[],o=new THREE.Vector3(...C);for(let i=0;i<=N;i++){const t=i/N,q=c.getPoint(t),T=c.getTangent(t),n=q.clone().sub(o);n.addScaledVector(T,-n.dot(T)).normalize();const b=T.clone().cross(n),pad=t<.5?1.35:.8;[[-1,-1],[-.8,1],[.8,1],[1,-1],[-1,-1]].forEach(([x,y],j)=>{const v=q.clone().addScaledVector(b,x*W*pad).addScaledVector(n,y*.0045);p.push(v.x,v.y,v.z);u.push(j*.12,t*3);if(i<N&&j<4){const k=i*5+j;I.push(k,k+1,k+5,k+1,k+6,k+5)}})}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setIndex(I);g.computeVertexNormals();const q=new THREE.Mesh(g,m.leatherD);q.material.side=THREE.DoubleSide;G.add(q);
+    const k=new THREE.Mesh(new THREE.TorusGeometry(W*1.05,.0028,5,4),m.gold),a=c.getPoint(.56),T=c.getTangent(.56),n=a.clone().sub(o).normalize();k.position.copy(a).addScaledVector(n,.005);k.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);k.rotateZ(PI/4);G.add(k)}
+  G.scale.setScalar(K);return G}
 // one broken-off piece: half a crystal with a snapped end
 let pg=null;export function pieceGeo(){if(pg)return pg;const P=[],v=(i,j)=>{const a=j*PI/3,r=[.018,.031,.033,.027,.0001][i]*(1+.16*sin(j*2.3+i)),y=[-.04+.008*sin(j*2),-.03+.01*sin(j*1.7),-.002,.024,.05][i];return [cos(a)*r*.98,y,sin(a)*r]};for(let j=0;j<6;j++){P.push(0,-.034,0,...v(0,j),...v(0,j+1));for(let i=0;i<4;i++){const a=v(i,j),b=v(i,j+1),c=v(i+1,j),d=v(i+1,j+1);P.push(...a,...c,...b);if(i<3)P.push(...b,...c,...d)}}
   pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));pg.computeVertexNormals();return pg}
