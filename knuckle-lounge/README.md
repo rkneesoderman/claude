@@ -6,7 +6,7 @@ A browser game: you are **Fig**, an original silverback gorilla with an orange n
 
 - **Lounge**: a mirror, tall windows, a loft and soft blocks
 - **Trail**: open hills with a creek and bridge, a waterfall you can walk behind or climb above, a tree house, and a lookout at the end
-- **School**: lockers, a classroom, a library, a canteen and a gym
+- **School**: two floors, 64 by 44 metres. An entrance hall with a big staircase and climbing towers, a gym, a theatre, a two-storey library, a canteen, a lab, classrooms, and art, music and computer rooms
 - **Back rooms**: a hushed, faded green-papered office maze
 
 Walk into a doorway to travel, or pick a place from the menu.

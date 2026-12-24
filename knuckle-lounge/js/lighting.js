@@ -104,7 +104,7 @@ function bakeTex(rows,items,fill){const W=1024,n=Math.max(1,items.length),H=Math
 const BAKE_VS=`attribute vec3 aMin,aMax;attribute vec4 aRect;attribute vec2 aPix;uniform vec2 atlas;varying vec3 vW,vN,vMin,vMax;varying vec4 vRect;
 void main(){vW=position;vN=normal;vMin=aMin;vMax=aMax;vRect=aRect;gl_Position=vec4(aPix/atlas*2.0-1.0,0.0,1.0);}`;
 const BAKE_HEAD=`precision highp sampler2D;
-uniform sampler2D tBox,tFace,tLight,tIdx,tDirect;uniform int boxOff,boxCnt,lightOff,lightCnt,seed,LSN,SUNN,AON;uniform vec2 atlas;
+uniform sampler2D tBox,tFace,tLight,tIdx,tDirect;uniform sampler2D tClu;uniform int cluOff,cluCnt,lightOff,lightCnt,seed,LSN,SUNN,AON;uniform vec2 atlas;
 uniform vec3 sunD,sunC,ambC;uniform float sunI,sunSpread,aoD,amb,ceilB,bounceW,outScale,rangeSq;
 varying vec3 vW,vN,vMin,vMax;varying vec4 vRect;
 layout(location=0) out highp vec4 bakeOut;
@@ -114,13 +114,15 @@ uint st;uint pcg(uint v){uint s=v*747796405u+2891336453u;uint w=((s>>((s>>28u)+4
 float rnd(){st=pcg(st);return float(st)*2.3283064e-10;}
 void seedRng(){st=pcg(uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(seed)*26699u);}
 vec3 sinv(vec3 d){return 1.0/vec3(abs(d.x)<1e-7?1e-7:d.x,abs(d.y)<1e-7?1e-7:d.y,abs(d.z)<1e-7?1e-7:d.z);}
+// boxes come in clusters: skip a whole cluster when the ray misses its bounds
+#define CLUSTERS(LIM) for(int c=0;c<cluCnt;c++){vec4 c0=F(tClu,cluOff+c,2,0),c1=F(tClu,cluOff+c,2,1);vec3 q0=(c0.xyz-o)*inv,q1=(c1.xyz-o)*inv,ql=min(q0,q1),qh=max(q0,q1);if(max(max(ql.x,ql.y),max(ql.z,0.0))>min(min(qh.x,qh.y),min(qh.z,LIM)))continue;int off=int(c0.w+0.5),cnt=int(c1.w+0.5);
 bool occluded(vec3 o,vec3 d,float maxT){vec3 inv=sinv(d);
-  for(int k=0;k<boxCnt;k++){int b=IX(boxOff+k);vec3 t0=(F(tBox,b,4,0).xyz-o)*inv,t1=(F(tBox,b,4,1).xyz-o)*inv,lo=min(t0,t1),hi=max(t0,t1);
-    float a=max(max(lo.x,lo.y),max(lo.z,1e-4)),e=min(min(hi.x,hi.y),min(hi.z,maxT));if(a<=e)return true;}
+  CLUSTERS(maxT)for(int k=0;k<cnt;k++){int b=IX(off+k);vec3 t0=(F(tBox,b,4,0).xyz-o)*inv,t1=(F(tBox,b,4,1).xyz-o)*inv,lo=min(t0,t1),hi=max(t0,t1);
+    float a=max(max(lo.x,lo.y),max(lo.z,1e-4)),e=min(min(hi.x,hi.y),min(hi.z,maxT));if(a<=e)return true;}}
   return false;}
 int hitFace(vec3 o,vec3 d,float maxT,out float th,out vec3 hp){vec3 inv=sinv(d);th=maxT;hp=o;int hb=-1,ax=0;
-  for(int k=0;k<boxCnt;k++){int b=IX(boxOff+k);vec3 t0=(F(tBox,b,4,0).xyz-o)*inv,t1=(F(tBox,b,4,1).xyz-o)*inv,lo=min(t0,t1),hi=max(t0,t1);
-    float a=max(max(lo.x,lo.y),lo.z),e=min(min(hi.x,hi.y),hi.z);if(a>1e-4&&a<=e&&a<th){th=a;hb=b;ax=(lo.x>=lo.y&&lo.x>=lo.z)?0:(lo.y>=lo.z?1:2);}}
+  CLUSTERS(th)for(int k=0;k<cnt;k++){int b=IX(off+k);vec3 t0=(F(tBox,b,4,0).xyz-o)*inv,t1=(F(tBox,b,4,1).xyz-o)*inv,lo=min(t0,t1),hi=max(t0,t1);
+    float a=max(max(lo.x,lo.y),lo.z),e=min(min(hi.x,hi.y),hi.z);if(a>1e-4&&a<=e&&a<th){th=a;hb=b;ax=(lo.x>=lo.y&&lo.x>=lo.z)?0:(lo.y>=lo.z?1:2);}}}
   if(hb<0)return -2;hp=o+d*th;int slot=ax*2+(d[ax]>0.0?0:1);vec4 fr=F(tBox,hb,4,2+slot/4);int q=slot%4;return int(q==0?fr.x:q==1?fr.y:q==2?fr.z:fr.w);}
 vec2 faceUV(int fi,vec3 p){vec4 r0=F(tFace,fi,4,0),r1=F(tFace,fi,4,1),r3=F(tFace,fi,4,3);int ua=int(r3.z+0.5),va=int(r3.w+0.5);
   float u=clamp((p[ua]-r1.x)/(r1.y-r1.x),0.0,1.0),v=clamp((p[va]-r1.z)/(r1.w-r1.z),0.0,1.0);return vec2(r0.x+u*r0.z,r0.y+v*r0.w)/atlas;}
@@ -171,31 +173,36 @@ function getBake(id,L,faces,AW,H){
       for(const T of [C,all])for(const [px,py] of [[x0,y0],[x1,y0],[x1,y1],[x0,y0],[x1,y1],[x0,y1]]){T.p.push(...W(px,py));T.n.push(...f.n);T.mn.push(...mn);T.mx.push(...mx);T.rc.push(f.rx,f.ry,f.w,f.h);T.px.push(px,py)}}}
   const geo=T=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(T.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(T.n,3));
     g.setAttribute('aMin',new THREE.Float32BufferAttribute(T.mn,3));g.setAttribute('aMax',new THREE.Float32BufferAttribute(T.mx,3));g.setAttribute('aRect',new THREE.Float32BufferAttribute(T.rc,4));g.setAttribute('aPix',new THREE.Float32BufferAttribute(T.px,2));return g};
-  const idx=[],list=[];
+  const idx=[],list=[],clu=[];
   for(const C of cells.values()){const x0=C.kx*RS-M,x1=(C.kx+1)*RS+M,z0=C.kz*RS-M,z1=(C.kz+1)*RS+M;
-    const bo=idx.length;boxes.forEach((b,i)=>{if(b.max[0]>x0&&b.min[0]<x1&&b.max[2]>z0&&b.min[2]<z1)idx.push(i)});const bc=idx.length-bo;
-    const lo=idx.length;lights.forEach((A,i)=>{if(A.x>x0&&A.x<x1&&A.z>z0&&A.z<z1)idx.push(i)});list.push({g:geo(C),bo,bc,lo,lc:idx.length-lo})}
-  const tIdx=bakeTex(1,idx,v=>[v,0,0,0]),S=lt.sun;let aw=0,as=0;for(const f of faces){const w=f.w*f.h;aw+=w;as+=w*(f.alb[0]+f.alb[1]+f.alb[2])/3}const avgAlb=Math.min(0.9,as/Math.max(1,aw)); // white rooms bounce light many times
-  const uni={tBox:{value:tBox},tFace:{value:tFace},tLight:{value:tLight},tIdx:{value:tIdx},tDirect:{value:null},boxOff:{value:0},boxCnt:{value:0},lightOff:{value:0},lightCnt:{value:0},seed:{value:1},
-    LSN:{value:nL>100?2:nL>40?3:10},SUNN:{value:6},AON:{value:nL>100?18:nL>40?24:96},atlas:{value:new THREE.Vector2(AW,H)},rangeSq:{value:rangeSq},
+    const co=clu.length,G=new Map();boxes.forEach((b,i)=>{if(!(b.max[0]>x0&&b.min[0]<x1&&b.max[2]>z0&&b.min[2]<z1))return;
+      const big=Math.max(...b.max.map((v,k)=>v-b.min[k]))>7,k=big?'b'+i:[0,1,2].map(k=>Math.floor((b.min[k]+b.max[k])/2/[4,4.5,4][k])).join();let g=G.get(k);if(!g)G.set(k,g={mn:[1e9,1e9,1e9],mx:[-1e9,-1e9,-1e9],l:[]});g.l.push(i);for(let q=0;q<3;q++){g.mn[q]=Math.min(g.mn[q],b.min[q]);g.mx[q]=Math.max(g.mx[q],b.max[q])}});
+    for(const g of G.values()){clu.push([[...g.mn.map(v=>v-1e-3),idx.length],[...g.mx.map(v=>v+1e-3),g.l.length]]);idx.push(...g.l)}const cc=clu.length-co;
+    const lo=idx.length;lights.forEach((A,i)=>{if(A.x>x0&&A.x<x1&&A.z>z0&&A.z<z1)idx.push(i)});list.push({g:geo(C),co,cc,lo,lc:idx.length-lo})}
+  const fast=nL>40||boxes.length>600,tIdx=bakeTex(1,idx,v=>[v,0,0,0]),tClu=bakeTex(2,clu,(c,r)=>c[r]),S=lt.sun;let aw=0,as=0;for(const f of faces){const w=f.w*f.h;aw+=w;as+=w*(f.alb[0]+f.alb[1]+f.alb[2])/3}const avgAlb=Math.min(0.9,as/Math.max(1,aw)); // white rooms bounce light many times
+  const uni={tBox:{value:tBox},tFace:{value:tFace},tLight:{value:tLight},tIdx:{value:tIdx},tDirect:{value:null},tClu:{value:tClu},cluOff:{value:0},cluCnt:{value:0},lightOff:{value:0},lightCnt:{value:0},seed:{value:1},
+    LSN:{value:nL>100?2:fast?3:10},SUNN:{value:6},AON:{value:nL>100?18:fast?24:96},atlas:{value:new THREE.Vector2(AW,H)},rangeSq:{value:rangeSq},
     sunD:{value:new THREE.Vector3(...(S?S.d:[0,-1,0]))},sunC:{value:new THREE.Vector3(...(S?S.c:[0,0,0]))},sunI:{value:S?S.I:0},sunSpread:{value:S?S.spread:0},
     aoD:{value:lt.aoD},amb:{value:lt.amb},ceilB:{value:lt.ceilBoost||0},ambC:{value:new THREE.Vector3(...lt.ambC)},bounceW:{value:(lt.bounce||1.4)*0.55/(1-0.6*avgAlb)},outScale:{value:BAKE_OUT}};
   const mat=fs=>new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,uniforms:uni,vertexShader:BAKE_VS,fragmentShader:fs,depthTest:false,depthWrite:false,side:THREE.DoubleSide,blending:THREE.NoBlending});
   const mD=mat(BAKE_DIRECT),mG=mat(BAKE_GATHER),mB=mat(BAKE_BLUR),dRT=mkRT(),gRT=mkRT(),bs=new THREE.Scene(),bcam=new THREE.Camera(),allG=geo(all);
   const mesh=new THREE.Mesh(allG,mD);mesh.frustumCulled=false;bs.add(mesh);let seed=1;
-  const draw=(m,g,c,src,dst)=>{mesh.material=m;mesh.geometry=g;if(c){uni.boxOff.value=c.bo;uni.boxCnt.value=c.bc;uni.lightOff.value=c.lo;uni.lightCnt.value=c.lc}uni.tDirect.value=src;uni.seed.value=seed++;renderer.setRenderTarget(dst);renderer.render(bs,bcam)};
+  const draw=(m,g,c,src,dst)=>{mesh.material=m;mesh.geometry=g;if(c){uni.cluOff.value=c.co;uni.cluCnt.value=c.cc;uni.lightOff.value=c.lo;uni.lightCnt.value=c.lc}uni.tDirect.value=src;uni.seed.value=seed++;renderer.setRenderTarget(dst);renderer.render(bs,bcam)};
   const tasks=[...list.map(c=>()=>draw(mD,c.g,c,null,dRT)),...list.map(c=>()=>draw(mG,c.g,c,dRT.texture,gRT)),()=>draw(mB,allG,null,gRT.texture,lmRT)];
-  const job={id,tasks,i:0,progress:0,done:false,lmRT,free(everything){for(const c of list)c.g.dispose();allG.dispose();[tFace,tBox,tLight,tIdx].forEach(t=>t.dispose());[mD,mG,mB].forEach(m=>m.dispose());dRT.dispose();gRT.dispose();if(everything)lmRT.dispose()}};
+  const job={id,tasks,i:0,progress:0,done:false,lmRT,free(everything){for(const c of list)c.g.dispose();allG.dispose();[tFace,tBox,tLight,tIdx,tClu].forEach(t=>t.dispose());[mD,mG,mB].forEach(m=>m.dispose());dRT.dispose();gRT.dispose();if(everything)lmRT.dispose()}};
   return {tex:lmRT.texture,job};
 }
-// runs a slice of the bake each frame (about 30 ms of GPU work), so the headset keeps responding while it loads
-function runBake(job,budget=30){const gl=renderer.getContext(),t0=performance.now(),xr=renderer.xr.enabled,prev=renderer.getRenderTarget(),ac0=renderer.autoClear;
-  renderer.xr.enabled=false;renderer.autoClear=false;
-  try{while(job.i<job.tasks.length){job.tasks[job.i++]();gl.finish();if(performance.now()-t0>budget)break}}
-  catch(e){console.warn('lighting bake',e);job.i=job.tasks.length}
-  finally{renderer.setRenderTarget(prev);renderer.xr.enabled=xr;renderer.autoClear=ac0}
-  job.progress=job.i/job.tasks.length;
-  if(job.i>=job.tasks.length&&!job.done){job.done=true;job.free(false);BAKED[job.id]=job.lmRT;}}
+// Runs the bake a batch at a time. Browsers queue graphics work without waiting for it, so each batch is followed by a
+// fence and the next one is only sent once the graphics card has passed it. Batches grow or shrink to take about 25 ms.
+function runBake(job,target=25){const gl=renderer.getContext(),now=performance.now();
+  if(job.fence){const st=gl.clientWaitSync(job.fence,0,0);if(st===gl.TIMEOUT_EXPIRED)return;gl.deleteSync(job.fence);job.fence=null;const ms=now-job.t0;job.batch=ms<target?Math.min(16,job.batch*2):ms>target*2?Math.max(1,job.batch>>1):job.batch}
+  job.batch??=1;const n=job.tasks.length;
+  if(job.i<n){const xr=renderer.xr.enabled,prev=renderer.getRenderTarget(),ac0=renderer.autoClear;renderer.xr.enabled=false;renderer.autoClear=false;
+    try{for(let k=0;k<job.batch&&job.i<n;k++)job.tasks[job.i++]()}
+    catch(e){console.warn('lighting bake',e);job.i=n}
+    finally{renderer.setRenderTarget(prev);renderer.xr.enabled=xr;renderer.autoClear=ac0}
+    job.t0=now;job.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();job.progress=job.i/n;if(job.fence)return}
+  if(!job.done){job.done=true;job.free(false);BAKED[job.id]=job.lmRT}}
 function roomGeo(L,faces,H,filter){
   const per={};const [AW]=L.atlas;
   for(const f of faces){if(!filter(f))continue;(per[f.mat]??=[]).push(f)}

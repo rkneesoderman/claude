@@ -9,7 +9,7 @@ export function builder(H,wain,low,high){const boxes=[],box=(x0,x1,y0,y1,z0,z1,k
     for(const h of [...holes].sort((p,q)=>p.a-q.a)){w(a,h.a,0,H);w(h.a,h.b,0,h.y0||0);w(h.a,h.b,h.y1,H);a=h.b}w(a,a1,0,H)};
   return {boxes,box,wall,run}}
 // one lighting mood of a baked place
-export const bakeMood=(place,o)=>({id:place.id+'-'+o.id,name:o.name,sky:o.sky||[0,0,0],fog:o.fog,decal:o.decal??1,night:o.night,bounds:place.bounds,boxes:place.boxes,texelsPerM:place.texels,atlas:[1024,2048],range:place.range,tile:place.tile,mats:b=>b.kind,
+export const bakeMood=(place,o)=>({id:place.id+'-'+o.id,name:o.name,sky:o.sky||[0,0,0],fog:o.fog,decal:o.decal??1,night:o.night,bounds:place.bounds,boxes:place.boxes,texelsPerM:place.texels,atlas:place.atlas||[1024,2048],range:place.range,tile:place.tile,mats:b=>b.kind,
   light:{areas:o.areas,amb:o.amb,ambC:o.ambC,ceilBoost:0.03,aoD:0.9,bounce:1.5,sun:o.sun?{d:norm(o.sun[0]),I:o.sun[1],c:o.sun[2],spread:0.012}:null,albedo:f=>place.albedo[f.mat]||[0.6,0.6,0.6]}});
 export const lamp=(A,I,c)=>({...A,I,c,lamp:true});
 

@@ -25,7 +25,7 @@ const swMat=new THREE.MeshBasicMaterial({color:0xa3937a});
 function buildPlace(P){if(P.group)return;const G=P.group=new THREE.Group(),w=P.world=createWorld(),solid=(a,b,kind,o={})=>addBox(w,a.map((v,i)=>(v+b[i])/2),a.map((v,i)=>b[i]-v),[0,0,0],{kind,...o});
   scene.add(G);let MR=null;if(P.mirror){MR=P.mirrored=new THREE.Group();MR.scale.z=-1;MR.position.z=2*P.mirror.z;G.add(MR)}
   const both=o=>{G.add(o);if(MR)MR.add(o.clone())};P.mats=[];P.decals=[];P.lamps=[];
-  for(const b of P.boxes)solid(b.min,b.max,b.kind);for(const [a,b] of P.glass)solid(a,b,'glass');
+  for(const b of P.boxes)solid(b.min,b.max,b.kind);for(const [a,b] of P.glass)solid(a,b,'glass');for(const q of P.ramps||[])addBox(w,q.c,q.size,q.rot,{kind:'wood'});
   if(P.outdoor){w.hf=P.hf;P.build(G,w)}
   else{const TEX=P.textures(),L=P.moods[0],F=buildFaces(L);P.faces=F.faces;P.used=F.used;const geos=roomGeo(L,F.faces,F.used,f=>f.kind!=='mirror');
     for(const m in geos){const mat=roomMaterial(TEX[m],P.trims?.[m]);mat.userData.kind=m;P.mats.push(mat);both(new THREE.Mesh(geos[m],mat))}
@@ -60,7 +60,7 @@ function showMood(){const P=place,L=P.moods[mood];
 // take a small panorama in each room: floors and shiny things reflect it
 function photographRooms(P){P.cubes??=P.probes.map(()=>{const t=new THREE.WebGLCubeRenderTarget(P.probes.length>1?128:256,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});return {t,c:new THREE.CubeCamera(0.05,150,t)}});
   const seen=self.root.visible,b=blob.visible;self.root.visible=blob.visible=false;for(const m of P.mats){m.userData.u.envK.value=0;m.userData.u.env.value=null}
-  P.probes.forEach((p,i)=>{const c=P.cubes[i].c;c.position.set(...p.min.map((v,k)=>k===1?1.5:(v+p.max[k])/2));skyMesh.position.copy(c.position);scene.add(c);c.update(renderer,scene);scene.remove(c)});self.root.visible=seen;blob.visible=b;
+  P.probes.forEach((p,i)=>{const c=P.cubes[i].c;c.position.set(...p.min.map((v,k)=>k===1?v+1.5:(v+p.max[k])/2));skyMesh.position.copy(c.position);scene.add(c);c.update(renderer,scene);scene.remove(c)});self.root.visible=seen;blob.visible=b;
   for(const m of P.mats){let i=P.probes.findIndex(p=>p.kind===m.userData.kind);const own=i>=0||P.probes.length===1;if(i<0)i=0;const u=m.userData.u,p=P.probes[i];u.env.value=P.cubes[i].t.texture;u.bMin.value.set(...p.min);u.bMax.value.set(...p.max);u.pC.value.copy(P.cubes[i].c.position);u.envK.value=own?1:0.35}}
 // go somewhere: cover the view, build it, bake it, then uncover
 function travel(id){if(trip||job||!PLACES[id])return;trip=1;ready=false;$('loadName').textContent=PLACES[id].name;$('bar').style.width='0';$('load').hidden=false;
@@ -71,7 +71,7 @@ function checkDoors(hw,dt){cool-=dt;if(cool>0||!place)return;for(const d of plac
 const hemi=new THREE.HemisphereLight(0xffffff,0x888888,Math.PI),sunL=new THREE.DirectionalLight(0xffffff,0);scene.add(hemi,sunL,sunL.target);let probeT=0;
 sunL.shadow.mapSize.set(4096,4096);Object.assign(sunL.shadow.camera,{left:-82,right:82,top:82,bottom:-82,near:10,far:260});sunL.shadow.bias=-0.0006;sunL.shadow.normalBias=0.06;
 const want={up:new THREE.Color(1,1,1),dn:new THREE.Color(.5,.5,.5),sun:0};
-function probe(p,dt){if(place.outdoor)return;probeT-=dt;const lt=place.moods[mood].light;if(probeT<=0){probeT=0.12;const LN={...place.moods[mood],light:{...lt,sun:null}},q={ls:4,ao:10};
+function probe(p,dt){if(place.outdoor)return;probeT-=dt;const lt=place.moods[mood].light;if(probeT<=0){probeT=0.12;const near=place.moods[mood].boxes.filter(b=>b.max[0]>p[0]-13&&b.min[0]<p[0]+13&&b.max[2]>p[2]-13&&b.min[2]<p[2]+13),LN={...place.moods[mood],boxes:near,light:{...lt,sun:null}},q={ls:4,ao:10};
     const s=n=>shade(LN,p,n,q),u=s([0,1,0]),d=s([0,-1,0]),w=[s([1,0,0]),s([-1,0,0]),s([0,0,1]),s([0,0,-1])],av=[0,1,2].map(k=>w.reduce((t,c)=>t+c[k],0)/4);
     want.up.setRGB(...[0,1,2].map(k=>0.06+u[k]*0.6+av[k]*0.7));want.dn.setRGB(...[0,1,2].map(k=>0.05+d[k]*0.4+av[k]*0.65));
     if(lt.sun){want.sun=shade({...LN,light:{...lt,areas:[]}},p,lt.sun.d.map(v=>-v),{direct:true})[0]/lt.sun.c[0];sunL.color.setRGB(...lt.sun.c)}else want.sun=0}
