@@ -1,4 +1,4 @@
-# Knuckle Lounge
+# Silverback Falls
 
 A browser game: you are **Fig**, an original silverback gorilla with an orange neckerchief, with four places to climb around. It is its own game, but it runs on the arm movement and ray-traced lighting setup from [Gorillooms 3](https://github.com/rkneesoderman/claude/tree/gorillooms-3/gorillooms-3).
 
