@@ -30,6 +30,7 @@ On a Mac, use `pip3` instead of `pip`, and `mjpython` instead of `python` for `w
 | `python learn.py --more` | Keep learning from the saved walk (a few minutes, replaces it) |
 | `python tricks.py` | Test the tricks: hop, leap, wave and dance |
 | `python tricks.py hop 30` | Practise the hop for 30 more rounds |
+| `python climb.py` | Test jumping onto boxes. Add a number to practise more |
 | `python getup.py 20` | Practise getting up for 20 more rounds, then test it on 200 falls |
 | `python grip_test.py` | Run the whole grip and shove test again |
 
@@ -42,7 +43,8 @@ Learning from nothing (`python learn.py`) often gets stuck at stage 2, so use `-
 - `sim/learn.py` the learning
 - `sim/getup.py` getting up after a fall
 - `sim/tricks.py` hop, leap, wave and dance
-- `sim/walk.json`, `sim/getup.json`, `sim/tricks.json` what he has learned
+- `sim/climb.py` jumping onto a box
+- `sim/walk.json`, `sim/getup.json`, `sim/tricks.json`, `sim/climb.json` what he has learned
 - `sim/grip_test.py` the test on slippery and grippy floors
 - `sim/watch.py` the 3D window, which shows plain shapes. The browser demo shows the furry model
 - `sim/tests/` checks: `pip install pytest`, then `python -m pytest tests`

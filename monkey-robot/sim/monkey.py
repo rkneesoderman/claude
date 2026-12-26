@@ -1,5 +1,6 @@
 """The simulated monkey: body, arms, head and motors. x is forward, y is left, z is up. Metres, kilograms, seconds."""
 import mujoco
+import numpy as np
 
 PADS, BARE = 1.0, 0.3          # friction of soft TPU pads / bare printed plastic (typical values, not measured)
 STALL = 1.471                  # N·m, HD-1910 at 7.4 V (15 kgf·cm)
@@ -65,7 +66,14 @@ def _solid():
 
 
 # Each motor's order (ctrl) is the angle it should go to, in radians.
-def xml(grip):
+def _box(size):
+    """A box to climb: (distance from the middle to its front, height), or None. 60 cm deep and wide, and sunk into the floor."""
+    if not size: return ""
+    x, h = size
+    return f'<body name="crate" mocap="true" pos="{x + .3} 0 {h - .05}"><geom name="box" type="box" size="0.3 0.3 0.05" contype="0" conaffinity="1" friction="0.6 0.003 0.0001" rgba=".55 .36 .2 1"/></body>'
+
+
+def xml(grip, box=None):
     return f"""
 <mujoco model="monkey">
   <option timestep="0.0025" integrator="implicitfast" cone="elliptic" impratio="10"/>
@@ -111,14 +119,15 @@ def xml(grip):
         </body>
       </body>
     </body>
+    {_box(box)}
   </worldbody>
   <contact>{_solid()}</contact>
   <actuator>{"".join(f'<general name="{j}" joint="{j}" biastype="affine" gainprm="{KP}" biasprm="0 {-KP} {SLOWS - KD}" forcerange="{-STALL} {STALL}"/>' for j in JOINTS)}</actuator>
 </mujoco>"""
 
 
-def make_model(grip=PADS):
-    return mujoco.MjModel.from_xml_string(xml(grip))
+def make_model(grip=PADS, box=None):
+    return mujoco.MjModel.from_xml_string(xml(grip, box))
 
 
 def joint_torque(d):
@@ -132,6 +141,6 @@ def hand_geoms(m):
 
 
 def overlap(d):
-    """How deep any part of him is inside another right now, in millimetres. The floor doesn't count."""
-    c = d.contact; mine = (c.geom[:d.ncon] != 0).all(1)
+    """How deep any part of him is inside another right now, in millimetres. The floor and boxes don't count."""
+    c = d.contact; mine = (d.model.geom_conaffinity[c.geom[:d.ncon]] == 0).all(1) if d.ncon else np.zeros(0, bool)
     return float(max(0, -1000 * c.dist[:d.ncon][mine].min())) if mine.any() else 0.0

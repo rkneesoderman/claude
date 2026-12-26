@@ -1,6 +1,6 @@
 # What the simulation found
 
-26 December 2026, fifth version: he can hop, leap, wave and dance. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
+26 December 2026, sixth version: he can hop, leap, wave, dance and climb onto low boxes. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
 
 ## Solid body
 
@@ -47,6 +47,23 @@ He feels which side he is lying on and plays the move he learned for it. It swin
 He learned the numbers in each one by trying versions. The hop and leap use the motors' full strength for a moment. Real motors, batteries and printed arms may not manage that, so expect less in real life.
 
 Practising these showed a bug: when he stopped in the middle of a turn he tripped, on grip pads 21 times out of 40. Now he eases out of the turn, and it was 0 out of 40.
+
+## Climbing onto a box
+
+He walks up to it, lines up and jumps on. It is one jump for every height. 90 tries each, starting right in front of the box, up to about 15 degrees crooked:
+
+| Box | Got on |
+|---|---|
+| 2 cm | 98% |
+| 3 cm | 97% |
+| 4 cm | 97% |
+| 4.5 cm | 77% |
+
+Practising for higher boxes, he got onto 5.5 cm only a third of the time, so that is about his limit.
+
+In the demo he got onto the box on the first try 47 of 48 times from in front of it. Starting anywhere around it, he made it within 50 seconds 71 of 72 times, trying again by himself when he missed. He can't climb down: walking off, he usually tumbles, and then gets up.
+
+The first practice runs were wrong and thrown out. The program was reading the box's tilt instead of his, so it said he was upright when he was on his face. `test_climb.py` now checks for that.
 
 ## Grip test
 

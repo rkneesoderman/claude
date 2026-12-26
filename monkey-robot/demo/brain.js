@@ -10,6 +10,7 @@ export class Monkey {
     this.d = new mj.MjData(this.m);
     this.hands = ['r', 'l'].flatMap(s => ['palm', 'index', 'middle', 'thumb'].map(g => this.id(`${s}_${g}`)));
     this.skull = this.id('skull');
+    this.crate = this.id('crate', 'mjOBJ_BODY'); this.k.tricks.climb = data.climb; this.box = null;
     this.setGrip('bare'); this.stand(); this.still = this.targets(0, 0, [0, 0, 0], 0);
   }
   id(name, kind = 'mjOBJ_GEOM') { return this.mj.mj_name2id(this.m, this.mj.mjtObj[kind].value, name) }
@@ -19,7 +20,7 @@ export class Monkey {
   stand(x = this.d.qpos[0], y = this.d.qpos[1], yaw = this.yaw || 0) {
     const { mj, m, d } = this;
     mj.mj_resetData(m, d);
-    Object.assign(this, { goal: null, walk: 0, phase: 0, fell: false, rising: null, tries: 0, flat: 0, arrived: false, trick: null, next: null, rest: 0, drive: null, turning: 0, yaw, far: 0 });
+    Object.assign(this, { goal: null, walk: 0, phase: 0, fell: false, rising: null, tries: 0, flat: 0, arrived: false, trick: null, next: null, rest: 0, drive: null, plan: null, turning: 0, yaw, far: 0 });
     const q = this.targets(0, 0, [0, 0, 0], 0);
     d.qpos.set([x, y, 0, Math.cos(yaw / 2), 0, 0, Math.sin(yaw / 2), ...q]);
     mj.mj_forward(m, d);
@@ -28,7 +29,7 @@ export class Monkey {
       const r = m.geom_type[h] === BOX ? Math.abs(R[h * 9 + 6]) * s[h * 3] + Math.abs(R[h * 9 + 7]) * s[h * 3 + 1] + Math.abs(R[h * 9 + 8]) * s[h * 3 + 2] : s[h * 3] + Math.abs(R[h * 9 + 8]) * s[h * 3 + 1];
       low = Math.min(low, d.geom_xpos[h * 3 + 2] - r);
     }
-    d.qpos[2] = Math.max(0, -low) + 0.001;
+    this.putBox(); d.qpos[2] = this.ground(x, y) + Math.max(0, -low) + 0.001;
     mj.mj_forward(m, d);
     this.order = q;
   }
@@ -52,13 +53,55 @@ export class Monkey {
     return null;
   }
 
-  walkTo(x, y) { this.goal = [x, y]; this.arrived = false; this.next = this.drive = null }
-  stop() { this.goal = this.next = this.drive = null }
+  walkTo(x, y) { this.goal = [x, y]; this.arrived = false; this.next = this.drive = this.plan = null }
+  stop() { this.goal = this.next = this.drive = this.plan = null }
+  // a box h metres high, its front `ahead` metres in front of him. No h: take it away.
+  setBox(h, ahead = .4) {
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), r = ahead + .3;
+    this.box = h ? { x: this.d.qpos[0] + c * r, y: this.d.qpos[1] + s * r, yaw: this.yaw, h } : null; this.plan = null; this.putBox();
+  }
+  putBox() {                                          // it is 10 cm tall and sunk into the floor, so only h shows
+    const b = this.box || { x: 900, y: 0, yaw: 0, h: 0 };
+    this.d.mocap_pos.set([b.x, b.y, b.h - .05]); this.d.mocap_quat.set([Math.cos(b.yaw / 2), 0, 0, Math.sin(b.yaw / 2)]);
+  }
+  // where a spot is, seen from the box: along is metres past its front, side is metres to the left of its middle
+  onBox(x, y) { const b = this.box, c = Math.cos(b.yaw), s = Math.sin(b.yaw), u = x - b.x, v = y - b.y; return { along: c * u + s * v + .3, side: -s * u + c * v } }
+  ground(x, y) { if (!this.box) return 0; const { along, side } = this.onBox(x, y); return along > 0 && along < .6 && Math.abs(side) < .3 ? this.box.h : 0 }
+  get onTop() { return this.ground(this.d.qpos[0], this.d.qpos[1]) > 0 }
+  // go and get on the box: to a spot in front, face it, creep up, jump
+  climb() { if (!this.box || this.fell || this.onTop) return; this.stop(); this.arrived = false; this.plan = 'near' }
+  approach() {
+    const b = this.box, { along, side } = this.onBox(this.d.qpos[0], this.d.qpos[1]), off = Math.atan2(Math.sin(this.yaw - b.yaw), Math.cos(this.yaw - b.yaw));
+    if (this.plan === 'near') {
+      if (along < -.18 && along > -.6 && Math.abs(side) < .15) { this.goal = null; this.plan = 'face' }
+      else if (!this.goal) {                          // from beside or behind the box he goes around its corner first
+        const at = (a, s) => { const c = Math.cos(b.yaw), n = Math.sin(b.yaw); this.goal = [b.x + c * (a - .3) - n * s, b.y + n * (a - .3) + c * s] }, w = side < 0 ? -1 : 1;
+        if (along < -.05) at(-.36, 0); else if (Math.abs(side) < .42) at(along > .3 ? .85 : along, w * .55); else at(-.25, w * .5);
+      }
+    }
+    if (this.plan === 'face') { this.drive = { forward: false, left: off > 0 ? -1 : 1, straight: b.yaw }; if (Math.abs(off) < .12) { this.drive = null; this.plan = 'pause' } }
+    if (this.plan === 'pause' && this.rest > .1) this.plan = Math.abs(off) < .25 ? 'creep' : 'face';
+    if (this.plan === 'creep') {
+      this.drive = { forward: true, left: 0, straight: b.yaw };
+      if (along > -this.k.stopAt) { this.drive = null; this.plan = 'settle' }
+    }
+    if (this.plan === 'settle' && this.rest > .3) {
+      if (along < -.09) this.plan = 'near'; else            // too far to jump, too near for a step: back off and come again
+      { this.plan = 'up'; this.next = 'climb' }
+    }
+    if (this.plan === 'up' && !this.next && !this.trick && this.rest > .3) this.plan = this.onTop ? 'in' : 'near';
+    if (this.plan === 'in') {                         // away from the edge
+      const middle = along > .14 && along < .46 && Math.abs(side) < .16;
+      if (middle) this.goal = this.drive = this.plan = null;
+      else if (along <= .14 && Math.abs(side) < .16 && Math.abs(off) < .3) this.drive = { forward: true, left: 0, straight: b.yaw };
+      else { this.drive = null; this.goal = [b.x, b.y] }
+    }
+  }
   // steer him: forward is true or false, left goes from -1 to 1. steer() lets go.
-  steer(forward, left = 0) { this.drive = forward || left ? { forward, left, straight: this.yaw } : null; if (this.drive) { this.goal = this.next = null; this.arrived = false } }
+  steer(forward, left = 0) { this.drive = forward || left ? { forward, left, straight: this.yaw } : null; if (this.drive) { this.goal = this.next = this.plan = null; this.arrived = false } }
   // stop walking, then do a trick: hop, leap, wave or dance
-  perform(name) { if (this.fell) return; this.goal = null; this.arrived = false; this.next = name }
-  get doing() { return this.trick?.name || this.next }
+  perform(name) { if (this.fell) return; this.goal = this.plan = this.drive = null; this.arrived = false; this.next = name }
+  get doing() { return this.trick?.name || this.next || (this.plan && (this.plan === 'up' || this.plan === 'in' ? 'climb' : 'approach')) }
   get mode() { return this.goal || this.drive ? 'go' : 'hold' }
 
   // same as play() in ../sim/tricks.py: poses in order, balance reflexes on top. Null when it is over.
@@ -109,6 +152,7 @@ export class Monkey {
   step() {
     const { mj, m, d } = this, R = d.xmat.slice(9, 18), roll = Math.atan2(R[7], R[8]), pitch = Math.atan2(-R[6], Math.hypot(R[7], R[8]));
     this.yaw = Math.atan2(R[3], R[0]);
+    if (this.plan && !this.fell) this.approach();
     let heading = 0;
     if (this.goal && !this.fell) {
       const x = this.goal[0] - d.qpos[0], y = this.goal[1] - d.qpos[1], a = this.yaw - Math.atan2(y, x);
@@ -119,10 +163,14 @@ export class Monkey {
       const { forward, left, straight } = this.drive, off = this.yaw - straight;      // with no turn asked for, he keeps the way he faced
       heading = left ? -left * (forward ? .3 : this.k.turn) : clamp(Math.atan2(Math.sin(off), Math.cos(off)), -this.k.turn, this.k.turn);
     }
+    if (this.drive) heading = clamp(heading, this.turning - this.k.ease, this.turning + this.k.ease);      // no sudden changes
     if (this.goal || this.drive) this.turning = heading; else heading = this.turning * this.walk;      // stopping: ease out of a turn, or he trips
     const gyro = d.qvel.slice(3, 6), up = d.xmat[17];
-    if (!this.fell && up < .5) { this.fell = true; this.flat = 0; this.rising = null; this.tries = 0; this.trick = this.next = null }
-    if (this.fell) this.walk = 0; else this.walk = clamp(this.walk + ((this.goal || this.drive) && !this.trick ? DT : -DT) / .8, 0, 1);
+    if (!this.fell && up < .5) { this.fell = true; this.flat = 0; this.rising = null; this.tries = 0; this.trick = this.next = this.drive = null; if (this.plan) { this.goal = null; this.plan = 'up' } }      // a climb goes on once he is up again
+    if (this.fell) this.walk = 0; else {                             // walk goes from 0 (still) to 1 (full strides); small steps close to a box
+      const want = (this.goal || this.drive) && !this.trick ? (this.plan === 'creep' || this.plan === 'in' ? this.k.creep : 1) : 0;
+      this.walk += clamp(want - this.walk, -DT / .8, DT / .8); if (this.walk < 1e-6) this.walk = 0;
+    }
     if (this.walk > 0) this.phase += this.v.pace * DT;
     let q = this.fell ? this.order : this.targets(roll, pitch, gyro, heading);
     this.rest = this.walk > 0 || this.trick || this.fell ? 0 : this.rest + DT;
@@ -136,7 +184,7 @@ export class Monkey {
       if (this.rising) {
         const r = this.rise(roll, pitch, gyro);
         if (r) q = [...r.map((x, i) => clamp(x, this.k.low[i], this.k.high[i])), 0, 0];
-        else { this.rising = null; this.flat = .5; if (up > .9 && d.geom_xpos[this.skull * 3 + 2] > .2) { this.fell = false; this.phase = 0; q = this.targets(roll, pitch, gyro, 0) } }
+        else { this.rising = null; this.flat = .5; if (up > .9 && d.geom_xpos[this.skull * 3 + 2] - this.ground(d.qpos[0], d.qpos[1]) > .2) { this.fell = false; this.phase = 0; q = this.targets(roll, pitch, gyro, 0) } }
       }
     }
     d.ctrl.set(this.order); this.order = q;
