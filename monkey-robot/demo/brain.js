@@ -10,7 +10,7 @@ export class Monkey {
     this.d = new mj.MjData(this.m);
     this.hands = ['r', 'l'].flatMap(s => ['palm', 'index', 'middle', 'thumb'].map(g => this.id(`${s}_${g}`)));
     this.skull = this.id('skull');
-    this.setGrip('bare'); this.stand();
+    this.setGrip('bare'); this.stand(); this.still = this.targets(0, 0, [0, 0, 0], 0);
   }
   id(name, kind = 'mjOBJ_GEOM') { return this.mj.mj_name2id(this.m, this.mj.mjtObj[kind].value, name) }
   setGrip(name) { this.grip = name; for (const h of this.hands) this.m.geom_friction[h * 3] = this.k.grip[name] }
@@ -19,7 +19,7 @@ export class Monkey {
   stand(x = this.d.qpos[0], y = this.d.qpos[1], yaw = this.yaw || 0) {
     const { mj, m, d } = this;
     mj.mj_resetData(m, d);
-    Object.assign(this, { goal: null, walk: 0, phase: 0, fell: false, rising: null, tries: 0, flat: 0, arrived: false, yaw, far: 0 });
+    Object.assign(this, { goal: null, walk: 0, phase: 0, fell: false, rising: null, tries: 0, flat: 0, arrived: false, trick: null, next: null, rest: 0, drive: null, turning: 0, yaw, far: 0 });
     const q = this.targets(0, 0, [0, 0, 0], 0);
     d.qpos.set([x, y, 0, Math.cos(yaw / 2), 0, 0, Math.sin(yaw / 2), ...q]);
     mj.mj_forward(m, d);
@@ -52,9 +52,27 @@ export class Monkey {
     return null;
   }
 
-  walkTo(x, y) { this.goal = [x, y]; this.arrived = false }
-  stop() { this.goal = null }
-  get mode() { return this.goal ? 'go' : 'hold' }
+  walkTo(x, y) { this.goal = [x, y]; this.arrived = false; this.next = this.drive = null }
+  stop() { this.goal = this.next = this.drive = null }
+  // steer him: forward is true or false, left goes from -1 to 1. steer() lets go.
+  steer(forward, left = 0) { this.drive = forward || left ? { forward, left, straight: this.yaw } : null; if (this.drive) { this.goal = this.next = null; this.arrived = false } }
+  // stop walking, then do a trick: hop, leap, wave or dance
+  perform(name) { if (this.fell) return; this.goal = null; this.arrived = false; this.next = name }
+  get doing() { return this.trick?.name || this.next }
+  get mode() { return this.goal || this.drive ? 'go' : 'hold' }
+
+  // same as play() in ../sim/tricks.py: poses in order, balance reflexes on top. Null when it is over.
+  play(roll, pitch, gyro) {
+    let { t, start: prev, keys } = this.trick; this.trick.t += DT;
+    for (const { q, t: T, reflex } of keys) {
+      if (t < T) {
+        const k = T < .15 ? t / T : (t / T) ** 2 * (3 - 2 * t / T), now = this.targets(roll, pitch, gyro, 0);
+        return q.map((x, i) => clamp(prev[i] + k * (x - prev[i]) + reflex * (now[i] - this.still[i]), this.k.low[i], this.k.high[i]));
+      }
+      t -= T; prev = q;
+    }
+    return null;
+  }
 
   // shove: forward and left are speeds in m/s, relative to the way he faces
   push(forward, left) {
@@ -97,11 +115,19 @@ export class Monkey {
       this.far = Math.hypot(x, y); heading = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -this.k.turn, this.k.turn);
       if (this.far < .10) { this.arrived = true; this.goal = null; heading = 0 }
     }
+    if (this.drive && !this.fell) {
+      const { forward, left, straight } = this.drive, off = this.yaw - straight;      // with no turn asked for, he keeps the way he faced
+      heading = left ? -left * (forward ? .3 : this.k.turn) : clamp(Math.atan2(Math.sin(off), Math.cos(off)), -this.k.turn, this.k.turn);
+    }
+    if (this.goal || this.drive) this.turning = heading; else heading = this.turning * this.walk;      // stopping: ease out of a turn, or he trips
     const gyro = d.qvel.slice(3, 6), up = d.xmat[17];
-    if (!this.fell && up < .5) { this.fell = true; this.flat = 0; this.rising = null; this.tries = 0 }
-    if (this.fell) this.walk = 0; else this.walk = clamp(this.walk + (this.goal ? DT : -DT) / .8, 0, 1);
+    if (!this.fell && up < .5) { this.fell = true; this.flat = 0; this.rising = null; this.tries = 0; this.trick = this.next = null }
+    if (this.fell) this.walk = 0; else this.walk = clamp(this.walk + ((this.goal || this.drive) && !this.trick ? DT : -DT) / .8, 0, 1);
     if (this.walk > 0) this.phase += this.v.pace * DT;
     let q = this.fell ? this.order : this.targets(roll, pitch, gyro, heading);
+    this.rest = this.walk > 0 || this.trick || this.fell ? 0 : this.rest + DT;
+    if (this.next && this.rest > .3) { this.trick = { name: this.next, t: 0, start: Array.from(this.order), keys: this.k.tricks[this.next] }; this.next = null }
+    if (this.trick) q = this.play(roll, pitch, gyro) || (this.trick = null, this.targets(roll, pitch, gyro, 0));
     if (this.fell) {
       if (!this.rising && (this.flat += DT) > 1) {      // lie still for a second, feel which way he landed, then try
         const l = this.landed; this.tries++;

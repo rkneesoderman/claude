@@ -6,7 +6,7 @@ Status: the simulated monkey works. Nothing is bought or printed yet. The idea i
 
 ## Try it in a browser
 
-The [demo](demo/) lets you shove him and make him walk. After learning again, run `python export_demo.py` in `sim` to update it.
+The [demo](demo/) lets you drive him, shove him and make him do tricks. After learning again, run `python export_demo.py` in `sim` to update it.
 
 ## Run it on your computer
 
@@ -28,6 +28,8 @@ On a Mac, use `pip3` instead of `pip`, and `mjpython` instead of `python` for `w
 | `python watch.py go --hands pads` | The same with grip pads |
 | `python watch.py getup` | Knocked over, then gets back up |
 | `python learn.py --more` | Keep learning from the saved walk (a few minutes, replaces it) |
+| `python tricks.py` | Test the tricks: hop, leap, wave and dance |
+| `python tricks.py hop 30` | Practise the hop for 30 more rounds |
 | `python getup.py 20` | Practise getting up for 20 more rounds, then test it on 200 falls |
 | `python grip_test.py` | Run the whole grip and shove test again |
 
@@ -39,7 +41,8 @@ Learning from nothing (`python learn.py`) often gets stuck at stage 2, so use `-
 - `sim/walk.py` how he moves, and what counts as doing well
 - `sim/learn.py` the learning
 - `sim/getup.py` getting up after a fall
-- `sim/walk.json`, `sim/getup.json` what he has learned
+- `sim/tricks.py` hop, leap, wave and dance
+- `sim/walk.json`, `sim/getup.json`, `sim/tricks.json` what he has learned
 - `sim/grip_test.py` the test on slippery and grippy floors
 - `sim/watch.py` the 3D window, which shows plain shapes. The browser demo shows the furry model
 - `sim/tests/` checks: `pip install pytest`, then `python -m pytest tests`

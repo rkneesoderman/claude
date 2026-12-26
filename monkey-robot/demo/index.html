@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Push the monkey</title>
-<meta name="claude:search" content="A physics toy with the furry green Deep Monke as a small 3D robot that has no legs and walks on its hands. Tap the floor to send it somewhere, drag on it to shove it, watch it get back up when it falls, and compare grippy hands with bare plastic ones. Bright yellow tiled floor, simple controls along the bottom.">
+<meta name="claude:search" content="A physics toy with the furry green Deep Monke as a small 3D robot that has no legs and walks on its hands. Drive it with arrows, make it hop, leap, wave and dance, tap the floor to send it somewhere, drag on it to shove it, watch it get back up when it falls, and compare grippy hands with bare plastic ones. Bright yellow tiled floor, simple controls along the bottom.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito+Sans:wght@500;700&display=swap">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -29,7 +29,9 @@ button:hover{background:#3f6a4a}
 button[aria-pressed=true]{background:var(--floor);color:var(--ink)}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
-@media(max-width:600px){footer{gap:8px 14px;padding:10px 12px}button{padding:0 11px}}
+[data-drive]{touch-action:none;user-select:none;-webkit-user-select:none}
+nav{display:none}
+@media(max-width:600px){footer{gap:8px 14px;padding:10px 12px;align-content:start;min-height:216px}nav{display:flex;gap:6px;width:100%;justify-content:center;padding-bottom:8px;border-bottom:1px solid #31533a}fieldset:not(.on){display:none}button{padding:0 11px}}
 </style>
 </head>
 <body>
@@ -39,10 +41,13 @@ button:disabled{opacity:.45;cursor:default}
   <div id="load"><span id="mb">Loading physics</span><i><b id="bar"></b></i></div>
 </div>
 <footer>
-  <fieldset><legend>Move</legend><button id="walk">Walk</button><button id="stop">Stop</button><button id="up">Put him upright</button></fieldset>
-  <fieldset><legend>Shove him</legend><button data-push="1,0">Forward</button><button data-push="-1,0">Back</button><button data-push="0,1">Left</button><button data-push="0,-1">Right</button></fieldset>
-  <fieldset><legend>How hard</legend><button data-hard="0.15">Tap</button><button data-hard="0.4" aria-pressed="true">Push</button><button data-hard="1.1">Whack</button></fieldset>
-  <fieldset><legend>Hands</legend><button data-grip="pads">Grip pads</button><button data-grip="bare" aria-pressed="true">Bare plastic</button></fieldset>
+  <nav aria-label="Controls"><button data-tab="move" aria-pressed="true">Move</button><button data-tab="tricks">Tricks</button><button data-tab="shove">Shove</button><button data-tab="hands">Hands</button></nav>
+  <fieldset data-in="move"><legend>Move</legend><button id="walk">Walk</button><button id="stop">Stop</button><button id="up">Put him upright</button></fieldset>
+  <fieldset data-in="move"><legend>Drive (hold)</legend><button data-drive="0,1" aria-label="Turn left">◀</button><button data-drive="1,0" aria-label="Go forward">▲</button><button data-drive="0,-1" aria-label="Turn right">▶</button></fieldset>
+  <fieldset data-in="tricks"><legend>Tricks</legend><button data-trick="hop">Hop</button><button data-trick="leap">Leap</button><button data-trick="wave">Wave</button><button data-trick="dance">Dance</button></fieldset>
+  <fieldset data-in="shove"><legend>Shove him</legend><button data-push="1,0">Forward</button><button data-push="-1,0">Back</button><button data-push="0,1">Left</button><button data-push="0,-1">Right</button></fieldset>
+  <fieldset data-in="shove"><legend>How hard</legend><button data-hard="0.15">Tap</button><button data-hard="0.4" aria-pressed="true">Push</button><button data-hard="1.1">Whack</button></fieldset>
+  <fieldset data-in="hands"><legend>Hands</legend><button data-grip="pads">Grip pads</button><button data-grip="bare" aria-pressed="true">Bare plastic</button></fieldset>
 </footer>
 <script type="module">
 const $ = id => document.getElementById(id), all = q => [...document.querySelectorAll(q)];
@@ -118,8 +123,19 @@ try {
   const shove = (f, l) => { monkey.push(f, l); shovedAt = performance.now() }; let shovedAt = 0;
   const go = () => { if (monkey.fell) return; endless = true; monkey.walkTo(d.qpos[0] + 500 * Math.cos(monkey.yaw), d.qpos[1] + 500 * Math.sin(monkey.yaw)) };
   $('walk').onclick = go; $('stop').onclick = () => monkey.stop(); $('up').onclick = () => { monkey.stand(); shovedAt = 0 };
+  // driving: hold the arrow buttons, or the arrow keys or WASD. Space hops.
+  const held = new Map(), KEY = { ArrowUp: [1, 0], KeyW: [1, 0], ArrowLeft: [0, 1], KeyA: [0, 1], ArrowRight: [0, -1], KeyD: [0, -1] };
+  const steer = () => { let f = 0, l = 0; for (const [a, b] of held.values()) { f += a; l += b } if (!monkey.fell) monkey.steer(f > 0, Math.sign(l)) };
+  all('[data-drive]').forEach(b => { const id = b.dataset.drive;
+    b.onpointerdown = e => { b.setPointerCapture(e.pointerId); held.set(id, id.split(',').map(Number)); steer() };
+    b.onpointerup = b.onpointercancel = () => { held.delete(id); steer() }; b.oncontextmenu = e => e.preventDefault() });
+  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (KEY[e.code]) { e.preventDefault(); if (!e.repeat) { held.set(e.code, KEY[e.code]); steer() } } else if (e.code === 'Space' && !e.target.closest('button')) { e.preventDefault(); if (!e.repeat) monkey.perform('hop') } });
+  addEventListener('keyup', e => { if (held.delete(e.code)) steer() }); addEventListener('blur', () => { if (held.size) { held.clear(); steer() } });
+  all('[data-trick]').forEach(b => b.onclick = () => monkey.perform(b.dataset.trick));
+  const tab = b => { press('[data-tab]', b); all('[data-in]').forEach(f => f.classList.toggle('on', f.dataset.in === b.dataset.tab)) };   // on a phone, one group of buttons at a time
   const press = (sel, b) => all(sel).forEach(x => x.setAttribute('aria-pressed', x === b));
   all('[data-push]').forEach(b => b.onclick = () => { const [f, l] = b.dataset.push.split(',').map(Number); shove(f * hard, l * hard) });
+  all('[data-tab]').forEach(b => b.onclick = () => tab(b)); tab($('walk').closest('footer').querySelector('[data-tab]'));
   all('[data-hard]').forEach(b => b.onclick = () => { hard = +b.dataset.hard; press('[data-hard]', b) });
   all('[data-grip]').forEach(b => b.onclick = () => { monkey.setGrip(b.dataset.grip); press('[data-grip]', b) });
 
@@ -150,16 +166,18 @@ try {
 
   // ---------- run ----------
   $('load').remove(); all('footer button').forEach(b => b.disabled = false);
-  let last = performance.now(), owed = 0;
+  let last = performance.now(), owed = 0, wasFell = false; const tricks = all('[data-trick]'), DOING = { hop: 'Hop!', leap: 'Leap!', wave: 'Waving hello', dance: 'Dancing' };
   gl.setAnimationLoop(now => {
     owed = Math.min(.1, owed + (now - last) / 1000); last = now;
     while (owed >= .02) { monkey.step(); owed -= .02 }
-    $('walk').disabled = $('stop').disabled = monkey.fell;
+    $('walk').disabled = $('stop').disabled = monkey.fell; tricks.forEach(b => b.disabled = monkey.fell || !!monkey.doing); if (monkey.fell && held.size) wasFell = true; else if (wasFell) { wasFell = false; steer() }
     if (now < noteUntil) say(note);
     else if (monkey.fell) say(monkey.rising ? (monkey.tries > 1 ? `Getting up, try ${monkey.tries}` : 'Getting up') : "He's down", true);
+    else if (monkey.doing) say(DOING[monkey.doing]);
+    else if (monkey.drive) say('You are driving');
     else if (now - shovedAt < 3000 && shovedAt) say(now - shovedAt < 1500 ? 'Shoved' : 'He kept his balance');
     else if (monkey.mode === 'go') say(endless ? 'Walking on his hands' : `Walking to the red ring, ${Math.round(monkey.far * 100)} cm to go`);
-    else say(monkey.arrived ? 'He got there. Tap another spot.' : 'Drag on him to shove him. Tap the floor to make him walk there.');
+    else say(monkey.arrived ? 'He got there. Tap another spot.' : 'Drag on him to shove him. Tap the floor to send him there.');
     draw();
   });
 } catch (e) { console.error(e); say('The demo could not start here. Try reloading, or a newer browser. (' + e.message + ')', true); $('load')?.remove() }

@@ -97,7 +97,7 @@ def rollout(params, grip, seconds=6.0, seed=0, watch=None, vary=True, goal=None,
     total = int(seconds / DT)
     old = start; before = np.zeros(3); plants, air = [0, 0], [0, 0]
     phase = walk = clear = one = slip = head_up = tq = 0.0; fell = arrived = False; when = seconds
-    tilt = 0.0; log = []; shakes = []; reach = []
+    tilt = turning = 0.0; log = []; shakes = []; reach = []
     phase = float(rng.integers(2)) / 2
     for i in range(total):
         R = d.xmat[1].reshape(3, 3)
@@ -109,6 +109,8 @@ def rollout(params, grip, seconds=6.0, seed=0, watch=None, vary=True, goal=None,
             way = goal - d.qpos[:2]; far = float(np.hypot(*way))
             if far < 0.10 and not arrived: arrived = True; when = i * DT
             if not arrived: heading = max(-0.8, min(0.8, (yaw - math.atan2(way[1], way[0]) + math.pi) % (2 * math.pi) - math.pi))
+        if goal is not None and not arrived: turning = heading
+        else: heading = turning * walk             # stopping: ease out of a turn, or he trips
         going = goal is not None and not arrived and i > 25
         walk = min(1.0, walk + DT / 0.8) if going else max(0.0, walk - DT / 0.8)
         if walk > 0: phase += pace(params) * DT

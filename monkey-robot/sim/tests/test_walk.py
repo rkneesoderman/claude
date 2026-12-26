@@ -45,6 +45,12 @@ def test_steps_shrink_in_a_sharp_turn():
     assert swing(0.8) < 0.8 * swing(0.0)
 
 
+def test_stops_in_the_middle_of_a_turn_without_tripping():
+    behind = [np.array([.32 * np.cos(a), .32 * np.sin(a)]) for a in np.linspace(1.2, 3.0, 10)]      # close by, so he arrives still turning
+    R = [rollout(LEARNED, PADS, 9, s, goal=g) for s, g in enumerate(behind)]
+    assert sum(r["fell"] for r in R) <= 1
+
+
 @pytest.mark.parametrize("grip", [BARE, PADS])
 def test_saved_walk_holds_through_shoves_and_gets_there(grip):
     assert not any(rollout(LEARNED, grip, 5, seed, shove=0.2)["fell"] for seed in range(5))

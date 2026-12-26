@@ -1,6 +1,6 @@
 # What the simulation found
 
-26 December 2026, fourth version: his body is solid, so his hands can't go into it. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
+26 December 2026, fifth version: he can hop, leap, wave and dance. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
 
 ## Solid body
 
@@ -33,6 +33,21 @@ Knocked over 200 times on slippery to grippy floors. 4 times he landed sitting u
 
 He feels which side he is lying on and plays the move he learned for it. It swings him into a sit, then he puts his palms down and pushes up. From his side he rolls over first, and if that fails he tries with the other arm.
 
+## Tricks
+
+90 tries each, on slippery to grippy floors.
+
+| Trick | Worked | What he does |
+|---|---|---|
+| Hop | 100% | Both hands 6 cm off the floor, 0.19 s in the air |
+| Leap | 96% | Jumps about 17 cm forward |
+| Wave | 100% | Sits down, waves his right arm, pushes back up |
+| Dance | 100% | Sways, dips and twists |
+
+He learned the numbers in each one by trying versions. The hop and leap use the motors' full strength for a moment. Real motors, batteries and printed arms may not manage that, so expect less in real life.
+
+Practising these showed a bug: when he stopped in the middle of a turn he tripped, on grip pads 21 times out of 40. Now he eases out of the turn, and it was 0 out of 40.
+
 ## Grip test
 
 40 tries each, to spots 50 to 100 cm away and up to 150 degrees to either side, with 14 seconds to get there and stop.
@@ -44,7 +59,7 @@ He feels which side he is lying on and plays the move he learned for it. It swin
 | **Bare plastic** | 0.3 | 100% | 4.2 s | 0% |
 | In between | 0.6 | 100% | 4.7 s | 0% |
 | **Grip pads** | 1.0 | 100% | 5.3 s | 0% |
-| Very grippy | 1.3 | 100% | 6.2 s | 5% |
+| Very grippy | 1.3 | 100% | 6.2 s | 0% |
 
 With 200 tries each, bare plastic got there 197 times and pads 195, falling 3 and 5 times. Friction values are typical ones, not measured.
 
