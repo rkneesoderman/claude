@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Muscle walker</title>
+<meta name="claude:search" content="A 3D character with fifty glowing muscles is run by a neural network that learned to move by practice. Watch it hold its head up, walk to flags, jump, keep up with a speeding treadmill and cross rough ground, shove it, and slide back to see how it moved after less practice. A physics ragdoll and learned locomotion demo on a teal court.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1d1a22;--paper:#fff6ea;--hot:#d8321a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#ffd2ae;color:var(--ink);font:500 16px/1.4 'Familjen Grotesk',system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+main{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#top{position:absolute;left:0;right:0;top:0;padding:16px max(16px,3vw);pointer-events:none;display:flex;justify-content:space-between;gap:20px}
+h1{font-size:clamp(26px,3.6vw,40px);line-height:1.05;margin:0 0 4px}
+#say{margin:0;max-width:44ch}
+#score{text-align:right;flex:none}
+#big{font-size:clamp(28px,4.6vw,52px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+#small{font-size:14px;margin-top:4px}
+#load{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-size:18px;padding:16px}
+footer{background:var(--paper);padding:12px max(16px,3vw) 14px;display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 15px;border:2px solid var(--ink);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer}
+button:hover{background:#f3dfc6}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+button.do{background:var(--hot);border-color:var(--hot);color:#fff}
+button.do:hover{background:#b32512}
+:focus-visible{outline:3px solid #1f6f78;outline-offset:2px}
+#tests{flex-wrap:nowrap;overflow-x:auto;padding:3px;margin:-3px}#tests button{flex:none}
+#prac{flex:1 1 260px;display:flex;align-items:center;gap:12px}
+#prac input{flex:1;min-width:110px;height:44px;accent-color:var(--hot);margin:0;cursor:pointer}
+#prac output{flex:none;width:11.5em;font-size:15px}
+[hidden]{display:none!important}
+@media(max-width:640px){button{padding:0 11px;font-size:15px}#prac output{width:auto}#top{padding-top:12px}#say{font-size:15px}}
+</style>
+</head>
+<body>
+<main>
+  <canvas id="c" aria-label="A 3D character with visible muscles being tested"></canvas>
+  <div id="top">
+    <div><h1>Muscle walker</h1><p id="say">Fifty muscles, one small brain. Nobody showed it how to use them.</p></div>
+    <div id="score"><div id="big"></div><div id="small"></div></div>
+  </div>
+  <div id="load">Loading the physics</div>
+</main>
+<footer>
+  <div class="row" id="tests" role="group" aria-label="Tests"></div>
+  <div class="row">
+    <button class="do" id="act">Shove it</button>
+    <button id="limp">Go limp</button>
+    <button id="pause">Pause</button>
+    <label id="prac"><span>Practice</span><input type="range" id="brain" min="0" max="0" step="1"><output id="much" for="brain"></output></label>
+  </div>
+</footer>
+<script type="module" src="main.js"></script>
+</body>
+</html>
