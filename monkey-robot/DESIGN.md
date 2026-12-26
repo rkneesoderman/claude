@@ -1,6 +1,6 @@
 # Monkey robot: design
 
-26 December 2026. Draft, waiting for approval.
+26 December 2026. The owner asked to go ahead, with two changes: **walking on its hands is the main skill**, and it is **tested with and without grip**.
 
 ## What it is and why
 
@@ -22,8 +22,8 @@ A real, printed version of the Deep Monke monkey that learns skills digitally an
 | In the game | On the robot | Expected |
 |---|---|---|
 | Hand sticks where it touches | Grippy TPU pad on a solid fist | Yes, on floors with some grip |
-| Pushing the ground moves the body | Shoulders and elbows push the body up and forward | Yes, the main skill |
-| Alternate hands to run | One arm at a time, belly sliding or just clear of the floor | Likely |
+| Pushing the ground moves the body | Shoulders and elbows push the body up and forward | Yes |
+| Alternate hands to run | **Main skill:** walks one hand after the other, with its base off the floor as much as possible | To be tested first |
 | Fling with both hands to jump | Both arms push at once | Small hops, a few centimetres at best |
 | Wall climbs and big leaps | | No, the motors are far too weak for this |
 
@@ -50,6 +50,10 @@ Based on the [XGO-Duck parts list](https://github.com/LuwuDynamics/xgoduck_hardw
 | Bearings and screws | Counted once the printed parts are drawn |
 | Rigid filament and TPU | |
 
+## Grip test
+
+The simulated hands get two surfaces: soft TPU pads (friction about 1.0) and bare printed plastic (about 0.3). These are typical values, not measurements of this robot. A walk is learned for each surface, then each walk is tried on both, to show whether pads are needed and whether one walk can cope with both.
+
 ## Is it strong enough?
 
 The motor's data sheet gives, at its highest listed voltage, 3.7 kgf·cm of torque it can hold and 15 kgf·cm when stalled. Rough sums at 600 g:
@@ -69,7 +73,7 @@ So it should be able to move, if it keeps its hands fairly close and rests betwe
 - **Randomising:** weight, floor grip, battery level and delay vary in training, so skills survive the move to the real robot.
 - **What it senses:** tilt, turning speed, joint positions and its last action, plus the command (which way, how fast). All of these exist on the real robot.
 - **Rewards:** follow the command, use planted hands, waste little power, land softly. Dragging a hand along the floor is penalised, which is what gives it the game's movement.
-- **Skill order:** push up and hold, scoot forward, turn, alternate arms, small hop, get upright after tipping over.
+- **Skill order:** push up and hold, walk on its hands, turn, small hop, get upright after tipping over.
 - **Hardware:** training needs an NVIDIA graphics card, or a rented one online. Watching a trained skill does not.
 
 ## Steps
@@ -77,7 +81,7 @@ So it should be able to move, if it keeps its hands fairly close and rests betwe
 Each step is its own piece of work. Only steps 1 and 2 get planned first.
 
 1. **Simulated monkey.** Simple shapes, right sizes, weights and motor limits. Check it can sit, push up and hold.
-2. **Learn to scoot.** Pass: it follows forward and turn commands for 20 seconds without tipping over, with average shoulder torque under 3.7 kgf·cm. This settles arm length and motors.
+2. **Learn to walk on its hands, with and without grip.** Grip means soft TPU pads, no grip means bare hard plastic fists. Pass: it walks forward for 20 seconds without tipping over, using both hands in turn, with average shoulder torque under 3.7 kgf·cm. This settles arm length and motors.
 3. **Printable parts**, then buy, print and assemble. Test one arm first.
 4. **Run the skill on the robot.** The XGO-Duck robot software expects a 15-motor duck, so it needs adapting to 8. Check its licence first; I did not find one for the hardware files.
 5. **New tricks.**
