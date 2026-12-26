@@ -1,13 +1,22 @@
 # Frutiger Aero figure
 
-A glossy two-circle figure (ball head, rounded body) in a lime green shop, ray traced live in the browser.
+A glossy two-circle figure (ball head, rounded body) in four Frutiger Aero locations, ray traced live in the browser.
 
 Open `index.html` in a browser with WebGL2. Drag to orbit, scroll or pinch to zoom, and use the
 buttons to change colour. Without WebGL2 the page shows `preview.png`.
 
+## Locations
+
+- Shop: lime wall, lit display cases, leaf-print glass
+- Meadow: rippling water, dandelions, a glass city on the horizon
+- Lounge: rounded capsule room with portholes and white pod seats
+- Hall: ribbons of light through the ceiling and floor, planted alcoves
+
+To add one, add an entry to `LOCATIONS` in `engine.js`. Each has its own shader, compiled on first visit.
+
 ## Renderer (`engine.js`)
 
-- The room is intersected analytically. Only the figure and two props are ray-marched, each inside a
+- Surroundings are intersected analytically. Only the figure and up to two props are ray-marched, each inside a
   bounding sphere.
 - Lighting has no random sampling, so the first frame is already clean. 96 frames refine edges and lens
   blur, then drawing stops until something changes.
