@@ -340,7 +340,10 @@ async function main() {
     if (d && Number.isInteger(d.brain) && brains[d.brain]) { brain = d.brain; tour = !!d.tour; }
     B.value = brain; showBrain(); setPause(paused);
     begin(d && TESTS[d.test] ? d.test : 'head'); mark();
-    window.walker = { get w() { return w; }, view, begin, brains };
+    window.walker = { // for tests: skip ahead in time, choose a brain
+      get w() { return w; }, view, begin, pick(b) { brain = b; B.value = b; showBrain(); },
+      advance(secs) { for (let t = 0; t < secs; t += w.cdt) step(); look.set(w.pos[0], w.pos[1], w.pos[2]); },
+    };
     requestAnimationFrame(frame);
   };
   const hot = window.claude?.hot;

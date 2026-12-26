@@ -83,6 +83,7 @@ norm = lambda o: np.clip((o - mean) / np.sqrt(var + 1e-4), -6, 6).astype(np.floa
 save("p0", t0)
 T0 = time.time()
 marks = [1, 2, 4, 7, 11, 16, 23, 32, 45, 60, 80, 100, 120, 150, 180, 210, 240]
+marks = [q for q in marks if q > t0]
 ep = []
 while True:
     O, A, LP, R, V, D, MU = [], [], [], [], [], [], []
@@ -136,7 +137,7 @@ while True:
     it += 1
     mins = t0 + (time.time() - T0) / 60
     life = N * H * CDT / max(falls, 1)
-    if life > 12 and it % 5 == 0:        # doing well: ask for more
+    if life > 7 and it % 5 == 0:        # doing well: ask for more
         env.vmax, env.hard = min(env.vmax + .03, 3.4), min(env.hard + .02, 1)
     if it % 10 == 0:
         s = np.nanmean(stats, 0)

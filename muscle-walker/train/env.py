@@ -94,7 +94,7 @@ class Env:
         self.state = np.zeros((n, 60))
         self.sens = np.zeros((n, 23))
         self.vmax, self.hard = 1.4, 0.   # raised as practice goes on
-        for a in "phase v vgoal yaw yawgoal jump t next push lag".split():
+        for a in "phase v vgoal yaw yawgoal jump t next push lag air stray".split():
             setattr(self, a, np.zeros(n))
         self.jump[:] = -1
         self.act = np.zeros((n, NJ))
@@ -138,10 +138,11 @@ class Env:
         self.yawgoal[k] = self.yaw[k]
         self.v[k] = self.vgoal[k] * (r.random(n) < .8)
         self.phase[k] = r.random(n)
-        self.jump[k] = np.where((r.random(n) < .2) & (self.v[k] < 1.2) & (self.map[k] < 0), r.uniform(0, .45, n), -1)
+        self.jump[k] = np.where((r.random(n) < .2) & (self.v[k] < 1.2) & (self.map[k] < 0), r.uniform(0, .95, n), -1)
         self.push[k] = r.uniform(1, 5, n)
         self.act[k] = 0
-        self.lag[k] = 0
+        self.lag[k] = self.stray[k] = 0
+        self.air[k] = np.where(self.jump[k] > .5, 9, 0)
         mov = (self.v[k] > .1) * 1.
         q = reference(self.phase[k], self.v[k], mov, self.jump[k]) + r.normal(0, .04, (n, NJ))
         q[:, [J["Rknee"], J["Lknee"]]] = np.maximum(q[:, [J["Rknee"], J["Lknee"]]], .02)
@@ -165,6 +166,9 @@ class Env:
         jn = np.where(self.jump[k] >= 0, self.jump[k] + d, -1)
         s[:, 37:60] = np.where((self.v[k] > .1) | (self.jump[k] >= 0), 1., 0.)[:, None] * \
             (reference(self.phase[k] + d * freq(self.v[k]), self.v[k], mov, jn) - reference(self.phase[k], self.v[k], mov, self.jump[k])) / d
+        fly = (self.jump[k] > .5) & (self.jump[k] < .9)   # some tries begin in mid-air
+        s[fly, 3] += jump_height(self.jump[k])[fly]
+        s[:, 33] = np.where(fly, 9.81 * (.7 - self.jump[k]), 0)
         self.state[k] = s
         self.sens[k] = 0
         self.sens[k, 0:2] = 300
@@ -230,7 +234,14 @@ class Env:
         inj = self.jump >= 0
         self.lag += (np.hypot(self.vloc[:, 0] - self.v, self.vloc[:, 1]) - self.lag) * CDT / .5
         slow = self.lag > .3 + .3 * self.v    # not doing what was asked counts as failing
-        fell = slow | (self.R[:, 2, 2] < .55) | (self.high < np.where(inj, .42, .6)) | (self.sens[:, 10] < .4) | ~np.isfinite(s).all(1)
+        off = (self.jump > .45) & (self.sens[:, :2] < 5).all(1)
+        self.air = np.where(self.jump < 0, 0, self.air + off)
+        flop = (self.jump > .74) & (self.air < 2)   # told to jump, stayed on the ground
+        # legs far from the stride asked for: also a fail, otherwise it settles for a shuffle
+        legs = [J[c + j] for c in "RL" for j in ("hip_pitch", "knee")]
+        ref = reference(self.phase, self.v, mov * 1., self.jump)
+        self.stray += (((self.state[:, 8:31] - ref)[:, legs] ** 2).sum(1) - self.stray) * CDT / .5
+        fell = slow | flop | (self.stray > np.where(self.map >= 0, .36, .26) + .1 * (self.jump >= 0)) | (self.R[:, 2, 2] < .55) | (self.high < np.where(inj, .42, .6)) | (self.sens[:, 10] < .4) | ~np.isfinite(s).all(1)
         rew = np.where(fell, 0, rew)
         far = (self.map >= 0) & (np.abs(s[:, 1:3]).max(1) > 7)
         out = ((self.t > 12) | far) & ~fell
@@ -283,8 +294,8 @@ class Env:
         cross = np.clip(.12 - gap, 0, .2)
         cost = .012 * ((act - old) ** 2).sum(1) / 4 + .0004 * np.clip((qd ** 2).sum(1), 0, 400) + .06 * np.clip(slip, 0, 2) \
             + 1.2 * cross + .02 * np.clip((s[:, 34:36] ** 2).sum(1), 0, 10) + .0015 * (act ** 2).sum(1)
-        walk = .27 * pose + .27 * vel + .10 * head + .14 * feet + .06 * hw + .08 * up + .08 * gaze
-        jmp = .25 * pose + .12 * vel + .06 * head + .17 * feet + .28 * hz + .05 * up + .07 * gaze
+        walk = .33 * pose + .22 * vel + .08 * head + .19 * feet + .05 * hw + .06 * up + .07 * gaze
+        jmp = .22 * pose + .10 * vel + .06 * head + .20 * feet + .30 * hz + .05 * up + .07 * gaze
         return np.maximum(np.where(inj, jmp, walk) - cost, 0), dict(pose=pose, vel=vel, feet=feet, gaze=gaze, hz=hz[inj], cost=cost)
 
 
