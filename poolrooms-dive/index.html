@@ -101,6 +101,7 @@ float trough(vec3 p,vec3 a,vec3 b,float r){
   vec3 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);vec3 v=pa-ba*h;
   return max(abs(length(v)-r)-.035,v.y-.06);
 }
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 void U(inout vec2 d,float x,float m){ if(x<d.x) d=vec2(x,m); }
 
 // room types along the dive: 0 colonnade, 1 narrow hallway, 2 slide hall, 3 deep end, 4 rotunda
@@ -240,8 +241,20 @@ vec2 map(vec3 p){
   U(d,max(min(lz,SEG-lz)-.3,-pt),0.);
   // a rubber duck in every room
   vec3 dp=vec3(p.x-.75-.2*sin(T*.21),p.y-.03-.012*sin(T*1.7),lz-14.-6.*sin(T*.05));
-  U(d,min(sdEll(dp,vec3(.16,.1,.21)),length(dp-vec3(0.,.15,.11))-.085),4.);
-  U(d,sdEll(dp-vec3(0.,.14,.2),vec3(.045,.018,.05)),5.);
+  float da=3.5+.7*sin(T*.13), dc=cos(da), ds=sin(da); dp.xz=vec2(dc*dp.x-ds*dp.z,ds*dp.x+dc*dp.z);   // drifts round, mostly facing you
+  float bd=length(dp)-.62;
+  if(bd>.3) U(d,bd,4.);                       // far away: a sphere around it is enough
+  else {
+    vec3 q=vec3(abs(dp.x),dp.y,dp.z);
+    float b=sdEll(dp-vec3(0.,.02,-.02),vec3(.2,.135,.27));
+    b=smin(b,sdEll(dp-vec3(0.,.1,-.26),vec3(.075,.05,.1)),.09);          // tail
+    b=smin(b,length(dp-vec3(0.,.25,.14))-.125,.07);                      // head
+    b=smin(b,sdEll(q-vec3(.175,.05,-.05),vec3(.045,.075,.15)),.025);     // wings
+    U(d,b*.85,4.);
+    float k=smin(sdEll(dp-vec3(0.,.235,.275),vec3(.06,.016,.065)),sdEll(dp-vec3(0.,.215,.26),vec3(.045,.013,.045)),.012);
+    U(d,k*.8,5.);
+    U(d,length(q-vec3(.062,.285,.237))-.021,11.);
+  }
   return d;
 }
 
@@ -297,7 +310,7 @@ vec4 lightAt(vec3 p,float ty,float lz,int k){
   if(ty<1.5){
     float z=floor((lz-2.)/4.+.5)*4.+2.+fk*4.;
     float id=floor(base/SEG)*13.+z;
-    float flick=hash(vec2(id,3.))>.75?.25+.75*step(.35,hash(vec2(floor(T*9.),id))):1.;
+    float flick=hash(vec2(id,3.))>.75?.62+.38*smoothstep(-.3,.6,sin(T*1.7+id)+.5*sin(T*4.1+id*2.)):1.;
     return vec4(0.,2.45,base+z,5.*flick);
   }
   if(ty<2.5) return vec4(fk==0.?0.:fk*3.,6.6,base+clamp(floor(lz/8.)*8.+4.,4.,28.),20.);
@@ -328,9 +341,10 @@ vec3 shade(vec3 p,vec3 n,vec3 rd,float m,bool below,bool hq,float lv,float dist)
     vec2 gd=abs(f.x)>abs(f.y)?vec2(sign(f.x),0.):vec2(0.,sign(f.y));
     float bev=(1.-smoothstep(.02,.1,e))*near;
     vec2 jit=vec2(hash(id),hash(id+7.3))-.5;
-    n=normalize(n+(tu*gd.x+tv*gd.y)*bev*.6+(tu*jit.x+tv*jit.y)*.05);
-    float grout=(1.-smoothstep(.012,.028+.03*(1.-near),e))*(.5+.5*near);
-    alb*=.94+.08*hash(id+1.7);
+    vec3 n0=n; n=normalize(n+(tu*gd.x+tv*gd.y)*bev*.6+(tu*jit.x+tv*jit.y)*.05*near);
+    float fw=dist*1.2/(R.y*sz*max(abs(dot(rd,n0)),.12));                // tile widths per pixel: blur the grout instead of letting it shimmer
+    float grout=mix(.1,1.-smoothstep(.012,.028+fw,e),1.-smoothstep(.12,.55,fw));
+    alb*=.94+.08*mix(.5,hash(id+1.7),near);
     alb=mix(alb,vec3(.5,.55,.55)*(below?vec3(.6,.9,.95):vec3(1)),grout);
     gloss*=1.-grout;
   }
@@ -340,7 +354,9 @@ vec3 shade(vec3 p,vec3 n,vec3 rd,float m,bool below,bool hq,float lv,float dist)
   if(m>6.5&&m<7.5){ float b=mod(floor(lz*2.86),3.); alb=b<.5?vec3(.9,.1,.08):b<1.5?vec3(.95):vec3(.08,.25,.8); }
   if(m>7.5&&m<8.5){ alb=vec3(.12,.38,.7); gloss=.4; }
   if(m>8.5&&m<9.5){ alb=vec3(1.,.35,.55); gloss=1.2; }
-  if(m>9.5){ alb=vec3(.42,.44,.43); gloss=.6; }
+  if(m>9.5&&m<10.5){ alb=vec3(.42,.44,.43); gloss=.6; }
+
+  if(m>10.5){ alb=vec3(.015); gloss=3.; }
 
   vec3 L=vec3(0.), S=vec3(0.);
   for(int k=-1;k<=1;k++){
@@ -357,6 +373,7 @@ vec3 shade(vec3 p,vec3 n,vec3 rd,float m,bool below,bool hq,float lv,float dist)
   vec3 amb=vec3(.07,.12,.14)*(.35+.65*lv)*o;
   amb+=vec3(.1,.3,.33)*max(-n.y,0.)*lv*o;
   vec3 col=alb*(L*lc+amb)+S*lc*gloss*.35;
+  if((m>3.5&&m<6.5)||(m>8.5&&m<9.5)) col+=alb*lv*(.22+.2*o);       // rubber and plastic glow a little from inside
   if(m>1.5&&m<2.5){
     vec3 rf=reflect(rd,n);
     col=mix(vec3(.04,.09,.1),vec3(1.,1.,.98),smoothstep(-.3,.9,rf.y))*(.3+.7*lv)+S*lc;
@@ -410,7 +427,7 @@ void main(){
     vec3 r=reflect(rd,wn); r.y=abs(r.y);
     float m2; float t2=march(p,r,45.,m2);
     vec3 refl=fogc(lv);
-    if(m2>=0.){ vec3 q=p+r*t2; refl=mix(shade(q,nor(q),r,m2,false,false,lv,t2+tw),fogc(lv),1.-exp(-t2*.04)); }
+    if(m2>=0.){ vec3 q=p+r*t2; refl=mix(shade(q,nor(q),r,m2,false,false,lv,t2+tw),fogc(lv),1.-exp(-t2*.022)); }
     vec3 f=refract(rd,wn,1./1.333);
     float m3; float t3=march(p,f,16.,m3);
     vec3 q3=p+f*t3;
@@ -423,7 +440,7 @@ void main(){
     vec3 p=ro+rd*tt;
     col=shade(p,nor(p),rd,m,false,true,lv,tt);
   } else col=fogc(lv);
-  col=mix(col,fogc(lv),1.0-exp(-dist*.026));
+  col=mix(col,fogc(lv),1.0-exp(-dist*.015));
   col=max(col,0.);
   col=(col*(2.51*col+.03))/(col*(2.43*col+.59)+.14);
   col=pow(clamp(col,0.,1.),vec3(1./2.2));
@@ -527,9 +544,10 @@ function lev(a, b) {
 function match(text, a, strict) {
   const n = norm(text); if (!n) return null;
   if (strict) return a.find(x => x.name === n) || null;
+  const exact = a.find(x => x.forms.includes(n)); if (exact) return exact;
   let best = null, bd = 9;
   for (const x of a) for (const f of x.forms) {
-    if (f === n || sing(f) === sing(n)) return x;
+    if (sing(f) === sing(n)) return x;
     const allow = f.length >= 9 ? 2 : f.length >= 5 ? 1 : 0, d = lev(f, n);
     if (d <= allow && d < bd) { best = x; bd = d; }
   }
@@ -562,7 +580,8 @@ const LEVELS = ['The shallow end','Tiled corridors','The warm halls','Endless la
 const scr = document.getElementById('scr'), $ = s => scr.querySelector(s);
 const store = { get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e) { return null; } },
                 set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} } };
-const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
+const day = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+let today = day();
 let S = null;
 
 function rng(seed) { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -580,7 +599,7 @@ function gauge(m) {
 }
 
 function title() {
-  S = null; depthTarget = 0; gauge(0);
+  S = null; depthTarget = 0; gauge(0); today = day();
   const best = store.get('pd-best') || 0, daily = store.get('pd-daily');
   const words = PROMPTS.reduce((n, p) => n + p.a.length, 0) + (DICT ? DICT.length : 0);
   const nq = PROMPTS.length + (DICT ? WORD_RULES.length : 0);
