@@ -75,6 +75,8 @@ def overlay(name, t, lab):
             n -= len(head.split())
         if sub and n > 0:
             words(d, x + (3 if an == "l" else 0), y, an, sub, font(500, 42), col, 99, 1.28)
+    if name == "bracket" and t >= 4.3:  # names the part once it is finished
+        d.text((1400, 305), "a mounting bracket", font=font(600, 44), fill=CREAM + (255,), anchor="mm")
     if name == "columns":
         for i, nm in enumerate(NAMES):
             if t > .9 + i * 1.8:
