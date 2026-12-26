@@ -27,7 +27,9 @@ resetBalls();
 // ---- ripples: the water itself is a baked loop; splashes only add rings on top (x, z, age, strength) ----
 const rings=[];let bob=0;
 function ring(x,z,a){const l=rings[rings.length-1];if(l&&l[2]<.12&&Math.hypot(l[0]-x,l[1]-z)<.3)return;rings.push([x,z,0,Math.min(a,1.2)]);if(rings.length>6)rings.shift()}
-function stepRings(dt){bob+=dt;for(const r of rings)r[2]+=dt;while(rings[0]&&rings[0][2]>4)rings.shift()}
+function stepRings(dt){const beat=Math.floor(bob*1.3);bob+=dt;
+  if(Math.floor(bob*1.3)!==beat){const b=balls[beat%balls.length];if(b.wet&&b.p[1]+b.r>ROOM.w)ring(b.p[0],b.p[2],b.r*.9)}
+  for(const r of rings)r[2]+=dt;while(rings[0]&&rings[0][2]>4)rings.shift()}
 
 // ---- balls ----
 function contact(b,n,depth,e=.62){

@@ -126,14 +126,15 @@ static mat material(int c,v3 p){
   else if(c>=18){m.T=.0875f;m.c=V(.09f,.52f,.57f);m.var=.25f;}
   else m.T=2*PI*CR/20;
   return m;}
-static const v3 GROUT[3]={{0,0,0},{.55f,.55f,.52f},{.62f,.72f,.71f}};
-static uint8_t TILE[512*512*2];
+static const v3 GROUT[3]={{0,0,0},{.55f,.55f,.52f},{.72f,.80f,.78f}};
+#define TN 1024
+static uint8_t TILE[TN*TN*3];
 static float hash2(int x,int y){uint32_t h=seed(x*7919u+y*104729u+17u);for(int i=0;i<3;i++)rnd(&h);return rnd(&h);}
 static void tileUV(int c,float u,float v,v3 p,float*a,float*b){if(C[c].type==2){*a=u;*b=v;}else if(fabsf(C[c].n.y)>.5f){*a=p.x;*b=p.z;}else if(fabsf(C[c].n.x)>.5f){*a=p.z;*b=p.y;}else{*a=p.x;*b=p.y;}}
 static v3 albedo(int c,float u,float v,v3 p,int detail){
   mat m=material(c,p);if(!m.grout)return m.c;
   float g=.1f,r=.5f;
-  if(detail){float a,b;tileUV(c,u,v,p,&a,&b);a=a/m.T/8;b=b/m.T/8;a-=floorf(a);b-=floorf(b);int i=((int)(b*512)&511)*512+((int)(a*512)&511);g=TILE[i*2]/255.f;r=TILE[i*2+1]/255.f;}
+  if(detail){float a,b;tileUV(c,u,v,p,&a,&b);a=a/m.T/8;b=b/m.T/8;a-=floorf(a);b-=floorf(b);int i=((int)(b*TN)&(TN-1))*TN+((int)(a*TN)&(TN-1));g=TILE[i*3+(c==0?2:0)]/255.f;r=TILE[i*3+1]/255.f;}
   return lerp3(mul(m.c,1-m.var*r),GROUT[m.grout],g*.75f);}
 
 // ---- lights ----
@@ -141,8 +142,8 @@ typedef struct{v3 sun,sunC,zen,hor;float night,lamp,range,sky;}sky_t;
 static sky_t S[NT];
 static v3 dirOf(float el,float az){float e=el*PI/180;return V(sinf(az)*cosf(e),sinf(e),-cosf(az)*cosf(e));}
 static void lights(void){
-  S[0]=(sky_t){dirOf(66,.5f),V(6.2f,5.5f,4.6f),V(.42f,.86f,1.55f),V(1.35f,1.55f,1.7f),0,0,8,8};
-  S[1]=(sky_t){dirOf(9,.72f),V(4.6f,2.25f,.95f),V(.16f,.25f,.50f),V(1.0f,.52f,.30f),0,10,6,8};
+  S[0]=(sky_t){dirOf(37,.72f),V(5.4f,4.64f,3.67f),V(.2f,.46f,.92f),V(.72f,.86f,.98f),0,0,8,8};
+  S[1]=(sky_t){dirOf(9,.72f),V(3.f,1.83f,1.2f),V(.15f,.24f,.47f),V(.80f,.48f,.38f),0,0,6,8};
   S[2]=(sky_t){dirOf(28,.5f),V(0,0,0),V(.010f,.018f,.055f),V(.025f,.040f,.095f),1,70,3,2.5f};}
 static float vn(float x,float y){int i=floorf(x),j=floorf(y);float a=x-i,b=y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);return(hash2(i,j)*(1-a)+hash2(i+1,j)*a)*(1-b)+(hash2(i,j+1)*(1-a)+hash2(i+1,j+1)*a)*b;}
 static float fbm(float x,float y){float s=0,a=.5f;for(int i=0;i<6;i++){s+=a*vn(x,y);x=x*2.03f+7.1f;y=y*2.03f+3.7f;a*=.5f;}return s/.984f;}
@@ -185,16 +186,16 @@ static void direct(v3 p,v3 n,int ns,rng*r,v3 all[NT],v3 sunE[NT],v3 via[NT]){
     all[t]=sunE[t]=via[t]=V(0,0,0);v3 L=S[t].sun;
     if(S[t].sunC.x>0){
       v3 a=norm(cross(L,V(0,1,0))),b=cross(L,a);float vis=0,ref=0;v3 Lw;refract3(mul(L,-1),V(0,1,0),1/1.33f,&Lw);Lw=mul(Lw,-1);
-      float nd=dot(n,wet?Lw:L);v3 Lr=V(L.x,-L.y,L.z);float nr=wet||o.y<0?0:dot(n,Lr);float path=0;
+      float nd=dot(n,wet?Lw:L);v3 Lr=V(L.x,-L.y,L.z);float nr=wet||o.y<0?0:dot(n,Lr);
       for(int i=0;i<ns;i++){
-        float q=sqrtf((i+rnd(r))/ns)*.012f,f=rnd(r)*2*PI;v3 J=mad(a,V(0,0,0),0);J=add(mul(a,q*cosf(f)),mul(b,q*sinf(f)));v3 l=norm(add(L,J));
+        float q=sqrtf((i+.5f)/ns)*.012f,f=i*2.3999632f;v3 J=mad(a,V(0,0,0),0);J=add(mul(a,q*cosf(f)),mul(b,q*sinf(f)));v3 l=norm(add(L,J));
         if(nd>0){
-          if(wet){float s=(W-o.y)/Lw.y;v3 Q=mad(o,Lw,s);if(inPool(Q)&&cast(o,Lw,0).t>s&&cast(V(Q.x,W+1e-3f,Q.z),l,0).c==-1){vis+=1;path=s;}}
+          if(wet){float s=(W-o.y)/Lw.y;v3 Q=mad(o,Lw,s);if(inPool(Q)&&cast(o,Lw,0).t>s&&cast(V(Q.x,W+1e-3f,Q.z),l,0).c==-1)vis+=1;}
           else if(cast(o,l,0).c==-1)vis+=1;}
         if(nr>0){float s=(o.y-W)/L.y;v3 Q=mad(o,Lr,s);if(inPool(Q)&&cast(o,Lr,0).t>s-1e-3f&&cast(V(Q.x,W+1e-3f,Q.z),l,0).c==-1)ref+=1;}
       }
       vis/=ns;ref/=ns;
-      if(vis>0){v3 e=mul(S[t].sunC,vis*nd);if(wet){e=had(e,V(expf(-path*.55f),expf(-path*.09f),expf(-path*.07f)));via[t]=add(via[t],e);}sunE[t]=e;all[t]=add(all[t],e);}
+      if(vis>0){v3 e=mul(S[t].sunC,vis*nd);if(wet){via[t]=add(via[t],e);}sunE[t]=e;all[t]=add(all[t],e);}
       if(ref>0){float F=.02f+.98f*powf(1-L.y,5);v3 e=mul(S[t].sunC,ref*nr*fmaxf(F,.12f));via[t]=add(via[t],e);all[t]=add(all[t],e);}
     }
     if(S[t].lamp>0)for(int k=0;k<4;k++){v3 N=V(LP[k].x<0?1:-1,0,0);float s=0;int m=ns/4+1;
@@ -202,6 +203,17 @@ static void direct(v3 p,v3 n,int ns,rng*r,v3 all[NT],v3 sunE[NT],v3 via[NT]){
         float g=dot(n,l),c=-dot(N,l);if(g>0&&c>0&&cast(o,l,0).t>d-.02f)s+=g*c/(d2+.01f)*(wet?1:.8f);}
       if(s>0){float d=sqrtf(dot(sub(LP[k],o),sub(LP[k],o)));v3 e=mul(had(LCOL,V(expf(-d*.35f),expf(-d*.06f),expf(-d*.05f))),S[t].lamp*s/m*LR*LR);all[t]=add(all[t],e);if(!wet)via[t]=add(via[t],e);}}
   }}
+
+// Day and sunset fill light: even light from each window plus soft corner shading, tuned by eye. Night uses the full bounce simulation.
+static float disc(v3 p,v3 n,v3 c,v3 N,float r){v3 q=sub(c,p);float d2=dot(q,q)+1e-6f,l=1/sqrtf(d2);return fmaxf(dot(n,q)*l*.85f+.15f,0)*fmaxf(dot(N,q)*l,0)*r*r/(d2+r*r);}
+static v3 fill(v3 p,v3 n,int c,int t){
+  int pool=p.y<-1e-3f;v3 lo=pool?V(PX0,-PD,PZ0):V(X0,0,Z0),hi=pool?V(PX1,9,PZ1):V(X1,Y1,Z1);float ao=1;
+  if(!(c>=11&&c<=15))for(int i=0;i<3;i++){float a=fmaxf(0,fminf(axv(p,i)-axv(lo,i),axv(hi,i)-axv(p,i)))+fabsf(axv(n,i))*9;ao*=1-.42f*expf(-3.5f*a);}
+  if(c<18){v3 q=V(fmaxf(0,fmaxf(B0.x-p.x,p.x-B1.x)),fmaxf(0,p.y-B1.y),fmaxf(0,fmaxf(B0.z-p.z,p.z-B1.z)));ao*=1-.55f*expf(-6*sqrtf(dot(q,q)));}
+  if(c!=16&&c!=17)for(int i=0;i<2;i++)ao*=1-.4f*expf(-6*fmaxf(hypotf(p.x-COL[i][0],p.z-COL[i][1])-CR,0));
+  float E=0;for(int i=0;i<5;i++)E+=disc(p,n,from2(OP[i].ax,OP[i].a,OP[i].b,OP[i].pl),from2(OP[i].ax,0,0,OP[i].sg),OP[i].r);
+  v3 base=add(add(mul(S[t].zen,.1f),mul(S[t].hor,.13f)),mul(S[t].sunC,.022f)),k=add(mul(base,.8f+.2f*n.y),mul(add(mul(S[t].zen,.5f),mul(S[t].hor,.7f)),E*1.5f));
+  k=mul(k,ao);return pool?had(k,V(.7f,.95f,1)):k;}
 
 // ---- light gathering ----
 static v3*DL[NT],*IL[NT],*IN2[NT];static uint8_t*VL; // low-res direct, indirect
@@ -239,7 +251,7 @@ static int texel(int c,int x,int y,int R,v3*p,v3*n){ // 0 when hidden inside som
 static int SPP,JR;
 static void rowLoD(int y){for(int c=0;c<NC;c++){int s=LM/LO;int y0=C[c].y/s,y1=(C[c].y+C[c].ph-1)/s;if(y<y0||y>y1)continue;for(int x=C[c].x/s;x<=(C[c].x+C[c].pw-1)/s;x++){int i=y*LO+x;float cx=(x+.5f)*s,cy=(y+.5f)*s;if(cx<C[c].x||cx>=C[c].x+C[c].pw||cy<C[c].y||cy>=C[c].y+C[c].ph)continue;v3 p,n;rng r=seed(i+1);if(!texel(c,x,y,LO,&p,&n))continue;VL[i]=1;v3 a[NT],b[NT],v[NT];direct(p,n,24,&r,a,b,v);for(int t=0;t<NT;t++)DL[t][i]=a[t];}}}
 static void rowLoG(int y){int s=LM/LO;for(int c=0;c<NC;c++)for(int x=C[c].x/s;x<=(C[c].x+C[c].pw-1)/s;x++){int i=y*LO+x;float cx=(x+.5f)*s,cy=(y+.5f)*s;if(cx<C[c].x||cx>=C[c].x+C[c].pw||cy<C[c].y||cy>=C[c].y+C[c].ph)continue;if(!VL[i])continue;v3 p,n;texel(c,x,y,LO,&p,&n);rng r=seed(i*31+JR*7919+5);v3 g[NT];gather(p,n,SPP,&r,g);for(int t=0;t<NT;t++)IN2[t][i]=g[t];}}
-static void rowHi(int y){for(int c=0;c<NC;c++){if(y<C[c].y||y>=C[c].y+C[c].ph)continue;for(int x=C[c].x;x<C[c].x+C[c].pw;x++){int i=y*LM+x;v3 p,n;if(!texel(c,x,y,LM,&p,&n))continue;VH[i]=1;rng r=seed(i+77);v3 a[NT],b[NT],v[NT];direct(p,n,40,&r,a,b,v);
+static void rowHi(int y){for(int c=0;c<NC;c++){if(y<C[c].y||y>=C[c].y+C[c].ph)continue;for(int x=C[c].x;x<C[c].x+C[c].pw;x++){int i=y*LM+x;v3 p,n;if(!texel(c,x,y,LM,&p,&n))continue;VH[i]=1;rng r=seed(i+77);v3 a[NT],b[NT],v[NT];direct(p,n,64,&r,a,b,v);
   for(int t=0;t<NT;t++){DH[t][i]=a[t];FULL[t][i]=b[t];VIA[t][i]=lum(v[t]);}}}}
 static void dilate(v3*m[NT],const uint8_t*val,int R,int it){
   uint8_t*a=malloc(R*R),*b=malloc(R*R);memcpy(a,val,R*R);
@@ -268,7 +280,7 @@ static void frame(int f){
   free(c);}
 
 // ---- what a mirror sees: a cube of the room from the middle ----
-#define CB 512
+#define CB 1024
 static const v3 EYE={0,1.35f,-1.5f};
 static v3 view(v3 o,v3 d,int t,int dep){
   int under=o.y<W&&inPool(o);hit h=cast(o,d,1);v3 c;
@@ -297,7 +309,7 @@ static void probe(int i){int x=i%PNX,y=i/PNX%PNY,z=i/PNX/PNY;v3 p=V(-4.2f+8.4f*x
   if(p.y<0&&!inPool(p))p.y=.05f;for(int k=0;k<2;k++){float a=p.x-COL[k][0],b=p.z-COL[k][1],l=hypotf(a,b);if(l<CR+.05f){p.x+=a/l*(CR+.05f-l);p.z+=b/l*(CR+.05f-l);}}
   if(p.x>B0.x-.02f&&p.x<B1.x+.02f&&p.y<B1.y+.02f&&p.z>B0.z-.02f&&p.z<B1.z+.02f)p.y=B1.y+.05f;
   rng r=seed(i+4242);static const v3 A[6]={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
-  for(int k=0;k<6;k++){v3 g[NT],d[NT],a[NT],b[NT];gather(p,A[k],700,&r,g);direct(p,A[k],24,&r,d,a,b);for(int t=0;t<NT;t++){float*o=PR[t]+(i*6+k)*3;o[0]=g[t].x+d[t].x;o[1]=g[t].y+d[t].y;o[2]=g[t].z+d[t].z;}}}
+  for(int k=0;k<6;k++){v3 g[NT],d[NT],a[NT],b[NT];gather(p,A[k],700,&r,g);direct(p,A[k],24,&r,d,a,b);for(int t=0;t<NT;t++){float*o=PR[t]+(i*6+k)*3;if(t<2)g[t]=fill(p,A[k],0,t);o[0]=g[t].x+d[t].x;o[1]=g[t].y+d[t].y;o[2]=g[t].z+d[t].z;}}}
 
 // ---- mesh: x y z, nx ny nz, lightmap u v, tile u v, tint r g b, variation, grout, gloss ----
 static FILE*MF;static int mv=0;
@@ -336,7 +348,7 @@ static void mesh(void){
 
 int main(int argc,char**argv){
   int q=argc>1?atoi(argv[1]):256;charts();lights();
-  for(int y=0;y<512;y++)for(int x=0;x<512;x++){float a=fabsf((x+.5f)/64-floorf((x+.5f)/64)-.5f),b=fabsf((y+.5f)/64-floorf((y+.5f)/64)-.5f),g=fmaxf(a,b);TILE[(y*512+x)*2]=sstep(.468f,.482f,g)*255;TILE[(y*512+x)*2+1]=hash2(x/64+50,y/64)*255;}
+  for(int y=0;y<TN;y++)for(int x=0;x<TN;x++){float a=fabsf((x+.5f)/128-floorf((x+.5f)/128)-.5f),b=fabsf((y+.5f)/128-floorf((y+.5f)/128)-.5f),g=fmaxf(a,b);uint8_t*o=TILE+(y*TN+x)*3;o[0]=sstep(.474f,.482f,g)*255;o[1]=hash2(x/128+50,y/128)*255;o[2]=sstep(.484f,.492f,g)*255;}
   save("tile",TILE,sizeof TILE);mesh();
   for(int t=0;t<NT;t++){SKYG[t]=malloc(SW*SH*12);SKYF[t]=malloc(FW*FH*12);DL[t]=calloc(LO*LO,12);IL[t]=calloc(LO*LO,12);IN2[t]=calloc(LO*LO,12);DH[t]=calloc(LM*LM,12);FULL[t]=calloc(LM*LM,12);VIA[t]=calloc(LM*LM,4);CUBE[t]=malloc(CB*CB*18);}
   VL=calloc(LO*LO,1);VH=calloc(LM*LM,1);
@@ -350,7 +362,7 @@ int main(int argc,char**argv){
     dilate(IN2,VL,LO,3);for(int t=0;t<NT;t++)memcpy(IL[t],IN2[t],LO*LO*12);fprintf(stderr,"bounce %d done\n",b+1);}
   pfor(LM,rowHi);
   for(int c=0;c<NC;c++)for(int y=C[c].y;y<C[c].y+C[c].ph;y++)for(int x=C[c].x;x<C[c].x+C[c].pw;x++){int i=y*LM+x;float u=(x+.5f-C[c].x-2)/DENS,v=(y+.5f-C[c].y-2)/DENS;
-    for(int t=0;t<NT;t++){DH[t][i]=add(DH[t][i],look(IL[t],LO,c,u,v));float l=lum(DH[t][i])+1e-5f;FULL[t][i]=V(VIA[t][i]/l,lum(FULL[t][i])/l,0);}}
+    for(int t=0;t<NT;t++){if(t<2){v3 p,n;texel(c,x,y,LM,&p,&n);DH[t][i]=add(DH[t][i],fill(p,n,c,t));}else DH[t][i]=add(DH[t][i],look(IL[t],LO,c,u,v));float l=lum(DH[t][i])+1e-5f;FULL[t][i]=V(VIA[t][i]/l,lum(FULL[t][i])/l,0);}}
   dilate(DH,VH,LM,6);dilate(FULL,VH,LM,6);
   uint8_t*o=malloc(LM*LM*3);for(int t=0;t<NT;t++){char n[16];float R=S[t].range;
     for(int i=0;i<LM*LM;i++){o[i*3]=enc(DH[t][i].x,R);o[i*3+1]=enc(DH[t][i].y,R);o[i*3+2]=enc(DH[t][i].z,R);}sprintf(n,"light%d",t);save(n,o,LM*LM*3);

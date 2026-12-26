@@ -8,7 +8,7 @@ const float W=-.1;const vec3 R0=vec3(-4.5,0.,-7.),R1=vec3(4.5,3.8,3.6),MID=vec3(
 vec3 lift(vec3 p){if(uUnder<.5&&p.y<W&&p.x>PL.x-.4&&p.x<PL.z+.4&&p.z>PL.y-.4&&p.z<PL.w+.4)p.y=W+(p.y-W)*.76;return p;}`;
 const FRAG=COMMON+`
 out vec4 o;uniform samplerCube uCube;uniform float uSkyR;uniform sampler2DArray uWaves;
-vec3 tone(vec3 c){c*=uExp;c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);return pow(c,vec3(1./2.2));}
+vec3 tone(vec3 c){c*=uExp;c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);return pow(c,vec3(1./2.2))+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;}
 vec3 env(vec3 p,vec3 r){p=clamp(p,R0+.01,R1-.01);r+=vec3(lessThan(abs(r),vec3(1e-4)))*2e-4;vec3 k=max((R0-p)/r,(R1-p)/r);
   vec3 c=texture(uCube,p+r*min(k.x,min(k.y,k.z))-MID).rgb;return c*c*uSkyR;}
 vec2 slope(vec2 p){p/=2.25;float a=floor(uFrame),f=uFrame-a;return(mix(texture(uWaves,vec3(p,a)).rg,texture(uWaves,vec3(p,mod(a+1.,64.))).rg,f)-.502)/2.5;}
@@ -43,16 +43,16 @@ void main(){
   vec4 u=vU;vec2 off=vec2(0.);
   if(p.y<W&&uUnder<.5){ // look through the ripples
     vec3 a=lift(p);vec2 q=mix(a.xz,uEye.xz,(W-a.y)/(uEye.y-a.y)),e=min(p.xz-PL.xy,PL.zw-p.xz);
-    off=slope(q)*(W-p.y)*.9;
+    off=slope(q)*(W-p.y)*1.5;
     if(n.y>.5)off*=smoothstep(0.,.12,min(e.x,e.y));else{float al=abs(n.x)>.5?off.y:off.x,m=abs(n.x)>.5?e.y:e.x;off=vec2(al*smoothstep(0.,.12,m),0.);}
     u+=vec4(off*88./2048.,off/.6);}
   vec3 s=texture(uLight,u.xy).rgb,l=s*s*uRange;vec2 sh=texture(uShare,u.xy).rg;
-  if(sh.r>.01){vec2 q;if(uPool>1.&&p.y>W)q=p.xz*.45+p.y*.5;else if(p.y<W)q=p.xz+off+uSun.xz/uSun.y*(W-p.y)*.4;else q=p.xz+uSun.xz*(p.y-W)/uSun.y;
+  if(sh.r>.01){vec2 q;if(uPool>1.&&p.y>W)q=p.xz*.45+p.y*.5;else if(p.y<W)q=p.xz+off+uSun.xz/1.33/sqrt(1.-(1.-uSun.y*uSun.y)/1.77)*(W-p.y);else q=p.xz+uSun.xz*(p.y-W)/uSun.y;
     l*=1.+sh.r*(caus(q)-1.)*(uPool>1.?.7:1.);}
   shadows(p,n,sh.g,-1,l,l);
-  vec3 c=vC;vec2 t=texture(uTile,u.zw).rg;
+  vec3 c=vC;vec3 T=texture(uTile,u.zw).rgb;vec2 t=vec2(vM.y<1.5&&n.y>.5&&p.y<.1?T.b:T.r,T.g);
   if(vM.y>1.5&&n.y>.5){vec2 q=p.xz+off,w=fwidth(q)*.7+.002;float k=max(box(q,vec2(0.,-2.75),vec2(.225,1.8),w),max(box(q,vec2(0.,-4.475),vec2(.6,.075),w),box(q,vec2(0.,-1.025),vec2(.6,.075),w)));c=mix(vec3(.30,.74,.75),vec3(.03,.17,.32),k);}
-  c*=1.-vM.x*t.g;if(vM.y>.5)c=mix(c,vM.y>1.5?vec3(.62,.72,.71):vec3(.55,.55,.52),t.r*.75);
+  c*=1.-vM.x*t.g;if(vM.y>.5)c=mix(c,vM.y>1.5?vec3(.72,.80,.78):vec3(.55,.55,.52),t.r*.75);
   c*=l;
   if(vM.z>0.&&uUnder<.5){float f=(.035+.6*pow(1.-clamp(-dot(n,d),0.,1.),5.))*(1.-t.r*.8);c+=env(p,reflect(d,n))*f;}
   o=vec4(tone(wet(c,p)),1.);}`;
@@ -64,7 +64,10 @@ const FS_BALL=FRAG+BALLS_GLSL+`
 in vec3 vP,vN;uniform vec4 uB,uK;uniform vec3 uAmb[6];uniform mat3 uBeach;uniform int uMe;
 vec3 beach(vec3 n){vec3 q=n*uBeach;float a=atan(q.z,q.x)/6.28318+.5;int k=int(floor(a*6.));if(abs(q.y)>.965)return vec3(.95);
   return k==0?vec3(.92,.16,.10):k==2?vec3(.98,.70,.08):k==4?vec3(.04,.35,.75):vec3(.94,.94,.92);}
-vec3 look(vec3 p,vec3 r){vec3 c=env(p,r);if(r.y<-.05&&uB.y>0.){float t=p.y/-r.y;vec2 q=p.xz+r.xz*t-uB.xz;c*=1.-.8*clamp(uB.w*uB.w/(dot(q,q)+uB.y*uB.y),0.,1.);}return c;}
+vec3 look(vec3 p,vec3 r){
+  float t=1e3;int h=-1;for(int i=0;i<uN;i++){if(i==uMe||M[i].w==2.)continue;vec3 q=S[i].xyz-p;float b=dot(q,r),e=S[i].w*S[i].w-dot(q,q)+b*b;if(b>0.&&e>0.&&b-sqrt(e)<t){t=b-sqrt(e);h=i;}}
+  if(h>=0){vec3 q=p+r*t,n=(q-S[h].xyz)/S[h].w;vec4 m=M[h];if(m.w==3.)return m.rgb*(2.+2.*uLampC.r);if(m.w==1.)return env(q,reflect(r,n))*m.rgb;vec3 a=textureLod(uCube,n,6.).rgb;return a*a*uSkyR*(m.w==4.?beach(n):m.rgb);}
+  vec3 c=env(p,r);if(r.y<-.05&&uB.y>0.){t=p.y/-r.y;vec2 q=p.xz+r.xz*t-uB.xz;c*=1.-.8*clamp(uB.w*uB.w/(dot(q,q)+uB.y*uB.y),0.,1.);}return c;}
 void main(){
   vec3 n=normalize(vN),d=normalize(vP-uEye),c;float k=clamp(-dot(n,d),0.,1.),F=.04+.96*pow(1.-k,5.);
   if(uK.w==1.)c=look(vP,reflect(d,n))*mix(uK.rgb,vec3(1.),pow(1.-k,5.));
@@ -79,7 +82,7 @@ const VS_WATER=COMMON+`
 uniform mat4 uVP;out vec3 vP;void main(){vec2 u=vec2(gl_VertexID&1,gl_VertexID>>1);vP=vec3(mix(PL.x,PL.z,u.x),W,mix(PL.y,PL.w,u.y));gl_Position=uVP*vec4(vP,1.);}`;
 const FS_WATER=FRAG+`
 in vec3 vP;uniform vec4 uRing[6];
-void main(){vec2 s=slope(vP.xz)*.8;
+void main(){vec2 s=slope(vP.xz)*1.35;
   for(int i=0;i<6;i++){vec4 g=uRing[i];if(g.w<=0.)continue;vec2 q=vP.xz-g.xy;float l=length(q)+1e-3,h=l-.6*g.z;s+=q/l*cos(h*34.)*exp(-h*h*26.-g.z*1.2)*g.w*.32/(.35+l);}
   vec3 n=normalize(vec3(-s.x,1.,-s.y)),d=normalize(vP-uEye);
   if(uUnder>.5){float k=clamp(dot(n,d),0.,1.),F=1.-smoothstep(.62,.72,k);o=vec4(tone(uFog*1.6+vec3(.02)*k)*F,F*.92);return;}

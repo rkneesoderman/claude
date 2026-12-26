@@ -2,7 +2,7 @@
 
 A ray traced poolroom for VR headsets, computers and phones. You stand in a white-tiled room with round windows over the sea, and throw mirror, gold and glass balls into the pool.
 
-All the ray tracing is **prebaked**. A path tracer ran once and saved the results as files (about 2 MB). While you play, the page only draws textured shapes, so headsets have far less to do.
+All the ray tracing is **prebaked**. A path tracer ran once and saved the results as files (about 3.5 MB). While you play, the page only draws textured shapes, so headsets have far less to do.
 
 ## Controls
 
@@ -26,7 +26,7 @@ No build step. Serve the folder with any static server and open `index.html`. VR
 
 In `baked/`, with one set each for day, sunset and night:
 
-- `light-*` all light on the room, including five bounces and soft shadows
+- `light-*` all light on the room: sun, soft shadows and window light. Night also has five full bounces from the underwater lights; day and sunset use a fill light tuned by eye
 - `share-*` how much of that light is direct sun, and how much came through the water
 - `mirror-*` what mirrors and glass see, from the middle of the room
 - `sky-*` sky, clouds, sea, sun and moon
@@ -35,7 +35,7 @@ In `baked/`, with one set each for day, sunset and night:
 
 ## What still runs live
 
-Anything that depends on you: how the balls move, their shadows on the room, splash rings, the lamp ball's glow, and the path of the light beam. Balls reflect the room but not each other.
+Anything that depends on you: how the balls move, their shadows on the room, splash rings, the lamp ball's glow, balls showing up in each other, and the path of the light beam. Floors and water reflect the room but not the balls.
 
 ## Baking it again
 

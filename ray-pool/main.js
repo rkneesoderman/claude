@@ -26,10 +26,10 @@ gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
 const par=(t,k,v)=>gl.texParameteri(t,gl['TEXTURE_'+k],gl[v]);
 function flat(i,mip,wrap){const t=tex(gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,i);if(wrap)par(gl.TEXTURE_2D,'WRAP_S','REPEAT');if(mip){par(gl.TEXTURE_2D,'WRAP_T','REPEAT');gl.generateMipmap(gl.TEXTURE_2D);par(gl.TEXTURE_2D,'MIN_FILTER','LINEAR_MIPMAP_LINEAR');if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,8)}return t}
 function loopTex(i,n){const t=gl.createTexture(),T=gl.TEXTURE_2D_ARRAY;gl.bindTexture(T,t);gl.texStorage3D(T,Math.log2(n)+1,gl.RGBA8,n,n,64);for(let f=0;f<64;f++)gl.texSubImage3D(T,0,0,0,f,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels(i,(f&7)*n,(f>>3)*n,n,n));gl.generateMipmap(T);par(T,'MIN_FILTER','LINEAR_MIPMAP_LINEAR');par(T,'MAG_FILTER','LINEAR');par(T,'WRAP_S','REPEAT');par(T,'WRAP_T','REPEAT');return t}
-function cubeTex(i){const t=gl.createTexture(),T=gl.TEXTURE_CUBE_MAP;gl.bindTexture(T,t);for(let f=0;f<6;f++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+f,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,pixels(i,(f%3)*512,(f/3|0)*512,512,512));gl.generateMipmap(T);par(T,'MIN_FILTER','LINEAR_MIPMAP_LINEAR');par(T,'MAG_FILTER','LINEAR');return t}
+function cubeTex(i){const t=gl.createTexture(),T=gl.TEXTURE_CUBE_MAP;gl.bindTexture(T,t);for(let f=0;f<6;f++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+f,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,pixels(i,(f%3)*1024,(f/3|0)*1024,1024,1024));gl.generateMipmap(T);par(T,'MIN_FILTER','LINEAR_MIPMAP_LINEAR');par(T,'MAG_FILTER','LINEAR');return t}
 const TIMES=[ // must match lights() in bake/bake.c
-  {n:'day',el:66,az:.5,range:8,sky8:8,exp:.95,pool:0,lamp:.3,fog:[.03,.42,.46]},
-  {n:'sunset',el:9,az:.72,range:6,sky8:8,exp:1.35,pool:1,lamp:.4,fog:[.03,.16,.17]},
+  {n:'day',el:37,az:.72,range:8,sky8:8,exp:1.15,pool:.45,lamp:.35,fog:[.012,.09,.114]},
+  {n:'sunset',el:9,az:.72,range:6,sky8:8,exp:1.28,pool:.3,lamp:.5,fog:[.01,.05,.052]},
   {n:'night',el:28,az:.5,range:3,sky8:2.5,exp:1.9,pool:3,lamp:.55,fog:[.01,.12,.15]}];
 for(const t of TIMES){const e=t.el*Math.PI/180;t.sun=[Math.sin(t.az)*Math.cos(e),Math.sin(e),-Math.cos(t.az)*Math.cos(e)]}
 const loadTime=t=>t.load||(t.load=Promise.all(['light','share','mirror','sky'].map(k=>img(k+'-'+t.n+'.webp'))).then(([l,s,m,k])=>{t.light=flat(l);t.share=flat(s);t.cube=cubeTex(m);t.sky=flat(k,false,true)}).catch(e=>{t.load=null;throw e}));
