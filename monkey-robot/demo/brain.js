@@ -1,6 +1,7 @@
 // The monkey's body, physics and learned walk, with nothing about the page. Same rules as ../sim/walk.py.
 import { findPath, heightAt, squareWay } from './path.js';
 const DT = 0.02, SUB = 8, TAU = Math.PI * 2;        // 50 decisions a second
+const ASIDES = { bare: .05, pads: .11 };                                    // metres: the ball should end up this far to his right, in front of that hand (or left, if that is nearer)
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 export class Monkey {
@@ -98,7 +99,7 @@ export class Monkey {
   }
   // the first edge ahead of him: how far, how much higher or lower, and how far he would have to turn to face it
   ahead(far = .4) {
-    if (this.job?.close) { const [x, y] = this.seen(); return x < -.02 || Math.hypot(x, y) > .5 ? null : { far: x + this.k.lift.off, rise: 0, turn: Math.atan2(y, x), crate: true } }
+    if (this.job?.close) { const [x, y] = this.seen(); return x < -.02 || Math.hypot(x, y) > (this.job.kind === 'ball' ? .3 : .5) ? null : { far: x + this.k.lift.off, rise: 0, turn: this.job.kind !== 'ball' ? Math.atan2(y, x) : x < .15 && Math.abs(y) < .09 ? 0 : Math.atan2(y + (x < .16 && y > 0 ? -.05 : .05), x), crate: true } }
     if (!this.thing) return null;
     const [x, y] = this.d.qpos, c = Math.cos(this.yaw), s = Math.sin(this.yaw), B = this.thing.blocks; let old = this.ground(x, y);
     for (let r = .005; r < far; r += .005) {
@@ -129,8 +130,8 @@ export class Monkey {
     if (!this.brake || this.rest < k.rest) return;
     if (Math.abs(e.turn) > (tall ? .13 : e.crate ? .33 : .4)) { this.face = this.yaw + e.turn; this.brake = false; return }
     if (e.far > (close ? .082 : k.far + slope + .01)) { this.brake = false; this.shuffle = true; return }      // a bit too far: one small step
-    if (e.crate && e.far < (close ? .05 : .06)) { this.tried = (this.tried || 0) + 1; if (this.tried < 5) this.pickUp(); else { this.tried = 0; this.stop() } return }      // too close: walk round and try again
-    if (e.crate || tall) { this.start('sit', this.k.sit); this.sat = e.crate ? 'lift' : 'pull'; this.rise0 = e.rise; if (e.crate) this.goal = null; this.brake = this.shuffle = false; return }
+    if (e.crate && e.far < (close ? .05 : .06)) { this.tried = (this.tried || 0) + 1; if (this.tried < 5) this.retry(); else { this.tried = 0; this.stop() } return }      // too close: walk round and try again
+    if (e.crate || tall) { this.start('sit', this.k.sit); this.sat = e.crate ? (this.job.kind === 'ball' ? 'reach' : 'lift') : 'pull'; this.rise0 = e.rise; if (e.crate) this.goal = null; this.brake = this.shuffle = false; return }
     this.trick = { name: 'bound', down: e.rise < 0, t: 0, start: Array.from(this.order), keys: this.bound(Math.max(e.rise, -k.most), Math.max(k.near, e.far) + k.in + slope, clamp(e.turn, -.3, .3)) }; this.brake = this.shuffle = false; this.calm = k.calm;
   }
   // same as bound() in ../sim/bound.py: one jump, aimed
@@ -156,7 +157,7 @@ export class Monkey {
     return keys.map((k, i) => { const [x, z, y, tip, t] = k.map((v, j) => clamp(v + (j === 1 ? top[i] * (high - .10) : 0) + (j === 0 ? near[i] * (edge - gap) : 0) + roam[j] * (a[i][j] + b[i][j] * h + c[i][j] * e), least[j], most[j])); return this.reach(x, z, y, 0, tip, t) });
   }
   // the crate: where he sees it (ahead, left), squeeze and lift, and the way back down. Same as ../sim/lift.py
-  seen() { const [x, y] = this.d.qpos, a = this.crateAt, c = Math.cos(this.yaw), s = Math.sin(this.yaw); return [c * (a[0] - x) + s * (a[1] - y), c * (a[1] - y) - s * (a[0] - x)] }
+  seen() { const [x, y] = this.d.qpos, a = this.job?.kind === 'ball' ? this.ball.p : this.crateAt, c = Math.cos(this.yaw), s = Math.sin(this.yaw); return [c * (a[0] - x) + s * (a[1] - y), c * (a[1] - y) - s * (a[0] - x)] }
   get crateAt() { const i = this.m.jnt_qposadr[this.id('crate', 'mjOBJ_JOINT')]; return this.d.qpos.slice(i, i + 7) }
   putCrate(x, y, yaw = 0) {                           // null: take it away
     const j = this.id('crate', 'mjOBJ_JOINT'), i = this.m.jnt_qposadr[j], v = this.m.jnt_dofadr[j]; this.crate = x != null; if (this.holding) this.put('lower'); if (this.job?.kind === 'crate') this.stop();
@@ -172,40 +173,85 @@ export class Monkey {
     this.holding = null; this.start(how, how === 'throw' ? [...back, ...this.k.away, ...this.k.rise] : [...back, ...this.k.rise]);
   }
 
+  // sitting: one hand goes out, the other stays down as a prop. x ahead, y out to that side, z up from the floor
+  one(x, y, z, tip, t, nod = .5) {
+    const w = y - this.k.shoulderY, h = z - .101, f = Math.min(1, .172 / Math.hypot(x, h, w)), [s, o, e] = this.arm(x * f, w, h * f), q = [...this.k.sit.at(-1).q], i = this.side === 'l' ? 4 : 0; q.splice(i, 4, s, o, e, -(s + e) + tip); q[9] = nod;
+    return { q: q.map((v, n) => clamp(v, this.k.low[n], this.k.high[n])), t, reflex: 0 };
+  }
+  // hand up, over it, down onto it. fix: how far he was off last time
+  grasp(x, y, [fx, fy, fz] = [0, 0, 0]) { const w = x - .03 + fx, v = y + fy; return [this.one(.05, y + .03, .07, .3, .35), this.one(w, v, .085, .2, .4), this.one(w, v, .05 + fz, 0, .35), this.one(w, v, .034 + fz, 0, .2)] }
+  handIn() { return [this.one(.09, .07, .09, .3, .4), this.one(.05, .08, .09, .3, .35), { ...this.k.sit.at(-1), t: .4, reflex: 0 }, ...this.k.rise] }      // hand back beside him, then up
+  reachOut() {
+    const [x, y] = this.seen(); if (!this.off) { this.off = [0, 0, 0]; this.side = y > 0 ? 'l' : 'r'; this.reaches = 0 }
+    this.nearest = 9; this.start('reach', this.grasp(x, Math.max(.035, Math.abs(y)), this.off));
+  }
+
   // a small ball he may simply grab: the one thing here that isn't real physics. He carries it on his hand
   tossBall(x, y, z = .3, v = [0, 0, 0]) { this.ball = { p: [x, y, z], v: [...v], held: false } }
   fetch(to) {                                         // go and get it, and bring it to `to` if given
-    if (!this.ball || this.fell) return false; if (this.ball.held) return to ? this.bring(to) : false; const [x, y] = this.ball.p; if (!this.walkTo(x, y)) return false; this.job = { kind: 'ball', to }; return true;
+    if (!this.ball || this.fell) return false; if (this.ball.held) return to ? this.bring(to) : false; const spot = this.beside(); if (!spot || !this.walkTo(...spot)) return false; this.job = { kind: 'ball', to }; return true;
   }
+  beside() {                                          // a spot to line up from, with level floor all the way to the ball
+    const [x, y] = this.ball.p, h = this.ground(x, y), way = Math.atan2(this.d.qpos[1] - y, this.d.qpos[0] - x);
+    for (const far of [.36, .24]) for (const a of [0, .5, -.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) { const c = Math.cos(way + a), s = Math.sin(way + a); if ([-.03, .06, .12, .18, .24, .3, .36].every(r => r > far || Math.abs(this.ground(x + r * c, y + r * s) - h) < .012) && this.route(x + far * c, y + far * s)) return [x + far * c, y + far * s] }
+    return null;
+  }
+  aim() {                                             // past the ball, with the ball in front of his right hand
+    const [x, y] = this.ball.p, [px, py] = this.d.qpos, a = Math.atan2(y - py, x - px), u = x - ASIDES[this.grip] * Math.sin(a), v = y + ASIDES[this.grip] * Math.cos(a), b = Math.atan2(v - py, u - px); this.final = this.goal = [u + .6 * Math.cos(b), v + .6 * Math.sin(b)];
+  }
+  retry() { return this.job?.kind === 'ball' ? this.fetch(this.job.to) : this.pickUp() }
   bring(to) { if (!this.walkTo(...to)) return false; this.job = { kind: 'bring' }; return true }
-  dropBall() { if (this.ball?.held) { this.job = null; this.next = 'drop' } }
+  dropBall() { if (this.ball?.held) { this.job = null; this.next = 'place' } }
   stepBall() {
-    const b = this.ball; if (!b) return; const g = this.id('r_palm') * 3, P = this.d.geom_xpos;
-    if (b.held) { b.p = [P[g], P[g + 1], P[g + 2] + .024]; return } if (b.hand) return;
-    b.v[2] -= 9.81 * DT; for (let i = 0; i < 3; i++) b.p[i] += b.v[i] * DT; const h = this.ground(b.p[0], b.p[1]) + this.k.ball;
-    if (b.p[2] < h) { if (b.p[2] < h - .03) { b.v[0] *= -.5; b.v[1] *= -.5; b.p[0] += b.v[0] * 2 * DT; b.p[1] += b.v[1] * 2 * DT } else { b.p[2] = h; b.v[2] = b.v[2] < -.3 ? -.45 * b.v[2] : 0; b.v[0] *= .93; b.v[1] *= .93; if (Math.hypot(b.v[0], b.v[1]) < .01) b.v[0] = b.v[1] = 0 } }
+    const b = this.ball; if (!b) return; const P = this.d.geom_xpos;
+    if (b.held) {                                     // under his palm while he sits, on the back of his hand while he walks on it
+      const p = this.id(b.side + '_palm') * 3, R = this.d.geom_xmat, o = b.off, under = ['reach', 'give'].includes(this.trick?.name) || (this.trick?.name === 'got' && this.trick.t < .9); b.mix = clamp(b.mix + (under ? -DT : DT) / .35, 0, 1); const k = b.mix;
+      b.p = [0, 1, 2].map(i => P[p + i] + (1 - k) * (R[p * 3 + 3 * i] * o[0] + R[p * 3 + 3 * i + 1] * o[1] + R[p * 3 + 3 * i + 2] * o[2]) + (i === 2 ? k * .024 : 0)); return;
+    }
+    if (b.hand) return;
+    if (this.trick?.name === 'reach') {               // his palm touches it: got it
+      const p = this.id(this.side + '_palm') * 3, R = this.d.geom_xmat, v = [0, 1, 2].map(i => b.p[i] - P[p + i]), o = [0, 1, 2].map(i => R[p * 3 + i] * v[0] + R[p * 3 + 3 + i] * v[1] + R[p * 3 + 6 + i] * v[2]);
+      const far = Math.hypot(o[0] - clamp(o[0], -.022, .055), o[1] - clamp(o[1], -.018, .018), o[2] - clamp(o[2], -.007, .007)) - this.k.ball; 
+      if (far < this.nearest) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw), l = c * v[1] - s * v[0]; this.nearest = far; this.miss = [c * v[0] + s * v[1] - .01, this.side === 'l' ? l : -l, Math.min(0, v[2] + this.k.ball + .008)] }      // palm and fingers
+      if (far < .008) { b.held = true; b.mix = 0; b.side = this.side; b.v = [0, 0, 0]; b.off = o }
+    }
+    const was = b.p[2]; b.v[2] -= 9.81 * DT; for (let i = 0; i < 3; i++) b.p[i] += b.v[i] * DT; const h = this.ground(b.p[0], b.p[1]) + this.k.ball;
+    if (b.p[2] < h) { if (was < h - .012) { b.v[0] *= -.5; b.v[1] *= -.5; b.p[0] += b.v[0] * 2 * DT; b.p[1] += b.v[1] * 2 * DT } else { b.p[2] = h; b.v[2] = b.v[2] < -.3 ? -.45 * b.v[2] : 0; b.v[0] *= .93; b.v[1] *= .93; if (Math.hypot(b.v[0], b.v[1]) < .01) b.v[0] = b.v[1] = 0 } }
   }
   // what comes next in a longer job
   work() {
     const j = this.job; if (!j || this.fell || this.trick || this.next || this.caught) return;
     if (j.kind === 'crate' && !j.close && this.arrived) { j.close = true; this.arrived = false; const [x, y] = this.crateAt; this.goals = []; this.final = this.goal = [x + .6 * Math.cos(j.n), y + .6 * Math.sin(j.n)] }
-    if (j.kind === 'ball' && this.arrived) { this.arrived = false; if (Math.hypot(this.ball.p[0] - this.d.qpos[0], this.ball.p[1] - this.d.qpos[1]) > .16) { if (!this.fetch(j.to)) this.stop() } else this.next = 'grab' }
-    if (j.kind === 'bring' && this.arrived) { this.job = null; this.next = 'drop' }
+    if (j.kind === 'ball' && this.ball.hand) return this.stop();
+    if (j.kind === 'ball' && j.close && this.goal && this.seen()[0] > .16) this.aim();
+    if (j.kind === 'ball' && j.close && this.goal) { const [x, y] = this.seen(); if (x > .08 && Math.abs(y) < x) j.faced = true; if (j.faced && x < .03) this.arrived = true }      // walked past it
+    if (j.kind === 'ball' && this.arrived) {          // lined up: straight at it. Rolled away or walked past: once more
+      const [x, y] = this.ball.p, far = Math.hypot(x - this.d.qpos[0], y - this.d.qpos[1]); this.arrived = false;
+      if (!j.close && far > .12 && far < .75) { j.close = true; this.goals = []; this.aim() } else if ((this.tried = (this.tried || 0) + 1) > 6 || !this.fetch(j.to)) { this.tried = 0; this.stop() }
+    }
+    if (j.kind === 'bring' && this.arrived) { this.job = null; this.next = 'place' }
   }
   // a trick has just finished
   finished(name) {
     if (name === 'sit') {                             // now that he sits still: look again, then reach
-      if (this.sat === 'lift') this.start('lift', this.lift(...this.seen()));
+      if (this.sat === 'reach') { this.off = null; this.reachOut() }
+      else if (this.sat === 'lift') this.start('lift', this.lift(...this.seen()));
       else { const e = this.ahead(), g = this.flip.gap; this.start('pull', this.heave(this.rise0, clamp(e ? e.far : g, g - .018, g + .028))) }
     }
     if (name === 'pull') { this.fell = this.pulling = true; this.flat = .5; this.rising = null; this.tries = 0 }
-    if (name === 'grab' && this.ball) { this.ball.held = true; const to = this.job?.to; this.job = null; this.arrived = true; if (to) this.bring(to) }
-    if (name === 'drop' && this.ball?.held) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); this.ball.held = false; this.ball.v = [.25 * c, .25 * s, .3]; this.arrived = true }
+    if (name === 'reach') {
+      if (this.ball.held) this.start('got', [this.one(.07, .05, .12, .3, .5, .1), this.one(.07, .05, .12, .3, .4, .1), this.one(.06, .07, .05, 0, .35), ...this.k.rise]);      // up, a look at it, and on
+      else if (this.nearest < .05 && ++this.reaches < 5) { this.off = this.off.map((v, i) => clamp(v + this.miss[i], -.05, .05)); this.reachOut() } else this.start('missed', this.handIn());
+    }
+    if (name === 'got') { const to = this.job?.to; this.tried = 0; this.job = null; this.arrived = true; if (to) this.bring(to) }
+    if (name === 'place' && this.ball?.held) { this.side = this.ball.side; this.start('give', this.grasp(.125, .06).slice(0, 3)) }      // sat down: puts it in front of him
+    if (name === 'give') { if (this.ball) { this.ball.held = false; this.ball.v = [0, 0, 0] } this.start('done', this.handIn()) }
+    if (name === 'done') this.arrived = true;
     if (name === 'lift') {
       const high = this.crateAt[2] - this.ground(this.crateAt[0], this.crateAt[1]), j = this.job; this.job = null; this.goal = null; this.final = null;
       if (high > .06) { this.holding = Array.from(this.order); this.tried = 0; this.arrived = true } else { this.holding = Array.from(this.order); this.put('lower'); this.trick.name = 'missed' }
     }
-    if (name === 'missed') { this.tried = (this.tried || 0) + 1; if (this.tried < 4) this.pickUp(); else this.tried = 0 }
+    if (name === 'missed') { this.tried = (this.tried || 0) + 1; if (this.tried < 5 && this.retry()) return; this.tried = 0; this.stop() }
   }
   // held up by someone: he hangs there, upright
   carry(x, y, z, yaw) { const d = this.d; if (!this.hung) { this.stop(); this.trick = this.next = this.caught = this.holding = null; this.fell = this.pulling = false; this.walk = 0 } this.hung = [x, y, z, yaw] }
@@ -324,7 +370,7 @@ export class Monkey {
     let q = saved || (this.fell ? this.order : this.targets(roll, pitch, gyro, heading)); if (saved) this.turning = 0;
     if (this.holding) q = this.holding;
     this.rest = this.walk > 0 || saved || this.holding || this.trick || this.fell ? 0 : this.rest + DT;
-    if (this.next && this.rest > .3) { this.trick = { name: this.next, t: 0, start: Array.from(this.order), keys: this.k.tricks[this.next] }; this.next = null }
+    if (this.next && this.rest > .3) { this.trick = { name: this.next, t: 0, start: Array.from(this.order), keys: this.next === 'place' ? this.k.sit : this.k.tricks[this.next] }; this.next = null }
     if (this.trick) { q = this.play(roll, pitch, gyro); if (!q) { const { name, keys } = this.trick; this.trick = null; q = keys.at(-1).reflex ? this.targets(roll, pitch, gyro, 0) : keys.at(-1).q; this.finished(name) } }
     if (this.fell) {
       if (!this.rising && (this.flat += DT) > 1) {      // lie still for a second, feel which way he landed, then try
@@ -334,7 +380,7 @@ export class Monkey {
       if (this.rising) {
         const r = this.rise(roll, pitch, gyro);
         if (r) q = [...r.map((x, i) => clamp(x, this.k.low[i], this.k.high[i])), 0, 0];
-        else { this.rising = null; this.flat = .5; if (up > .9 && d.geom_xpos[this.skull * 3 + 2] - this.ground(d.qpos[0], d.qpos[1]) > .2) { this.fell = this.pulling = false; this.phase = 0; if (this.again) { this.again = false; this.tried = (this.tried || 0) + 1; if (this.tried < 6) this.pickUp(); else this.tried = 0 } else if (this.final) this.walkTo(...this.final); this.calm = .3; q = this.targets(roll, pitch, gyro, 0) } }
+        else { this.rising = null; this.flat = .5; if (up > .9 && d.geom_xpos[this.skull * 3 + 2] - this.ground(d.qpos[0], d.qpos[1]) > .2) { this.fell = this.pulling = false; this.phase = 0; if (this.job?.kind === 'ball') this.retry(); else if (this.again) { this.again = false; this.tried = (this.tried || 0) + 1; if (this.tried < 6) this.pickUp(); else this.tried = 0 } else if (this.final) this.walkTo(...this.final); this.calm = .3; q = this.targets(roll, pitch, gyro, 0) } }
       }
     }
     d.ctrl.set(this.order); this.order = q;

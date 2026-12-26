@@ -4,8 +4,6 @@ const BIG = 1.5;                                       // you are this many time
 const DEAD = .35, V = () => new T.Vector3();
 
 export async function setupVR({ gl, scene, cam, monkey, solids, isHim, act, status, button }) {
-  if (!navigator.xr || !await navigator.xr.isSessionSupported('immersive-vr').catch(() => false)) return null;
-  gl.xr.enabled = true; button.hidden = false;
   const you = new T.Group(); you.rotation.x = Math.PI / 2; you.scale.setScalar(BIG); const base = new T.Group(); base.add(you); scene.add(base); base.visible = false;      // his up is z, the headset's is y
   const ray = new T.Raycaster(), from = V(), to = V(), q = new T.Quaternion(), hands = [0, 1].map(i => { const h = { aim: gl.xr.getController(i), grip: gl.xr.getControllerGrip(i), src: null, was: {}, last: V(), speed: V() }; you.add(h.aim, h.grip); h.aim.addEventListener('connected', e => { h.src = e.data; dress(h) }); h.aim.addEventListener('disconnected', () => { h.src = null; h.grip.clear(); h.aim.clear() }); return h });
   const mat = c => new T.MeshStandardMaterial({ color: c, roughness: .6 }), box = (w, h, d, c, x = 0, y = 0, z = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), mat(c)); o.position.set(x, y, z); return o };
@@ -20,7 +18,11 @@ export async function setupVR({ gl, scene, cam, monkey, solids, isHim, act, stat
   const wand = box(.022, .022, .11, 0xffc933), line = new T.Line(new T.BufferGeometry().setFromPoints([V(), new T.Vector3(0, 0, -1)]), new T.LineBasicMaterial({ color: 0xd9241c })), ring = new T.Mesh(new T.RingGeometry(.03, .045, 40), new T.MeshBasicMaterial({ color: 0xd9241c, side: T.DoubleSide })); ring.visible = false; scene.add(ring);
   const dress = h => { h.grip.clear(); h.aim.clear(); if (h.src.handedness === 'left') h.grip.add(rc); else { h.grip.add(wand); h.aim.add(line) } };
 
-  button.onclick = async () => { try { const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }); await gl.xr.setSession(s) } catch (e) { console.error(e); status('VR could not start in this window: ' + e.message, true) } };
+  const headset = /OculusBrowser|Quest|Pico|Wolvic|VR/.test(navigator.userAgent), why = () => headset ? (window.top !== window ? 'This window blocks VR. The page has to be opened on its own website' : 'VR is switched off in this browser') : "No VR headset here. Open this page in your headset's browser";
+  button.onclick = async () => {                       // ask for VR straight away: the headset only allows it right after a press
+    if (!navigator.xr) return status(why(), true);
+    try { const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }); gl.xr.enabled = true; await gl.xr.setSession(s) } catch (e) { console.error(e); status(e.name === 'NotAllowedError' && headset && window.top === window ? 'VR was not allowed. Press Enter VR again and choose Allow' : why(), true) }
+  };
   const keep = { fog: null }; gl.xr.addEventListener('sessionstart', () => { base.visible = true; const [x, y] = monkey.d.qpos; base.position.set(x - .9 * Math.cos(monkey.yaw), y - .9 * Math.sin(monkey.yaw), 0); base.rotation.z = monkey.yaw - Math.PI / 2; you.add(cam); cam.up.set(0, 1, 0); cam.position.set(0, 0, 0); cam.quaternion.identity() });
   gl.xr.addEventListener('sessionend', () => { drop(); base.visible = ring.visible = false; scene.add(cam); cam.up.set(0, 0, 1) });
 

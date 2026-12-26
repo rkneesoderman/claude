@@ -13,11 +13,13 @@ In the demo, where he walks up to it himself and may try again:
 | Onto an 8 cm box, grip pads | 0 of 5 | so the demo stops at 6 cm with pads |
 | Pick up the crate, bare hands | 8 of 10 | 2 |
 | Pick up the crate, grip pads | 7 of 10 | 9 |
-| Fetch the ball, grip pads | 10 of 10 | 1 |
+| Fetch the ball, bare hands | 15 of 16 | 3 |
+| Fetch the ball on flat floor, grip pads | 17 of 18 | 12 |
+| Fetch the ball on the playground, grip pads | 3 of 7 | 19 |
 
 - **It is a flip, not a pull-up.** The plan was: hands on top, pull himself up. Left to practise, he found a somersault over the edge instead. With "no flipping" as a rule, from three different starts, he learned to sit up straight with both hands flat on top, but never got his body up. His arms are his only limbs and his body hangs behind the edge. He falls over at the end of most flips and then gets up on the box, which a printed robot may not like.
 - **The crate is real physics.** It is 5 cm wide, weighs 45 g, and he squeezes it between his palms while sitting. He can't walk with it, because his hands are his feet. Throws go about 15 cm, and often he tips over.
-- **The ball is a cheat.** It sticks to his hand, because his hands can't close. A real one would need a magnet or a gripper.
+- **The ball is half a cheat.** He sits down, reaches out with the nearest hand and has to really touch it, and he corrects his reach if he misses. But then it sticks to his hand, because his hands can't close. A real one would need a magnet or a gripper.
 
 ## Shoves
 

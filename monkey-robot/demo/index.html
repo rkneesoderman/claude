@@ -39,7 +39,7 @@ fieldset:not(.on){display:none}
 <body>
 <div id="stage">
   <canvas id="view" aria-label="3D view of the robot monkey"></canvas>
-  <header><h1>Push the monkey</h1><p id="say" role="status">Loading the monkey</p><button id="vr" hidden>Enter VR</button></header>
+  <header><h1>Push the monkey</h1><p id="say" role="status">Loading the monkey</p><button id="vr">Enter VR</button></header>
   <div id="load"><span id="mb">Loading physics</span><i><b id="bar"></b></i></div>
 </div>
 <footer>
@@ -148,7 +148,7 @@ try {
 
   // ---------- controls ----------
   let hard = .4, endless = false, note = '', noteUntil = 0;
-  const tell = t => { note = t; noteUntil = performance.now() + 2500 };
+  const tell = (t, ms = 2500) => { note = t; noteUntil = performance.now() + ms };
   const shove = (f, l) => { monkey.push(f, l); shovedAt = performance.now() }; let shovedAt = 0;
   const go = () => { if (monkey.fell) return; endless = true; monkey.walkTo(d.qpos[0] + 500 * Math.cos(monkey.yaw), d.qpos[1] + 500 * Math.sin(monkey.yaw)) };
   $('walk').onclick = go; $('stop').onclick = () => monkey.stop(); $('up').onclick = () => { monkey.stand(); shovedAt = 0 };
@@ -192,7 +192,7 @@ try {
   act.tap = p => { const o = p.object; if (o === toy) act.fetch(); else if (crate.children.includes(o)) act.lift(); else if (!body.includes(o)) act.go(p.point.x, p.point.y) };
   const solids = () => [...blocks.filter(o => o.visible), ...(monkey.ball && !monkey.ball.held ? [toy] : []), ...(monkey.crate ? crate.children : []), ground];
   all('[data-act]').forEach(b => b.onclick = () => act[b.dataset.act]());
-  const stepVR = await setupVR({ gl, scene, cam, monkey, solids: () => [...solids(), ...body], isHim: o => body.includes(o), act, button: $('vr'), status: (t, bad) => t ? tell(t) : $('say').textContent }).catch(e => (console.error(e), null));
+  const stepVR = await setupVR({ gl, scene, cam, monkey, solids: () => [...solids(), ...body], isHim: o => body.includes(o), act, button: $('vr'), status: (t, bad) => t ? tell(t, bad ? 7000 : 2500) : $('say').textContent }).catch(e => (console.error(e), null));
 
   const ray = new T.Raycaster(), aim = e => { const r = cv.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam) };
   const fingers = new Map(); let drag = null, pinch = 0;
@@ -221,7 +221,7 @@ try {
 
   // ---------- run ----------
   $('load').remove(); all('footer button').forEach(b => b.disabled = false);
-  let last = performance.now(), owed = 0, wasFell = false; const ACTS = Object.fromEntries(all('[data-act]').map(b => [b.dataset.act, b])), tricks = all('[data-trick]'), DOING = { sit: 'Sitting down', pull: 'Flipping himself up', lift: 'Picking up the crate', lower: 'Putting it back', throw: 'Throw!', missed: 'Missed. Trying again', grab: 'Got it!', drop: 'Here you go', hop: 'Hop!', leap: 'Leap!', wave: 'Waving hello', dance: 'Dancing', bound: 'Up he goes!' };
+  let last = performance.now(), owed = 0, wasFell = false; const ACTS = Object.fromEntries(all('[data-act]').map(b => [b.dataset.act, b])), tricks = all('[data-trick]'), DOING = { sit: 'Sitting down', pull: 'Flipping himself up', lift: 'Picking up the crate', lower: 'Putting it back', throw: 'Throw!', missed: 'Missed. Trying again', reach: 'Reaching for the ball', got: 'Got it!', place: 'Here you go', give: 'Here you go', done: 'Here you go', hop: 'Hop!', leap: 'Leap!', wave: 'Waving hello', dance: 'Dancing', bound: 'Up he goes!' };
   gl.setAnimationLoop(now => {
     const dt = Math.min(.1, (now - last) / 1000); inVR = !!stepVR?.(dt); owed = Math.min(.1, owed + dt); last = now;
     while (owed >= .02) { monkey.step(); owed -= .02 }
