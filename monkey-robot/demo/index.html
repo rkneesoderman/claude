@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Push the monkey</title>
-<meta name="claude:search" content="A physics toy with the furry green Deep Monke as a small 3D robot that has no legs and walks on its hands. Drive it with arrows, make it hop, leap, wave, dance and climb onto a blue box, tap the floor to send it somewhere, drag on it to shove it, watch it get back up when it falls, and compare grippy hands with bare plastic ones. Bright yellow tiled floor, simple controls along the bottom.">
+<meta name="claude:search" content="A physics toy with the furry green Deep Monke as a small 3D robot that has no legs and walks on its hands. Drive it with arrows, make it hop, leap, wave, dance, and bound up and down a blue box or stairs from any side, tap the floor to send it somewhere, drag on it to shove it, watch it get back up when it falls, and compare grippy hands with bare plastic ones. Bright yellow tiled floor, simple controls along the bottom.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito+Sans:wght@500;700&display=swap">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -41,11 +41,12 @@ nav{display:none}
   <div id="load"><span id="mb">Loading physics</span><i><b id="bar"></b></i></div>
 </div>
 <footer>
-  <nav aria-label="Controls"><button data-tab="move" aria-pressed="true">Move</button><button data-tab="tricks">Tricks</button><button data-tab="shove">Shove</button><button data-tab="hands">Hands</button></nav>
+  <nav aria-label="Controls"><button data-tab="move" aria-pressed="true">Move</button><button data-tab="climb">Climb</button><button data-tab="tricks">Tricks</button><button data-tab="shove">Shove</button><button data-tab="hands">Hands</button></nav>
   <fieldset data-in="move"><legend>Move</legend><button id="walk">Walk</button><button id="stop">Stop</button><button id="up">Put him upright</button></fieldset>
   <fieldset data-in="move"><legend>Drive (hold)</legend><button data-drive="0,1" aria-label="Turn left">◀</button><button data-drive="1,0" aria-label="Go forward">▲</button><button data-drive="0,-1" aria-label="Turn right">▶</button></fieldset>
   <fieldset data-in="tricks"><legend>Tricks</legend><button data-trick="hop">Hop</button><button data-trick="leap">Leap</button><button data-trick="wave">Wave</button><button data-trick="dance">Dance</button></fieldset>
-  <fieldset data-in="tricks"><legend>Box to climb</legend><button data-box="0" aria-pressed="true">None</button><button data-box="0.02">2 cm</button><button data-box="0.03">3 cm</button><button data-box="0.04">4 cm</button><button id="climb">Climb it</button></fieldset>
+  <fieldset data-in="climb"><legend>Climb</legend><button data-thing="" aria-pressed="true">Nothing</button><button data-thing="box">Box</button><button data-thing="stairs">Stairs</button></fieldset>
+  <fieldset data-in="climb"><legend>Height of a step</legend><button data-high="0.02">2 cm</button><button data-high="0.03" aria-pressed="true">3 cm</button><button data-high="0.04">4 cm</button></fieldset>
   <fieldset data-in="shove"><legend>Shove him</legend><button data-push="1,0">Forward</button><button data-push="-1,0">Back</button><button data-push="0,1">Left</button><button data-push="0,-1">Right</button></fieldset>
   <fieldset data-in="shove"><legend>How hard</legend><button data-hard="0.15">Tap</button><button data-hard="0.4" aria-pressed="true">Push</button><button data-hard="1.1">Whack</button></fieldset>
   <fieldset data-in="hands"><legend>Hands</legend><button data-grip="pads">Grip pads</button><button data-grip="bare" aria-pressed="true">Bare plastic</button></fieldset>
@@ -98,7 +99,7 @@ try {
     const o = new T.Mesh(g, paint(new T.Color().setRGB(...c, T.SRGBColorSpace))); o.visible = false; o.matrixAutoUpdate = false; o.userData.i = i;
     scene.add(o); body.push(o);
   }
-  const crate = new T.Mesh(new T.BoxGeometry(.6, .6, .1), new T.MeshStandardMaterial({ color: 0x2f6f9f, roughness: .8 })); crate.castShadow = crate.receiveShadow = true; crate.visible = false; scene.add(crate);
+  const blocks = [0x2f6f9f, 0x3b82b8, 0x55a0d3].map(c => { const o = new T.Mesh(new T.BoxGeometry(1, 1, .1), new T.MeshStandardMaterial({ color: c, roughness: .8 })); o.castShadow = o.receiveShadow = true; o.visible = false; scene.add(o); return o });
   const wear = await dress(scene, monkey, './monke.glb');
   const arrow = new T.ArrowHelper(new T.Vector3(1, 0, 0), new T.Vector3(), .1, 0xd9241c, .035, .025); arrow.visible = false; scene.add(arrow);
 
@@ -109,14 +110,14 @@ try {
     const P = d.geom_xpos, R = d.geom_xmat;
     for (const o of body) { const i = o.userData.i, p = i * 3, r = i * 9; o.matrix.set(R[r], R[r + 1], R[r + 2], P[p], R[r + 3], R[r + 4], R[r + 5], P[p + 1], R[r + 6], R[r + 7], R[r + 8], P[p + 2], 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; o.updateMatrixWorld() }
     wear();
-    const b = monkey.box; crate.visible = !!b; if (b) { crate.position.set(b.x, b.y, b.h - .05); crate.rotation.z = b.yaw }
+    const b = monkey.thing; blocks.forEach((o, i) => { const l = b?.levels[i]; o.visible = !!l; if (l) { o.position.set(b.x, b.y, l.h - .05); o.rotation.z = b.yaw; o.scale.set(l.half * 2, l.half * 2, 1) } });
     const t = performance.now(), keep = 1 - Math.exp((seen - t) / 120); seen = t;      // follow him just as closely on a slow screen
     eye.x += (d.qpos[0] - eye.x) * keep; eye.y += (d.qpos[1] - eye.y) * keep; eye.z += (.11 + monkey.ground(d.qpos[0], d.qpos[1]) - eye.z) * keep;
     const far = zoom * Math.max(1, .95 / cam.aspect);
     cam.position.set(eye.x + far * Math.cos(tilt) * Math.cos(turn), eye.y + far * Math.cos(tilt) * Math.sin(turn), eye.z + far * Math.sin(tilt)); cam.lookAt(eye);
     ground.position.x = shade.position.x = Math.round(eye.x / .4) * .4; ground.position.y = shade.position.y = Math.round(eye.y / .4) * .4;
     sun.position.set(eye.x + .5, eye.y - .5, 1.5); sun.target.position.copy(eye);
-    spot.visible = !!monkey.goal && !endless; if (monkey.goal) spot.position.set(monkey.goal[0], monkey.goal[1], .001);
+    spot.visible = !!monkey.goal && !endless; if (monkey.goal) { const [x, y] = monkey.final || monkey.goal; spot.position.set(x, y, monkey.ground(x, y) + .001) };
     gl.render(scene, cam);
   }
 
@@ -136,8 +137,14 @@ try {
   addEventListener('keyup', e => { if (held.delete(e.code)) steer() }); addEventListener('blur', () => { if (held.size) { held.clear(); steer() } });
   all('[data-trick]').forEach(b => b.onclick = () => monkey.perform(b.dataset.trick));
   const tab = b => { press('[data-tab]', b); all('[data-in]').forEach(f => f.classList.toggle('on', f.dataset.in === b.dataset.tab)) };   // on a phone, one group of buttons at a time
-  all('[data-box]').forEach(b => b.onclick = () => { if (monkey.fell) return tell('Wait until he is up'); if (monkey.onTop) monkey.stand(d.qpos[0], d.qpos[1]); monkey.setBox(+b.dataset.box); if (d.qpos[2] > .07 && !monkey.onTop) monkey.stand(); press('[data-box]', b) });
-  $('climb').onclick = () => { if (!monkey.box) return tell('Pick a box first'); if (monkey.onTop) return tell('He is already on it'); monkey.climb() };
+  let thing = '', high = .03;                          // pick something and he goes up it, whichever way it is turned
+  const place = () => {
+    if (monkey.onTop || d.qpos[2] > .08) monkey.stand(d.qpos[0], d.qpos[1]);
+    monkey.setThing(thing, high, (Math.random() - .5) * 1.5); if (!monkey.fell && d.qpos[2] > .08) monkey.stand();
+    if (thing) { endless = false; monkey.walkTo(monkey.thing.x, monkey.thing.y) }
+  };
+  all('[data-thing]').forEach(b => b.onclick = () => { thing = b.dataset.thing; press('[data-thing]', b); place() });
+  all('[data-high]').forEach(b => b.onclick = () => { high = +b.dataset.high; press('[data-high]', b); if (thing) place() });
   const press = (sel, b) => all(sel).forEach(x => x.setAttribute('aria-pressed', x === b));
   all('[data-push]').forEach(b => b.onclick = () => { const [f, l] = b.dataset.push.split(',').map(Number); shove(f * hard, l * hard) });
   all('[data-tab]').forEach(b => b.onclick = () => tab(b)); tab($('walk').closest('footer').querySelector('[data-tab]'));
@@ -164,25 +171,25 @@ try {
   const lift = e => {
     fingers.delete(e.pointerId); pinch = 0; arrow.visible = false; const g = drag; drag = null; if (!g || e.type === 'pointercancel') return;
     if (g.hit && g.moved > 8) { drag = g; const [x, y] = pull(e); drag = null; const c = Math.cos(monkey.yaw), s = Math.sin(monkey.yaw); shove(c * x + s * y, -s * x + c * y) }
-    else if (!g.hit && g.moved <= 8) { aim(e); if (monkey.fell) tell('Wait until he is up'); else if (crate.visible && !monkey.onTop && ray.intersectObject(crate).length) monkey.climb(); else if (ray.ray.intersectPlane(flat, at)) { if (Math.hypot(at.x - d.qpos[0], at.y - d.qpos[1]) > 4) return tell('Tap somewhere closer'); endless = false; monkey.walkTo(at.x, at.y) } }
+    else if (!g.hit && g.moved <= 8) { aim(e); const on = ray.intersectObjects(blocks.filter(o => o.visible))[0]; if (monkey.fell) tell('Wait until he is up'); else if (on ? at.copy(on.point) : ray.ray.intersectPlane(flat, at)) { if (Math.hypot(at.x - d.qpos[0], at.y - d.qpos[1]) > 4) return tell('Tap somewhere closer'); endless = false; monkey.walkTo(...(on ? monkey.footing(at.x, at.y) : [at.x, at.y])) } }
   };
   cv.onpointerup = cv.onpointercancel = lift;
   cv.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.min(2.4, Math.max(.5, zoom * Math.exp(e.deltaY * .001))) }, { passive: false });
 
   // ---------- run ----------
   $('load').remove(); all('footer button').forEach(b => b.disabled = false);
-  let last = performance.now(), owed = 0, wasFell = false; const tricks = all('[data-trick]'), DOING = { hop: 'Hop!', leap: 'Leap!', wave: 'Waving hello', dance: 'Dancing', climb: 'Climbing!', approach: 'Lining up with the box' };
+  let last = performance.now(), owed = 0, wasFell = false; const tricks = all('[data-trick]'), DOING = { hop: 'Hop!', leap: 'Leap!', wave: 'Waving hello', dance: 'Dancing', bound: 'Up he goes!' };
   gl.setAnimationLoop(now => {
     owed = Math.min(.1, owed + (now - last) / 1000); last = now;
     while (owed >= .02) { monkey.step(); owed -= .02 }
-    $('walk').disabled = $('stop').disabled = monkey.fell; [...tricks, $('climb')].forEach(b => b.disabled = monkey.fell || !!monkey.doing); if (monkey.fell && held.size) wasFell = true; else if (wasFell) { wasFell = false; steer() }
+    $('walk').disabled = $('stop').disabled = monkey.fell; tricks.forEach(b => b.disabled = monkey.fell || !!monkey.doing); if (monkey.fell && held.size) wasFell = true; else if (wasFell) { wasFell = false; steer() }
     if (now < noteUntil) say(note);
     else if (monkey.fell) say(monkey.rising ? (monkey.tries > 1 ? `Getting up, try ${monkey.tries}` : 'Getting up') : "He's down", true);
-    else if (monkey.doing) say(DOING[monkey.doing]);
+    else if (monkey.doing) say(monkey.trick?.down ? 'Hopping down' : DOING[monkey.doing]);
     else if (monkey.drive) say('You are driving');
     else if (now - shovedAt < 3000 && shovedAt) say(now - shovedAt < 1500 ? 'Shoved' : 'He kept his balance');
-    else if (monkey.mode === 'go') say(endless ? 'Walking on his hands' : `Walking to the red ring, ${Math.round(monkey.far * 100)} cm to go`);
-    else if (monkey.onTop) say('He is on the box. Walk him off, or tap the floor.');
+    else if (monkey.mode === 'go') say(monkey.edge && monkey.edge.far < .3 ? (monkey.edge.rise > 0 ? 'Step up ahead' : 'Step down ahead') : endless ? 'Walking on his hands' : 'Walking to the red ring');
+    else if (monkey.onTop) say('He made it up! Tap the floor and he climbs down.');
     else say(monkey.arrived ? 'He got there. Tap another spot.' : 'Drag on him to shove him. Tap the floor to send him there.');
     draw();
   });

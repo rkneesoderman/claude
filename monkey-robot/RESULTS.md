@@ -1,6 +1,6 @@
 # What the simulation found
 
-26 December 2026, sixth version: he can hop, leap, wave, dance and climb onto low boxes. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
+26 December 2026, seventh version: he goes up and down boxes and stairs from any side. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
 
 ## Solid body
 
@@ -48,22 +48,32 @@ He learned the numbers in each one by trying versions. The hop and leap use the 
 
 Practising these showed a bug: when he stopped in the middle of a turn he tripped, on grip pads 21 times out of 40. Now he eases out of the turn, and it was 0 out of 40.
 
-## Climbing onto a box
+## Climbing: boxes and stairs, from any side
 
-He walks up to it, lines up and jumps on. It is one jump for every height. 90 tries each, starting right in front of the box, up to about 15 degrees crooked:
+He walks up to a step, squares up to it, bounds onto it with both hands, and walks on. Stairs are the same bound over and over. Going down is the same jump, aimed lower.
 
-| Box | Got on |
-|---|---|
-| 2 cm | 98% |
-| 3 cm | 97% |
-| 4 cm | 97% |
-| 4.5 cm | 77% |
+In the demo, from random places around it, with steps of 2, 3 and 4 cm. He had 60 seconds each way, and got up by himself when he fell:
 
-Practising for higher boxes, he got onto 5.5 cm only a third of the time, so that is about his limit.
+| | Got to the top | Without falling | Got down again | Without falling |
+|---|---|---|---|---|
+| Box, bare hands | 48 of 48 | 42 | 48 of 48 | 47 |
+| Box, grip pads | 44 of 48 | 33 | 44 of 44 | 37 |
+| Stairs, bare hands | 47 of 48 | 37 | 47 of 47 | 40 |
+| Stairs, grip pads | 48 of 48 | 35 | 44 of 48 | 34 |
 
-In the demo he got onto the box on the first try 47 of 48 times from in front of it. Starting anywhere around it, he made it within 50 seconds 71 of 72 times, trying again by himself when he missed. He can't climb down: walking off, he usually tumbles, and then gets up.
+One jump on its own (`python bound.py`, 120 tries for each height, all kinds of hands, up to 17 degrees crooked):
 
-The first practice runs were wrong and thrown out. The program was reading the box's tilt instead of his, so it said he was upright when he was on his face. `test_climb.py` now checks for that.
+| Steps up to | Box up | Box down | Two stairs up | Two stairs down |
+|---|---|---|---|---|
+| 2 cm | 100% | 100% | 100% | 100% |
+| 3 cm | 93% | 93% | 93% | 90% |
+| 4 cm | 93% | 100% | 80% | 93% |
+
+What didn't work: stepping up hand over hand, like a person on stairs. He got over 1.2 cm steps 85% of the time, but failed most 2 cm ones. He has to balance on one hand for that, and any bump tips him. Bounding lands on both hands.
+
+Crossing the stairs at a slant while you drive him is still his weak spot: he falls in most of those runs, then gets up and goes on.
+
+The simulation tells him where the steps are. A real robot would need a sensor to see them.
 
 ## Grip test
 

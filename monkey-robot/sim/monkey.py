@@ -66,14 +66,13 @@ def _solid():
 
 
 # Each motor's order (ctrl) is the angle it should go to, in radians.
-def _box(size):
-    """A box to climb: (distance from the middle to its front, height), or None. 60 cm deep and wide, and sunk into the floor."""
-    if not size: return ""
-    x, h = size
-    return f'<body name="crate" mocap="true" pos="{x + .3} 0 {h - .05}"><geom name="box" type="box" size="0.3 0.3 0.05" contype="0" conaffinity="1" friction="0.6 0.003 0.0001" rgba=".55 .36 .2 1"/></body>'
+def _slabs(slabs):
+    """Things to walk on: (middle x, middle y, yaw, half length, half width, height of the top). Overlap them to make stairs."""
+    return "".join(f'<body name="slab{i}" mocap="true" pos="{x} {y} {h - .05}" euler="0 0 {np.degrees(yaw)}"><geom name="slab{i}" type="box" size="{a} {b} 0.05" contype="0" conaffinity="1" friction="0.6 0.003 0.0001" rgba=".55 .36 .2 1"/></body>'
+                   for i, (x, y, yaw, a, b, h) in enumerate(slabs))
 
 
-def xml(grip, box=None):
+def xml(grip, slabs=()):
     return f"""
 <mujoco model="monkey">
   <option timestep="0.0025" integrator="implicitfast" cone="elliptic" impratio="10"/>
@@ -119,15 +118,15 @@ def xml(grip, box=None):
         </body>
       </body>
     </body>
-    {_box(box)}
+    {_slabs(slabs)}
   </worldbody>
   <contact>{_solid()}</contact>
   <actuator>{"".join(f'<general name="{j}" joint="{j}" biastype="affine" gainprm="{KP}" biasprm="0 {-KP} {SLOWS - KD}" forcerange="{-STALL} {STALL}"/>' for j in JOINTS)}</actuator>
 </mujoco>"""
 
 
-def make_model(grip=PADS, box=None):
-    return mujoco.MjModel.from_xml_string(xml(grip, box))
+def make_model(grip=PADS, slabs=()):
+    return mujoco.MjModel.from_xml_string(xml(grip, slabs))
 
 
 def joint_torque(d):
