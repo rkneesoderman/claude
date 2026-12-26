@@ -6,14 +6,17 @@ import numpy as np
 from monkey import FORE, RATED, SHOULDER_Y, UPPER, hand_geoms, joint_torque, make_model
 
 DT, SUB = 0.02, 8              # 50 decisions a second, 8 physics steps each
+FAST, BIG = 0.40, 0.13         # what he aims for: metres a second, and metres each hand swings back and forth past his body
 HEAD_UP = 0.185                # metres. Sitting, the head is at 0.17, so this needs a push-up on the hands
 NAMES = ["pace", "hold", "step", "lift", "height", "ahead", "width", "sway", "sway_when", "lean", "wrist_tilt", "wrist_spin", "reach_tilt",
          "reach_spin", "side_tilt", "side_spin", "push_tilt", "push_spin", "steer", "catch", "nod"]
 CENTRE = np.array([1.3, .62, .05, .018, .150, -.012, .040, .008, 0, 0, .5, .08, .1, .02, .3, .03, .02, .002, .5, 0, 0])
 SCALE = np.array([.3, .06, .02, .006, .007, .008, .004, .006, .5, .05, .4, .05, .2, .03, .3, .04, .03, .004, .4, .03, .15])
-FEWEST = np.array([.6, .5, .0, .006, .12, -.05, .034, 0, -2, -.2] + [-3] * 11)
-MOST = np.array([2.5, .85, .11, .05, .166, .04, .06, .04, 2, .2] + [3] * 11)
+FEWEST = np.array([.6, .5, .095, .014, .146, -.015, .034, 0, -2, -.2] + [-3] * 11)
+MOST = np.array([3.0, .85, .17, .07, .168, .04, .06, .04, 2, .2] + [3] * 11)
 N = len(NAMES)
+PIVOT = 0.55                   # how much further one hand steps than the other in a sharp turn
+CORNER = 1.0                    # how much shorter his steps get in a sharp turn
 LOW, HIGH = make_model().jnt_range[1:].T
 
 
@@ -33,10 +36,11 @@ def targets(params, phase, walk, roll, pitch, gyro, heading):
     wx, wy = gyro[0], gyro[1]
     lean_now = pitch - lean
     side = walk * sway * math.cos(2 * math.pi * (phase - hold / 2) + when)     # body goes over the planted hand
+    calm = 1 - CORNER * min(1, abs(heading) / 0.6)                             # shorter steps while turning
     out = []
     for lag, s in ((0.0, -1), (0.5, 1)):
         u = (phase + lag) % 1.0
-        long = walk * step * (1 + s * max(-1, min(1, steer * heading)))        # turns by stepping further on one side
+        long = walk * step * (calm + s * PIVOT * max(-1, min(1, steer * heading)))  # turns by stepping further on one side
         up = 0.0
         if u < hold: x = long * (0.5 - u / hold)
         else:                                                                  # swing, leaving and landing at floor speed
@@ -56,9 +60,9 @@ def pace(params):
 
 
 def spot(seed):
-    """A place to get to: 0.5 to 1.0 m away, up to 60 degrees to either side."""
+    """A place to get to: 0.5 to 1.0 m away, up to 150 degrees to either side."""
     rng = np.random.default_rng(seed + 10**6)
-    far, angle = rng.uniform(0.5, 1.0), np.radians(rng.uniform(-60, 60))
+    far, angle = rng.uniform(0.5, 1.0), np.radians(rng.uniform(-150, 150))
     return np.array([far * np.cos(angle), far * np.sin(angle)])
 
 
@@ -89,11 +93,11 @@ def rollout(params, grip, seconds=6.0, seed=0, watch=None, vary=True, goal=None,
     d.qpos[7:] = np.clip(start + (rng.normal(0, 0.02, 10) if vary else 0), LOW, HIGH)
     mujoco.mj_forward(m, d)
     d.qpos[2] = max(0, -lowest(m, d)) + 0.001
-    floor, skull = m.geom("floor").id, m.geom("skull").id
+    floor, skull = m.geom("floor").id, m.geom("skull").id; palm = m.geom("r_palm").id
     total = int(seconds / DT)
     old = start; before = np.zeros(3); plants, air = [0, 0], [0, 0]
     phase = walk = clear = one = slip = head_up = tq = 0.0; fell = arrived = False; when = seconds
-    turn = 0.0; log = []; shakes = []
+    tilt = 0.0; log = []; shakes = []; reach = []
     phase = float(rng.integers(2)) / 2
     for i in range(total):
         R = d.xmat[1].reshape(3, 3)
@@ -132,6 +136,8 @@ def rollout(params, grip, seconds=6.0, seed=0, watch=None, vary=True, goal=None,
                 air[h] = 0
             else: air[h] += 1
         now = d.qvel[3:6].copy(); shake = np.abs(now - before).mean() / DT; before = now
+        tilt += math.degrees(abs(roll) + abs(pitch))
+        if walk > 0.9: reach.append((d.geom_xpos[palm] - d.qpos[:3]) @ R[:, 0])
         if goal is None or walk > 0.5:             # wobble only counts while he does what he was asked
             shakes.append(shake); log.append((roll, pitch, gyro[2], d.qpos[2]))
         n = i + 1
@@ -146,7 +152,8 @@ def rollout(params, grip, seconds=6.0, seed=0, watch=None, vary=True, goal=None,
     return dict(progress=(full - left) / full if goal is not None else 0.0, arrived=arrived, drift=float(np.hypot(*d.qpos[:2])), fell=fell,
                 time=n * DT, when=when, head_up=float(head_up / total), clear=clear / n, one_hand=one / n, slip=float(slip), plants=plants,
                 roll=float(np.degrees(A[:, 0].std())), pitch=float(np.degrees(A[:, 1].std())), twist=float(np.degrees(A[:, 2].std())),
-                bob=float(100 * A[:, 3].std()), shake=float(np.mean(shakes)), torque=float((tq / n).max() / RATED))
+                bob=float(100 * A[:, 3].std()), tilt=tilt / n, swing=float(np.std(reach) * 2.83) if len(reach) > 20 else 0.0,
+                speed=(full - left - 0.1 * arrived) / max(0.3, when - 0.5) if goal is not None else 0.0, shake=float(np.mean(shakes)), torque=float((tq / n).max() / RATED))
 
 
 def wobble(r):
@@ -156,13 +163,14 @@ def wobble(r):
 
 def score_hold(r, seconds, fall_cost=1.0):
     """Stage 1: head up in place, base off the floor, calm, back on balance after a shove."""
-    s = r["head_up"] + r["clear"] * r["time"] / seconds - 0.5 * min(r["drift"], 1) - 0.5 * wobble(r)
+    s = r["head_up"] + r["clear"] * r["time"] / seconds - 0.5 * min(r["drift"], 1) - 0.5 * wobble(r) - 0.08 * r["tilt"]
     return float(s - max(0, r["torque"] - 0.8) - fall_cost * r["fell"])
 
 
 def score_go(r, seconds, fall_cost=1.0):
-    """Stage 2: get to the spot and stop there, head up, lifting hand after hand, without wobbling, jittering or skidding."""
+    """Stage 2: get to the spot fast and stop there, body upright, big arm swings, hand after hand, without wobbling or skidding."""
     steps = min(1, min(r["plants"]) / max(1, r["when"]))
-    s = 2.0 * np.clip(r["progress"], -1, 1) * (0.3 + 0.35 * r["clear"] + 0.35 * steps) + r["arrived"] * (1 - 0.6 * r["when"] / seconds)
-    s += 0.5 * r["head_up"] - 1.0 * min(wobble(r), 2) * r["time"] / seconds - 2.0 * r["slip"] / r["time"]
+    s = 1.5 * np.clip(r["progress"], -1, 1) * (0.3 + 0.35 * r["clear"] + 0.35 * steps) + 0.5 * r["arrived"] + 0.5 * r["head_up"]
+    s += 2.0 * min(max(r["speed"], 0) / FAST, 1) + 1.5 * min(r["swing"] / BIG, 1) * min(1, r["time"] / 3)
+    s -= 0.08 * r["tilt"] + 0.5 * min(wobble(r), 5) + 0.8 * r["slip"] / r["time"]
     return float(s - max(0, r["torque"] - 0.8) - fall_cost * (2 - r["time"] / seconds) * r["fell"])

@@ -22,9 +22,9 @@ if __name__ == "__main__":
         for g in FLOORS:
             R = pool.map(trip, [(g, s) for s in range(900, 940)]); mean = lambda k: float(np.mean([r[k] for r in R]))
             there = [r["when"] for r in R if r["arrived"]]
-            o = out["floors"][str(g)] = dict(arrived=mean("arrived"), seconds=float(np.mean(there)) if there else None, **{k: mean(k) for k in ("fell", "head_up", "clear", "one_hand", "roll", "pitch", "twist", "bob", "shake", "torque")})
+            o = out["floors"][str(g)] = dict(arrived=mean("arrived"), seconds=float(np.mean(there)) if there else None, **{k: mean(k) for k in ("fell", "head_up", "clear", "one_hand", "roll", "pitch", "twist", "bob", "shake", "torque", "tilt", "swing", "speed")})
             print(f"friction {g}: " + "  ".join(f"{k} {v:.2f}" for k, v in o.items() if v is not None))
         for v in SHOVES:
             out["shoves"][str(v)] = float(np.mean(pool.map(shoved, [(g, s, v) for g in (BARE, PADS) for s in range(20)])))
             print(f"shoved every second at {v} m/s: fell {out['shoves'][str(v)]:.0%}")
-    (HERE.parent / "RESULTS.json").write_text(json.dumps(out, indent=1))
+    F = HERE.parent / "RESULTS.json"; F.write_text(json.dumps({**json.loads(F.read_text()), **out}, indent=1))

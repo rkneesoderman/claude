@@ -26,7 +26,9 @@ On a Mac, use `pip3` instead of `pip`, and `mjpython` instead of `python` for `w
 | `python watch.py hold --shove 0.3` | The same, while being shoved once a second |
 | `python watch.py go` | Stage 2: walk to a spot and stop there |
 | `python watch.py go --hands pads` | The same with grip pads |
+| `python watch.py getup` | Knocked over, then gets back up |
 | `python learn.py --more` | Keep learning from the saved walk (a few minutes, replaces it) |
+| `python getup.py 20` | Practise getting up for 20 more rounds, then test it on 200 falls |
 | `python grip_test.py` | Run the whole grip and shove test again |
 
 Learning from nothing (`python learn.py`) often gets stuck at stage 2, so use `--more`.
@@ -36,7 +38,8 @@ Learning from nothing (`python learn.py`) often gets stuck at stage 2, so use `-
 - `sim/monkey.py` the body, weights and motors. Change sizes here, then learn again
 - `sim/walk.py` how he moves, and what counts as doing well
 - `sim/learn.py` the learning
-- `sim/walk.json` what he has learned
+- `sim/getup.py` getting up after a fall
+- `sim/walk.json`, `sim/getup.json` what he has learned
 - `sim/grip_test.py` the test on slippery and grippy floors
 - `sim/watch.py` the 3D window, which shows plain shapes. The browser demo shows the furry model
 - `sim/tests/` checks: `pip install pytest`, then `python -m pytest tests`

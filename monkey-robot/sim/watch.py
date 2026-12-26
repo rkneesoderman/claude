@@ -1,9 +1,10 @@
-"""Watch the monkey in a 3D window.  python watch.py [go|hold] [--hands bare|pads] [--shove 0.2]
+"""Watch the monkey in a 3D window.  python watch.py [go|hold|getup] [--hands bare|pads] [--shove 0.2]
 Drag to look around, scroll to zoom, close the window to stop."""
 import argparse, json, pathlib, time
 import mujoco.viewer
 import numpy as np
 from monkey import BARE, PADS
+from getup import SAVED, get_up
 from walk import DT, rollout, spot
 
 
@@ -11,7 +12,7 @@ class Closed(Exception): pass
 
 
 a = argparse.ArgumentParser()
-a.add_argument("stage", nargs="?", default="go", choices=["hold", "go"])
+a.add_argument("stage", nargs="?", default="go", choices=["hold", "go", "getup"])
 a.add_argument("--hands", default="bare", choices=["pads", "bare"])
 a.add_argument("--shove", type=float, default=0, help="shove him this hard once a second (metres per second)")
 a = a.parse_args()
@@ -35,6 +36,8 @@ for seed in range(900, 1000):                        # a new target spot each ti
         view.sync(); due += DT; time.sleep(max(0, due - time.time()))
 
     try:
+        if a.stage == "getup":
+            side, tries, t = get_up(seed, json.loads(SAVED.read_text()), show); print((f"fell on his {side}, " if side else "landed sitting, ") + (f"up after {t:.1f}s" if tries else "did not get up")); view.close(); continue
         r = rollout(params, grip, 15, seed, show, goal=goal, shove=a.shove)
     except Closed:
         break

@@ -1,6 +1,6 @@
 # Push the monkey
 
-The learned walk in a web page, running the real physics. Shove him, make him walk, stand him back up.
+The learned walk in a web page, running the real physics. Shove him, make him walk, watch him get back up.
 
 - `index.html` the page, `brain.js` the physics and learned moves
 - `monke.js` puts the Deep Monke model (`monke.glb`, a copy from `deep-monke/unreal`) on the robot

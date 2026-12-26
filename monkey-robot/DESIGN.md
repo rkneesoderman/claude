@@ -35,6 +35,7 @@ A real, printed version of the Deep Monke monkey that learns skills digitally an
 - **Arms:** 17.4 cm from shoulder to wrist, then the hand. These are the model's own proportions.
 - **Base:** smooth and replaceable, with a flat seat. The simulation showed a rounded one rolls over.
 - **Hands:** the Deep Monke hand: a flat palm, two fingers and a thumb in one solid piece, about 8 cm long.
+- **Battery and board:** as far forward in the body as they fit, about 2 cm ahead of the middle. This lets his hands sit under him instead of behind.
 - **Wrists:** one motor in each, so the palm stays flat on the floor. Without them he rocked and jittered. See [RESULTS.md](RESULTS.md).
 - **Shell:** thin printed plastic, green with pale face, ears and belly. The game mesh is a visual reference; the printable parts are drawn new.
 
@@ -58,7 +59,7 @@ The simulated hands get two surfaces: soft TPU pads (friction about 1.0) and bar
 
 ## Is it strong enough?
 
-The motor's data sheet gives, at its highest listed voltage, 3.7 kgf·cm of torque it can hold and 15 kgf·cm when stalled. Rough sums from before the simulation, at 600 g. In the simulation the hardest-working motor averages about 55% of what it can keep up:
+The motor's data sheet gives, at its highest listed voltage, 3.7 kgf·cm of torque it can hold and 15 kgf·cm when stalled. Rough sums from before the simulation, at 600 g. In the simulation the hardest-working motor averages under 60% of what it can keep up:
 
 | Pose | Needed per shoulder | Verdict |
 |---|---|---|

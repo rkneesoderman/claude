@@ -11,6 +11,7 @@ JOINTS = ["r_swing", "r_out", "r_elbow", "r_wrist", "l_swing", "l_out", "l_elbow
 SHOULDER_Z = 0.101             # shoulder height above the bottom of the base
 SHOULDER_Y = 0.052
 UPPER, FORE = 0.087, 0.087     # shoulder to elbow to wrist: the Deep Monke model at 0.32 scale, like everything here
+BATTERY_X = 0.018              # battery and board (140 g) sit this far forward, so his hands can be under him
 SOLE = 0.011                   # wrist to the bottom of the palm
 PALM_TILT = 4.6                # degrees, so the palm lies flat with the hands a little inside the shoulders
 HAND_GEOMS = ("palm", "index", "middle", "thumb")
@@ -65,9 +66,10 @@ def xml(grip):
     <body name="body">
       <freejoint name="root"/>
       <site name="imu" pos="0 0 0.05"/>
-      <geom name="base" type="ellipsoid" pos="0 0 0.034" size="0.033 0.038 0.032" mass="0.130" class="fur"/>
+      <geom name="base" type="ellipsoid" pos="0 0 0.034" size="0.033 0.038 0.032" mass="0.070" class="fur"/>
       <geom name="seat" type="box" pos="0 0 0.006" size="0.026 0.031 0.006" mass="0.020" class="fur"/>
-      <geom name="torso" type="ellipsoid" pos="0 0 0.068" size="0.031 0.038 0.050" mass="0.155" class="fur"/>
+      <geom name="torso" type="ellipsoid" pos="0 0 0.068" size="0.031 0.038 0.050" mass="0.075" class="fur"/>
+      <geom name="battery" type="box" pos="{BATTERY_X} 0 0.053" size="0.010 0.017 0.030" mass="0.140" contype="0" conaffinity="0" class="fur"/>
       <geom type="ellipsoid" pos="0.010 0 0.055" size="0.0245 0.022 0.032" class="face"/>
       {_arm("r", -1)}{_arm("l", 1)}
       <body name="neck" pos="0 0 0.125">

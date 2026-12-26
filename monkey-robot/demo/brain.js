@@ -19,7 +19,7 @@ export class Monkey {
   stand(x = this.d.qpos[0], y = this.d.qpos[1], yaw = this.yaw || 0) {
     const { mj, m, d } = this;
     mj.mj_resetData(m, d);
-    Object.assign(this, { goal: null, walk: 0, phase: 0, fell: false, arrived: false, yaw, far: 0 });
+    Object.assign(this, { goal: null, walk: 0, phase: 0, fell: false, rising: null, tries: 0, flat: 0, arrived: false, yaw, far: 0 });
     const q = this.targets(0, 0, [0, 0, 0], 0);
     d.qpos.set([x, y, 0, Math.cos(yaw / 2), 0, 0, Math.sin(yaw / 2), ...q]);
     mj.mj_forward(m, d);
@@ -32,6 +32,26 @@ export class Monkey {
     mj.mj_forward(m, d);
     this.order = q;
   }
+  // which side is on the floor
+  get landed() { const r = this.d.xmat; return Math.abs(r[15]) >= Math.abs(r[16]) ? (r[15] < 0 ? 'front' : 'back') : (r[16] < 0 ? 'left' : 'right') }
+
+  plant(ahead, out, height, pitch, spin) {
+    const [s, o, e] = this.arm(ahead, out - this.k.shoulderY, -height), w = -(s + e) - .4 * pitch - .05 * spin;
+    return [s, o, e, w, s, o, e, w];
+  }
+  // getting up, same as ../sim/getup.py: a few arm poses into a sit, then palms down and push. Null when it is over.
+  rise(roll, pitch, gyro) {
+    const { move, start, side } = this.rising, mix = (a, b, k) => a.map((x, i) => x + k * (b[i] - x)); let t = this.rising.t, prev = start;
+    this.rising.t += DT;
+    for (const { q, t: T } of move.keys.slice(0, side ? 2 : 9)) { if (t < T) { const k = t / T; return mix(prev, q, k * k * (3 - 2 * k)) } t -= T; prev = q }
+    if (side) return t < .75 ? prev : null;           // from his side he only rolls over, then starts again
+    const { ahead, out } = move, down = h => this.plant(ahead, out, h, pitch, gyro[1]), over = this.plant(ahead, out + .02, .045, 0, 0);
+    if (t < .6) { const k = t / .6; return k < .6 ? mix(prev, over, k / .6) : mix(over, down(.085), (k - .6) / .4) } t -= .6;
+    if (t < .7) return down(.085 + .065 * t / .7); t -= .7;
+    if (t < .8) return mix(down(.15), this.targets(roll, pitch, gyro, 0).slice(0, 8), t / .8);
+    return null;
+  }
+
   walkTo(x, y) { this.goal = [x, y]; this.arrived = false }
   stop() { this.goal = null }
   get mode() { return this.goal ? 'go' : 'hold' }
@@ -51,7 +71,7 @@ export class Monkey {
     const v = this.v, w = this.walk, lean = pitch - v.lean, out = [];
     const side = w * v.sway * Math.cos(TAU * (this.phase - v.hold / 2) + v.sway_when);
     for (const [lag, s] of [[0, -1], [.5, 1]]) {
-      const u = (this.phase + lag) % 1, long = w * v.step * (1 + s * clamp(v.steer * heading, -1, 1)); let x, up = 0;
+      const u = (this.phase + lag) % 1, long = w * v.step * (1 - this.k.corner * Math.min(1, Math.abs(heading) / .6) + s * this.k.pivot * clamp(v.steer * heading, -1, 1)); let x, up = 0;
       if (u < v.hold) x = long * (.5 - u / v.hold);
       else {
         const q = (u - v.hold) / (1 - v.hold);
@@ -77,11 +97,23 @@ export class Monkey {
       this.far = Math.hypot(x, y); heading = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -this.k.turn, this.k.turn);
       if (this.far < .10) { this.arrived = true; this.goal = null; heading = 0 }
     }
-    this.walk = clamp(this.walk + (this.goal ? DT : -DT) / .8, 0, 1);
+    const gyro = d.qvel.slice(3, 6), up = d.xmat[17];
+    if (!this.fell && up < .5) { this.fell = true; this.flat = 0; this.rising = null; this.tries = 0 }
+    if (this.fell) this.walk = 0; else this.walk = clamp(this.walk + (this.goal ? DT : -DT) / .8, 0, 1);
     if (this.walk > 0) this.phase += this.v.pace * DT;
-    const q = this.fell ? this.order : this.targets(roll, pitch, d.qvel.slice(3, 6), heading);   // he has not learned to get up, so he just lies there
+    let q = this.fell ? this.order : this.targets(roll, pitch, gyro, heading);
+    if (this.fell) {
+      if (!this.rising && (this.flat += DT) > 1) {      // lie still for a second, feel which way he landed, then try
+        const l = this.landed; this.tries++;
+        this.rising = { t: 0, start: Array.from(this.order).slice(0, 8), move: this.k.getup[l], side: l === 'left' || l === 'right' };
+      }
+      if (this.rising) {
+        const r = this.rise(roll, pitch, gyro);
+        if (r) q = [...r.map((x, i) => clamp(x, this.k.low[i], this.k.high[i])), 0, 0];
+        else { this.rising = null; this.flat = .5; if (up > .9 && d.geom_xpos[this.skull * 3 + 2] > .2) { this.fell = false; this.phase = 0; q = this.targets(roll, pitch, gyro, 0) } }
+      }
+    }
     d.ctrl.set(this.order); this.order = q;
     for (let i = 0; i < SUB; i++) mj.mj_step(m, d);
-    if (d.xmat[17] < .5) this.fell = true;
   }
 }

@@ -19,17 +19,17 @@ def grade(job):
     for sd in seeds:                              # each try is on a different floor
         grip = FLOORS[sd % 3]
         if stage == "hold": s.append(score_hold(rollout(params, grip, secs, sd, shove=shove), secs, fall))
-        else: s.append(score_go(rollout(params, grip, secs, sd, goal=spot(sd)), secs, fall) + 0.5 * score_hold(rollout(params, grip, 3, sd, shove=shove), 3, 1))
+        else: s.append(score_go(rollout(params, grip, secs, sd, goal=spot(sd)), secs, fall) + 0.5 * score_hold(rollout(params, grip, 2, sd, shove=shove), 2, 1))
     return -(0.7 * np.mean(s) + 0.3 * np.min(s)) + 0.01 * np.mean(np.maximum(0, np.abs(params) - 3) ** 2)
 
 
 def learn(stage, start, spread, rounds, seed, pool):
-    es = cma.CMAEvolutionStrategy(start, spread, dict(popsize=28, seed=seed, verbose=-9))
-    final = 4.0 if stage == "hold" else 14.0
+    es = cma.CMAEvolutionStrategy(start, spread, dict(popsize=20, seed=seed, verbose=-9))
+    final = 4.0 if stage == "hold" else 9.0
     for r in range(rounds):
         part = min(2, 3 * r // rounds)            # short tries where falling is cheap, then longer and stricter
-        secs, fall, shove = final * (0.5, 0.75, 1.0)[part], (0.3, 0.7, 1.0)[part], (0.1, 0.15, 0.2)[part]
-        X = es.ask(); es.tell(X, pool.map(grade, [(stage, x, range(1000 * seed + 3 * r, 1000 * seed + 3 * r + 3), secs, fall, shove) for x in X]))
+        secs, fall, shove = final * (0.5, 0.75, 1.0)[part], (0.3, 0.7, 1.0)[part], (0.2, 0.25, 0.3)[part]
+        X = es.ask(); es.tell(X, pool.map(grade, [(stage, x, range(1000 * seed + 6 * r, 1000 * seed + 6 * r + 6), secs, fall, shove) for x in X]))
         if r % 20 == 0 or r == rounds - 1:
             print(stage, "round", r, "score", round(-np.mean(pool.map(grade, [(stage, es.mean, [s], final, 1.0, 0.2) for s in range(12)])), 2), flush=True)
     return es.mean

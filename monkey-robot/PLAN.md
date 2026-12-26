@@ -15,4 +15,4 @@
 - [x] **3. Learn** `sim/learn.py`: learns one walk per surface, saves to `sim/walks/`.
 - [x] **4. Grip test** `sim/grip_test.py`: both walks on both surfaces, 20 s, 20 random starts each, plus a friction sweep. Writes `RESULTS.md` and a video.
 
-All done, except that getting up from sitting is not solved, and there is a browser demo instead of a video. See [RESULTS.md](RESULTS.md).
+All done, and later changed: he now has 10 motors, weighs 642 g and gets up by himself. There is a browser demo instead of a video. See [RESULTS.md](RESULTS.md).
