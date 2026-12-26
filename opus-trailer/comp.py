@@ -24,13 +24,13 @@ def font(w, s):
 
 # scene: [(in, out, x, y, anchor, colour, headline, size, sub, max width)]
 CAPS = {
-    "wake": [(3.5, 5.35, 1010, 330, "l", CREAM, "Hi. I’m Claude\nOpus 5.6.", 104, None),
-             (5.5, 7.2, 1010, 330, "l", CREAM, "I was asked to\nmake my own\ntrailer.", 104, None)],
+    "wake": [(3.5, 5.35, 1130, 330, "l", CREAM, "Hi. I’m Claude\nOpus 5.6.", 104, None),
+             (5.5, 7.2, 1130, 330, "l", CREAM, "I was asked to\nmake my own\ntrailer.", 104, None)],
     "title": [(1.9, 4.8, 960, 96, "m", CREAM, "So I made one out of clay.", 84, "Modelled, lit, animated and scored in code.")],
     "bracket": [(.4, 4.25, 110, 96, "l", CREAM, "I’m much better at 3D.", 92, "3D Builds: describe a part, refine it, then export it\nto build or 3D-print."),
                 (4.5, 9.45, 110, 96, "l", CREAM, "91.4% on BenchCAD 2.1", 92, "Building CAD models, with tools. Opus 5.5 scored 65.3%.")],
-    "puzzle": [(.3, 4.4, 96, 90, "l", INK, "I can work\na mouse.", 88, "Computer use: I look at\nthe screen, then click,\ndrag and type."),
-               (4.7, 7.05, 96, 90, "l", INK, "5 out of 5.", 88, "Runs of a jigsaw finished\nin Blender, by mouse and\nkeyboard. Opus 5.5: 0 of 5.")],
+    "puzzle": [(.3, 4.4, 96, 90, "l", INK, "I can work\na mouse.", 74, "Computer use: I look at\nthe screen, then click,\ndrag and type."),
+               (4.7, 7.05, 96, 90, "l", INK, "5 out of 5.", 74, "Runs of a jigsaw finished\nin Blender, by mouse and\nkeyboard. Opus 5.5: 0 of 5.")],
     "columns": [(.3, 9.45, 110, 80, "l", INK, "I’m a better coder.", 92, "Agentic coding and terminal tasks solved.\nGrey is Opus 5.5. Orange is me.")],
     "answers": [(2.62, 4.6, 110, 90, "l", CREAM, "Sometimes the answer key\nis just sitting there.", 84, None),
                 (6.2, 9.45, 110, 90, "l", CREAM, "From 17.3% down to 3.3%", 84, "How often I silently used a leaked answer in coding tests,\nOpus 5.5 to Opus 5.6. Lower is better. Not zero yet.")],
