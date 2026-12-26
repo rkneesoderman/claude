@@ -371,7 +371,7 @@ def canyon():
             continue
         link("post", beam, None, (px, 3.75, -.1), (.05, 0, 0), (1, 1, 5.0))
         link("arm", beam, None, (px, 4.0, 4.45), (1.45, 0, 0), (.8, .8, 2.9))
-        link("rope", cyl(.02, .8).data, plain("3A2A20"), (px, 1.35, 4.35))
+        cyl(.02, .8, plain("3A2A20"), (px, 1.35, 4.35))
         link("lamp", ico(.17, 3), lamp, (px, 1.35, 3.85))
         for z in (3.66, 4.04):
             c = cyl(.15, .06, plain("2A2E33", .5))
