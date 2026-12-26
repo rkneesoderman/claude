@@ -32,9 +32,10 @@ def bound(p, rise, reach, turn=0.0):
 
 def ground(slabs, x, y):
     top = 0.0
-    for cx, cy, yaw, a, b, h in slabs:
-        u, v, c, s = x - cx, y - cy, math.cos(yaw), math.sin(yaw)
-        if h > top and abs(c * u + s * v) < a and abs(c * v - s * u) < b: top = h
+    for cx, cy, yaw, a, b, h, *slope in slabs:
+        u, v, c, s = x - cx, y - cy, math.cos(yaw), math.sin(yaw); along = c * u + s * v
+        if slope: h += slope[0] * along
+        if h > top and abs(along) < a and abs(c * v - s * u) < b: top = h
     return top
 
 

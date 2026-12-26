@@ -29,9 +29,10 @@ def arm(x, y, z):
     return math.atan2(x, -z) - math.atan2(FORE * math.sin(elbow), down * math.cos(out)), out, elbow
 
 
-def targets(params, phase, walk, roll, pitch, gyro, heading):
-    """Where each motor should point. phase counts steps; walk goes from 0 (stand still) to 1 (walking)."""
-    v = np.minimum(np.maximum(CENTRE + SCALE * params, FEWEST), MOST).tolist()
+def targets(params, phase, walk, roll, pitch, gyro, heading, slope=(0, 0), extra=0):
+    """Where each motor should point. phase counts steps; walk goes from 0 (stand still) to 1 (walking).
+    slope: how much the ground rises ahead and to the left (0.1 is 10 cm in a metre). extra: changes to the numbers there (ramp.py)."""
+    v = (np.minimum(np.maximum(CENTRE + SCALE * params, FEWEST), MOST) + extra).tolist()
     _, hold, step, lift, height, ahead, width, sway, when, lean, wt, ws, rt, rs, st, ss, pt, ps, steer, catch, nod = v
     wx, wy = gyro[0], gyro[1]
     lean_now = pitch - lean
@@ -44,14 +45,14 @@ def targets(params, phase, walk, roll, pitch, gyro, heading):
         up = 0.0
         if u < hold: x = long * (0.5 - u / hold)
         else:                                                                  # swing, leaving and landing at floor speed
-            q = (u - hold) / (1 - hold); slope = -long * (1 - hold) / hold
-            x = long * (-0.5 + 3 * q * q - 2 * q ** 3) + slope * (q - 3 * q * q + 2 * q ** 3)
+            q = (u - hold) / (1 - hold); back = -long * (1 - hold) / hold
+            x = long * (-0.5 + 3 * q * q - 2 * q ** 3) + back * (q - 3 * q * q + 2 * q ** 3)
             up = walk * lift * math.sin(math.pi * q) ** 2
         x += ahead + rt * 0.1 * lean_now + rs * 0.1 * wy
         y = width - SHOULDER_Y + s * side + st * 0.1 * s * -roll + ss * 0.1 * s * -wx + (catch * s * -wx if up else 0)
-        z = -height + up + s * (pt * roll + ps * wx)
+        z = -height + up + s * (pt * roll + ps * wx) + slope[0] * x + slope[1] * s * (y + SHOULDER_Y)
         swing, spread, elbow = arm(x, y, z)
-        out += [swing, spread, elbow, -(swing + elbow) - pitch * wt - wy * ws + lean]
+        out += [swing, spread, elbow, -(swing + elbow) - pitch * wt - wy * ws + lean + math.atan(slope[0])]
     return np.minimum(np.maximum(np.array(out + [max(-1, min(1, -0.8 * heading)), nod]), LOW), HIGH)
 
 

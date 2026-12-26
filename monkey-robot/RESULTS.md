@@ -1,6 +1,37 @@
 # What the simulation found
 
-26 December 2026, seventh version: he goes up and down boxes and stairs from any side. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
+26 December 2026, eighth version: he catches himself when shoved, walks on ramps, and finds his own way to a spot. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
+
+## Shoves
+
+When he feels a sudden bump he takes quick steps the way he is pushed, further for a harder push, until he is still. In the demo, shoved from 60 directions each:
+
+| Shove | Bare plastic, standing | Bare, walking | Grip pads, standing | Pads, walking |
+|---|---|---|---|---|
+| Tap, 0.15 m/s | 60 | 60 | 60 | 60 |
+| Push, 0.4 m/s | 60 | 59 | 60 | 58 |
+| Whack, 0.65 m/s (0.4 with pads) | 60 | 57 to 58 | 60 | 50 to 58 |
+
+He moves 2 to 11 cm. Before this, a 0.4 push knocked him over about half the time.
+
+**The limit:** the demo no longer shoves harder than this, because harder shoves still knock him over. With grip pads the limit is lower: his hands stick, so he tips instead of sliding. Three whacks a second for 5 whacks still got him 12 times in 30.
+
+On rougher tests with weaker motors, a different weight and other floors, he stayed up 97% of the time at 0.4 m/s and about 80% at 0.6.
+
+## Ramps and finding his way
+
+On a ramp he tilts his palms like the ground and reaches higher with the front hand. Tested 36 times each way:
+
+| Steepness | Up | Down |
+|---|---|---|
+| 3 degrees | 97% | 86% |
+| 5 degrees | 83% | 86% |
+| 8 degrees | 44% | 61% |
+| 10 degrees | 3% | 22% |
+
+The playground's ramps are about 4 degrees. There he plans a way over ramps and steps, round walls and big drops. Sent to 30 random spots one after another, he got to all 30 on bare hands, 26 without falling. With grip pads: 28, 27 without falling.
+
+He knows the slope and the blocks from the simulation. A real one would need a sensor or a map for that.
 
 ## Solid body
 

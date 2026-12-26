@@ -67,9 +67,13 @@ def _solid():
 
 # Each motor's order (ctrl) is the angle it should go to, in radians.
 def _slabs(slabs):
-    """Things to walk on: (middle x, middle y, yaw, half length, half width, height of the top). Overlap them to make stairs."""
-    return "".join(f'<body name="slab{i}" mocap="true" pos="{x} {y} {h - .05}" euler="0 0 {np.degrees(yaw)}"><geom name="slab{i}" type="box" size="{a} {b} 0.05" contype="0" conaffinity="1" friction="0.6 0.003 0.0001" rgba=".55 .36 .2 1"/></body>'
-                   for i, (x, y, yaw, a, b, h) in enumerate(slabs))
+    """Things to walk on: (middle x, middle y, yaw, half length, half width, height of the top in the middle, slope along its length)."""
+    out = ""
+    for i, (x, y, yaw, a, b, h, *slope) in enumerate(slabs):
+        up = np.arctan(slope[0]) if slope else 0.0; c, s, n = np.cos(yaw), np.sin(yaw), .1 * np.sin(up)      # 20 cm thick, the top through (x, y, h)
+        q = np.array([np.cos(yaw / 2) * np.cos(up / 2), np.sin(yaw / 2) * np.sin(up / 2), -np.cos(yaw / 2) * np.sin(up / 2), np.sin(yaw / 2) * np.cos(up / 2)])
+        out += f'<body name="slab{i}" mocap="true" pos="{x + n * c} {y + n * s} {h - .1 * np.cos(up)}" quat="{q[0]} {q[1]} {q[2]} {q[3]}"><geom name="slab{i}" type="box" size="{a / np.cos(up)} {b} 0.1" contype="0" conaffinity="1" friction="0.6 0.003 0.0001" rgba=".55 .36 .2 1"/></body>'
+    return out
 
 
 def xml(grip, slabs=()):

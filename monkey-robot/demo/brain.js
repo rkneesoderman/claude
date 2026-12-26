@@ -1,4 +1,5 @@
 // The monkey's body, physics and learned walk, with nothing about the page. Same rules as ../sim/walk.py.
+import { findPath, heightAt, squareWay } from './path.js';
 const DT = 0.02, SUB = 8, TAU = Math.PI * 2;        // 50 decisions a second
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
@@ -20,7 +21,7 @@ export class Monkey {
   stand(x = this.d.qpos[0], y = this.d.qpos[1], yaw = this.yaw || 0) {
     const { mj, m, d } = this;
     mj.mj_resetData(m, d);
-    Object.assign(this, { goal: null, goals: [], final: null, calm: 0, brake: false, face: null, edge: null, walk: 0, phase: 0, fell: false, rising: null, tries: 0, flat: 0, arrived: false, trick: null, next: null, rest: 0, drive: null, turning: 0, yaw, far: 0 });
+    Object.assign(this, { goal: null, goals: [], final: null, calm: 0, brake: false, slope: [0, 0], caught: null, shoved: 0, lost: false, face: null, edge: null, walk: 0, phase: 0, fell: false, rising: null, tries: 0, flat: 0, arrived: false, trick: null, next: null, rest: 0, drive: null, turning: 0, yaw, far: 0 });
     const q = this.targets(0, 0, [0, 0, 0], 0);
     d.qpos.set([x, y, 0, Math.cos(yaw / 2), 0, 0, Math.sin(yaw / 2), ...q]);
     mj.mj_forward(m, d);
@@ -53,57 +54,54 @@ export class Monkey {
     return null;
   }
 
-  walkTo(x, y) { this.next = this.drive = null; this.arrived = false; this.face = null; this.final = [x, y]; this.goals = this.route(x, y); this.goal = this.goals.shift() }
+  walkTo(x, y) {
+    this.next = this.drive = null; this.arrived = this.lost = false; this.face = null; const way = this.route(x, y);
+    if (!way) { this.stop(); this.lost = true; return false }
+    this.goals = way; this.final = Math.hypot(x - this.d.qpos[0], y - this.d.qpos[1]) > 10 ? [x, y] : way.at(-1); this.goal = this.goals.shift(); return true;
+  }
   stop() { this.goal = this.next = this.drive = this.final = this.face = null; this.goals = [] }
 
-  // ---------- things to climb: square levels on top of each other, one for a box, three for stairs ----------
-  setThing(kind, h, turned = 0) {
+  // ---------- things to climb: blocks, see path.js ----------
+  setThing(kind, step, turned = 0) {
     this.stop(); if (!kind) { this.thing = null; return this.putThing() }
-    const levels = this.k.things[kind].map((half, i) => ({ half, h: h * (i + 1) })), r = levels[0].half * 1.2 + .3, c = Math.cos(this.yaw), s = Math.sin(this.yaw);
-    this.thing = { kind, x: this.d.qpos[0] + c * r, y: this.d.qpos[1] + s * r, yaw: this.yaw + turned, levels }; this.putThing();
+    const t = this.k.things[kind], c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+    this.thing = { kind, x: this.d.qpos[0] + c * t.away, y: this.d.qpos[1] + s * t.away, yaw: this.yaw + (t.fixed ? 0 : turned), rest: t.rest, blocks: t.blocks.map(b => ({ ...b, h: b.n ? b.n * step : b.h })) }; this.putThing();
   }
-  putThing() {                                        // each level is a slab 10 cm thick, sunk so the top is at the right height
-    let n = 0; for (const kind in this.k.things) this.k.things[kind].forEach((_, i) => {
-      const t = this.thing?.kind === kind ? this.thing : null, b = this.id(`slab${n}`, 'mjOBJ_BODY'), k = this.m.body_mocapid[b], a = t ? t.yaw / 2 : 0;
-      this.d.mocap_pos.set(t ? [t.x, t.y, t.levels[i].h - .05] : [900 + 2 * n, 0, -.05], k * 3); this.d.mocap_quat.set([Math.cos(a), 0, 0, Math.sin(a)], k * 4); n++;
+  putThing() {                                        // each block is a slab 20 cm thick, sunk so the top is at the right height
+    let n = 0; for (const kind in this.k.things) this.k.things[kind].blocks.forEach((_, i) => {
+      const t = this.thing?.kind === kind ? this.thing : null, k = this.m.body_mocapid[this.id(`slab${n}`, 'mjOBJ_BODY')]; let p = [900 + 4 * n, 0, -.1], q = [1, 0, 0, 0];
+      if (t) { const b = t.blocks[i], up = Math.atan(b.slope || 0), a = t.yaw / 2, [x, y] = this.world(b.u + .1 * Math.sin(up), b.v); p = [x, y, b.h - .1 * Math.cos(up)]; q = [Math.cos(a) * Math.cos(up / 2), Math.sin(a) * Math.sin(up / 2), -Math.cos(a) * Math.sin(up / 2), Math.sin(a) * Math.cos(up / 2)] }
+      this.d.mocap_pos.set(p, k * 3); this.d.mocap_quat.set(q, k * 4); n++;
     });
   }
   local(x, y) { const t = this.thing, c = Math.cos(t.yaw), s = Math.sin(t.yaw), u = x - t.x, v = y - t.y; return [c * u + s * v, c * v - s * u] }
   world(u, v) { const t = this.thing, c = Math.cos(t.yaw), s = Math.sin(t.yaw); return [t.x + c * u - s * v, t.y + s * u + c * v] }
-  ground(x, y) { if (!this.thing) return 0; const [u, v] = this.local(x, y), r = Math.max(Math.abs(u), Math.abs(v)); let h = 0; for (const l of this.thing.levels) if (r < l.half) h = l.h; return h }
-  get onTop() { return this.ground(this.d.qpos[0], this.d.qpos[1]) > 0 }
-
-  // the nearest spot with room for both hands: on top, not too near the edge
-  footing(x, y) { const m = this.thing.levels.at(-1).half - .1, [u, v] = this.local(x, y); return this.world(clamp(u, -m, m), clamp(v, -m, m)) }
-
-  // how to get somewhere when the thing is in the way or he has to be on it: straight at the nearest side, over the middle, straight off again
+  ground(x, y) { return this.thing ? heightAt(this.thing.blocks, ...this.local(x, y)) : 0 }
+  get onTop() { return this.ground(this.d.qpos[0], this.d.qpos[1]) > .005 }
+  // how the ground rises ahead of him and to his left. Edges don't count
+  feelSlope() {
+    const [x, y] = this.d.qpos, c = Math.cos(this.yaw), s = Math.sin(this.yaw), h = this.ground(x, y), g = (f, l) => (this.ground(x + f * c - l * s, y + f * s + l * c) - h) / .03, one = (a, b) => { const k = [g(...a), -g(...b)].filter(q => Math.abs(q) < .3); return k.length ? k.reduce((p, q) => p + q) / k.length : 0 };
+    const to = this.thing ? [one([.03, 0], [-.03, 0]), one([0, .03], [0, -.03])] : [0, 0]; this.slope = this.slope.map((q, i) => q + (to[i] - q) * .15);
+  }
+  // the way to a spot, round or over things. Null if he can't get there
   route(x, y) {
-    const t = this.thing, px = this.d.qpos[0], py = this.d.qpos[1], far = Math.hypot(x - px, y - py); if (!t) return [[x, y]];
+    const t = this.thing, find = t?.kind === 'playground' ? findPath : squareWay, px = this.d.qpos[0], py = this.d.qpos[1], far = Math.hypot(x - px, y - py); if (!t) return [[x, y]];
     if (far > 10) {                                   // just walking on: if the thing is ahead, up and over it first
-      const c = (x - px) / far, s = (y - py) / far, along = c * (t.x - px) + s * (t.y - py), beside = Math.abs(c * (t.y - py) - s * (t.x - px)), past = t.levels[0].half * 1.42 + .4;
-      return along > -past && along < 3 && beside < t.levels[0].half + .1 ? [...this.route(px + c * (along + past), py + s * (along + past)), [x, y]] : [[x, y]];
+      const c = (x - px) / far, s = (y - py) / far, along = c * (t.x - px) + s * (t.y - py), beside = Math.abs(c * (t.y - py) - s * (t.x - px));
+      if (along < .1 || along > 3 || beside > t.blocks[0].b + .1) return [[x, y]];
+      const top = this.world(...t.rest), up = find(t.blocks, this.local(px, py), t.rest), off = find(t.blocks, t.rest, this.local(px + c * (along + (t.kind === 'playground' ? 1.6 : t.blocks[0].a * 1.42 + .4)), py + s * (along + (t.kind === 'playground' ? 1.6 : t.blocks[0].a * 1.42 + .4))));
+      return up && off ? [...up, ...off].map((p, i) => this.world(...p)).concat([[x, y]]) : [[x, y]];
     }
-    const A = this.local(this.d.qpos[0], this.d.qpos[1]), B = this.local(x, y), big = t.levels[0].half, top = t.levels.at(-1).half, out = p => Math.max(Math.abs(p[0]), Math.abs(p[1])) > big, a = out(A), b = out(B);
-    if (a && b) {                                     // both on the floor: does the straight line cross it?
-      let hit = false; for (let i = 0; i <= 40; i++) hit ||= Math.max(Math.abs(A[0] + (B[0] - A[0]) * i / 40), Math.abs(A[1] + (B[1] - A[1]) * i / 40)) < big + .08; if (!hit) return [[x, y]];
-    }
-    if (!a && !b) {                                    // staying on the same side or crossing the top
-      return Math.max(...A.map(Math.abs)) > top && Math.max(...B.map(Math.abs)) > top ? [this.world(0, 0), [x, y]] : [[x, y]];
-    }
-    const side = p => { const k = Math.abs(p[0]) > Math.abs(p[1]) ? 0 : 1, s = Math.sign(p[k]) || 1, across = clamp(p[1 - k], .1 - top, top - .1); return d => { const q = [0, 0]; q[k] = s * d; q[1 - k] = across; return this.world(...q) } };
-    const way = [];
-    if (a) { const w = side(A), k = Math.abs(A[0]) > Math.abs(A[1]) ? 0 : 1; if (Math.abs(A[1 - k]) > top - .06 || Math.abs(A[k]) > big + .5 || Math.abs(A[k]) < big + .12) way.push(w(big + .27)); way.push(w(Math.max(0, top - .2))) }
-    if (b) { const w = side(B); way.push(w(Math.max(0, top - .2)), w(big + .30)) }
-    return [...way, [x, y]];
+    return find(t.blocks, this.local(px, py), this.local(x, y))?.map(p => this.world(...p)) || null;
   }
   // the first edge ahead of him: how far, how much higher or lower, and how far he would have to turn to face it
   ahead(far = .4) {
     if (!this.thing) return null;
-    const [x, y] = this.d.qpos, c = Math.cos(this.yaw), s = Math.sin(this.yaw), here = this.ground(x, y);
+    const [x, y] = this.d.qpos, c = Math.cos(this.yaw), s = Math.sin(this.yaw), B = this.thing.blocks; let old = this.ground(x, y);
     for (let r = .005; r < far; r += .005) {
-      const g = this.ground(x + r * c, y + r * s); if (g === here) continue;
-      const [u, v] = this.local(x + r * c, y + r * s), a = this.yaw - this.thing.yaw, k = Math.abs(u) > Math.abs(v) ? 0 : 1, to = k ? (Math.sin(a) > 0 ? Math.PI / 2 : -Math.PI / 2) : (Math.cos(a) > 0 ? 0 : Math.PI);
-      return { far: r, rise: g - here, turn: Math.atan2(Math.sin(to - a), Math.cos(to - a)) };
+      const [u, v] = this.local(x + r * c, y + r * s), g = heightAt(B, u, v), rise = g - old; old = g; if (Math.abs(rise) < .015) continue;
+      const a = this.yaw - this.thing.yaw, back = heightAt(B, u - .006 * Math.sign(Math.cos(a)), v), k = Math.abs(back - g) > .012 ? 0 : 1, to = k ? (Math.sin(a) > 0 ? Math.PI / 2 : -Math.PI / 2) : (Math.cos(a) > 0 ? 0 : Math.PI);
+      return { far: r, rise, turn: Math.atan2(Math.sin(to - a), Math.cos(to - a)) };
     }
     return null;
   }
@@ -119,7 +117,10 @@ export class Monkey {
     if (this.face !== null) {                          // met it at a sharp angle: turn on the spot first
       const off = this.yaw - this.face; if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > .12) return; this.face = null; this.brake = true;
     }
-    if (!e || Math.abs(e.rise) > k.most) { this.brake = this.shuffle = false; return }
+    if (e && Math.abs(e.rise) > k.most) {               // a wall or a big drop: stop. On the way somewhere, look for the way again
+      this.brake = e.far < .14 && !!this.drive; if (this.goal && e.far < .12 && Math.abs(e.turn) < .6 && (this.stuck = (this.stuck || 0) + DT) > .6 && this.final) { this.stuck = 0; this.walkTo(...this.final) } return;
+    }
+    if (!e) { this.brake = this.shuffle = false; return }
     if (e.far < (this.shuffle ? k.far : this.k.stopAt) + .07 * slant || (this.walk === 0 && e.far < k.far + slope)) this.brake = true;
     if (!this.brake || this.rest < k.rest) return;
     if (Math.abs(e.turn) > .4) { this.face = this.yaw + e.turn; this.brake = false; return }
@@ -156,9 +157,35 @@ export class Monkey {
   }
 
   // shove: forward and left are speeds in m/s, relative to the way he faces
+  // never more than he can catch, also when shoves pile up
+  get most() { return this.k.shove[this.grip] }
   push(forward, left) {
-    const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
-    this.d.qvel[0] += c * forward - s * left; this.d.qvel[1] += s * forward + c * left;
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw), v = this.d.qvel, old = Math.hypot(v[0], v[1]), x = v[0] + c * forward - s * left, y = v[1] + s * forward + c * left, k = Math.min(1, Math.max(this.most, old) / (Math.hypot(x, y) || 1));
+    v[0] = x * k; v[1] = y * k; this.shoved = 1;
+  }
+  // shoved counts down for a second after a jolt; without one, his own walking and turning must not set this off
+  // catching himself, same as ../sim/catch.py: quick steps the way he is pushed until he is still. Null when he doesn't need to
+  save(roll, pitch, [wx, wy]) {
+    const k = this.k.catch, v = k.v[this.grip], [X, Y] = this.d.qvel, c = Math.cos(this.yaw), s = Math.sin(this.yaw), vx = c * X + s * Y, vy = c * Y - s * X, busy = this.walk > 0, tilt = Math.abs(roll) + Math.abs(pitch); this.shoved = Math.max(0, this.shoved - DT);
+    const hard = Math.hypot(busy && vx > 0 ? Math.max(0, vx - .5) : vx, vy) * (busy ? (this.shoved > 0 ? 1 : .3) : 1), trick = this.trick && (this.shoved < .9 || ['hop', 'leap', 'bound'].includes(this.trick.name));
+    if (!this.caught && !trick && (this.shoved > 0 || !(this.calm > 0 || this.brake)) && (hard > k.start || (!busy && !this.trick && tilt > .25))) {
+      this.caught = { size: 1, still: 0, at: [[0, 0], [0, 0]], phase: v.hold, first: vy < 0 ? 0 : 1 }; this.trick = this.next = null; this.brake = false; this.face = null;
+    }
+    const C = this.caught; if (!C) return null;
+    C.still = Math.hypot(vx, vy) < k.calm * 1.5 && tilt < .12 ? C.still + DT : 0; C.size = C.still > .1 ? Math.max(0, C.size - DT / .3) : 1; if (!C.size) { this.caught = null; this.calm = .15; return null }
+    const a = C.size, H = this.k.home, out = [];
+    for (const [h, s] of [[0, -1], [1, 1]]) {
+      const u = (C.phase + (h === C.first ? 0 : .5)) % 1, at = C.at[h]; let up = 0;
+      if (u < v.hold) { at[0] -= v.roll_x * vx * DT; at[1] -= v.roll_y * vy * DT }
+      else {
+        const q = (u - v.hold) / (1 - v.hold), g = Math.min(1, DT * v.pace / Math.max(1e-3, (1 - v.hold) * (1 - q)) * 1.6); up = v.lift * Math.sin(Math.PI * q);
+        at[0] += (v.far_x * vx + v.pitch_x * pitch + v.spin_x * wy - at[0]) * g; at[1] += (v.far_y * vy - v.tilt_y * roll - v.spin_y * wx - at[1]) * g;
+      }
+      at[0] = clamp(at[0], -k.reach, k.reach); at[1] = clamp(at[1], -k.reach, k.reach); if (s * at[1] < .022 - v.width) at[1] = s * (.022 - v.width);
+      const x = H.ahead + a * (v.ahead - H.ahead + at[0]), y = H.width + a * (v.width - H.width + s * at[1]), z = H.height + a * (v.height - H.height);
+      const [swing, spread, elbow] = this.arm(x, y - this.k.shoulderY, -z + a * up + a * s * (v.push_tilt * roll + v.push_spin * wx) + this.slope[0] * x + this.slope[1] * s * y); out.push(swing, spread, elbow, -(swing + elbow) - a * (v.wrist_tilt * pitch + v.wrist_spin * wy) + Math.atan(this.slope[0]));
+    }
+    C.phase += v.pace * DT; return [...out, 0, v.nod].map((x, i) => clamp(x, this.k.low[i], this.k.high[i]));
   }
 
   arm(x, y, z) {
@@ -166,8 +193,13 @@ export class Monkey {
     const elbow = Math.acos(clamp((far * far - U * U - F * F) / (2 * U * F), -1, 1)), down = U + F * Math.cos(elbow), out = Math.asin(clamp(y / down, -1, 1));
     return [Math.atan2(x, -z) - Math.atan2(F * Math.sin(elbow), down * Math.cos(out)), out, elbow];
   }
+  // the walk's numbers here: on a slope they change a bit, see ../sim/ramp.py
+  get now() {
+    const k = this.slope[0], c = this.k.ramp[k > 0 ? 0 : 1], f = Math.min(1.5, Math.abs(k) / .15); if (f < .02) return this.v;
+    return Object.fromEntries(this.k.names.map((n, i) => [n, this.v[n] + f * c[i]]));
+  }
   targets(roll, pitch, [wx, wy], heading) {
-    const v = this.v, w = this.walk, lean = pitch - v.lean, out = [];
+    const v = this.now, w = this.walk, lean = pitch - v.lean, out = [], [rise, sideways] = this.slope;
     const side = w * v.sway * Math.cos(TAU * (this.phase - v.hold / 2) + v.sway_when);
     for (const [lag, s] of [[0, -1], [.5, 1]]) {
       const u = (this.phase + lag) % 1, long = w * v.step * (1 - this.k.corner * Math.min(1, Math.abs(heading) / .6) + s * this.k.pivot * clamp(v.steer * heading, -1, 1)); let x, up = 0;
@@ -179,8 +211,8 @@ export class Monkey {
       }
       x += v.ahead + v.reach_tilt * .1 * lean + v.reach_spin * .1 * wy;
       const y = v.width - this.k.shoulderY + s * side - v.side_tilt * .1 * s * roll - v.side_spin * .1 * s * wx - (up ? v.catch * s * wx : 0);
-      const [swing, spread, elbow] = this.arm(x, y, -v.height + up + s * (v.push_tilt * roll + v.push_spin * wx));
-      out.push(swing, spread, elbow, -(swing + elbow) - pitch * v.wrist_tilt - wy * v.wrist_spin + v.lean);
+      const [swing, spread, elbow] = this.arm(x, y, -v.height + up + s * (v.push_tilt * roll + v.push_spin * wx) + rise * x + sideways * s * (y + this.k.shoulderY));
+      out.push(swing, spread, elbow, -(swing + elbow) - pitch * v.wrist_tilt - wy * v.wrist_spin + v.lean + Math.atan(rise));
     }
     out.push(clamp(-.8 * heading, -1, 1), v.nod);
     return out.map((x, i) => clamp(x, this.k.low[i], this.k.high[i]));
@@ -190,7 +222,7 @@ export class Monkey {
   step() {
     const { mj, m, d } = this, R = d.xmat.slice(9, 18), roll = Math.atan2(R[7], R[8]), pitch = Math.atan2(-R[6], Math.hypot(R[7], R[8]));
     this.yaw = Math.atan2(R[3], R[0]);
-    if (!this.fell) this.cross();
+    this.feelSlope(); if (!this.fell && !this.caught) this.cross();
     let heading = 0;
     if (this.goal && !this.fell) {
       const x = this.goal[0] - d.qpos[0], y = this.goal[1] - d.qpos[1], a = this.yaw - Math.atan2(y, x);
@@ -207,13 +239,14 @@ export class Monkey {
     if ((this.goal || this.drive) && !this.brake) this.turning = heading; else heading = this.turning * this.walk;      // stopping: ease out of a turn, or he trips
     const gyro = d.qvel.slice(3, 6), up = d.xmat[17];
     if (!this.fell && up < .5) { this.fell = true; this.flat = 0; this.rising = null; this.tries = 0; this.trick = this.next = this.drive = this.face = null; this.brake = false }
-    if (this.fell) this.walk = 0; else {                             // walk goes from 0 (still) to 1 (full strides); small steps close to a box
+    const saved = this.fell ? (this.caught = null) : this.save(roll, pitch, gyro);
+    if (this.fell || saved) this.walk = 0; else {                             // walk goes from 0 (still) to 1 (full strides); small steps close to a box
       const want = (this.goal || this.drive) && !this.trick && !this.brake && !(this.calm > 0) ? (this.edge && this.edge.far < .3 && this.face === null ? this.k.creep : this.goal && Math.abs(heading) > .5 ? this.k.bend : 1) : 0;
       this.walk += clamp(want - this.walk, -DT / .8, DT / .8); if (this.walk < 1e-6) this.walk = 0;
     }
-    if (this.walk > 0) this.phase += this.v.pace * DT;
-    let q = this.fell ? this.order : this.targets(roll, pitch, gyro, heading);
-    this.rest = this.walk > 0 || this.trick || this.fell ? 0 : this.rest + DT;
+    if (this.walk > 0) this.phase += this.now.pace * DT;
+    let q = saved || (this.fell ? this.order : this.targets(roll, pitch, gyro, heading)); if (saved) this.turning = 0;
+    this.rest = this.walk > 0 || saved || this.trick || this.fell ? 0 : this.rest + DT;
     if (this.next && this.rest > .3) { this.trick = { name: this.next, t: 0, start: Array.from(this.order), keys: this.k.tricks[this.next] }; this.next = null }
     if (this.trick) q = this.play(roll, pitch, gyro) || (this.trick = null, this.targets(roll, pitch, gyro, 0));
     if (this.fell) {
@@ -224,7 +257,7 @@ export class Monkey {
       if (this.rising) {
         const r = this.rise(roll, pitch, gyro);
         if (r) q = [...r.map((x, i) => clamp(x, this.k.low[i], this.k.high[i])), 0, 0];
-        else { this.rising = null; this.flat = .5; if (up > .9 && d.geom_xpos[this.skull * 3 + 2] - this.ground(d.qpos[0], d.qpos[1]) > .2) { this.fell = false; this.phase = 0; if (this.final) this.walkTo(...this.final); q = this.targets(roll, pitch, gyro, 0) } }
+        else { this.rising = null; this.flat = .5; if (up > .9 && d.geom_xpos[this.skull * 3 + 2] - this.ground(d.qpos[0], d.qpos[1]) > .2) { this.fell = false; this.phase = 0; if (this.final) this.walkTo(...this.final); this.calm = .3; q = this.targets(roll, pitch, gyro, 0) } }
       }
     }
     d.ctrl.set(this.order); this.order = q;
