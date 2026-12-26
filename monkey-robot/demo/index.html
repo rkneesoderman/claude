@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Push the monkey</title>
+<meta name="claude:search" content="A physics toy with a small green 3D robot monkey that has no legs and walks on its hands. Tap the floor to send it somewhere, drag on it to shove it, stand it back up when it falls, and compare grippy hands with bare plastic ones. Bright yellow floor, simple controls along the bottom.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito+Sans:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;--floor:#ffc933;--ink:#17301a;--leaf:#1f7a2e;--hot:#d9241c;--paper:#fff8e1}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--floor);color:var(--ink);font:500 16px/1.4 "Nunito Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+#stage{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+header{position:absolute;inset:14px 16px auto;pointer-events:none}
+h1{margin:0;font:700 clamp(28px,5vw,42px)/1.05 "Baloo 2",system-ui,sans-serif}
+#say{margin:4px 0 0;font-weight:700;max-width:34ch}
+#say.down{color:#8f120c}
+#load{position:absolute;inset:auto 16px 40%;text-align:center;font-weight:700}
+#load i{display:block;height:10px;max-width:260px;margin:10px auto 0;border-radius:5px;background:#fff8e1;overflow:hidden}
+#load b{display:block;height:100%;width:0;background:var(--leaf)}
+footer{background:var(--ink);color:var(--paper);padding:12px 16px 14px;display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:center;align-items:end}
+fieldset{border:0;margin:0;padding:0;display:flex;gap:6px;flex-wrap:wrap}
+legend{padding:0 0 4px;font-size:14px}
+button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:#31533a;color:var(--paper);font:700 16px "Nunito Sans",system-ui,sans-serif;cursor:pointer}
+button:hover{background:#3f6a4a}
+button[aria-pressed=true]{background:var(--floor);color:var(--ink)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+#up.now{background:var(--hot);color:#fff}
+@media(max-width:600px){footer{gap:8px 14px;padding:10px 12px}button{padding:0 11px}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" aria-label="3D view of the robot monkey"></canvas>
+  <header><h1>Push the monkey</h1><p id="say" role="status">Loading the monkey</p></header>
+  <div id="load"><span id="mb">Loading physics</span><i><b id="bar"></b></i></div>
+</div>
+<footer>
+  <fieldset><legend>Move</legend><button id="walk">Walk</button><button id="stop">Stop</button><button id="up">Stand him up</button></fieldset>
+  <fieldset><legend>Shove him</legend><button data-push="1,0">Forward</button><button data-push="-1,0">Back</button><button data-push="0,1">Left</button><button data-push="0,-1">Right</button></fieldset>
+  <fieldset><legend>How hard</legend><button data-hard="0.1">Tap</button><button data-hard="0.35" aria-pressed="true">Push</button><button data-hard="1.1">Whack</button></fieldset>
+  <fieldset><legend>Hands</legend><button data-grip="pads">Grip pads</button><button data-grip="bare" aria-pressed="true">Bare plastic</button></fieldset>
+</footer>
+<script type="module">
+const $ = id => document.getElementById(id), all = q => [...document.querySelectorAll(q)];
+const say = (text, down) => { if ($('say').textContent !== text) $('say').textContent = text; $('say').classList.toggle('down', !!down) };
+all('footer button').forEach(b => b.disabled = true);
+
+try {
+  const [T, { default: load }, { Monkey }] = await Promise.all([
+    import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js'), import('./mujoco.js'), import('./brain.js')]);
+
+  // physics engine, with real progress
+  const SIZE = 6143410, res = await fetch('./mujoco.wasm'), parts = []; let got = 0;
+  if (!res.ok) throw Error('physics file ' + res.status);
+  for (const r = res.body.getReader(); ;) {
+    const { done, value } = await r.read(); if (done) break;
+    parts.push(value); got += value.length;
+    $('bar').style.width = Math.min(100, 100 * got / SIZE) + '%'; $('mb').textContent = `Loading physics, ${(got / 1e6).toFixed(1)} MB`;
+  }
+  const wasmBinary = await new Blob(parts).arrayBuffer();
+  const mj = await load({ wasmBinary }), [data] = await (await fetch('./monkey.json')).json();
+  const monkey = new Monkey(mj, data), { m, d } = monkey;
+  monkey.setGrip('bare'); monkey.stand();
+  window.monkey = monkey;
+
+  // ---------- picture ----------
+  const FLOOR = 0xffc933, cv = $('view'), gl = new T.WebGLRenderer({ canvas: cv, antialias: true });
+  gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.setPixelRatio(Math.min(2, devicePixelRatio));
+  const scene = new T.Scene(); scene.background = new T.Color(FLOOR);
+  const cam = new T.PerspectiveCamera(38, 1, 0.01, 30); cam.up.set(0, 0, 1);
+  scene.add(new T.HemisphereLight(0xffffff, 0xffd870, 2.2));
+  const sun = new T.DirectionalLight(0xffffff, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 5;
+  Object.assign(sun.shadow.camera, { left: -.5, right: .5, top: .5, bottom: -.5, near: .1, far: 4 }); scene.add(sun, sun.target);
+  const ground = new T.Mesh(new T.PlaneGeometry(40, 40), new T.MeshBasicMaterial({ color: FLOOR }));
+  const shade = new T.Mesh(ground.geometry, new T.ShadowMaterial({ opacity: .28, depthWrite: false })); shade.receiveShadow = true; shade.position.z = .0006;
+  const grid = new T.GridHelper(8, 32, 0xd99a00, 0xd99a00); grid.rotation.x = Math.PI / 2; grid.position.z = .0003;
+  grid.material.transparent = true; scene.fog = new T.Fog(FLOOR, 1.6, 4.2); ground.material.fog = false;
+  const spot = new T.Mesh(new T.RingGeometry(.075, .1, 48), new T.MeshBasicMaterial({ color: 0xd9241c })); spot.position.z = .001; spot.visible = false;
+  scene.add(ground, shade, grid, spot);
+
+  const G = mj.mjtGeom, paint = c => new T.MeshStandardMaterial({ color: c, roughness: .75 }), ball = new T.SphereGeometry(1, 36, 24), body = [], parts3 = [];
+  for (let i = 0; i < m.ngeom; i++) {
+    const t = m.geom_type[i], s = m.geom_size.slice(i * 3, i * 3 + 3), c = m.geom_rgba.slice(i * 4, i * 4 + 3); let g;
+    if (t === G.mjGEOM_PLANE.value) continue;
+    if (t === G.mjGEOM_CAPSULE.value) { g = new T.CapsuleGeometry(s[0], s[1] * 2, 8, 20); g.rotateX(Math.PI / 2) }
+    else if (t === G.mjGEOM_BOX.value) g = new T.BoxGeometry(s[0] * 2, s[1] * 2, s[2] * 2);
+    else { g = ball.clone(); t === G.mjGEOM_SPHERE.value ? g.scale(s[0], s[0], s[0]) : g.scale(...s) }
+    const o = new T.Mesh(g, paint(new T.Color().setRGB(...c, T.SRGBColorSpace))); o.castShadow = true; o.matrixAutoUpdate = false; o.userData.i = i;
+    if (monkey.hands.includes(i)) parts3.push(o);
+    scene.add(o); body.push(o);
+    if (i === monkey.skull) {                         // eyes and mouth, for looks only
+      for (const y of [.0145, -.0145]) { const e = new T.Mesh(ball, paint(0xffffff)); e.scale.setScalar(.0125); e.position.set(.0355, y, .008); o.add(e) }
+      const mouth = new T.Mesh(new T.CapsuleGeometry(.0016, .022, 4, 8), paint(0x5a2a20)); mouth.position.set(.0455, 0, -.0165); o.add(mouth);
+      const brow = new T.Mesh(new T.CapsuleGeometry(.004, .036, 6, 12), paint(0x2f8f1c)); brow.position.set(.0395, 0, .022); o.add(brow);
+    }
+  }
+  const arrow = new T.ArrowHelper(new T.Vector3(1, 0, 0), new T.Vector3(), .1, 0xd9241c, .035, .025); arrow.visible = false; scene.add(arrow);
+
+  let turn = -0.95, tilt = .32, zoom = 1.05; const eye = new T.Vector3(0, 0, .11);
+  function draw() {
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (w && h && (cv.width !== Math.round(w * gl.getPixelRatio()) || cv.height !== Math.round(h * gl.getPixelRatio()))) { gl.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix() }
+    const P = d.geom_xpos, R = d.geom_xmat;
+    for (const o of body) { const i = o.userData.i, p = i * 3, r = i * 9; o.matrix.set(R[r], R[r + 1], R[r + 2], P[p], R[r + 3], R[r + 4], R[r + 5], P[p + 1], R[r + 6], R[r + 7], R[r + 8], P[p + 2], 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true }
+    eye.x += (d.qpos[0] - eye.x) * .08; eye.y += (d.qpos[1] - eye.y) * .08;
+    const far = zoom * Math.max(1, .95 / cam.aspect);
+    cam.position.set(eye.x + far * Math.cos(tilt) * Math.cos(turn), eye.y + far * Math.cos(tilt) * Math.sin(turn), eye.z + far * Math.sin(tilt)); cam.lookAt(eye);
+    ground.position.x = shade.position.x = eye.x; ground.position.y = shade.position.y = eye.y;
+    grid.position.x = Math.round(eye.x * 4) / 4; grid.position.y = Math.round(eye.y * 4) / 4;
+    sun.position.set(eye.x + .5, eye.y - .5, 1.5); sun.target.position.copy(eye);
+    spot.visible = !!monkey.goal && !endless; if (monkey.goal) spot.position.set(monkey.goal[0], monkey.goal[1], .001);
+    gl.render(scene, cam);
+  }
+
+  // ---------- controls ----------
+  let hard = .35, endless = false, note = '', noteUntil = 0;
+  const tell = t => { note = t; noteUntil = performance.now() + 2500 };
+  const shove = (f, l) => { if (monkey.fell) return tell('Stand him up first'); monkey.push(f, l); shovedAt = performance.now() }; let shovedAt = 0;
+  const go = () => { if (monkey.fell) return; endless = true; monkey.walkTo(d.qpos[0] + 500 * Math.cos(monkey.yaw), d.qpos[1] + 500 * Math.sin(monkey.yaw)) };
+  $('walk').onclick = go; $('stop').onclick = () => monkey.stop(); $('up').onclick = () => { monkey.stand(); shovedAt = 0 };
+  const press = (sel, b) => all(sel).forEach(x => x.setAttribute('aria-pressed', x === b));
+  all('[data-push]').forEach(b => b.onclick = () => { const [f, l] = b.dataset.push.split(',').map(Number); shove(f * hard, l * hard) });
+  all('[data-hard]').forEach(b => b.onclick = () => { hard = +b.dataset.hard; press('[data-hard]', b) });
+  all('[data-grip]').forEach(b => b.onclick = () => { monkey.setGrip(b.dataset.grip); press('[data-grip]', b); hands() });
+  const hands = () => parts3.forEach(o => o.material.color.set(monkey.grip === 'pads' ? 0x2a2a2a : 0xf4f1e6)); hands();
+
+  const ray = new T.Raycaster(), flat = new T.Plane(new T.Vector3(0, 0, 1), 0), at = new T.Vector3(), aim = e => { const r = cv.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam) };
+  const fingers = new Map(); let drag = null, pinch = 0;
+  cv.onpointerdown = e => {
+    cv.setPointerCapture(e.pointerId); fingers.set(e.pointerId, e); if (fingers.size > 1) { drag = null; arrow.visible = false; return }
+    aim(e); drag = { x: e.clientX, y: e.clientY, moved: 0, hit: ray.intersectObjects(body, false).length > 0, turn, tilt };
+  };
+  const pull = e => {                                  // a drag on the monkey becomes a push across the floor, away from where it began
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y, k = 1.2 / 160, fx = -Math.cos(turn), fy = -Math.sin(turn);
+    let x = (fy * dx - fx * dy) * k, y = (-fx * dx - fy * dy) * k; const n = Math.hypot(x, y); if (n > 1.4) { x *= 1.4 / n; y *= 1.4 / n } return [x, y];
+  };
+  cv.onpointermove = e => {
+    if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, e);
+    if (fingers.size === 2) { const [a, b] = [...fingers.values()], s = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) zoom = Math.min(2.4, Math.max(.5, zoom * pinch / s)); pinch = s; return }
+    if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+    if (drag.hit) { const [x, y] = pull(e), n = Math.hypot(x, y); arrow.visible = n > .04; if (n > .04) { arrow.position.set(d.qpos[0], d.qpos[1], .15); arrow.setDirection(new T.Vector3(x / n, y / n, 0)); arrow.setLength(.08 + n * .2, .035, .028) } }
+    else { turn = drag.turn - dx * .008; tilt = Math.min(1.3, Math.max(.06, drag.tilt + dy * .006)) }
+  };
+  const lift = e => {
+    fingers.delete(e.pointerId); pinch = 0; arrow.visible = false; const g = drag; drag = null; if (!g || e.type === 'pointercancel') return;
+    if (g.hit && g.moved > 8) { drag = g; const [x, y] = pull(e); drag = null; const c = Math.cos(monkey.yaw), s = Math.sin(monkey.yaw); shove(c * x + s * y, -s * x + c * y) }
+    else if (!g.hit && g.moved <= 8) { aim(e); if (monkey.fell) tell('Stand him up first'); else if (ray.ray.intersectPlane(flat, at)) { if (Math.hypot(at.x - d.qpos[0], at.y - d.qpos[1]) > 4) return tell('Tap somewhere closer'); endless = false; monkey.walkTo(at.x, at.y) } }
+  };
+  cv.onpointerup = cv.onpointercancel = lift;
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.min(2.4, Math.max(.5, zoom * Math.exp(e.deltaY * .001))) }, { passive: false });
+
+  // ---------- run ----------
+  $('load').remove(); all('footer button').forEach(b => b.disabled = false);
+  let last = performance.now(), owed = 0;
+  gl.setAnimationLoop(now => {
+    owed = Math.min(.1, owed + (now - last) / 1000); last = now;
+    while (owed >= .02) { monkey.step(); owed -= .02 }
+    $('up').classList.toggle('now', monkey.fell); $('walk').disabled = $('stop').disabled = monkey.fell;
+    if (now < noteUntil) say(note);
+    else if (monkey.fell) say("He's down. He hasn't learned to get up yet, so stand him up.", true);
+    else if (now - shovedAt < 3000 && shovedAt) say(now - shovedAt < 1500 ? 'Shoved' : 'He kept his balance');
+    else if (monkey.mode === 'go') say(endless ? 'Walking on his hands' : `Walking to the red ring, ${Math.round(monkey.far * 100)} cm to go` + (monkey.grip === 'pads' ? '. Grip pads make him turn slowly.' : ''));
+    else say(monkey.arrived ? 'He got there. Tap another spot.' : 'Drag on him to shove him. Tap the floor to make him walk there.');
+    draw();
+  });
+} catch (e) { console.error(e); say('The demo could not start here. Try reloading, or a newer browser. (' + e.message + ')', true); $('load')?.remove() }
+</script>
+</body>
+</html>

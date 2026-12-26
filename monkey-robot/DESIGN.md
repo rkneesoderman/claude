@@ -33,7 +33,8 @@ A real, printed version of the Deep Monke monkey that learns skills digitally an
 - **Weight target:** 600 g or less (motors 170 g, battery about 100 g, the rest is an estimate).
 - **8 motors:** each arm has shoulder forward/back, shoulder out/in and elbow (3 x 2). The head turns and nods (2). Three per arm is the fewest that can put a hand anywhere within reach.
 - **Arms:** start at 23 cm shoulder to fist, the model's own proportion. The length is a setting in the simulation and may get shorter.
-- **Base:** smooth, rounded and replaceable, because it slides and lands on it. The robot rests here without using power.
+- **Base:** smooth and replaceable, with a flat seat. The simulation showed a rounded one rolls over.
+- **Hands:** about 11 cm long with a gentle 22 cm curve. The simulation showed small fists topple. See [RESULTS.md](RESULTS.md).
 - **Shell:** thin printed plastic, green with pale face, ears and belly. The game mesh is a visual reference; the printable parts are drawn new.
 
 ## Parts

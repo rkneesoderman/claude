@@ -10,7 +10,9 @@
 
 **Watch for:** motors stronger than real ones; the "walk" being a belly slide; falling after the test window; a walk that only works at one exact friction; one arm doing everything.
 
-- [ ] **1. Model** `sim/monkey.py`: `make_model(grip: float) -> MjModel`, `motor_torque(target, q, qd)`. Tests: mass is 600 g, 8 motors, torque never passes the data-sheet curve, it rests upright, it can push its base off the floor and hold for 2 s.
-- [ ] **2. Walk** `sim/walk.py`: `rollout(params, grip, seconds, seed) -> dict` with distance, fell, base-off-floor share, hand share, torque. Tests: same seed gives the same result, standing still scores no distance.
-- [ ] **3. Learn** `sim/learn.py`: learns one walk per surface, saves to `sim/walks/`.
-- [ ] **4. Grip test** `sim/grip_test.py`: both walks on both surfaces, 20 s, 20 random starts each, plus a friction sweep. Writes `RESULTS.md` and a video.
+- [x] **1. Model** `sim/monkey.py`: `make_model(grip: float) -> MjModel`, `motor_torque(target, q, qd)`. Tests: mass is 600 g, 8 motors, torque never passes the data-sheet curve, it rests upright, it can push its base off the floor and hold for 2 s.
+- [x] **2. Walk** `sim/walk.py`: `rollout(params, grip, seconds, seed) -> dict` with distance, fell, base-off-floor share, hand share, torque. Tests: same seed gives the same result, standing still scores no distance.
+- [x] **3. Learn** `sim/learn.py`: learns one walk per surface, saves to `sim/walks/`.
+- [x] **4. Grip test** `sim/grip_test.py`: both walks on both surfaces, 20 s, 20 random starts each, plus a friction sweep. Writes `RESULTS.md` and a video.
+
+All done, except that getting up from sitting is not solved, and there is a browser demo instead of a video. See [RESULTS.md](RESULTS.md).

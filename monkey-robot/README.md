@@ -4,6 +4,10 @@ A small 3D-printed robot monkey with no legs. It walks on its hands, like Gorill
 
 Status: the simulated monkey works. Nothing is bought or printed yet. The idea is in [DESIGN.md](DESIGN.md), what the simulation found is in [RESULTS.md](RESULTS.md).
 
+## Try it in a browser
+
+The [demo](demo/) lets you shove him and make him walk. After learning again, run `python export_demo.py` in `sim` to update it.
+
 ## Run it on your computer
 
 You need [Python](https://www.python.org/downloads/) 3.10 or newer. On Windows, tick "Add Python to PATH" when installing. Any normal computer will do, no graphics card needed.

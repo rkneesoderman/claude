@@ -1,0 +1,9 @@
+# Push the monkey
+
+The learned walk in a web page, running the real physics. Shove him, make him walk, stand him back up.
+
+- `index.html` the page, `brain.js` the physics and learned moves
+- `monkey.json` his body and what he learned, written by `../sim/export_demo.py`
+- `mujoco.js`, `mujoco.wasm` the MuJoCo 4.2.0 physics engine from Google DeepMind (Apache 2.0), unchanged
+
+To run it here, type `python -m http.server` in this folder and open http://localhost:8000
