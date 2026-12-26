@@ -18,14 +18,16 @@ vec3 wet(vec3 c,vec3 p){ // colour lost to the water on the way to the eye
   vec3 a=exp(-min(s,8.)*vec3(.55,.09,.07));return c*a+uFog*(1.-a);}`;
 const BALLS_GLSL=`
 uniform vec4 S[10];uniform vec4 M[10];uniform int uN;uniform vec3 uLamp,uLampC;
+// Glass bends light inward: a pale, soft-edged shadow with a bright middle. k: 0 at the centre, 1 at the rim
+vec3 glass(float k,vec3 c){float e=1.-smoothstep(.45,1.3,k);return mix(vec3(1.),c*.42,e)+c*1.3*exp(-k*k*14.);}
 // Balls move, so their contact shadows and the lamp's glow are the only light worked out per frame
 void shadows(vec3 p,vec3 n,float sunShare,int me,inout vec3 c,vec3 raw){
   vec3 L=p.y<W?normalize(vec3(uSun.xz/1.33,sqrt(1.-(1.-uSun.y*uSun.y)/1.77)).xzy):uSun;
   vec3 lv=uLamp-p;float ld=length(lv);lv/=ld;float lam=max(dot(n,lv),0.),ao=1.,lt=1.;vec3 st=vec3(1.);
   for(int i=0;i<uN;i++){if(i==me)continue;vec3 q=S[i].xyz-p;float r=S[i].w,d2=dot(q,q);bool g=M[i].w==2.;
     if(M[i].w!=3.)ao*=1.-clamp(max(dot(n,q)*inversesqrt(d2)+.1,0.)*r*r/d2,0.,1.)*(g?.4:.85);
-    float b=dot(q,L);if(sunShare>.01&&b>0.){float x=sqrt(max(d2-b*b,0.)),w=.014*b+.003,sh=smoothstep(r-w,r+w,x);st*=g?mix(M[i].rgb*(.3+2.6*smoothstep(r*.55,0.,x)),vec3(1.),sh):vec3(sh);}
-    b=dot(q,lv);if(M[i].w!=3.&&b>0.&&b<ld){float x=sqrt(max(d2-b*b,0.)),w=.08*b/ld+.004;lt*=mix(g?.7:0.,1.,smoothstep(r-w,r+w,x));}}
+    float b=dot(q,L);if(sunShare>.01&&b>0.){float x=sqrt(max(d2-b*b,0.)),w=.014*b+.003,sh=smoothstep(r-w,r+w,x);st*=g?glass(x/r,M[i].rgb):vec3(sh);}
+    b=dot(q,lv);if(M[i].w!=3.&&b>0.&&b<ld){float x=sqrt(max(d2-b*b,0.)),w=.08*b/ld+.004;lt*=g?glass(x/r,vec3(1.)).g:smoothstep(r-w,r+w,x);}}
   c=c*(1.-sunShare)*ao+c*sunShare*st+uLampC*lam*lt/(ld*ld+.03);}`;
 
 const VS_ROOM=COMMON+`
