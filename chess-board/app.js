@@ -102,6 +102,7 @@ function marks() {
   }
   $('msg').textContent = thinking ? 'Computer is thinking' : end.over || vs === 'friend' ? end.text : inCheck(s) ? 'You are in check' : 'Your move';
   $('undo').disabled = !moves.length;
+  sign();
   const lost = [];
   moves.forEach((m, n) => { const p = states[n].b[m.t] || (m.ep ? (states[n].w ? 'p' : 'P') : ''); if (p) lost.push(p); });
   $('lost').innerHTML = lost.sort((a, b) => isW(b) - isW(a) || 'qrbnp'.indexOf(a.toLowerCase()) - 'qrbnp'.indexOf(b.toLowerCase())).map(p => drawPiece(p, style)).join('');
@@ -168,7 +169,7 @@ function tryMove(f, t, dropped) {
   pending = ms; place(els[f], t); els[f].classList.remove('drag');
   const box = $('promo').firstElementChild;
   box.innerHTML = ms.map((m, i) => `<button data-n="${i}" aria-label="${NAMES[m.pr]}">${drawPiece(now().w ? m.pr.toUpperCase() : m.pr, style)}</button>`).join('');
-  $('promo').hidden = false; box.firstElementChild.focus();
+  $('promo').hidden = false; box.firstElementChild.focus(); sign();
   return true;
 }
 function cancelPromo() { if (!pending) return; place(els[pending[0].f], pending[0].f); pending = null; $('promo').hidden = true; sel = -1; marks(); }
@@ -178,7 +179,7 @@ $('promo').onclick = e => {
   const m = pending[b.dataset.n]; pending = null; $('promo').hidden = true; play(m);
 };
 $('promo').onkeydown = e => { if (e.key === 'Escape') cancelPromo(); };
-const mine = i => !end.over && (vs === 'friend' || now().w === me) && own(now().b[i], now().w);
+const mine = i => !pending && !end.over && (vs === 'friend' || now().w === me) && own(now().b[i], now().w);
 function tap(i) {
   if (sel >= 0 && sel !== i && tryMove(sel, i)) return;
   sel = mine(i) && sel !== i ? i : -1; focus = i; marks();
@@ -206,20 +207,24 @@ $('in').onpointermove = e => {
   const el = els[drag.i];
   if (!drag.on) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
-    drag.on = true; sel = drag.i; marks(); el.classList.add('drag'); nudge(el, { sq: 5 });
+    drag.on = true; lift(drag.i);
   }
   const r = $('in').getBoundingClientRect(), s = r.width / 8;
   if (is3()) V.drag(el, e.clientX, e.clientY); else el.style.transform = `translate(${e.clientX - r.left - s / 2}px,${e.clientY - r.top - s / 2}px)`;
   nudge(el, { lean: -(e.clientX - drag.lx) / s * 6, sq: -(e.clientY - drag.ly) / s * 2.4 });
   drag.lx = e.clientX; drag.ly = e.clientY;
 };
+function lift(i) { sel = i; marks(); els[i].classList.add('drag'); nudge(els[i], { sq: 5 }); }
+function putDown(i, t) {
+  if (t >= 0 && t !== i && tryMove(i, t, true)) return;
+  const el = els[i]; if (!el) return;
+  el.classList.remove('drag'); place(el, i); sel = -1; marks(); nudge(el, { sq: -7, rip: 7 });
+}
 function drop(e, cancel) {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
   if (!d.on) { if (!cancel && !d.orbit) { if (d.i >= 0) tap(d.i); else { sel = -1; marks(); } } return; }
-  const t = cancel ? -1 : hitSquare(e, true);
-  if (t >= 0 && t !== d.i && tryMove(d.i, t, true)) return;
-  const el = els[d.i]; el.classList.remove('drag'); place(el, d.i); sel = -1; marks(); nudge(el, { sq: -7, rip: 7 });
+  putDown(d.i, cancel ? -1 : hitSquare(e, true));
 }
 $('in').onpointerup = e => drop(e); $('in').onpointercancel = e => drop(e, true);
 $('sqs').onclick = e => { if (e.detail === 0) { const q = e.target.closest('.sq'); if (q) { tap(+q.dataset.i); $('sqs').querySelector('[tabindex="0"]')?.focus(); } } };
@@ -276,12 +281,54 @@ function think() {
 
 /* ---------- 3D ---------- */
 function load3D() {
-  $('note').textContent = 'Loading 3D';
-  loading ||= new Promise((ok, no) => { const t = document.createElement('script'); t.src = 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js'; t.onload = ok; t.onerror = no; document.head.append(t); })
-    .then(() => { V = make3D($('gl3')); self.V3 = V; })
+  if (style.d3) $('note').textContent = 'Loading 3D';
+  return loading ||= new Promise((ok, no) => { const t = document.createElement('script'); t.src = 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js'; t.onload = ok; t.onerror = no; document.head.append(t); })
+    .then(() => { V = make3D($('gl3')); V.game = vrGame; self.V3 = V; })
     .then(() => { if (style.d3) { cancelPromo(); setStyle(style, true); } })
     .catch(() => { loading = null; V = null; if (style.d3) $('note').textContent = '3D could not start here, so this is the flat version'; });
 }
+/* ---------- VR ---------- */
+const LEVELS = ['easy', 'medium', 'hard', 'friend'], cap = t => t[0].toUpperCase() + t.slice(1);
+const vrInfo = () => ({
+  name: style.name, msg: pending ? 'Promote to' : $('msg').textContent,
+  buttons: pending ? [...pending.map((m, i) => ['pro' + i, cap(NAMES[m.pr])]), ['procancel', 'Take back']]
+    : [['new', 'New game'], ['undo', 'Undo', !moves.length], ['vs', vs === 'friend' ? 'Two players' : cap(vs)], ['me', me ? 'Play White' : 'Play Black', vs === 'friend'], ['prev', 'Last style'], ['next', 'Next style'], ['flip', 'Swap sides'], ['exit', 'Leave VR']],
+});
+function sign() { if (V?.inVR) V.panel(vrInfo()); }
+let held = -1, wasSel = false;
+const vrGame = {
+  mine, tap(i) { if (pending) return; if (i < 0) { sel = -1; marks(); } else tap(i); },
+  target(pick) { const g = pick(true); return sel >= 0 && options.some(m => m.f === sel && m.t === g) ? g : pick(false); }, // a chosen piece may go to a square behind a tall one
+  lift(i) { wasSel = sel === i; held = i; lift(i); },
+  drop(i, t) { held = -1; putDown(i, t); },
+  choose(i) { held = -1; const el = els[i]; if (!el) return; el.classList.remove('drag'); place(el, i); sel = wasSel ? -1 : i; focus = i; marks(); }, // a quick press selects
+  button(id) {
+    if (held >= 0) return;
+    const set = (el, v) => { $(el).value = v; $(el).onchange({ target: $(el) }); };
+    if (id === 'procancel') cancelPromo(); else if (id.startsWith('pro')) { const m = pending?.[+id.slice(3)]; if (m) { pending = null; $('promo').hidden = true; play(m); } }
+    else if (id === 'vs') set('vs', LEVELS[(LEVELS.indexOf(vs) + 1) % 4]);
+    else if (id === 'me') set('me', me ? 'b' : 'w');
+    else if (id === 'prev' || id === 'next') { const l = STYLES.filter(s => s.d3); setStyle(l[(l.indexOf(style) + (id === 'next' ? 1 : -1) + l.length) % l.length]); }
+    else if (id === 'exit') V.exit(); else $(id).onclick();
+    sign();
+  },
+  left() { $('vr').textContent = 'Enter VR'; setStyle(style); },
+};
+let canVR = false;
+navigator.xr?.isSessionSupported?.('immersive-vr').then(ok => { canVR = ok; if (ok) load3D(); }).catch(() => {});
+$('vr').onclick = async () => {
+  if (V?.inVR) return V.exit();
+  if (!canVR) { $('note').textContent = self !== top ? 'VR cannot start inside this page. Open the game at its own web address in your headset browser' : isSecureContext ? 'No VR headset found. Open this page in your headset browser' : 'VR needs a secure https address'; return; }
+  try {
+    const session = navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'] }); // must be asked for right in the click
+    const [s] = await Promise.all([session, load3D()]);
+    if (!V) { s.end(); throw 0; }
+    cancelPromo();
+    const go = style.d3 ? style : STYLES.find(x => x.id === (style.set === 'jelly' ? 'jelly-3d' : 'marble-hall'));
+    if (go !== style) setStyle(go);
+    await V.enter(s, vrInfo()); setStyle(style); $('vr').textContent = 'Leave VR';
+  } catch { $('note').textContent = 'VR did not start. Try again'; }
+};
 $('turn').onclick = () => V.orbit(-70, 0);
 const byHash = () => STYLES.find(s => s.id === location.hash.slice(1));
 addEventListener('hashchange', () => { const s = byHash(); if (s && s !== style) setStyle(s); });

@@ -9,26 +9,32 @@ Tournament green|#eeeed2|#6f9350|#ffffff|#25231f|st|flat||#3d4a31|#2c3527|
 Ebony and ivory|#fbf5e4|#2c2724|#fffaf0|#181412|st|double||#a98a4f|#efe6d0|
 Rosewood|#efc9a0|#76291f|#fbe8cb|#2a0d0b|st|wood|grain|#3f120e|#5b1f18|
 Newspaper diagram|#ffffff|#ffffff|#ffffff|#111111|st|flat|hatch|#111111|#f3f2ee|
-Red and black|#c9281f|#1d1a1a|#fff2de|#0c0b0b|disc|double||#5e130f|#2a0807|`,
+Red and black|#c9281f|#1d1a1a|#fff2de|#0c0b0b|disc|double||#5e130f|#2a0807|
+Walnut and maple|#ecd0a0|#8f5a35|#f8ead0|#2f1a10|st|gloss|grain|#4d2a17|#24140c|`,
 Materials: `
 Carrara marble|#f6f6f4|#8d959c|#ffffff|#30363c|st|gloss|marble|#c8ccce|#e4e6e6|
 Copper plate|#f0b48a|#9a4a24|#ffe4cf|#3a170a|cut|gem|brush|#5e2a13|#2b1109|
 Leather bound|#d9a066|#6d3319|#ffe8c4|#2b120a|shield|emboss|noise|#40190c|#54240f|r
 Stained glass|#ffd257|#1c63b7|#fff6d5|#8c1020|cut|double|facet|#15151b|#26262f|g
-Cut glass|#e6f6fa|#7cc0d4|#ffffff|#0f5570|cut|gem||#cdeaf2|#0e6480|g`,
+Cut glass|#e6f6fa|#7cc0d4|#ffffff|#0f5570|cut|gem||#cdeaf2|#0e6480|g
+Green onyx|#dcead9|#1f6b4f|#f4fff2|#0b2e22|st|glass|marble|#0f3d2d|#0a2a20|
+Cork board|#e4bd8a|#b98248|#fff3df|#4a2c12|disc|flat|noise|#7d5026|#efd6b1|`,
 Outdoors: `
 Desert noon|#ffe0a3|#e08d45|#fffaf0|#7a2d18|cut|split|wave|#b35c2a|#ffc979|
 Deep sea|#5fb9c9|#0e4b6e|#f0fbff|#052338|soft|gloss|wave|#083651|#041e30|
 Cherry blossom|#fff4f6|#f4a9bd|#ffffff|#7c2545|soft|flat|petal|#d9718f|#fbd9e1|r
 Volcano|#7c6a66|#2b2222|#ffb14a|#120c0c|cut|double|crack|#d8401c|#3b0f0a|
-River pebbles|#d9d4c7|#8c9a97|#fffdf5|#2e3b3b|soft|split|noise|#5e6a66|#b9c4bd|o`,
+River pebbles|#d9d4c7|#8c9a97|#fffdf5|#2e3b3b|soft|split|noise|#5e6a66|#b9c4bd|o
+Glacier|#f4fcff|#a5d4ea|#ffffff|#22618a|cut|gem|facet|#d8f0fa|#5da5c9|
+Thunderstorm|#a7b2c2|#46536b|#fff6b8|#141a28|st|double|rain|#2a3447|#1c2331|`,
 Food: `
 Chocolate box|#f3ddc0|#5a2f1b|#fff3df|#2c130a|st|gloss|bevel|#3a1a0e|#c98f5d|g
 Mint choc chip|#d8f5e3|#7fcfa8|#ffffff|#3b2015|soft|gloss|chip|#4f2b1c|#b7ead0|r
 Watermelon|#ff8a8f|#2f8f4e|#fff5ee|#17211a|soft|flat|chip|#1f6a38|#f4515e|
 Blueberry pancakes|#f8dfae|#c98b42|#fffaf0|#2f3a80|disc|gloss|noise|#8a5823|#5563ae|o
 Sushi counter|#fffdf6|#27473a|#ffffff|#e4572e|shogi|flat|stripe|#14261f|#d8c49a|g
-Hot sauce|#ffb347|#d62912|#fff4d6|#4b0a05|shield|split|zig|#8f1408|#f04a1d|`,
+Hot sauce|#ffb347|#d62912|#fff4d6|#4b0a05|shield|split|zig|#8f1408|#f04a1d|
+Waffle|#f4c778|#d1923f|#fff4d9|#6a3410|soft|split|bevel|#a5682a|#7d2b22|r`,
 Toys: `
 Wooden blocks|#f8dfb8|#e5a35c|#4aa3a2|#a8324a|geo|wood|grain|#c98240|#fbeed8|r
 Googly eyes|#fff0b8|#ff9b54|#ffffff|#5a2ca0|soft|face|dots|#e8643c|#66c7c4|r
@@ -37,7 +43,8 @@ Marbles|#dfe5d8|#96a88d|#fff2c4|#3a1c71|disc|gloss||#5f7257|#b8c6ae|o
 Magnet letters|#fafafa|#b8d8f0|#ffc928|#c3202f|let|gloss||#3077b8|#e3edf4|
 Felt puppets|#f7d6d0|#7fb09a|#fff7ea|#7b2d42|soft|face|stitch|#4f7e6a|#eab6ad|r
 Playing cards|#2f8a57|#1f6b42|#c8202f|#17171b|card|flat|noise|#5b2f16|#123d28|
-Dominoes|#f4d9ae|#d99f5c|#fffdf6|#1d1f24|pips|flat|grain|#7a3f1c|#3c7f8c|r`,
+Dominoes|#f4d9ae|#d99f5c|#fffdf6|#1d1f24|pips|flat|grain|#7a3f1c|#3c7f8c|r
+Paper cutouts|#ffeccf|#f29f8c|#ffffff|#27476e|soft|sticker||#d5685a|#8fc4c0|`,
 Screens: `
 Eight bit|#a8e05f|#3f8f3a|#ffffff|#1b2440|pix|flat||#1b2440|#5b7fd8|
 Handheld|#c4cf6a|#8b9a3c|#edf3b4|#22330f|pix|flat|scan|#5f6b2a|#8f8d86|
@@ -46,7 +53,8 @@ Green terminal|#0d2a18|#04120a|#a5ffc2|#1fae57|pix|neon|scan|#1fae57|#020b05|
 Blueprint|#2f66b3|#1f4e94|#ffffff|#0b2347|cut|double|gridl|#bcd6f7|#173d77|
 Vaporwave|#ffb8e6|#7f6bdc|#ffffff|#2a1160|st|split|scan|#3de0dc|#f58cc9|
 Radar|#1d4a45|#0c2a29|#d6fff2|#ff8a3d|disc|neon|ring|#2c7a70|#061a1a|
-Desktop 1995|#ffffff|#008080|#ffffff|#000080|pix|flat||#c0c0c0|#008080|`,
+Desktop 1995|#ffffff|#008080|#ffffff|#000080|pix|flat||#c0c0c0|#008080|
+Low battery|#3a3a3a|#1c1c1c|#ffffff|#e0382c|geo|neon||#e0382c|#0a0a0a|g`,
 Art: `
 Bauhaus|#f5ead6|#e2382b|#ffffff|#1d1d1b|geo|flat||#1d1d1b|#f2b51d|
 Pop dots|#fff36d|#ff5fa2|#ffffff|#10236b|st|sticker|dots|#10236b|#38c4f2|
@@ -67,40 +75,32 @@ Tartan|#d94b3d|#1e4a36|#fff1c9|#0c1a24|shield|double|plaid|#0c1a24|#8f1f1a|
 Origami|#fdf1e4|#f08a6b|#ffffff|#28596b|cut|gem|facet|#d2603f|#f8cdb8|
 Delft tiles|#ffffff|#dce9f7|#ffffff|#1c4da0|tile|double|petal|#1c4da0|#2c66bd|g
 Wax seals|#f4ead5|#d8c39a|#d9a93f|#9c1524|disc|emboss|noise|#7d6438|#e7d6b1|
-Knitwear|#fdf4ec|#c23a48|#ffffff|#1f3a32|soft|hatch|knit|#1f3a32|#e9d8c9|`,
+Knitwear|#fdf4ec|#c23a48|#ffffff|#1f3a32|soft|hatch|knit|#1f3a32|#e9d8c9|
+Patchwork quilt|#fbe3cf|#6f93b8|#fffaf2|#8c2f39|shield|flat|stitch|#8c2f39|#e9bfa3|r
+Mosaic|#f0e6d2|#3a8f96|#fffaf0|#8a3218|cut|flat|tess|#d9a441|#1e5a60|g
+Batik|#f3dfb4|#23437c|#fff6df|#6a1d1d|soft|dots|petal|#101f42|#c98a37|`,
 Legends: `
 Dragon hoard|#ffd766|#a8651a|#fff7d0|#5c0f12|shield|gem|scale|#5a2c0b|#7d1418|
 Roman floor|#efe4d0|#a33c2c|#fffaf0|#2b2524|tile|split|tess|#5f5146|#d5c2a4|
 Shogi hall|#f0cf8c|#dcaf62|#fff0c9|#4a2410|shogi|flat|gridl|#8f5f28|#3f4a35|
 Viking longship|#c7b08c|#59666b|#fbf1da|#7a1f1a|shield|wood|grain|#33291f|#2f4450|
-Alien garden|#c9ff70|#6a3fc0|#f5ffe0|#2a0f5c|soft|face|bubble|#30d5a8|#1f0d45|o`,
+Alien garden|#c9ff70|#6a3fc0|#f5ffe0|#2a0f5c|soft|face|bubble|#30d5a8|#1f0d45|o
+Round table|#d8cdb8|#7a7266|#f3f5f7|#5c1220|shield|split|noise|#3e3932|#56202b|
+Pharaoh|#f7dc9a|#1e7f8c|#fff3cf|#17254f|cut|double|stripe|#17254f|#d79f3a|
+Haunted manor|#8f8aa3|#3c3551|#e9ffe2|#120e1c|soft|face|crack|#241d35|#1a1428|
+Pirate map|#f3dcae|#cfa468|#fff6df|#47230f|st|hatch|crack|#7c4b22|#a36a35|`,
 };
 // 3D boards: name | light sq | dark sq | white | black | piece set | piece material | board shape:material | frame | page | extra
 const BOARDS_3D = `
 Marble hall|#f4f1ea|#4d625c|#fbf8f1|#2a2f33|lathe|marble|slab:marble|#8a6a3c|#2c4a44
-Walnut parlour|#e3bd85|#8a5230|#f3d9a8|#4a2411|lathe|wood|slab:wood|#5a3018|#d8c3a0
 Silver and gold|#4b4d57|#1a1a20|#eef2f6|#e09a1a|lathe|metal|slab:plastic|#0f0f13|#6a1630
-Crystal cabinet|#e4f6fa|#5fa9c0|#ffffff|#1560b0|lathe|glass|tiles:plastic|#123f55|#7cc4d6
 Jelly 3D|#fff2e6|#ffb3c7|#ffae00|#7a1fc4|lathe|jelly|tiles:plastic|#ffffff|#ff6f91
-Voxel valley|#a5dc6a|#5fa63c|#f7f3ea|#3b3f8f|voxel|matte|steps:matte|#8a5a34|#7cc7f0
 Toy bricks|#ffd21f|#d8231f|#ffffff|#1650b8|brick|plastic|stud:plastic|#1f9e4b|#a9d8ff
 City blocks|#c9ccd1|#6d747e|#f6e6c4|#33415e|city|matte|slab:matte|#2f343b|#f0a56b
 Planets|#5163b8|#232a66|#ffd98a|#a24cf0|planet|plastic|discs:plastic|#0a0f2a|#070a1f|stars
 Robots|#e7ecef|#8fa3ad|#f4f6f8|#e2572b|robot|plastic|tiles:plastic|#39464e|#ffcf3f
-Forest clearing|#c3e085|#84b551|#f3b53a|#1f6b45|tree|matte|hills:matte|#6a4426|#cfe8d8
-Snowmen|#ffffff|#a9cfe8|#ffffff|#4f86d0|snow|matte|hills:matte|#8fb9d8|#274b7c
 Bakery|#fff3e0|#f7a8bd|#fff0cc|#6b3420|cake|plastic|slab:plastic|#d9819a|#8fd3c4
-Launch pad|#d9dde2|#8d96a3|#ffffff|#d0342c|rocket|plastic|tiles:plastic|#4b535e|#1d3f8f
-Canyon|#f4b57a|#d0693a|#fff0d8|#6a2745|low|rock|steps:rock|#8f3f22|#ffd9a6
-Neon tubes|#1b1040|#0c0722|#2df0ff|#ff2fa0|low|neon|slab:plastic|#7a3cff|#06030f|neon
-Plasticine|#ffe27a|#ff9a62|#3fb9b1|#c2386b|fat|clay|tiles:clay|#5a7de0|#f5efe2
-Solid geometry|#f5ead6|#e2b93b|#ffffff|#c9302c|solid|matte|slab:matte|#1d1d1b|#2456a6
-Gingerbread|#fbe9d0|#cfe3d2|#f0a85a|#7a3d1a|cookie|matte|slab:matte|#b5362f|#2f6b4f
-Nuts and bolts|#c9ced4|#767e87|#eef1f4|#c8692f|bolt|metal|slab:metal|#2b2f34|#f2b705
-Ice palace|#f2fbff|#8fcbe8|#e8fbff|#1f56c4|crystal|glass|discs:plastic|#ffffff|#3a83b8
-Stone garden|#efe6d2|#cdbf9f|#f4f1ea|#50575b|stack|rock|slab:rock|#7b6a50|#9db39a
 Rubber ducks|#d8f6ff|#6fcfe9|#ffd21f|#9a55e0|duck|plastic|tiles:plastic|#ffffff|#1d93b8
-Mushroom ring|#cfe0a0|#8fb26a|#fff3e0|#d02c2c|mush|plastic|hills:matte|#5c4a30|#31503a
 Castle court|#d8cfba|#9b917c|#f6ecd4|#5f6680|castle|matte|steps:rock|#6b6250|#8fc0e8`;
 // Pieces drawn as objects (objects.js): name | light sq | dark sq | white | black | set | frame | page | square shape
 const OBJECT_SETS = `

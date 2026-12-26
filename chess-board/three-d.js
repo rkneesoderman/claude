@@ -1,4 +1,5 @@
 // The 3D boards. Needs three.js (loaded on first use). One square = 1 unit; a8 is far left, h1 near right.
+// In VR the scene keeps its size and the player is scaled up instead, so one square is 6 cm across.
 function make3D(host) {
   const T = THREE;
   const canvas = document.createElement('canvas');
@@ -17,6 +18,7 @@ function make3D(host) {
     panel(8, 5, -5, 7, 4, 6); panel(4, 9, 9, 3, -2, 3.2); panel(10, 2, 0, 3, -9, 4); panel(3, 3, 3, 9, 6, 7); panel(20, 20, 0, -8, 0, .35);
     const pm = new T.PMREMGenerator(R); scene.environment = pm.fromScene(room, .03).texture; pm.dispose();
   }
+  let xr = null; // state of the VR session, when there is one
   const col = h => new T.Color(h).convertSRGBToLinear();
   const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t; };
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -32,7 +34,7 @@ function make3D(host) {
     rock: c => canvasTex(256, 256, (g, w, h) => { g.fillStyle = c; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { g.fillStyle = rnd() > .5 ? `rgba(0,0,0,${rnd() * .16})` : `rgba(255,255,255,${rnd() * .16})`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 4, 1 + rnd() * 4); } }),
   };
   const material = (kind, c) => {
-    const S = o => new T.MeshPhysicalMaterial(o), k = col(c);
+    const S = o => { if (!xr) return new T.MeshPhysicalMaterial(o); const { clearcoat, clearcoatRoughness, sheen, ...q } = o; return new T.MeshStandardMaterial(q); }, k = col(c); // simpler materials keep headsets smooth
     switch (kind) {
       case 'metal': return S({ color: k, metalness: 1, roughness: .2 });
       case 'wood': case 'marble': return S({ map: TEXTURE[kind](c), roughness: kind === 'wood' ? .5 : .24, clearcoat: kind === 'wood' ? .3 : .8, clearcoatRoughness: .25 });
@@ -82,17 +84,7 @@ function make3D(host) {
     if (k === 'b' && n > 12) { const s = box(.26, .035, .1, 1.02, mats.o, .1, .1); s.rotation.set(0, -.8, .75); }
   };
   const SETS = {
-    lathe: k => lathe(k), low: k => lathe(k, 6, 1.06), fat: k => { lathe(k, 32, 1.12); if (k !== 'n') ring(.29, .055, .16, mats.o); },
-    cookie(k) {
-      const pts = points(k, 60); put(flat2(pts, .13, .0125, 92, .035), mats.c);
-      const curve = new T.CatmullRomCurve3(pts.map(p => new T.Vector3((50 + (p[0] - 50) * .82 - 50) * .0125, (92 - (57 + (p[1] - 57) * .87)) * .0125 + .035, .105)), true);
-      put(new T.TubeGeometry(curve, 120, .019, 6, true), mats.o);
-      for (const y of [.28, .42]) ball(.04, y, X(y < .3 ? '#e23a4e' : '#38a86b'), 0, .11);
-    },
-    voxel(k) {
-      const s = .078; PIX[k].forEach((row, r) => { for (const m of row.matchAll(/X+/g)) { const w = m[0].length, d = Math.max(2, Math.min(6, Math.round(w * .6))); box(w * s, s, d * s, (11 - r) * s * 1.12, mats.c, (m.index + w / 2 - 6) * s); box(w * s, s * .12, d * s, (11 - r) * s * 1.12 + s, mats.c, (m.index + w / 2 - 6) * s); } });
-      if (k === 'n') box(.05, .06, .3, .66, mats.o, -.08);
-    },
+    lathe: k => lathe(k),
     brick(k) {
       const B = (w, d, y, m = mats.c, x = 0, h = .2) => { box(w * .19 - .008, h - .01, d * .19 - .008, y, m, x); for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) cyl(.055, .055, .045, y + h - .01, m, x + (i - (w - 1) / 2) * .19, (j - (d - 1) / 2) * .19, 14); };
       B(4, 4, 0, mats.o, 0, .1);
@@ -133,28 +125,6 @@ function make3D(host) {
       if (k === 'q') { cyl(.14, .34, .6, 0); ring(.3, .025, .12, mats.o); ring(.24, .025, .32, mats.o); arms(.46); head(.66, .34, .3); around(7, (x, z) => { cyl(.012, .012, .2, .95, G, x * .14, z * .14); ball(.035, 1.17, glow, x * .14, z * .14); }); }
       if (k === 'k') { for (const s of [-1, 1]) box(.17, .3, .26, 0, G, s * .13); box(.52, .48, .36, .3); cyl(.09, .09, .02, 0, glow).position.set(0, .56, .185); group.children[group.children.length - 1].rotation.x = Math.PI / 2; for (const s of [-1, 1]) { box(.13, .42, .15, .32, mats.o, s * .35); } head(.8, .38, .32); crown(1.13, .19); }
     },
-    tree(k) {
-      const bark = X('#6b4226', 'matte'), F = mats.c, snow = mats.o;
-      cyl(.3, .34, .06, 0, X('#5f8f3c', 'matte'));
-      if (k === 'p') { ball(.21, .26, F, 0, 0, .95); ball(.14, .22, F, .16, .08); ball(.13, .2, F, -.15, .1); for (const [x, y, z] of [[.05, .36, .17], [-.12, .28, .19], [.2, .28, .17]]) ball(.032, y, X('#e5343f'), x, z); }
-      if (k === 'r') { cyl(.24, .32, .5, .05, bark, 0, 0, 12); cyl(.22, .22, .02, .55, X('#e2b878', 'matte'), 0, 0, 12); ring(.14, .008, .575, bark); ring(.07, .008, .575, bark); cone(.06, .1, .57, F, .06, 0); box(.05, .34, .05, .58, bark, -.13).rotation.z = .3; ball(.13, .95, F, -.19); }
-      if (k === 'n') { cyl(.06, .09, .5, .05, bark).rotation.z = .2; const b = cyl(.04, .06, .4, .45, bark, -.14); b.rotation.z = .9; ball(.2, .98, F, -.05, 0, .8); ball(.2, .8, F, -.3, 0, .7); ball(.17, .85, F, .18, 0, .75); }
-      if (k === 'b') { cyl(.05, .06, .2, .05, bark); const o = ball(.19, .72, F, 0, 0, 2.7); cone(.09, .24, 1.12, F); }
-      if (k === 'q') { cyl(.06, .1, .62, .05, bark); for (const [x, y, z, r] of [[0, .98, 0, .28], [.2, .82, .08, .2], [-.2, .84, .06, .2], [0, .82, -.2, .19], [.02, .8, .22, .18]]) ball(r, y, F, x, z); around(9, (x, z, a, i) => ball(.045, .82 + (i % 3) * .14, X(i % 2 ? '#ff8fc0' : '#ffffff'), x * (.35 - (i % 3) * .05), z * (.35 - (i % 3) * .05))); }
-      if (k === 'k') { cyl(.07, .09, .2, .05, bark); [[.38, .5, .2], [.31, .46, .5], [.24, .42, .8], [.16, .36, 1.08]].forEach(([r, h, y]) => cone(r, h, y, F, 0, 0, 12)); ball(.06, 1.47, X('#ffc52e', 'neon')); }
-    },
-    snow(k) {
-      const S = mats.c, carrot = X('#ff7a1f'), coal = X('#1a1a20'), scarf = X(white ? '#d8303f' : '#ffd84a', 'clay');
-      const face = (y, r) => { eyes(y + r * .25, r * .9, r * .36, .026); const n = cone(.03, .16, 0, carrot, 0, 0, 10); n.position.set(0, y, r + .05); n.rotation.x = Math.PI / 2; };
-      const man = (a, b, c) => { ball(a, a * .85, S); let y = a * 1.6; if (b) { ball(b, y + b * .6, S); for (const d of [0, .12]) ball(.022, y + b * .5 + d, coal, 0, b * .99); y += b * 1.35; } ring(c * .75, .045, y, scarf); const h = y + c * .85; ball(c, h, S); face(h, c); return h + c * .85; };
-      const mid = X(white ? '#33415e' : '#ffffff');
-      if (k === 'p') { const t = man(.26, 0, .18); ball(.05, t + .06, scarf); ball(.15, t - .05, scarf, 0, 0, .7); }
-      if (k === 'r') { for (let r = 0; r < 4; r++) around(8, (x, z, a) => { if (r < 3 || Math.round(a * 8 / TAU) % 2) { const b = box(.2, .17, .13, r * .18, S, x * .25, z * .25, -a + Math.PI / 2); } }, r % 2 * .39); cyl(.012, .012, .5, .5, coal); box(.2, .13, .012, .86, scarf, .11); }
-      if (k === 'n') { ball(.25, .3, S, .06, 0, .85); for (const x of [-.08, .2]) for (const z of [-.12, .12]) cyl(.06, .07, .24, 0, S, x, z); const n = cyl(.1, .15, .45, .4, S, -.12); n.rotation.z = .4; ball(.13, .9, S, -.22); ball(.1, .84, S, -.35); for (const z of [-.06, .06]) { cone(.035, .12, 1, S, -.16, z); ball(.022, .95, coal, -.29, z * 1.6); } ball(.03, .85, carrot, -.45); ring(.13, .04, .62, scarf).position.x = -.1; }
-      if (k === 'b') { const t = man(.27, .2, .16); cone(.17, .36, t - .04, scarf); ball(.045, t + .34, S); ring(.15, .035, t, S); }
-      if (k === 'q') { const t = man(.3, .23, .18); crown(t - .02, .14, X('#ff7fc0', 'metal')); }
-      if (k === 'k') { const t = man(.33, .25, .19); cyl(.25, .25, .025, t - .03, mid); cyl(.16, .16, .26, t - .01, mid); cyl(.165, .165, .06, t + .01, X('#ffc52e', 'metal')); }
-    },
     cake(k) {
       const cream = mats.o, C = mats.c, ch = X('#e2283f'), plate = X('#ffffff');
       const drip = (r, y, m = cream) => { cyl(r + .012, r + .012, .05, y, m); around(12, (x, z, a, i) => ball(.04, y - .01 - (i % 3) * .025, m, x * r, z * r, 1.5)); };
@@ -165,53 +135,6 @@ function make3D(host) {
       if (k === 'b') { [[.27, 0], [.23, .17], [.19, .34], [.15, .51], [.11, .67]].forEach(([r, y], i) => ball(r, .16 + y * 1.0, i % 2 ? cream : C, 0, 0, .55)); cone(.08, .2, .9, C); ball(.05, 1.12, ch); }
       if (k === 'q') { cyl(.3, .3, .34, .035); drip(.3, .36); cyl(.21, .21, .28, .4); drip(.21, .66); cyl(.13, .13, .22, .7); drip(.13, .9); around(6, (x, z) => ball(.04, .97, ch, x * .09, z * .09)); cone(.07, .18, .95, cream); }
       if (k === 'k') { cyl(.31, .31, .32, .035); drip(.31, .34); cyl(.24, .24, .28, .38); drip(.24, .64); cyl(.17, .17, .26, .68); drip(.17, .92); around(5, (x, z) => { cyl(.018, .018, .2, .96, X('#ffffff'), x * .1, z * .1, 8); ball(.03, 1.2, X('#ffb01f', 'neon'), x * .1, z * .1, 1.6); }); crown(.98, .07); }
-    },
-    rocket(k) {
-      const G = X('#aab3bd', 'metal'), W = X('#7fd8ff', 'metal');
-      const fins = (n, r, h, y = 0) => around(n, (x, z, a) => { const f = box(.2, h, .03, y, mats.o, x * r, z * r, -a); }), port = (y, r, s = .06) => { const p = cyl(s, s, .03, 0, W); p.position.set(0, y, r); p.rotation.x = Math.PI / 2; const q = ring(s, .014, y, mats.o, false, 0, r + .01); };
-      if (k === 'p') { cyl(.1, .14, .06, .06, G); cyl(.14, .14, .34, .12); cone(.14, .26, .46, mats.o); fins(3, .16, .16, .02); port(.34, .135, .045); }
-      if (k === 'r') { around(4, (x, z) => { cyl(.03, .03, .85, 0, G, x * .28, z * .28, 8); }, Math.PI / 4); for (const y of [.15, .42, .69]) { box(.44, .035, .44, y, mats.o); } box(.5, .06, .5, .86, mats.c); box(.2, .8, .2, .05, mats.c); ball(.05, .97, X('#ff3b3b', 'neon'), .18, .18); }
-      if (k === 'n') { const b = box(.5, .2, .3, .14); for (const x of [-.18, .02, .2]) for (const z of [-.17, .17]) { const w = cyl(.085, .085, .06, 0, X('#2a2d33'), x); w.position.set(x, .085, z); w.rotation.x = Math.PI / 2; } cyl(.03, .03, .4, .34, G, -.1); box(.22, .12, .14, .72, mats.o, -.15); ball(.035, .78, W, -.22, .08); const d = cone(.16, .1, .5, mats.c, .16); d.rotation.x = -2.2; cyl(.015, .015, .25, .34, G, .16); }
-      if (k === 'b') { cyl(.09, .15, .08, .1, G); cyl(.16, .16, .62, .18); cone(.16, .42, .8, mats.o); fins(4, .2, .26, .02); port(.62, .155); ring(.162, .016, .4, mats.o); }
-      if (k === 'q') { ball(.22, .72, mats.c, 0, 0, 2.1); cone(.13, .3, 1.04, mats.o); around(3, (x, z, a) => { const f = box(.24, .4, .04, 0, mats.o, x * .24, z * .24, -a); }, .5); port(.82, .2, .075); cyl(.12, .17, .1, .16, G); }
-      if (k === 'k') { cyl(.17, .17, .95, .1); ring(.172, .018, .8, mats.o); cone(.17, .38, 1.05, mats.o); for (const s of [-1, 1]) { cyl(.085, .085, .62, .08, mats.o, s * .26); cone(.085, .2, .7, mats.c, s * .26); cyl(.05, .08, .08, 0, G, s * .26); } cyl(.1, .15, .1, 0, G); port(.95, .16, .055); port(.62, .165, .05); crown(1.36, .07); }
-    },
-    solid(k) {
-      const c = mats.c, o = mats.o;
-      if (k === 'p') ball(.24, .24, c);
-      if (k === 'r') { box(.5, .5, .5, 0); box(.3, .3, .3, .5, o); }
-      if (k === 'n') { box(.24, .72, .4, 0, c, .12); box(.5, .26, .4, .72, c); box(.12, .12, .41, .8, o, -.08); }
-      if (k === 'b') { cone(.32, 1.05, 0, c, 0, 0, 40); ball(.12, 1.08, o); }
-      if (k === 'q') { cyl(.3, .3, .5, 0); ball(.3, .78, o); const t = cone(.16, .3, 1.05, c, 0, 0, 40); }
-      if (k === 'k') { box(.48, .6, .48, 0); const d = put(new T.OctahedronGeometry(.33), o, 0, .93, 0); box(.14, .4, .14, 1.16, c); box(.4, .14, .14, 1.28, c); }
-    },
-    bolt(k) {
-      const hex = (r, h, y, m = mats.c) => cyl(r, r, h, y, m, 0, 0, 6), thread = (r, y, n) => { cyl(r * .9, r * .9, n * .055, y); for (let i = 0; i < n; i++) ring(r * .9, .02, y + .03 + i * .055); };
-      if (k === 'p') { hex(.32, .2, 0); cyl(.15, .15, .24, 0, X('#1a1c1f'), 0, 0, 24); thread(.15, .2, 6); }
-      if (k === 'r') { hex(.36, .16, 0); cyl(.23, .23, .55, .16); hex(.33, .2, .7); cyl(.17, .17, .01, .9, X('#1a1c1f'), 0, 0, 6); }
-      if (k === 'n') { hex(.3, .14, 0); thread(.12, .14, 7); const a = box(.13, .5, .13, .5); a.rotation.z = .5; ring(.17, .07, 1.0, mats.c, false, -.2); }
-      if (k === 'b') { cyl(.34, .34, .05, 0); hex(.26, .16, .05); thread(.12, .2, 15); cone(.13, .2, 1.02); }
-      if (k === 'q') { cyl(.36, .36, .05, 0); hex(.28, .16, .05); thread(.15, .2, 10); cyl(.32, .32, .1, .78); around(10, (x, z, a) => box(.1, .1, .09, .78, mats.c, x * .35, z * .35, -a)); hex(.18, .16, .88); ball(.13, 1.12); }
-      if (k === 'k') { cyl(.37, .37, .05, 0); hex(.3, .18, .05); thread(.16, .2, 14); hex(.3, .2, .98); box(.09, .3, .09, 1.18); box(.26, .09, .09, 1.28); }
-    },
-    crystal(k) {
-      const shard = (r, h, x = 0, z = 0, t = 0, u = 0, m = mats.c) => { const g = new T.Group(); const a = new T.Mesh(new T.CylinderGeometry(r, r * .7, h * .72, 6), m), b = new T.Mesh(new T.ConeGeometry(r, h * .28, 6), m); a.position.y = h * .36; b.position.y = h * .86; g.add(a, b); g.position.set(x, 0, z); g.rotation.set(u, 0, t); group.add(g); };
-      const n = { p: 3, r: 4, n: 4, b: 3, q: 7, k: 6 }[k], H = TALL[k];
-      if (k === 'n') { shard(.13, .8, .1, 0, .3); shard(.11, .55, -.12, 0, 0); const g = put(new T.OctahedronGeometry(.2), mats.o, -.2, .84, 0); g.scale.set(1.5, .75, .75); g.rotation.z = .35; shard(.07, .4, .25, .05, -.4); return; }
-      if (k === 'r') { for (const [x, z] of [[-.16, -.16], [.16, -.16], [-.16, .16], [.16, .16]]) shard(.14, .82, x, z); put(new T.OctahedronGeometry(.15), mats.o, 0, .96, 0); return; }
-      shard(k === 'p' ? .13 : .16, H * .92); around(n, (x, z) => shard(.085, H * (k === 'q' ? .62 : .42), x * .17, z * .17, -x * .42, z * .42));
-      if (k === 'q') put(new T.OctahedronGeometry(.12), mats.o, 0, H + .04, 0);
-      if (k === 'k') { box(.07, .3, .07, H - .12, mats.o); box(.24, .07, .07, H, mats.o); }
-    },
-    stack(k) {
-      const S = (r, y, sy, m, x = 0, t = 0) => { const o = ball(r, y, m, x, 0, sy); o.rotation.z = t; o.scale.z = .88; };
-      const A = mats.c, B = mats.o, moss = X('#6f9a4e', 'rock');
-      if (k === 'p') { S(.3, .15, .5, A); S(.17, .38, .6, A, .02, .1); }
-      if (k === 'r') { S(.34, .17, .5, A); S(.31, .46, .45, A); S(.33, .74, .42, A); }
-      if (k === 'n') { S(.33, .16, .5, A); S(.2, .46, .8, A, .06); S(.31, .82, .42, A, -.12, .3); S(.09, 1, .8, moss, .06); }
-      if (k === 'b') { S(.3, .14, .46, A); S(.2, .56, 1.6, A); S(.1, .98, .9, moss); S(.07, 1.12, .8, A); }
-      if (k === 'q') { S(.35, .16, .45, A); S(.28, .43, .45, A, .02); S(.23, .66, .5, A, -.02); S(.31, .89, .36, moss); S(.17, 1.09, .6, A); S(.1, 1.26, .75, A); }
-      if (k === 'k') { S(.36, .17, .48, A); S(.3, .47, .5, A, -.02); S(.25, .75, .52, A, .02); S(.36, 1.0, .33, A, 0, .06); S(.2, 1.2, .55, A); box(.09, .26, .09, 1.28, moss); box(.24, .09, .09, 1.38, moss); }
     },
     duck(k) {
       const Bk = X('#ff8a1f'), s = { p: .82, r: 1, n: 1, b: 1, q: 1.08, k: 1.16 }[k];
@@ -224,17 +147,6 @@ function make3D(host) {
       if (k === 'b') { cyl(.15, .17, .12, y - .03, X('#ffffff')); const m = cone(.17, .36, y + .08, X('#ffffff'), 0, 0, 24); m.scale.z = .6; box(.03, .26, .02, y + .02, g, 0, .15); box(.12, .03, .02, y + .15, g, 0, .14); }
       if (k === 'q') { cyl(.17, .16, .05, y, X('#ff6fb0', 'metal')); around(9, (x, z, a, i) => { cone(.03, .13 + (i % 2) * .07, y + .04, X('#ff6fb0', 'metal'), x * .15, z * .15, 8); ball(.024, y + .18 + (i % 2) * .07, X('#ffffff'), x * .15, z * .15); }); }
       if (k === 'k') { crown(y - .02, .2); ball(.04, y + .06, X('#e5343f'), 0, .19); }
-    },
-    mush(k) {
-      const stem = X('#fff3dc', 'matte'), spot = X(white ? '#e5533d' : '#ffffff', 'matte');
-      const cap = (r, y, sy, x = 0, m = mats.c) => { const g = new T.SphereGeometry(r, 28, 12, 0, TAU, 0, Math.PI / 2); const o = put(g, m, x, y, 0); o.scale.y = sy; const u = cyl(r * .99, r * .6, .035, y - .035, stem, x); around(6, (a, z, q, i) => { const e = (i % 2 ? .45 : .8), h = Math.sqrt(1 - e * e); ball(r * .13, y + h * r * sy, spot, x + a * r * e, z * r * e, .6); }); };
-      const st = (a, b, h, x = 0) => cyl(a, b, h, 0, stem, x);
-      if (k === 'p') { st(.09, .13, .32); cap(.25, .32, .9); }
-      if (k === 'r') { st(.2, .24, .6); cap(.35, .6, .55); ring(.21, .03, .42, stem); }
-      if (k === 'n') { const a = st(.08, .12, .72); a.rotation.z = .25; a.position.x = .02; cap(.26, .72, .75, -.08); st(.05, .07, .36, .22); cap(.15, .36, .9, .22); st(.04, .05, .22, -.24); cap(.11, .22, .9, -.24); }
-      if (k === 'b') { st(.08, .13, .7); ring(.1, .03, .5, stem); cap(.2, .66, 2.8); }
-      if (k === 'q') { st(.11, .17, .85); ring(.14, .035, .62, stem); cap(.36, .85, .8); around(8, (x, z) => ball(.03, .62, X('#ff8fc0'), x * .16, z * .16)); crown(1.13, .1); }
-      if (k === 'k') { st(.15, .22, .95); ring(.18, .04, .66, stem); eyes(.45, .19, .06, .026); cap(.4, .95, .85); crown(1.27, .15); }
     },
     castle(k) {
       const S = mats.c, O = mats.o, fl = X(white ? '#2d6fd6' : '#e0353d'), door = X('#4a2c18', 'matte');
@@ -277,20 +189,21 @@ function make3D(host) {
   function layout() {
     const [shape, kind = 'matte'] = style.d3.board.split(':');
     up = Array.from({ length: 64 }, (_, i) => shape === 'steps' ? [.5, .32, .14, 0, 0, .14, .32, .5][i >> 3] : shape === 'hills' ? .16 + .16 * Math.sin((i & 7) * 1.15 + 1) * Math.cos((i >> 3) * .95) : 0);
-    const mat = [material(kind, style.light), material(kind, style.dark)]; board.userData.mats = mat;
+    const mat = [material(kind, style.light), material(kind, style.dark)], raw = new T.Group(); board.userData.mats = mat;
     for (let i = 0; i < 64; i++) {
       const d = ((i >> 3) + i) & 1, [x, y, z] = at(i), h = y + (shape === 'discs' ? .16 : .3);
       const g = shape === 'discs' ? new T.CylinderGeometry(.46, .4, h, 36) : new T.BoxGeometry(shape === 'tiles' ? .93 : shape === 'slab' ? 1 : .985, h, shape === 'tiles' ? .93 : shape === 'slab' ? 1 : .985);
       const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * .5 + (i * .37) % 1, uv.getY(k) * .5 + (i * .61) % 1);
-      const m = new T.Mesh(g, mat[d]); m.position.set(x, y - h / 2, z); m.receiveShadow = true; m.castShadow = shape !== 'slab'; board.add(m);
-      if (shape === 'stud') { for (const a of [-.25, .25]) for (const b of [-.25, .25]) { const s = new T.Mesh(new T.CylinderGeometry(.13, .13, .05, 18), mat[d]); s.position.set(x + a, y + .02, z + b); s.receiveShadow = true; board.add(s); } }
+      const m = new T.Mesh(g, mat[d]); m.position.set(x, y - h / 2, z); m.receiveShadow = true; raw.add(m);
+      if (shape === 'stud') { for (const a of [-.25, .25]) for (const b of [-.25, .25]) { const s = new T.Mesh(new T.CylinderGeometry(.13, .13, .05, 18), mat[d]); s.position.set(x + a, y + .02, z + b); raw.add(s); } }
     }
     if (shape !== 'discs') {
       const f = material(kind === 'glass' || kind === 'neon' ? 'plastic' : kind, style.frame); mat.push(f);
-      const base = new T.Mesh(new T.BoxGeometry(9, .26, 9), f); base.position.y = -.19 - (shape === 'slab' ? 0 : .02); base.receiveShadow = true; board.add(base);
-      if (shape === 'slab' || shape === 'tiles' || shape === 'stud') for (const [w, d, x, z] of [[9, .46, 0, -4.27], [9, .46, 0, 4.27], [.46, 8.1, -4.27, 0], [.46, 8.1, 4.27, 0]]) { const m = new T.Mesh(new T.BoxGeometry(w, .2, d), f); m.position.set(x, -.07, z); m.receiveShadow = m.castShadow = true; board.add(m); }
+      const base = new T.Mesh(new T.BoxGeometry(9, .26, 9), f); base.position.y = -.19 - (shape === 'slab' ? 0 : .02); raw.add(base);
+      if (shape === 'slab' || shape === 'tiles' || shape === 'stud') for (const [w, d, x, z] of [[9, .46, 0, -4.27], [9, .46, 0, 4.27], [.46, 8.1, -4.27, 0], [.46, 8.1, 4.27, 0]]) { const m = new T.Mesh(new T.BoxGeometry(w, .2, d), f); m.position.set(x, -.07, z); raw.add(m); }
     }
-    if (style.d3.extra === 'stars') { const v = []; for (let i = 0; i < 700; i++) { const a = rnd() * TAU, b = Math.acos(rnd() * 2 - 1); v.push(40 * Math.sin(b) * Math.cos(a), 40 * Math.cos(b), 40 * Math.sin(b) * Math.sin(a)); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); const m = new T.PointsMaterial({ color: '#dfe6ff', size: .16 }); mat.push(m); board.add(new T.Points(g, m)); }
+    for (const [g, m] of bake(raw)) { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; board.add(o); }
+    if (style.d3.extra === 'stars') { const v = []; for (let i = 0; i < 700; i++) { const a = rnd() * TAU, b = Math.acos(rnd() * 2 - 1); v.push(40 * Math.sin(b) * Math.cos(a), 40 * Math.cos(b), 40 * Math.sin(b) * Math.sin(a)); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); const m = new T.PointsMaterial({ color: '#dfe6ff', size: .16 }); mat.push(m); const p = new T.Points(g, m); if (xr) { p.scale.setScalar(12); m.size *= 12 * U; } board.add(p); }
     if (style.d3.extra === 'neon') { const m = material('neon', style.frame); mat.push(m); for (let i = 0; i <= 8; i++) for (const r of [0, 1]) { const b = new T.Mesh(new T.BoxGeometry(r ? 8 : .035, .035, r ? .035 : 8), m); b.position.set(r ? 0 : i - 4, 0, r ? i - 4 : 0); board.add(b); } }
   }
   function labels() {
@@ -314,11 +227,11 @@ function make3D(host) {
     const q = box(hi); cam.projectionMatrix.elements[8] += (q[0] + q[1]) / 2; cam.projectionMatrix.elements[9] += (q[2] + q[3]) / 2; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     sun.position.set(-5 * Math.cos(turn) , 11, 4.5 * Math.cos(turn));
   }
-  function resize() { const r = host.getBoundingClientRect(); if (!r.width || !r.height) return; width = r.width; height = r.height; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(width, height, false); ask(true); }
+  function resize() { if (xr) return; const r = host.getBoundingClientRect(); if (!r.width || !r.height) return; width = r.width; height = r.height; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(width, height, false); ask(true); }
 
   /* ---------- pieces on the board ---------- */
   let want = 0, dirty = true, prev = 0;
-  const ask = cam => { if (cam) dirty = true; if (!want) { prev = performance.now(); want = requestAnimationFrame(draw); } };
+  const ask = cam => { if (cam) dirty = true; R.shadowMap.needsUpdate = true; if (xr) return; if (!want) { prev = performance.now(); want = requestAnimationFrame(draw); } };
   const facing = o => { o.g.rotation.y = flipped ? Math.PI : 0; };
   function add(el, p, i) {
     const g = new T.Group(), body = new T.Group(), k = p.toLowerCase(); body.matrixAutoUpdate = false;
@@ -327,9 +240,9 @@ function make3D(host) {
     const o = { g, body, hit, i, k, el, from: null, j: { lean: 0, sq: 0, vl: 0, vs: 0 } }; objs.set(el, o); g.position.set(...at(i)); facing(o); return o;
   }
   const proxyMat = new T.MeshBasicMaterial(), proxy = new T.CylinderGeometry(1, 1, 1, 12); proxy.translate(0, .5, 0);
-  function draw(t) {
+  function draw(t, frameXR) {
     want = 0; const dt = Math.min(.04, (t - prev) / 1000); prev = t; let busy = false;
-    if (dirty) { frame(); dirty = false; }
+    if (xr) stepXR(frameXR, dt); else if (dirty) { frame(); dirty = false; }
     for (const [el, o] of objs) {
       if (o.held) continue;
       if (o.gone) { o.gone += dt * 5; if (o.gone >= 2) { men.remove(o.g); objs.delete(el); } else { o.g.scale.setScalar(2 - o.gone); busy = true; } continue; }
@@ -340,12 +253,137 @@ function make3D(host) {
       }
     }
     for (const o of objs.values()) { const j = o.j; if (!j.on) continue; for (let n = 0; n < 4; n++) { const h = dt / 4; j.vl += (-230 * j.lean - 4.4 * j.vl) * h; j.lean = Math.max(-1, Math.min(1, j.lean + j.vl * h)); j.vs += (-330 * j.sq - 5 * j.vs) * h; j.sq = Math.max(-.4, Math.min(.4, j.sq + j.vs * h)); } if (Math.abs(j.lean) + Math.abs(j.sq) < .004 && Math.abs(j.vl) + Math.abs(j.vs) < .08) { j.lean = j.sq = j.vl = j.vs = 0; j.on = false; } const w = 1 - j.sq * .7, l = j.lean * .42 * (flipped ? -1 : 1); o.body.matrix.set(w, l, 0, 0, 0, 1 + j.sq, 0, 0, 0, 0, w, 0, 0, 0, 0, 1); o.body.matrixWorldNeedsUpdate = true; busy ||= j.on; }
-    R.render(scene, cam);
+    if (busy) R.shadowMap.needsUpdate = true;
+    R.render(scene, xr ? xr.cam : cam);
     if (busy) ask();
   }
   const ray = new T.Raycaster(), ndc = new T.Vector2();
   const aim = (x, y) => { const r = canvas.getBoundingClientRect(); ndc.set((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2); ray.setFromCamera(ndc, cam); };
   const plane = new T.Plane(new T.Vector3(0, 1, 0), 0), P = new T.Vector3();
+  const pickRay = ground => {
+    if (!ground) { const h = ray.intersectObjects([...objs.values()].filter(o => !o.gone).map(o => o.hit), false)[0]; if (h) return [...objs.values()].find(o => o.hit === h.object).i; }
+    const s = ray.intersectObjects(board.children.filter(o => o.isMesh), false)[0]; if (!s) return -1;
+    const c = Math.floor(s.point.x + 4), r = Math.floor(s.point.z + 4); return c < 0 || r < 0 || c > 7 || r > 7 ? -1 : r * 8 + c;
+  };
+  /* ---------- VR ---------- */
+  const U = .06, UP = new T.Vector3(0, 1, 0); // metres per square
+  const v1 = new T.Vector3(), v2 = new T.Vector3();
+  function paint(c, w, h, r, fill, text, ink, size) { c.fillStyle = fill; c.beginPath(); c.roundRect ? c.roundRect(w[0], w[1], h[0], h[1], r) : c.rect(w[0], w[1], h[0], h[1]); c.fill(); c.fillStyle = ink; c.font = `700 ${size}px Gabarito,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w[0] + h[0] / 2, w[1] + h[1] / 2 + 2, h[0] - 20); }
+  function drawPanel() { // the sign behind the board: status and buttons
+    if (!xr) return;
+    const { ctx, tex, info, hover } = xr;
+    ctx.clearRect(0, 0, 1024, 420); ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(0, 0, 1024, 420, 36) : ctx.rect(0, 0, 1024, 420); ctx.fill();
+    ctx.fillStyle = '#17130f'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = '700 50px Gabarito,sans-serif'; ctx.fillText(info.msg, 40, 68, 600);
+    ctx.textAlign = 'right'; ctx.font = '700 34px Gabarito,sans-serif'; ctx.fillStyle = '#6a5f55'; ctx.fillText(info.name, 984, 68, 320);
+    xr.spots = info.buttons.map(([id, label, off], i) => { const x = 32 + (i % 4) * 243, y = 132 + (i >> 2) * 134, on = hover === id && !off; paint(ctx, [x, y], [231, 116], 24, off ? '#eee7da' : on ? '#17130f' : '#e4d9c5', label, off ? '#aaa093' : on ? '#ffffff' : '#17130f', 33); return { id, off, x, y }; });
+    tex.needsUpdate = true;
+  }
+  const panelHit = () => { const h = ray.intersectObject(xr.panel, false)[0]; if (!h) return null; const x = h.uv.x * 1024, y = (1 - h.uv.y) * 420, s = xr.spots.find(b => x >= b.x && x <= b.x + 231 && y >= b.y && y <= b.y + 116); return { dist: h.distance, id: s && !s.off ? s.id : null }; };
+  function room() { // floor and table, in the colours of the style
+    const g = xr.room; g.children.forEach(m => m.material.dispose()); clear(g);
+    const page = col(style.page), dim = style.d3.extra === 'stars';
+    scene.background = new T.Color(style.page); scene.fog = dim ? null : new T.Fog(style.page, 2.5, 8); // in metres
+    const floorY = -xr.high / U, wood = col(style.frame), add = (geo, c, y, o) => { const m = new T.Mesh(geo, new T.MeshStandardMaterial({ color: c, roughness: .8, ...o })); m.position.y = y; g.add(m); return m; };
+    add(new T.CircleGeometry(150, 48), page.clone().multiplyScalar(.7), floorY, { envMapIntensity: .6 }).rotation.x = -Math.PI / 2;
+    for (const r of [22, 44, 66]) add(new T.RingGeometry(r, r + .35, 72), page.clone().lerp(new T.Color('#ffffff'), .25), floorY + .03).rotation.x = -Math.PI / 2;
+    const top = add(new T.CylinderGeometry(7.6, 7.2, .7, 64), wood.clone().lerp(page, .35), -.7); top.receiveShadow = true;
+    const leg = -floorY - 1; add(new T.CylinderGeometry(.9, 1.5, leg, 32), wood.clone().multiplyScalar(.7), floorY + leg / 2); add(new T.CylinderGeometry(4, 4.4, .5, 48), wood.clone().multiplyScalar(.7), floorY + .25);
+  }
+  function seat(pose) { // stand the player at their side of the table, facing the board
+    const p = pose.transform.position, q = pose.transform.orientation;
+    if (!xr.high) xr.high = Math.max(.5, Math.min(1, p.y - .52)); // table suits sitting or standing
+    const f = v1.set(0, 0, -1).applyQuaternion(new T.Quaternion(q.x, q.y, q.z, q.w)), yaw = Math.atan2(-f.x, -f.z), a = (flipped ? Math.PI : 0) + xr.side;
+    xr.rig.rotation.y = a - yaw; v2.set(p.x / U, 0, p.z / U).applyAxisAngle(UP, xr.rig.rotation.y);
+    xr.rig.position.set(Math.sin(a) * .56 / U - v2.x, -xr.high / U, Math.cos(a) * .56 / U - v2.z);
+    xr.desk.rotation.y = a; xr.rig.updateMatrixWorld(true); xr.seated = true;
+  }
+  const buzz = (h, k = .4, ms = 25) => { try { h.src?.gamepad?.hapticActuators?.[0]?.pulse(k, ms); } catch {} };
+  const along = c => { ray.ray.origin.setFromMatrixPosition(c.matrixWorld); ray.ray.direction.set(0, 0, -1).transformDirection(c.matrixWorld); };
+  const palm = (h, out) => { // where fingers or controller tip are
+    const tip = h.src?.hand && h.hand.joints?.['index-finger-tip'], th = h.src?.hand && h.hand.joints?.['thumb-tip'];
+    if (tip && th) return out.setFromMatrixPosition(tip.matrixWorld).add(new T.Vector3().setFromMatrixPosition(th.matrixWorld)).multiplyScalar(.5);
+    return out.set(0, 0, -.04).applyMatrix4(h.grip.matrixWorld);
+  };
+  const under = p => { const c = Math.floor(p.x + 4), r = Math.floor(p.z + 4); return c < 0 || r < 0 || c > 7 || r > 7 ? -1 : r * 8 + c; };
+  function press(h) {
+    if (h.down || !xr) return;
+    h.down = true; along(h.ctl);
+    if (xr.hands.some(o => o.held)) return;
+    palm(h, v1); let near = null, best = 1; // reach out and take a piece directly
+    for (const o of objs.values()) if (!o.gone) { const p = o.g.position, dy = Math.max(0, p.y - v1.y, v1.y - p.y - TALL[o.k]), d = Math.hypot(p.x - v1.x, p.z - v1.z, dy); if (d < best && V.game.mine(o.i)) { best = d; near = o; } }
+    const b = near ? null : panelHit();
+    if (b) { if (b.id) { buzz(h); V.game.button(b.id); } return; }
+    const i = near ? near.i : V.game.target(ground => pickRay(ground)); h.from = i;
+    if (i < 0) { V.game.tap(-1); return; }
+    if (V.game.mine(i)) { const o = near || [...objs.values()].find(x => !x.gone && x.i === i); if (!o) return; h.held = o; h.near = !!near; h.moved = false; h.t = performance.now(); if (near) h.off = o.g.position.clone().sub(v1); V.game.lift(i); buzz(h); }
+    else h.tapOn = i;
+  }
+  function release(h, cancel) {
+    if (!h.down) return; h.down = false;
+    const o = h.held; h.held = null;
+    if (o) {
+      o.held = false; const to = cancel ? -1 : under(o.g.position);
+      if (!h.moved && !cancel) V.game.choose(h.from); else V.game.drop(h.from, to);
+      buzz(h, .25, 15);
+    } else if (h.tapOn >= 0 && !cancel) V.game.tap(h.tapOn);
+    h.tapOn = -1;
+  }
+  function stepXR(fr, dt) {
+    const pose = fr?.getViewerPose(R.xr.getReferenceSpace());
+    if (pose && !xr.seated) { const first = !xr.high; seat(pose); if (first) room(); }
+    let hover = null;
+    for (const h of xr.hands) {
+      if (!h.src) continue;
+      const pad = h.src.gamepad, x = pad?.axes[2] || 0, y = pad?.axes[3] || 0;
+      if (Math.abs(x) > .7 && !h.turned) { h.turned = true; xr.side += Math.sign(x) * Math.PI / 6; xr.seated = false; } else if (Math.abs(x) < .3) h.turned = false;
+      if (Math.abs(y) > .3 && Math.abs(x) < .5) { const was = xr.high; xr.high = Math.max(.4, Math.min(1.25, xr.high - y * dt * .35)); if (was !== xr.high) { xr.rig.position.y = -xr.high / U; xr.stale = true; } } else if (xr.stale) { xr.stale = false; room(); }
+      if (pad?.buttons[3]?.pressed) { if (!h.reset) { h.reset = true; xr.seated = false; } } else h.reset = false;
+      if (h.src.hand) for (const [n, j] of Object.entries(h.hand.joints || {})) if (!j.children.length && j.jointRadius) { const m = new T.Mesh(ballGeo, skin); m.scale.setScalar(j.jointRadius); m.castShadow = false; j.add(m); }
+      along(h.ctl);
+      const o = h.held;
+      if (o) {
+        if (h.near) { palm(h, v1).add(h.off); if (v1.distanceTo(o.g.position) > .02) R.shadowMap.needsUpdate = true; if (Math.hypot(v1.x - at(h.from)[0], v1.z - at(h.from)[2]) > .3 || v1.y - at(h.from)[1] > .35) h.moved = true; o.g.position.copy(v1); o.g.position.y = Math.max(at(Math.max(0, under(v1)))[1], v1.y); }
+        else { plane.constant = -.3; if (ray.ray.intersectPlane(plane, P)) { const s = at(h.from); if (Math.hypot(P.x - s[0], P.z - s[2]) > .75 || h.moved) { h.moved = true; o.g.position.set(Math.max(-5, Math.min(5, P.x)), .5, Math.max(-5, Math.min(5, P.z))); R.shadowMap.needsUpdate = true; } } }
+        o.held = true; o.from = null; h.line.visible = !h.near; h.line.scale.z = v1.copy(ray.ray.origin).distanceTo(o.g.position) * U; h.dot.visible = false; continue;
+      }
+      const b = panelHit(), hit = b || ray.intersectObjects([...board.children.filter(q => q.isMesh), ...[...objs.values()].map(q => q.hit)], false)[0], dist = b ? b.dist : hit ? hit.distance : 0;
+      if (b?.id) hover = b.id;
+      h.line.visible = true; h.line.scale.z = dist ? dist * U : .35; h.dot.visible = !!dist; h.dot.position.z = -dist * U;
+    }
+    if (hover !== xr.hover) { xr.hover = hover; drawPanel(); }
+  }
+  const ballGeo = new T.SphereGeometry(1, 10, 8), skin = new T.MeshStandardMaterial({ color: '#e9c4a6', roughness: .7 });
+  async function enter(session, info) {
+    xr = { session, info, hover: null, side: 0, high: 0, seated: false, spots: [], hands: [], rig: new T.Group(), desk: new T.Group(), room: new T.Group(), cam: new T.PerspectiveCamera(70, 1, .05, 120) };
+    if (want) { cancelAnimationFrame(want); want = 0; }
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 420; xr.ctx = c.getContext('2d'); xr.tex = new T.CanvasTexture(c); xr.tex.encoding = T.sRGBEncoding; xr.tex.anisotropy = 4;
+    xr.panel = new T.Mesh(new T.PlaneGeometry(8.4, 3.45), new T.MeshBasicMaterial({ map: xr.tex, transparent: true, toneMapped: false, fog: false })); xr.panel.position.set(0, 2.9, -6.6); xr.panel.rotation.x = -.28; xr.desk.add(xr.panel);
+    xr.rig.scale.setScalar(1 / U); xr.rig.add(xr.cam); scene.add(xr.rig, xr.desk, xr.room);
+    for (let i = 0; i < 2; i++) {
+      const h = { ctl: R.xr.getController(i), grip: R.xr.getControllerGrip(i), hand: R.xr.getHand(i), src: null, tapOn: -1 };
+      const glow = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .75, toneMapped: false, fog: false });
+      const beam = new T.CylinderGeometry(.0012, .0025, 1, 8); beam.rotateX(-Math.PI / 2); beam.translate(0, 0, -.5);
+      h.line = new T.Mesh(beam, glow); h.dot = new T.Mesh(new T.SphereGeometry(.007, 14, 10), glow); h.line.visible = h.dot.visible = false; h.ctl.add(h.line, h.dot);
+      h.wand = new T.Group(); const body = new T.Mesh(new T.CylinderGeometry(.014, .018, .11, 18), new T.MeshStandardMaterial({ color: '#25252b', roughness: .5 })), ring = new T.Mesh(new T.TorusGeometry(.024, .005, 10, 28), new T.MeshStandardMaterial({ color: '#f4f1ea', roughness: .4 })); body.rotation.x = Math.PI / 2 - .5; ring.position.set(0, .012, -.045); h.wand.add(body, ring); h.grip.add(h.wand);
+      h.on = { connected: e => { h.src = e.data; h.wand.visible = !e.data.hand && e.data.targetRayMode === 'tracked-pointer'; }, disconnected: () => { release(h, true); h.src = null; h.line.visible = h.dot.visible = false; }, selectstart: () => press(h), squeezestart: () => press(h), selectend: () => release(h), squeezeend: () => release(h) };
+      for (const k in h.on) h.ctl.addEventListener(k, h.on[k]);
+      xr.rig.add(h.ctl, h.grip, h.hand); xr.hands.push(h);
+    }
+    R.xr.addEventListener('sessionend', leave);
+    R.xr.enabled = true; R.xr.setReferenceSpaceType('local-floor'); R.shadowMap.autoUpdate = false;
+    try { await R.xr.setSession(session); } catch (e) { leave(); session.end().catch(() => {}); throw e; }
+    if (!xr) return;
+    R.xr.setFoveation?.(1); R.xr.getReferenceSpace().addEventListener?.('reset', () => { if (xr) xr.seated = false; });
+    prev = performance.now(); R.setAnimationLoop(draw);
+  }
+  function leave() {
+    if (!xr) return;
+    R.xr.removeEventListener('sessionend', leave); const x = xr; for (const h of x.hands) { release(h, true); for (const k in h.on) h.ctl.removeEventListener(k, h.on[k]); h.ctl.clear(); h.grip.clear(); }
+    R.setAnimationLoop(null); R.xr.enabled = false; R.shadowMap.autoUpdate = true; xr = null;
+    scene.remove(x.rig, x.desk, x.room); x.room.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); x.panel.geometry.dispose(); x.panel.material.dispose(); x.tex.dispose();
+    scene.background = scene.fog = null; dirty = true; V.game.left();
+  }
+
   const V = {
     canvas,
     setStyle(s, flip) {
@@ -353,9 +391,9 @@ function make3D(host) {
       for (const l of Object.values(kinds)) l.forEach(([g]) => g.dispose()); for (const l of Object.values(shared)) Object.values(l).forEach(drop);
       kinds = {}; shared = {}; (board.userData.mats || []).forEach(drop); clear(board);
       const dim = s.d3.extra === 'neon' || s.d3.extra === 'stars'; sun.intensity = s.d3.extra === 'neon' ? .5 : dim ? 1.7 : 2; sky.intensity = dim ? .3 : .55;
-      layout(); labels(); resize();
+      layout(); labels(); if (xr) { xr.info.name = s.name; if (xr.high) room(); } resize();
     },
-    flip(f) { flipped = f; turn = f ? Math.PI : 0; az = 0; labels(); for (const o of objs.values()) facing(o); ask(true); },
+    flip(f) { flipped = f; turn = f ? Math.PI : 0; az = 0; if (xr) { xr.side = 0; xr.seated = false; } labels(); for (const o of objs.values()) facing(o); ask(true); },
     empty() { men.clear(); objs.clear(); ask(); },
     add(el, p, i) { add(el, p, i); ask(); },
     swap(el, p) { const o = objs.get(el); men.remove(o.g); objs.delete(el); add(el, p, o.i); ask(); },
@@ -363,12 +401,7 @@ function make3D(host) {
     drag(el, x, y) { const o = objs.get(el); if (!o) return; aim(x, y); plane.constant = -.3; if (ray.ray.intersectPlane(plane, P)) { o.held = true; o.from = null; o.g.position.set(Math.max(-4.6, Math.min(4.6, P.x)), .5, Math.max(-4.6, Math.min(4.6, P.z))); } ask(); },
     gone(el) { const o = objs.get(el); if (o) { o.gone = 1; ask(); } },
     kick(el, v) { const o = objs.get(el); if (!o || style.d3.mat !== 'jelly' || calm.matches) return; o.j.vl += v.lean || 0; o.j.vs += v.sq || 0; o.j.on = true; ask(); },
-    pick(x, y, ground) {
-      aim(x, y);
-      if (!ground) { const h = ray.intersectObjects([...objs.values()].filter(o => !o.gone).map(o => o.hit), false)[0]; if (h) return [...objs.values()].find(o => o.hit === h.object).i; }
-      const s = ray.intersectObjects(board.children.slice(0, style.d3.board.startsWith('stud') ? 64 * 5 : 64), false)[0]; if (!s) return -1;
-      const c = Math.floor(s.point.x + 4), r = Math.floor(s.point.z + 4); return c < 0 || r < 0 || c > 7 || r > 7 ? -1 : r * 8 + c;
-    },
+    pick(x, y, ground) { aim(x, y); return pickRay(ground); },
     orbit(dx, dy) { az -= dx * .008; tilt = Math.max(tilts[0], Math.min(tilts[1], tilt + dy * .006)); ask(true); },
     marks(list) { // [square, kind]
       marks.children.forEach(m => m.material.dispose()); clear(marks);
@@ -384,6 +417,9 @@ function make3D(host) {
       }
       ask();
     },
+    enter, get inVR() { return !!xr; }, exit() { xr?.session.end(); },
+    panel(info) { if (xr) { xr.info = info; drawPanel(); } },
+    game: null, // set by app.js: what grabbing, dropping and pressing buttons do
     resize,
     portrait(size) { // close-up used for the gallery pictures
       V.empty(); V.marks([]); [['Q', 35], ['k', 28], ['N', 36], ['b', 27]].forEach(([p, i]) => add({}, p, i)); names.visible = false;

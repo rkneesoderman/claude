@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>101 chess boards</title>
-<meta name="claude:search" content="A playable chess board that can be switched between 100 visual styles, plus a Jelly style where the pieces are wobbly gummies. Play the computer at three levels or a friend on one screen. Some boards are real 3D you can turn, some use animals, hats, vehicles or cakes as pieces. The page colours change with each style. Also a chess game, chess set gallery or theme picker.">
+<meta name="claude:search" content="A playable chess board that can be switched between 100 visual styles, plus a Jelly style where the pieces are wobbly gummies. Play the computer at three levels or a friend on one screen. Ten boards are real 3D you can turn, or play in virtual reality with a WebXR headset such as a Quest; others use animals, hats, vehicles or cakes as pieces. The page colours change with each style. Also a chess game, chess set gallery or theme picker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700;800&display=swap">
 <style>
@@ -85,7 +85,7 @@ img.mini{display:block;width:100%;object-fit:cover}.th .mini{grid-template:repea
 <section id="bar" aria-label="Game"><div id="say"><span id="msg" role="status">White to move</span><span id="note"></span><span id="lost"></span></div>
 <select id="vs" aria-label="Opponent"><option value="easy">Easy computer</option><option value="medium">Medium computer</option><option value="hard">Hard computer</option><option value="friend">A friend</option></select>
 <select id="me" aria-label="Your colour"><option value="w">Play White</option><option value="b">Play Black</option></select>
-<button class="btn" id="turn">Turn</button>
+<button class="btn" id="turn">Turn</button><button class="btn" id="vr">Enter VR</button>
 <button class="btn" id="shake">Wobble</button><button class="btn" id="undo">Undo</button><button class="btn" id="flip">Flip</button><button class="btn" id="new">New game</button></section>
 <section id="pick" aria-label="Styles"><div id="cats"></div><div id="list"></div></section>
 <script src="rules.js"></script><script src="engine.js"></script><script src="styles.js"></script><script src="objects.js"></script><script src="pieces.js"></script><script src="three-d.js"></script><script src="app.js"></script>
