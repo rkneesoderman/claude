@@ -5,10 +5,11 @@ function make3D(host) {
   const canvas = document.createElement('canvas');
   const R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
   R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = .82;
-  R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  R.shadowMap.enabled = true; R.shadowMap.autoUpdate = false; // redrawn only when something moves
+  R.shadowMap.type = T.PCFSoftShadowMap;
   host.append(canvas);
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, .1, 100);
-  const sun = new T.DirectionalLight('#fff3e0', 2.1), sky = new T.HemisphereLight('#ffffff', '#8a7f78', .55);
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(64, 1, .5, 700);
+  const sun = new T.DirectionalLight('#fff3e0', 2.1), sky = new T.HemisphereLight('#ffffff', '#8fb9b6', .6);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02; sun.shadow.radius = 4;
   Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
   scene.add(sun, sun.target, sky);
@@ -19,6 +20,9 @@ function make3D(host) {
     const pm = new T.PMREMGenerator(R); scene.environment = pm.fromScene(room, .03).texture; pm.dispose();
   }
   let xr = null; // state of the VR session, when there is one
+  { // three.js misjudges what is in view when the player is scaled up, and hides whatever is close: skip that test in VR
+    const F = T.Frustum.prototype, seen = F.intersectsObject; F.intersectsObject = function (o) { return !!xr || seen.call(this, o); };
+  }
   const col = h => new T.Color(h).convertSRGBToLinear();
   const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t; };
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -181,7 +185,7 @@ function make3D(host) {
   /* ---------- board ---------- */
   const board = new T.Group(), men = new T.Group(), marks = new T.Group(), names = new T.Group(); scene.add(board, men, marks, names);
   const objs = new Map();
-  let flipped = false, turn = 0, tilt = 1.02, az = 0, up = [], width = 1, height = 1;
+  let flipped = false, turn = 0, tilt = innerWidth < 600 ? .88 : .62, az = 0, up = [], width = 1, height = 1;
   const tilts = [.42, 1.32];
   const at = i => [(i & 7) - 3.5, up[i] || 0, (i >> 3) - 3.5];
   const clear = g => { g.traverse(o => { if (o.isMesh || o.isPoints) { o.geometry.dispose(); } }); g.clear(); };
@@ -203,8 +207,6 @@ function make3D(host) {
       if (shape === 'slab' || shape === 'tiles' || shape === 'stud') for (const [w, d, x, z] of [[9, .46, 0, -4.27], [9, .46, 0, 4.27], [.46, 8.1, -4.27, 0], [.46, 8.1, 4.27, 0]]) { const m = new T.Mesh(new T.BoxGeometry(w, .2, d), f); m.position.set(x, -.07, z); raw.add(m); }
     }
     for (const [g, m] of bake(raw)) { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; board.add(o); }
-    if (style.d3.extra === 'stars') { const v = []; for (let i = 0; i < 700; i++) { const a = rnd() * TAU, b = Math.acos(rnd() * 2 - 1); v.push(40 * Math.sin(b) * Math.cos(a), 40 * Math.cos(b), 40 * Math.sin(b) * Math.sin(a)); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); const m = new T.PointsMaterial({ color: '#dfe6ff', size: .16 }); mat.push(m); const p = new T.Points(g, m); if (xr) { p.scale.setScalar(12); m.size *= 12 * U; } board.add(p); }
-    if (style.d3.extra === 'neon') { const m = material('neon', style.frame); mat.push(m); for (let i = 0; i <= 8; i++) for (const r of [0, 1]) { const b = new T.Mesh(new T.BoxGeometry(r ? 8 : .035, .035, r ? .035 : 8), m); b.position.set(r ? 0 : i - 4, 0, r ? i - 4 : 0); board.add(b); } }
   }
   function labels() {
     names.children.forEach(m => { m.material.map.dispose(); m.material.dispose(); }); clear(names);
@@ -216,22 +218,25 @@ function make3D(host) {
   }
 
   /* ---------- camera ---------- */
-  const look = new T.Vector3();
+  const look = new T.Vector3(), U = .06; // metres per square
+  const pool = makeRooms(T, U, R, canvasTex, m => { sun.color.set(m.sun); sun.intensity = m.power; sun.position.set(...(sunAt = m.from)); sky.color.set(m.sky); sky.groundColor.set(m.ground); sky.intensity = m.fill; ask(true); });
+  let sunAt = [-4.6, 11, 4.2]; scene.add(pool.group);
   function frame() {
     const a = turn + az, dir = new T.Vector3(Math.sin(a) * Math.cos(tilt), Math.sin(tilt), Math.cos(a) * Math.cos(tilt));
     const pts = []; for (const x of [-4.5, 4.5]) for (const z of [-4.5, 4.5]) pts.push([x, -.2, z]); for (const x of [-3.8, 3.8]) for (const z of [-3.8, 3.8]) pts.push([x, 1.4, z]);
-    let lo = 6, hi = 60; const v = new T.Vector3();
+    let lo = 4, hi = 60; const v = new T.Vector3();
     cam.aspect = width / height; cam.updateProjectionMatrix();
     const box = d => { look.set(0, 0, 0); cam.position.copy(dir).multiplyScalar(d); cam.lookAt(look); cam.updateMatrixWorld(); let q = [9, -9, 9, -9]; for (const p of pts) { v.set(...p).project(cam); q = [Math.min(q[0], v.x), Math.max(q[1], v.x), Math.min(q[2], v.y), Math.max(q[3], v.y)]; } return q; };
-    for (let k = 0; k < 18; k++) { const d = (lo + hi) / 2, q = box(d); (q[1] - q[0] < 1.95 && q[3] - q[2] < 1.94) ? hi = d : lo = d; }
-    const q = box(hi); cam.projectionMatrix.elements[8] += (q[0] + q[1]) / 2; cam.projectionMatrix.elements[9] += (q[2] + q[3]) / 2; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    sun.position.set(-5 * Math.cos(turn) , 11, 4.5 * Math.cos(turn));
+    for (let k = 0; k < 18; k++) { const d = (lo + hi) / 2, q = box(d); (q[1] - q[0] < 1.95 && q[3] - q[2] < 1.42) ? hi = d : lo = d; }
+    const q = box(hi); cam.projectionMatrix.elements[8] += (q[0] + q[1]) / 2; cam.projectionMatrix.elements[9] += q[2] + .95; // board low in the picture, hall above it
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    sun.position.set(...sunAt);
   }
   function resize() { if (xr) return; const r = host.getBoundingClientRect(); if (!r.width || !r.height) return; width = r.width; height = r.height; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(width, height, false); ask(true); }
 
   /* ---------- pieces on the board ---------- */
   let want = 0, dirty = true, prev = 0;
-  const ask = cam => { if (cam) dirty = true; R.shadowMap.needsUpdate = true; if (xr) return; if (!want) { prev = performance.now(); want = requestAnimationFrame(draw); } };
+  const ask = cam => { if (cam) dirty = true; R.shadowMap.needsUpdate = true; if (xr) return; if (want) cancelAnimationFrame(want); else prev = performance.now(); want = requestAnimationFrame(draw); };
   const facing = o => { o.g.rotation.y = flipped ? Math.PI : 0; };
   function add(el, p, i) {
     const g = new T.Group(), body = new T.Group(), k = p.toLowerCase(); body.matrixAutoUpdate = false;
@@ -240,8 +245,10 @@ function make3D(host) {
     const o = { g, body, hit, i, k, el, from: null, j: { lean: 0, sq: 0, vl: 0, vs: 0 } }; objs.set(el, o); g.position.set(...at(i)); facing(o); return o;
   }
   const proxyMat = new T.MeshBasicMaterial(), proxy = new T.CylinderGeometry(1, 1, 1, 12); proxy.translate(0, .5, 0);
+  let drawn = 0;
+  const idle = () => { if (!xr && !want && pool.moving && !calm.matches && host.offsetParent !== null) want = requestAnimationFrame(t => { want = 0; if (t - drawn < 30) idle(); else draw(t); }); }; // the water keeps moving, gently
   function draw(t, frameXR) {
-    want = 0; const dt = Math.min(.04, (t - prev) / 1000); prev = t; let busy = false;
+    want = 0; pool.tick(calm.matches && !xr ? 9000 : t); const dt = Math.min(.04, (t - prev) / 1000); prev = t; let busy = false;
     if (xr) stepXR(frameXR, dt); else if (dirty) { frame(); dirty = false; }
     for (const [el, o] of objs) {
       if (o.held) continue;
@@ -255,7 +262,8 @@ function make3D(host) {
     for (const o of objs.values()) { const j = o.j; if (!j.on) continue; for (let n = 0; n < 4; n++) { const h = dt / 4; j.vl += (-230 * j.lean - 4.4 * j.vl) * h; j.lean = Math.max(-1, Math.min(1, j.lean + j.vl * h)); j.vs += (-330 * j.sq - 5 * j.vs) * h; j.sq = Math.max(-.4, Math.min(.4, j.sq + j.vs * h)); } if (Math.abs(j.lean) + Math.abs(j.sq) < .004 && Math.abs(j.vl) + Math.abs(j.vs) < .08) { j.lean = j.sq = j.vl = j.vs = 0; j.on = false; } const w = 1 - j.sq * .7, l = j.lean * .42 * (flipped ? -1 : 1); o.body.matrix.set(w, l, 0, 0, 0, 1 + j.sq, 0, 0, 0, 0, w, 0, 0, 0, 0, 1); o.body.matrixWorldNeedsUpdate = true; busy ||= j.on; }
     if (busy) R.shadowMap.needsUpdate = true;
     R.render(scene, xr ? xr.cam : cam);
-    if (busy) ask();
+    drawn = t;
+    if (busy) ask(); else idle();
   }
   const ray = new T.Raycaster(), ndc = new T.Vector2();
   const aim = (x, y) => { const r = canvas.getBoundingClientRect(); ndc.set((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2); ray.setFromCamera(ndc, cam); };
@@ -266,7 +274,7 @@ function make3D(host) {
     const c = Math.floor(s.point.x + 4), r = Math.floor(s.point.z + 4); return c < 0 || r < 0 || c > 7 || r > 7 ? -1 : r * 8 + c;
   };
   /* ---------- VR ---------- */
-  const U = .06, UP = new T.Vector3(0, 1, 0); // metres per square
+  const UP = new T.Vector3(0, 1, 0);
   const v1 = new T.Vector3(), v2 = new T.Vector3();
   function paint(c, w, h, r, fill, text, ink, size) { c.fillStyle = fill; c.beginPath(); c.roundRect ? c.roundRect(w[0], w[1], h[0], h[1], r) : c.rect(w[0], w[1], h[0], h[1]); c.fill(); c.fillStyle = ink; c.font = `700 ${size}px Gabarito,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w[0] + h[0] / 2, w[1] + h[1] / 2 + 2, h[0] - 20); }
   function drawPanel() { // the sign behind the board: status and buttons
@@ -275,20 +283,10 @@ function make3D(host) {
     ctx.clearRect(0, 0, 1024, 420); ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(0, 0, 1024, 420, 36) : ctx.rect(0, 0, 1024, 420); ctx.fill();
     ctx.fillStyle = '#17130f'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = '700 50px Gabarito,sans-serif'; ctx.fillText(info.msg, 40, 68, 600);
     ctx.textAlign = 'right'; ctx.font = '700 34px Gabarito,sans-serif'; ctx.fillStyle = '#6a5f55'; ctx.fillText(info.name, 984, 68, 320);
-    xr.spots = info.buttons.map(([id, label, off], i) => { const x = 32 + (i % 4) * 243, y = 132 + (i >> 2) * 134, on = hover === id && !off; paint(ctx, [x, y], [231, 116], 24, off ? '#eee7da' : on ? '#17130f' : '#e4d9c5', label, off ? '#aaa093' : on ? '#ffffff' : '#17130f', 33); return { id, off, x, y }; });
+    xr.spots = info.buttons.map(([id, label, off], i) => { const x = 32 + (i % 5) * 194, y = 132 + Math.floor(i / 5) * 134, on = hover === id && !off; paint(ctx, [x, y], [184, 116], 24, off ? '#eee7da' : on ? '#17130f' : '#e4d9c5', label, off ? '#aaa093' : on ? '#ffffff' : '#17130f', 33); return { id, off, x, y }; });
     tex.needsUpdate = true;
   }
-  const panelHit = () => { const h = ray.intersectObject(xr.panel, false)[0]; if (!h) return null; const x = h.uv.x * 1024, y = (1 - h.uv.y) * 420, s = xr.spots.find(b => x >= b.x && x <= b.x + 231 && y >= b.y && y <= b.y + 116); return { dist: h.distance, id: s && !s.off ? s.id : null }; };
-  function room() { // floor and table, in the colours of the style
-    const g = xr.room; g.children.forEach(m => m.material.dispose()); clear(g);
-    const page = col(style.page), dim = style.d3.extra === 'stars';
-    scene.background = new T.Color(style.page); scene.fog = dim ? null : new T.Fog(style.page, 2.5, 8); // in metres
-    const floorY = -xr.high / U, wood = col(style.frame), add = (geo, c, y, o) => { const m = new T.Mesh(geo, new T.MeshStandardMaterial({ color: c, roughness: .8, ...o })); m.position.y = y; g.add(m); return m; };
-    add(new T.CircleGeometry(150, 48), page.clone().multiplyScalar(.7), floorY, { envMapIntensity: .6 }).rotation.x = -Math.PI / 2;
-    for (const r of [22, 44, 66]) add(new T.RingGeometry(r, r + .35, 72), page.clone().lerp(new T.Color('#ffffff'), .25), floorY + .03).rotation.x = -Math.PI / 2;
-    const top = add(new T.CylinderGeometry(7.6, 7.2, .7, 64), wood.clone().lerp(page, .35), -.7); top.receiveShadow = true;
-    const leg = -floorY - 1; add(new T.CylinderGeometry(.9, 1.5, leg, 32), wood.clone().multiplyScalar(.7), floorY + leg / 2); add(new T.CylinderGeometry(4, 4.4, .5, 48), wood.clone().multiplyScalar(.7), floorY + .25);
-  }
+  const panelHit = () => { const h = ray.intersectObject(xr.panel, false)[0]; if (!h) return null; const x = h.uv.x * 1024, y = (1 - h.uv.y) * 420, s = xr.spots.find(b => x >= b.x && x <= b.x + 184 && y >= b.y && y <= b.y + 116); return { dist: h.distance, id: s && !s.off ? s.id : null }; };
   function seat(pose) { // stand the player at their side of the table, facing the board
     const p = pose.transform.position, q = pose.transform.orientation;
     if (!xr.high) xr.high = Math.max(.5, Math.min(1, p.y - .52)); // table suits sitting or standing
@@ -330,13 +328,13 @@ function make3D(host) {
   }
   function stepXR(fr, dt) {
     const pose = fr?.getViewerPose(R.xr.getReferenceSpace());
-    if (pose && !xr.seated) { const first = !xr.high; seat(pose); if (first) room(); }
+    if (pose && !xr.seated) { seat(pose); pool.setHeight(xr.high); }
     let hover = null;
     for (const h of xr.hands) {
       if (!h.src) continue;
       const pad = h.src.gamepad, x = pad?.axes[2] || 0, y = pad?.axes[3] || 0;
       if (Math.abs(x) > .7 && !h.turned) { h.turned = true; xr.side += Math.sign(x) * Math.PI / 6; xr.seated = false; } else if (Math.abs(x) < .3) h.turned = false;
-      if (Math.abs(y) > .3 && Math.abs(x) < .5) { const was = xr.high; xr.high = Math.max(.4, Math.min(1.25, xr.high - y * dt * .35)); if (was !== xr.high) { xr.rig.position.y = -xr.high / U; xr.stale = true; } } else if (xr.stale) { xr.stale = false; room(); }
+      if (Math.abs(y) > .3 && Math.abs(x) < .5) { const was = xr.high; xr.high = Math.max(.4, Math.min(1.25, xr.high - y * dt * .35)); if (was !== xr.high) { xr.rig.position.y = -xr.high / U; pool.setHeight(xr.high); } }
       if (pad?.buttons[3]?.pressed) { if (!h.reset) { h.reset = true; xr.seated = false; } } else h.reset = false;
       if (h.src.hand) for (const [n, j] of Object.entries(h.hand.joints || {})) if (!j.children.length && j.jointRadius) { const m = new T.Mesh(ballGeo, skin); m.scale.setScalar(j.jointRadius); m.castShadow = false; j.add(m); }
       along(h.ctl);
@@ -354,11 +352,11 @@ function make3D(host) {
   }
   const ballGeo = new T.SphereGeometry(1, 10, 8), skin = new T.MeshStandardMaterial({ color: '#e9c4a6', roughness: .7 });
   async function enter(session, info) {
-    xr = { session, info, hover: null, side: 0, high: 0, seated: false, spots: [], hands: [], rig: new T.Group(), desk: new T.Group(), room: new T.Group(), cam: new T.PerspectiveCamera(70, 1, .05, 120) };
+    xr = { session, info, hover: null, side: 0, high: 0, seated: false, spots: [], hands: [], rig: new T.Group(), desk: new T.Group(), cam: new T.PerspectiveCamera(70, 1, .05, 120) };
     if (want) { cancelAnimationFrame(want); want = 0; }
     const c = document.createElement('canvas'); c.width = 1024; c.height = 420; xr.ctx = c.getContext('2d'); xr.tex = new T.CanvasTexture(c); xr.tex.encoding = T.sRGBEncoding; xr.tex.anisotropy = 4;
     xr.panel = new T.Mesh(new T.PlaneGeometry(8.4, 3.45), new T.MeshBasicMaterial({ map: xr.tex, transparent: true, toneMapped: false, fog: false })); xr.panel.position.set(0, 2.9, -6.6); xr.panel.rotation.x = -.28; xr.desk.add(xr.panel);
-    xr.rig.scale.setScalar(1 / U); xr.rig.add(xr.cam); scene.add(xr.rig, xr.desk, xr.room);
+    xr.rig.scale.setScalar(1 / U); xr.rig.add(xr.cam); scene.add(xr.rig, xr.desk);
     for (let i = 0; i < 2; i++) {
       const h = { ctl: R.xr.getController(i), grip: R.xr.getControllerGrip(i), hand: R.xr.getHand(i), src: null, tapOn: -1 };
       const glow = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .75, toneMapped: false, fog: false });
@@ -370,7 +368,7 @@ function make3D(host) {
       xr.rig.add(h.ctl, h.grip, h.hand); xr.hands.push(h);
     }
     R.xr.addEventListener('sessionend', leave);
-    R.xr.enabled = true; R.xr.setReferenceSpaceType('local-floor'); R.shadowMap.autoUpdate = false;
+    R.xr.enabled = true; R.xr.setReferenceSpaceType('local-floor');
     try { await R.xr.setSession(session); } catch (e) { leave(); session.end().catch(() => {}); throw e; }
     if (!xr) return;
     R.xr.setFoveation?.(1); R.xr.getReferenceSpace().addEventListener?.('reset', () => { if (xr) xr.seated = false; });
@@ -379,9 +377,9 @@ function make3D(host) {
   function leave() {
     if (!xr) return;
     R.xr.removeEventListener('sessionend', leave); const x = xr; for (const h of x.hands) { release(h, true); for (const k in h.on) h.ctl.removeEventListener(k, h.on[k]); h.ctl.clear(); h.grip.clear(); }
-    R.setAnimationLoop(null); R.xr.enabled = false; R.shadowMap.autoUpdate = true; xr = null;
-    scene.remove(x.rig, x.desk, x.room); x.room.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); x.panel.geometry.dispose(); x.panel.material.dispose(); x.tex.dispose();
-    scene.background = scene.fog = null; dirty = true; V.game.left();
+    R.setAnimationLoop(null); R.xr.enabled = false; xr = null;
+    scene.remove(x.rig, x.desk); pool.setHeight(.78); x.panel.geometry.dispose(); x.panel.material.dispose(); x.tex.dispose();
+    dirty = true; V.game.left();
   }
 
   const V = {
@@ -390,8 +388,7 @@ function make3D(host) {
       style = s; flipped = flip; turn = flip ? Math.PI : 0; V.empty();
       for (const l of Object.values(kinds)) l.forEach(([g]) => g.dispose()); for (const l of Object.values(shared)) Object.values(l).forEach(drop);
       kinds = {}; shared = {}; (board.userData.mats || []).forEach(drop); clear(board);
-      const dim = s.d3.extra === 'neon' || s.d3.extra === 'stars'; sun.intensity = s.d3.extra === 'neon' ? .5 : dim ? 1.7 : 2; sky.intensity = dim ? .3 : .55;
-      layout(); labels(); if (xr) { xr.info.name = s.name; if (xr.high) room(); } resize();
+      layout(); labels(); if (xr) xr.info.name = s.name; resize();
     },
     flip(f) { flipped = f; turn = f ? Math.PI : 0; az = 0; if (xr) { xr.side = 0; xr.seated = false; } labels(); for (const o of objs.values()) facing(o); ask(true); },
     empty() { men.clear(); objs.clear(); ask(); },
@@ -417,14 +414,15 @@ function make3D(host) {
       }
       ask();
     },
+    room(name) { return pool.show(name); },
     enter, get inVR() { return !!xr; }, exit() { xr?.session.end(); },
     panel(info) { if (xr) { xr.info = info; drawPanel(); } },
     game: null, // set by app.js: what grabbing, dropping and pressing buttons do
     resize,
     portrait(size) { // close-up used for the gallery pictures
-      V.empty(); V.marks([]); [['Q', 35], ['k', 28], ['N', 36], ['b', 27]].forEach(([p, i]) => add({}, p, i)); names.visible = false;
-      R.setPixelRatio(1); R.setSize(size, size, false); cam.aspect = 1; cam.updateProjectionMatrix(); cam.position.set(0, 2.9, 4.1); cam.lookAt(0, .56, -.05); sun.position.set(-5, 11, 4.5); R.setClearColor(style.page, 1); R.render(scene, cam);
-      const url = canvas.toDataURL('image/jpeg', .86); R.setClearColor(0, 0); names.visible = true; V.empty(); dirty = true; return url;
+      V.empty(); V.marks([]); pool.group.visible = false; R.shadowMap.needsUpdate = true; [['Q', 35], ['k', 28], ['N', 36], ['b', 27]].forEach(([p, i]) => add({}, p, i)); names.visible = false;
+      R.setPixelRatio(1); R.setSize(size, size, false); cam.fov = 32; cam.aspect = 1; cam.updateProjectionMatrix(); cam.position.set(0, 2.9, 4.1); cam.lookAt(0, .56, -.05); sun.position.set(-5, 11, 4.5); R.setClearColor(style.page, 1); R.render(scene, cam);
+      const url = canvas.toDataURL('image/jpeg', .86); R.setClearColor(0, 0); cam.fov = 64; names.visible = pool.group.visible = true; V.empty(); dirty = true; return url;
     },
   };
   new ResizeObserver(resize).observe(host);

@@ -57,7 +57,7 @@ function sqStyle(s, dark, i) {
 
 /* ---------- state ---------- */
 let style = STYLES[0], cat = 'All', flipped = false, moves = [], states = [fromFen(START)];
-let vs = 'medium', me = true; // computer level (or 'friend'), and whether you play White
+let spot = 'poolrooms', vs = 'medium', me = true; // computer level (or 'friend'), and whether you play White
 let V = null, loading = null, thinking = 0, worker = null;
 const is3 = () => !!(V && style.d3);
 const nudge = (el, v) => is3() ? V.kick(el, v) : kick(el, v);
@@ -66,7 +66,7 @@ const now = () => states[states.length - 1];
 const pos = i => { const j = flipped ? 63 - i : i; return [j & 7, j >> 3]; };
 const place = (el, i) => { if (is3()) return V.place(el, i); const [x, y] = pos(i); el.style.transform = `translate(${x * 100}%,${y * 100}%)`; };
 const coord = i => 'abcdefgh'[i & 7] + (8 - (i >> 3));
-const data = () => ({ style: style.id, flipped, vs, me, moves: moves.map(m => [m.f, m.t, m.pr || '']) });
+const data = () => ({ place: spot, style: style.id, flipped, vs, me, moves: moves.map(m => [m.f, m.t, m.pr || '']) });
 const save = () => { try { localStorage.setItem('chess-101', JSON.stringify(data())); } catch {} };
 
 /* ---------- drawing ---------- */
@@ -116,7 +116,7 @@ function setStyle(s, keep) {
   const dk = v.ink === '#ffffff'; v.soft = dk ? W(.15) : K(.1); v.soft2 = dk ? W(.28) : K(.2);
   for (const k in v) document.documentElement.style.setProperty('--' + k, v[k]);
   document.documentElement.style.colorScheme = dk ? 'dark' : 'light';
-  $('board').className = s.shape; $('name').textContent = s.name; $('shake').hidden = !wobbly(); $('turn').hidden = !is3();
+  $('board').className = s.shape; $('name').textContent = s.name; $('shake').hidden = !wobbly(); $('turn').hidden = $('place').hidden = !is3();
   squares(); pieces(); marks();
   if (cat !== 'All' && s.group !== cat) { cat = 'All'; gallery(); }
   for (const b of $('list').children) {
@@ -283,7 +283,7 @@ function think() {
 function load3D() {
   if (style.d3) $('note').textContent = 'Loading 3D';
   return loading ||= new Promise((ok, no) => { const t = document.createElement('script'); t.src = 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js'; t.onload = ok; t.onerror = no; document.head.append(t); })
-    .then(() => { V = make3D($('gl3')); V.game = vrGame; self.V3 = V; })
+    .then(() => { V = make3D($('gl3')); V.game = vrGame; self.V3 = V; V.room(spot); })
     .then(() => { if (style.d3) { cancelPromo(); setStyle(style, true); } })
     .catch(() => { loading = null; V = null; if (style.d3) $('note').textContent = '3D could not start here, so this is the flat version'; });
 }
@@ -292,7 +292,7 @@ const LEVELS = ['easy', 'medium', 'hard', 'friend'], cap = t => t[0].toUpperCase
 const vrInfo = () => ({
   name: style.name, msg: pending ? 'Promote to' : $('msg').textContent,
   buttons: pending ? [...pending.map((m, i) => ['pro' + i, cap(NAMES[m.pr])]), ['procancel', 'Take back']]
-    : [['new', 'New game'], ['undo', 'Undo', !moves.length], ['vs', vs === 'friend' ? 'Two players' : cap(vs)], ['me', me ? 'Play White' : 'Play Black', vs === 'friend'], ['prev', 'Last style'], ['next', 'Next style'], ['flip', 'Swap sides'], ['exit', 'Leave VR']],
+    : [['new', 'New game'], ['undo', 'Undo', !moves.length], ['vs', vs === 'friend' ? 'Two players' : cap(vs)], ['me', me ? 'Play White' : 'Play Black', vs === 'friend'], ['prev', 'Last style'], ['next', 'Next style'], ['flip', 'Swap sides'], ['rand', 'Shuffle'], ['place', PLACES[spot === 'poolrooms' ? 'backrooms' : 'poolrooms']], ['exit', 'Leave VR']],
 });
 function sign() { if (V?.inVR) V.panel(vrInfo()); }
 let held = -1, wasSel = false;
@@ -308,6 +308,8 @@ const vrGame = {
     if (id === 'procancel') cancelPromo(); else if (id.startsWith('pro')) { const m = pending?.[+id.slice(3)]; if (m) { pending = null; $('promo').hidden = true; play(m); } }
     else if (id === 'vs') set('vs', LEVELS[(LEVELS.indexOf(vs) + 1) % 4]);
     else if (id === 'me') set('me', me ? 'b' : 'w');
+    else if (id === 'place') set('place', spot === 'poolrooms' ? 'backrooms' : 'poolrooms');
+    else if (id === 'rand') { const l = STYLES.filter(s => s.d3 && s !== style); setStyle(l[Math.random() * l.length | 0]); }
     else if (id === 'prev' || id === 'next') { const l = STYLES.filter(s => s.d3); setStyle(l[(l.indexOf(style) + (id === 'next' ? 1 : -1) + l.length) % l.length]); }
     else if (id === 'exit') V.exit(); else $(id).onclick();
     sign();
@@ -329,6 +331,7 @@ $('vr').onclick = async () => {
     await V.enter(s, vrInfo()); setStyle(style); $('vr').textContent = 'Leave VR';
   } catch { $('note').textContent = 'VR did not start. Try again'; }
 };
+$('place').onchange = e => { spot = e.target.value; save(); V?.room(spot); sign(); };
 $('turn').onclick = () => V.orbit(-70, 0);
 const byHash = () => STYLES.find(s => s.id === location.hash.slice(1));
 addEventListener('hashchange', () => { const s = byHash(); if (s && s !== style) setStyle(s); });
@@ -338,6 +341,7 @@ function start(d) {
   if (Array.isArray(d?.moves)) reset(d.moves);
   flipped = !!d?.flipped; me = d?.me !== false;
   vs = ['friend', 'easy', 'medium', 'hard'].includes(d?.vs) ? d.vs : moves.length ? 'friend' : 'medium'; // games saved before the computer existed were for two
+  if (PLACES[d?.place]) spot = d.place; $('place').value = spot;
   $('vs').value = vs; $('me').value = me ? 'w' : 'b'; $('me').disabled = vs === 'friend';
   gallery(); setStyle(byHash() || STYLES.find(s => s.id === d?.style) || STYLES[0]); think();
 }

@@ -90,14 +90,14 @@ Pharaoh|#f7dc9a|#1e7f8c|#fff3cf|#17254f|cut|double|stripe|#17254f|#d79f3a|
 Haunted manor|#8f8aa3|#3c3551|#e9ffe2|#120e1c|soft|face|crack|#241d35|#1a1428|
 Pirate map|#f3dcae|#cfa468|#fff6df|#47230f|st|hatch|crack|#7c4b22|#a36a35|`,
 };
-// 3D boards: name | light sq | dark sq | white | black | piece set | piece material | board shape:material | frame | page | extra
+// 3D boards: name | light sq | dark sq | white | black | piece set | piece material | board shape:material | frame | page
 const BOARDS_3D = `
 Marble hall|#f4f1ea|#4d625c|#fbf8f1|#2a2f33|lathe|marble|slab:marble|#8a6a3c|#2c4a44
 Silver and gold|#4b4d57|#1a1a20|#eef2f6|#e09a1a|lathe|metal|slab:plastic|#0f0f13|#6a1630
 Jelly 3D|#fff2e6|#ffb3c7|#ffae00|#7a1fc4|lathe|jelly|tiles:plastic|#ffffff|#ff6f91
 Toy bricks|#ffd21f|#d8231f|#ffffff|#1650b8|brick|plastic|stud:plastic|#1f9e4b|#a9d8ff
 City blocks|#c9ccd1|#6d747e|#f6e6c4|#33415e|city|matte|slab:matte|#2f343b|#f0a56b
-Planets|#5163b8|#232a66|#ffd98a|#a24cf0|planet|plastic|discs:plastic|#0a0f2a|#070a1f|stars
+Planets|#5163b8|#232a66|#ffd98a|#a24cf0|planet|plastic|discs:plastic|#0a0f2a|#070a1f
 Robots|#e7ecef|#8fa3ad|#f4f6f8|#e2572b|robot|plastic|tiles:plastic|#39464e|#ffcf3f
 Bakery|#fff3e0|#f7a8bd|#fff0cc|#6b3420|cake|plastic|slab:plastic|#d9819a|#8fd3c4
 Rubber ducks|#d8f6ff|#6fcfe9|#ffd21f|#9a55e0|duck|plastic|tiles:plastic|#ffffff|#1d93b8
@@ -121,8 +121,8 @@ Toolbox|#ffe08a|#f0a020|#f1f4f6|#a3222a|toolbox|#3a4148|#4a6378|`;
 const KEYS = 'name,light,dark,w,b,set,fin,pat,frame,page,shape'.split(',');
 const STYLES = [{ name: 'Jelly', light: '#fdf3ea', dark: '#8fd6cf', w: '#ffb400', b: '#d3114f', set: 'jelly', fin: 'jelly', pat: '', frame: '#ffffff', page: '#0f7a74', shape: 'r', group: 'Jelly' }];
 const rows = t => t.trim().split('\n').map(r => r.split('|'));
-for (const [name, light, dark, w, b, set, mat, board, frame, page, extra] of rows(BOARDS_3D))
-  STYLES.push({ name, light, dark, w, b, set: 'st', fin: 'split', pat: '', frame, page, shape: '', group: '3D', d3: { set, mat, board, extra } });
+for (const [name, light, dark, w, b, set, mat, board, frame, page] of rows(BOARDS_3D))
+  STYLES.push({ name, light, dark, w, b, set: 'st', fin: 'split', pat: '', frame, page, shape: '', group: '3D', d3: { set, mat, board } });
 for (const [name, light, dark, w, b, set, frame, page, shape] of rows(OBJECT_SETS))
   STYLES.push({ name, light, dark, w, b, set: 'obj', fin: set, pat: '', frame, page, shape, group: 'Objects' });
 for (const [group, t] of Object.entries(GROUPS))
