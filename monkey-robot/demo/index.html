@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <title>Push the monkey</title>
-<meta name="claude:search" content="A physics toy with the furry green Deep Monke as a small 3D robot that has no legs and walks on its hands. Drive it with arrows, make it hop, leap, wave, dance, and bound up and down a blue box or stairs from any side, tap the floor to send it somewhere, drag on it to shove it, watch it get back up when it falls, and compare grippy hands with bare plastic ones. Bright yellow tiled floor, simple controls along the bottom.">
+<meta name="claude:search" content="A physics toy with the furry green Deep Monke as a small 3D robot that has no legs and walks on its hands. Drive it, make it hop, leap, wave and dance, watch it jump or flip itself up onto boxes, walk ramps, pick up and throw a crate, and fetch a yellow crying-face ball. Drag on it to shove it and it catches itself. In a VR headset it is small enough to hold, with an RC controller in one hand and a pointer in the other. Black and white checkered floor, yellow title, tabs of buttons along the bottom.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito+Sans:wght@500;700&display=swap">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <style>
-:root{color-scheme:light;--floor:#ffc933;--ink:#17301a;--leaf:#1f7a2e;--hot:#d9241c;--paper:#fff8e1}
+:root{color-scheme:light;--floor:#ffc933;--sky:#dfe6ea;--ink:#17301a;--leaf:#1f7a2e;--hot:#d9241c;--paper:#fff8e1}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--floor);color:var(--ink);font:500 16px/1.4 "Nunito Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+body{margin:0;background:var(--sky);color:var(--ink);font:500 16px/1.4 "Nunito Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
 #stage{position:relative;flex:1;min-height:0}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-header{position:absolute;inset:14px 16px auto;pointer-events:none}
-h1{margin:0;font:700 clamp(28px,5vw,42px)/1.05 "Baloo 2",system-ui,sans-serif}
+header{position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);padding:8px 16px 10px;border-radius:14px;background:var(--floor);pointer-events:none}
+h1{margin:0;font:700 clamp(24px,4vw,34px)/1.05 "Baloo 2",system-ui,sans-serif}
 #say{margin:4px 0 0;font-weight:700;max-width:34ch}
+#vr{pointer-events:auto;margin-top:8px}
 #say.down{color:#8f120c}
 #load{position:absolute;inset:auto 16px 40%;text-align:center;font-weight:700}
 #load i{display:block;height:10px;max-width:260px;margin:10px auto 0;border-radius:5px;background:#fff8e1;overflow:hidden}
@@ -30,23 +31,26 @@ button[aria-pressed=true]{background:var(--floor);color:var(--ink)}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
 [data-drive]{touch-action:none;user-select:none;-webkit-user-select:none}
-nav{display:none}
-@media(max-width:600px){footer{gap:8px 14px;padding:10px 12px;align-content:start;min-height:216px}nav{display:flex;gap:6px;width:100%;justify-content:center;padding-bottom:8px;border-bottom:1px solid #31533a}fieldset:not(.on){display:none}button{padding:0 11px}}
+nav{display:flex;gap:6px;width:100%;justify-content:center;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid #31533a}
+fieldset:not(.on){display:none}
+@media(max-width:600px){footer{gap:8px 14px;padding:10px 12px;align-content:start;min-height:216px}nav{gap:5px}button{padding:0 9px;font-size:15px}}
 </style>
 </head>
 <body>
 <div id="stage">
   <canvas id="view" aria-label="3D view of the robot monkey"></canvas>
-  <header><h1>Push the monkey</h1><p id="say" role="status">Loading the monkey</p></header>
+  <header><h1>Push the monkey</h1><p id="say" role="status">Loading the monkey</p><button id="vr" hidden>Enter VR</button></header>
   <div id="load"><span id="mb">Loading physics</span><i><b id="bar"></b></i></div>
 </div>
 <footer>
-  <nav aria-label="Controls"><button data-tab="move" aria-pressed="true">Move</button><button data-tab="climb">Climb</button><button data-tab="tricks">Tricks</button><button data-tab="shove">Shove</button><button data-tab="hands">Hands</button></nav>
+  <nav aria-label="Controls"><button data-tab="move" aria-pressed="true">Move</button><button data-tab="climb">Climb</button><button data-tab="things">Things</button><button data-tab="tricks">Tricks</button><button data-tab="shove">Shove</button><button data-tab="hands">Hands</button></nav>
   <fieldset data-in="move"><legend>Move</legend><button id="walk">Walk</button><button id="stop">Stop</button><button id="up">Put him upright</button></fieldset>
   <fieldset data-in="move"><legend>Drive (hold)</legend><button data-drive="0,1" aria-label="Turn left">◀</button><button data-drive="1,0" aria-label="Go forward">▲</button><button data-drive="0,-1" aria-label="Turn right">▶</button></fieldset>
   <fieldset data-in="tricks"><legend>Tricks</legend><button data-trick="hop">Hop</button><button data-trick="leap">Leap</button><button data-trick="wave">Wave</button><button data-trick="dance">Dance</button></fieldset>
   <fieldset data-in="climb"><legend>Climb</legend><button data-thing="" aria-pressed="true">Nothing</button><button data-thing="box">Box</button><button data-thing="stairs">Stairs</button><button data-thing="playground">Playground</button></fieldset>
-  <fieldset data-in="climb"><legend>Height of a step</legend><button data-high="0.02">2 cm</button><button data-high="0.03" aria-pressed="true">3 cm</button><button data-high="0.04">4 cm</button></fieldset>
+  <fieldset data-in="climb"><legend>Height of a step</legend><button data-high="0.02">2 cm</button><button data-high="0.03" aria-pressed="true">3 cm</button><button data-high="0.04">4 cm</button><button data-high="0.06">6 cm</button><button data-high="0.08">8 cm</button></fieldset>
+  <fieldset data-in="things"><legend>Ball</legend><button data-act="toss">Toss it</button><button data-act="fetch">Bring it here</button><button data-act="drop">Drop it</button></fieldset>
+  <fieldset data-in="things"><legend>Crate</legend><button data-act="crate">Put one down</button><button data-act="lift">Pick up</button><button data-act="lower">Put back</button><button data-act="throw">Throw</button></fieldset>
   <fieldset data-in="shove"><legend>Shove him</legend><button data-push="1,0">Forward</button><button data-push="-1,0">Back</button><button data-push="0,1">Left</button><button data-push="0,-1">Right</button></fieldset>
   <fieldset data-in="shove"><legend>How hard</legend><button data-hard="0.15">Tap</button><button data-hard="0.4" aria-pressed="true">Push</button><button data-hard="0.65">Whack</button></fieldset>
   <fieldset data-in="hands"><legend>Hands</legend><button data-grip="pads">Grip pads</button><button data-grip="bare" aria-pressed="true">Bare plastic</button></fieldset>
@@ -57,7 +61,7 @@ const say = (text, down) => { if ($('say').textContent !== text) $('say').textCo
 all('footer button').forEach(b => b.disabled = true);
 
 try {
-  const [T, { default: load }, { Monkey }, { dress }] = await Promise.all([import('three'), import('./mujoco.js'), import('./brain.js'), import('./monke.js')]);
+  const [T, { default: load }, { Monkey }, { dress }, { setupVR }] = await Promise.all([import('three'), import('./mujoco.js'), import('./brain.js'), import('./monke.js'), import('./vr.js')]);
 
   // physics engine, with real progress
   const SIZE = 6143410, res = await fetch('./mujoco.wasm'), parts = []; let got = 0;
@@ -73,19 +77,19 @@ try {
   window.monkey = monkey;
 
   // ---------- picture ----------
-  const FLOOR = 0xffc933, cv = $('view'), gl = new T.WebGLRenderer({ canvas: cv, antialias: true });
+  const SKY = 0xdfe6ea, cv = $('view'), gl = new T.WebGLRenderer({ canvas: cv, antialias: true });
   gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.setPixelRatio(Math.min(2, devicePixelRatio));
-  const scene = new T.Scene(); scene.background = new T.Color(FLOOR);
-  const cam = new T.PerspectiveCamera(38, 1, 0.01, 30); cam.up.set(0, 0, 1);
-  scene.add(new T.HemisphereLight(0xffffff, 0xffd870, 2.2));
+  const scene = new T.Scene(); scene.background = new T.Color(SKY);
+  const cam = new T.PerspectiveCamera(38, 1, 0.01, 200); cam.up.set(0, 0, 1);
+  scene.add(new T.HemisphereLight(0xffffff, 0xb8bcc0, 2.2));
   const sun = new T.DirectionalLight(0xffffff, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 5;
   Object.assign(sun.shadow.camera, { left: -.5, right: .5, top: .5, bottom: -.5, near: .1, far: 4 }); scene.add(sun, sun.target);
   const tile = document.createElement('canvas'), pen = tile.getContext('2d'); tile.width = tile.height = 128;      // floor tiles, 20 cm each
-  pen.fillStyle = '#ffc933'; pen.fillRect(0, 0, 128, 128); pen.fillStyle = '#f5b81a'; pen.fillRect(0, 0, 64, 64); pen.fillRect(64, 64, 64, 64);
-  const tiles = new T.CanvasTexture(tile); tiles.wrapS = tiles.wrapT = T.RepeatWrapping; tiles.repeat.set(100, 100); tiles.colorSpace = T.SRGBColorSpace; tiles.anisotropy = 8;
-  const ground = new T.Mesh(new T.PlaneGeometry(40, 40), new T.MeshBasicMaterial({ map: tiles }));
+  pen.fillStyle = '#f4f4f2'; pen.fillRect(0, 0, 128, 128); pen.fillStyle = '#1b1b1d'; pen.fillRect(0, 0, 64, 64); pen.fillRect(64, 64, 64, 64);
+  const tiles = new T.CanvasTexture(tile); tiles.wrapS = tiles.wrapT = T.RepeatWrapping; tiles.repeat.set(500, 500); tiles.colorSpace = T.SRGBColorSpace; tiles.anisotropy = 16;
+  const ground = new T.Mesh(new T.PlaneGeometry(200, 200), new T.MeshBasicMaterial({ map: tiles }));
   const shade = new T.Mesh(ground.geometry, new T.ShadowMaterial({ opacity: .28, depthWrite: false })); shade.receiveShadow = true; shade.position.z = .0006;
-  scene.fog = new T.Fog(FLOOR, 1.6, 4.2);
+  scene.fog = new T.Fog(SKY, 12, 60);
   const spot = new T.Mesh(new T.RingGeometry(.075, .1, 48), new T.MeshBasicMaterial({ color: 0xd9241c })); spot.position.z = .001; spot.visible = false;
   scene.add(ground, shade, spot);
 
@@ -93,7 +97,7 @@ try {
   const slabs = new Set(Object.values(monkey.k.things).flatMap(t => t.blocks).map((_, n) => monkey.id(`slab${n}`)));      // drawn by build() below, and not part of him
   for (let i = 0; i < m.ngeom; i++) {
     const t = m.geom_type[i], s = m.geom_size.slice(i * 3, i * 3 + 3), c = m.geom_rgba.slice(i * 4, i * 4 + 3); let g;
-    if (t === G.mjGEOM_PLANE.value || slabs.has(i)) continue;
+    if (t === G.mjGEOM_PLANE.value || slabs.has(i) || i === monkey.id('crate')) continue;
     if (t === G.mjGEOM_CAPSULE.value) { g = new T.CapsuleGeometry(s[0], s[1] * 2, 8, 20); g.rotateX(Math.PI / 2) }
     else if (t === G.mjGEOM_BOX.value) g = new T.BoxGeometry(s[0] * 2, s[1] * 2, s[2] * 2);
     else { g = ball.clone(); t === G.mjGEOM_SPHERE.value ? g.scale(s[0], s[0], s[0]) : g.scale(...s) }
@@ -117,13 +121,17 @@ try {
     }
     dots.count = n; dots.instanceMatrix.needsUpdate = true;
   };
+  const ballPic = await new T.TextureLoader().loadAsync('./ball.png'); ballPic.colorSpace = T.SRGBColorSpace;
+  const toy = new T.Mesh(new T.SphereGeometry(monkey.k.ball, 32, 20), new T.MeshStandardMaterial({ map: ballPic, roughness: .5 })); { const p = toy.geometry.attributes.position, u = toy.geometry.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, .5 + p.getX(i) / monkey.k.ball * .4, .5 + p.getY(i) / monkey.k.ball * .4) } toy.castShadow = true; scene.add(toy);
+  const crate = new T.Group(), wood = new T.MeshStandardMaterial({ color: 0xd9a05b, roughness: .8 }), dark = new T.MeshStandardMaterial({ color: 0x9a6430, roughness: .8 }), [ca, cb, cc] = monkey.k.lift.half; { const bit = (x, y, z, w, h, d, m) => { const o = new T.Mesh(new T.BoxGeometry(w * 2, h * 2, d * 2), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; crate.add(o) }; bit(0, 0, 0, ca * .94, cb * .94, cc * .94, wood); for (const s of [-1, 1]) for (const t of [-1, 1]) { bit(s * ca * .88, t * cb * .88, 0, ca * .12, cb * .12, cc, dark); bit(0, s * cb * .88, t * cc * .88, ca, cb * .12, cc * .12, dark); bit(s * ca * .88, 0, t * cc * .88, ca * .12, cb, cc * .12, dark) } } scene.add(crate);
   const wear = await dress(scene, monkey, './monke.glb');
   const arrow = new T.ArrowHelper(new T.Vector3(1, 0, 0), new T.Vector3(), .1, 0xd9241c, .035, .025); arrow.visible = false; scene.add(arrow);
 
-  let seen = performance.now(), turn = -0.95, tilt = .32, zoom = 1.05; const eye = new T.Vector3(0, 0, .11);
+  let inVR = false, seen = performance.now(), turn = -0.95, tilt = .32, zoom = 1.05; const eye = new T.Vector3(0, 0, .11);
   function draw() {
+    toy.visible = !!monkey.ball; if (monkey.ball) { toy.position.set(...monkey.ball.p); if (!inVR) { toy.up.set(0, 0, 1); toy.lookAt(cam.position) } } crate.visible = !!monkey.crate; if (monkey.crate) { const c = monkey.crateAt; crate.position.set(c[0], c[1], c[2]); crate.quaternion.set(c[4], c[5], c[6], c[3]) }
     const w = cv.clientWidth, h = cv.clientHeight;
-    if (w && h && (cv.width !== Math.round(w * gl.getPixelRatio()) || cv.height !== Math.round(h * gl.getPixelRatio()))) { gl.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix() }
+    if (!inVR && w && h && (cv.width !== Math.round(w * gl.getPixelRatio()) || cv.height !== Math.round(h * gl.getPixelRatio()))) { gl.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix() }
     const P = d.geom_xpos, R = d.geom_xmat;
     for (const o of body) { const i = o.userData.i, p = i * 3, r = i * 9; o.matrix.set(R[r], R[r + 1], R[r + 2], P[p], R[r + 3], R[r + 4], R[r + 5], P[p + 1], R[r + 6], R[r + 7], R[r + 8], P[p + 2], 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; o.updateMatrixWorld() }
     wear();
@@ -131,7 +139,7 @@ try {
     const t = performance.now(), keep = 1 - Math.exp((seen - t) / 120); seen = t;      // follow him just as closely on a slow screen
     eye.x += (d.qpos[0] - eye.x) * keep; eye.y += (d.qpos[1] - eye.y) * keep; eye.z += (.11 + monkey.ground(d.qpos[0], d.qpos[1]) - eye.z) * keep;
     const far = zoom * Math.max(1, .95 / cam.aspect);
-    cam.position.set(eye.x + far * Math.cos(tilt) * Math.cos(turn), eye.y + far * Math.cos(tilt) * Math.sin(turn), eye.z + far * Math.sin(tilt)); cam.lookAt(eye);
+    if (!inVR) { cam.position.set(eye.x + far * Math.cos(tilt) * Math.cos(turn), eye.y + far * Math.cos(tilt) * Math.sin(turn), eye.z + far * Math.sin(tilt)); cam.lookAt(eye) }
     ground.position.x = shade.position.x = Math.round(eye.x / .4) * .4; ground.position.y = shade.position.y = Math.round(eye.y / .4) * .4;
     sun.position.set(eye.x + .5, eye.y - .5, 1.5); sun.target.position.copy(eye);
     spot.visible = !!monkey.goal && !endless; if (monkey.goal) { const [x, y] = monkey.final || monkey.goal; spot.position.set(x, y, monkey.ground(x, y) + .002) };
@@ -156,19 +164,37 @@ try {
   const tab = b => { press('[data-tab]', b); all('[data-in]').forEach(f => f.classList.toggle('on', f.dataset.in === b.dataset.tab)) };   // on a phone, one group of buttons at a time
   let thing = '', high = .03;                          // pick something and he goes up it, whichever way it is turned
   const place = () => {
+    if (thing === 'stairs' && high > .04) { high = .04; press('[data-high]', all('[data-high]')[2]) } if (monkey.crate) monkey.putCrate(null);
     if (monkey.onTop || d.qpos[2] > .08) monkey.stand(d.qpos[0], d.qpos[1]);
-    monkey.setThing(thing, high, (Math.random() - .5) * 1.5); if (!monkey.fell && d.qpos[2] > .08) monkey.stand(); all('[data-high]').forEach(b => b.disabled = thing === 'playground'); if (thing) zoom = Math.max(zoom, thing === 'playground' ? 1.9 : 1.05);
+    monkey.setThing(thing, high, (Math.random() - .5) * 1.5); if (!monkey.fell && d.qpos[2] > .08) monkey.stand(); heights(); if (thing) zoom = Math.max(zoom, thing === 'playground' ? 1.9 : 1.05);
     if (thing) { endless = false; monkey.walkTo(...monkey.world(...monkey.thing.rest)) }
   };
   all('[data-thing]').forEach(b => b.onclick = () => { thing = b.dataset.thing; press('[data-thing]', b); place() });
+  function heights() { const top = thing === 'stairs' ? .04 : monkey.flip.tallest; all('[data-high]').forEach(b => b.disabled = thing === 'playground' || +b.dataset.high > top) }
   all('[data-high]').forEach(b => b.onclick = () => { high = +b.dataset.high; press('[data-high]', b); if (thing) place() });
   const press = (sel, b) => all(sel).forEach(x => x.setAttribute('aria-pressed', x === b));
   all('[data-push]').forEach(b => b.onclick = () => { const [f, l] = b.dataset.push.split(',').map(Number); shove(f * hard, l * hard) });
   all('[data-tab]').forEach(b => b.onclick = () => tab(b)); tab($('walk').closest('footer').querySelector('[data-tab]'));
   all('[data-hard]').forEach(b => b.onclick = () => { hard = +b.dataset.hard; press('[data-hard]', b) });
-  all('[data-grip]').forEach(b => b.onclick = () => { monkey.setGrip(b.dataset.grip); press('[data-grip]', b) });
+  all('[data-grip]').forEach(b => b.onclick = () => { monkey.setGrip(b.dataset.grip); press('[data-grip]', b); if (high > monkey.flip.tallest) { high = .06; press('[data-high]', all('[data-high]')[3]); if (thing === 'box') place() } heights() });
 
-  const ray = new T.Raycaster(), flat = new T.Plane(new T.Vector3(0, 0, 1), 0), at = new T.Vector3(), aim = e => { const r = cv.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam) };
+  // ---------- things ----------
+  const here = () => { const a = [eye.x + .5 * Math.cos(turn), eye.y + .5 * Math.sin(turn)]; return monkey.route(...a) ? a : [d.qpos[0], d.qpos[1]] };      // on the floor, towards you
+  const spare = far => { for (let i = 0; i < 40; i++) { const a = Math.random() * 6.3, p = [d.qpos[0] + far * Math.cos(a), d.qpos[1] + far * Math.sin(a)]; if (monkey.route(...p) && (far < .7 || monkey.ground(...p) < .005)) return p } return here() };
+  const act = {
+    ballMesh: toy, tap: null, drive: (f, l) => { if (!monkey.fell) monkey.steer(f, l) },
+    go: (x, y) => { if (monkey.fell) return tell('Wait until he is up'); if (Math.hypot(x - d.qpos[0], y - d.qpos[1]) > 6) return tell('Tap somewhere closer'); endless = false; if (!(monkey.ball?.held ? monkey.bring([x, y]) : monkey.walkTo(x, y))) tell("He can't get there. Try another spot.") },
+    toss: () => { const [x, y] = spare(.5 + .5 * Math.random()), [a, b] = d.qpos; monkey.tossBall(a, b, .35, [(x - a) * 1.9, (y - b) * 1.9, 1.2]) },
+    fetch: to => { endless = false; if (!monkey.ball) act.toss(); if (!monkey.fetch(to || here())) tell("He can't get to the ball") }, drop: () => monkey.dropBall(),
+    crate: () => { const [x, y] = spare(.75); monkey.putCrate(x, y, Math.random() * 3) },
+    lift: () => { endless = false; if (!monkey.crate) act.crate(); monkey.tried = 0; if (!monkey.pickUp()) tell("He can't get to the crate") }, lower: () => monkey.put('lower'), throw: () => monkey.put('throw')
+  };
+  act.tap = p => { const o = p.object; if (o === toy) act.fetch(); else if (crate.children.includes(o)) act.lift(); else if (!body.includes(o)) act.go(p.point.x, p.point.y) };
+  const solids = () => [...blocks.filter(o => o.visible), ...(monkey.ball && !monkey.ball.held ? [toy] : []), ...(monkey.crate ? crate.children : []), ground];
+  all('[data-act]').forEach(b => b.onclick = () => act[b.dataset.act]());
+  const stepVR = await setupVR({ gl, scene, cam, monkey, solids: () => [...solids(), ...body], isHim: o => body.includes(o), act, button: $('vr'), status: (t, bad) => t ? tell(t) : $('say').textContent }).catch(e => (console.error(e), null));
+
+  const ray = new T.Raycaster(), aim = e => { const r = cv.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam) };
   const fingers = new Map(); let drag = null, pinch = 0;
   cv.onpointerdown = e => {
     cv.setPointerCapture(e.pointerId); fingers.set(e.pointerId, e); if (fingers.size > 1) { drag = null; arrow.visible = false; return }
@@ -180,7 +206,7 @@ try {
   };
   cv.onpointermove = e => {
     if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, e);
-    if (fingers.size === 2) { const [a, b] = [...fingers.values()], s = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) zoom = Math.min(2.4, Math.max(.5, zoom * pinch / s)); pinch = s; return }
+    if (fingers.size === 2) { const [a, b] = [...fingers.values()], s = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) zoom = Math.min(9, Math.max(.5, zoom * pinch / s)); pinch = s; return }
     if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
     if (drag.hit) { const [x, y] = pull(e), n = Math.hypot(x, y); arrow.visible = n > .04; if (n > .04) { arrow.position.set(d.qpos[0], d.qpos[1], .15); arrow.setDirection(new T.Vector3(x / n, y / n, 0)); arrow.setLength(.08 + n * .2, .035, .028) } }
     else { turn = drag.turn - dx * .008; tilt = Math.min(1.3, Math.max(.06, drag.tilt + dy * .006)) }
@@ -188,23 +214,30 @@ try {
   const lift = e => {
     fingers.delete(e.pointerId); pinch = 0; arrow.visible = false; const g = drag; drag = null; if (!g || e.type === 'pointercancel') return;
     if (g.hit && g.moved > 8) { drag = g; const [x, y] = pull(e); drag = null; const c = Math.cos(monkey.yaw), s = Math.sin(monkey.yaw); shove(c * x + s * y, -s * x + c * y) }
-    else if (!g.hit && g.moved <= 8) { aim(e); const on = ray.intersectObjects(blocks.filter(o => o.visible))[0]; if (monkey.fell) tell('Wait until he is up'); else if (on ? at.copy(on.point) : ray.ray.intersectPlane(flat, at)) { if (Math.hypot(at.x - d.qpos[0], at.y - d.qpos[1]) > 4) return tell('Tap somewhere closer'); endless = false; if (!monkey.walkTo(at.x, at.y)) tell("He can't get there. Try another spot.") } }
+    else if (!g.hit && g.moved <= 8) { aim(e); const on = ray.intersectObjects(solids(), false)[0]; if (on) act.tap(on) }
   };
   cv.onpointerup = cv.onpointercancel = lift;
-  cv.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.min(2.4, Math.max(.5, zoom * Math.exp(e.deltaY * .001))) }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.min(9, Math.max(.5, zoom * Math.exp(e.deltaY * .001))) }, { passive: false });
 
   // ---------- run ----------
   $('load').remove(); all('footer button').forEach(b => b.disabled = false);
-  let last = performance.now(), owed = 0, wasFell = false; const tricks = all('[data-trick]'), DOING = { hop: 'Hop!', leap: 'Leap!', wave: 'Waving hello', dance: 'Dancing', bound: 'Up he goes!' };
+  let last = performance.now(), owed = 0, wasFell = false; const ACTS = Object.fromEntries(all('[data-act]').map(b => [b.dataset.act, b])), tricks = all('[data-trick]'), DOING = { sit: 'Sitting down', pull: 'Flipping himself up', lift: 'Picking up the crate', lower: 'Putting it back', throw: 'Throw!', missed: 'Missed. Trying again', grab: 'Got it!', drop: 'Here you go', hop: 'Hop!', leap: 'Leap!', wave: 'Waving hello', dance: 'Dancing', bound: 'Up he goes!' };
   gl.setAnimationLoop(now => {
-    owed = Math.min(.1, owed + (now - last) / 1000); last = now;
+    const dt = Math.min(.1, (now - last) / 1000); inVR = !!stepVR?.(dt); owed = Math.min(.1, owed + dt); last = now;
     while (owed >= .02) { monkey.step(); owed -= .02 }
     $('walk').disabled = $('stop').disabled = monkey.fell; tricks.forEach(b => b.disabled = monkey.fell || !!monkey.doing); if (monkey.fell && held.size) wasFell = true; else if (wasFell) { wasFell = false; steer() }
+    const off = { fetch: false, drop: !monkey.ball?.held, lift: !!monkey.holding, lower: !monkey.holding, throw: !monkey.holding }; for (const k in off) ACTS[k].disabled = off[k];
     if (now < noteUntil) say(note);
+    else if (monkey.hung) say('In your hand');
+    else if (monkey.pulling) say('Flipping himself up');
     else if (monkey.fell) say(monkey.rising ? (monkey.tries > 1 ? `Getting up, try ${monkey.tries}` : 'Getting up') : "He's down", true);
     else if (monkey.caught) say('Catching himself');
     else if (now - shovedAt < 2500 && shovedAt) say('He kept his balance');
     else if (monkey.doing) say(monkey.trick?.down ? 'Hopping down' : DOING[monkey.doing]);
+    else if (monkey.holding) say('Got the crate! Throw it or put it back.');
+    else if (monkey.job?.kind === 'ball') say('Going for the ball');
+    else if (monkey.job?.kind === 'crate') say('Lining up with the crate');
+    else if (monkey.job?.kind === 'bring') say('Bringing you the ball');
     else if (monkey.drive) say('You are driving');
     else if (monkey.mode === 'go') say(monkey.edge && monkey.edge.far < .3 ? (monkey.edge.rise > 0 ? 'Step up ahead' : 'Step down ahead') : endless ? 'Walking on his hands' : monkey.slope[0] > .03 ? 'Walking up the ramp' : monkey.slope[0] < -.03 ? 'Walking down the ramp' : 'Following the dots');
     else if (monkey.onTop) say('He made it up! Tap any spot.');

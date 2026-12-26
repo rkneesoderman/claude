@@ -1,6 +1,23 @@
 # What the simulation found
 
-26 December 2026, eighth version: he catches himself when shoved, walks on ramps, and finds his own way to a spot. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
+26 December 2026, ninth version: he gets onto boxes up to 8 cm high, picks up a crate, and fetches a ball. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
+
+## Tall boxes and carrying things
+
+In the demo, where he walks up to it himself and may try again:
+
+| | Worked | Falls on the way |
+|---|---|---|
+| Onto a 6 cm box, grip pads | 10 of 10 | 6 |
+| Onto an 8 cm box, bare hands | 10 of 10 | 8 |
+| Onto an 8 cm box, grip pads | 0 of 5 | so the demo stops at 6 cm with pads |
+| Pick up the crate, bare hands | 8 of 10 | 2 |
+| Pick up the crate, grip pads | 7 of 10 | 9 |
+| Fetch the ball, grip pads | 10 of 10 | 1 |
+
+- **It is a flip, not a pull-up.** The plan was: hands on top, pull himself up. Left to practise, he found a somersault over the edge instead. With "no flipping" as a rule, from three different starts, he learned to sit up straight with both hands flat on top, but never got his body up. His arms are his only limbs and his body hangs behind the edge. He falls over at the end of most flips and then gets up on the box, which a printed robot may not like.
+- **The crate is real physics.** It is 5 cm wide, weighs 45 g, and he squeezes it between his palms while sitting. He can't walk with it, because his hands are his feet. Throws go about 15 cm, and often he tips over.
+- **The ball is a cheat.** It sticks to his hand, because his hands can't close. A real one would need a magnet or a gripper.
 
 ## Shoves
 

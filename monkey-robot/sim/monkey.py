@@ -76,7 +76,15 @@ def _slabs(slabs):
     return out
 
 
-def xml(grip, slabs=()):
+CRATE = (.026, .027, .025)     # half length, width and height of the crate he can pick up
+
+
+def _crate(at):
+    if at is None: return ""
+    return f'<body name="crate" pos="{at[0]} {at[1]} {CRATE[2]}"><freejoint name="crate"/><geom name="crate" type="box" size="{CRATE[0]} {CRATE[1]} {CRATE[2]}" mass="0.045" contype="1" conaffinity="1" friction="0.5 0.003 0.0001" rgba=".8 .55 .25 1"/></body>'
+
+
+def xml(grip, slabs=(), crate=None):
     return f"""
 <mujoco model="monkey">
   <option timestep="0.0025" integrator="implicitfast" cone="elliptic" impratio="10"/>
@@ -122,15 +130,15 @@ def xml(grip, slabs=()):
         </body>
       </body>
     </body>
-    {_slabs(slabs)}
+    {_slabs(slabs)}{_crate(crate)}
   </worldbody>
   <contact>{_solid()}</contact>
   <actuator>{"".join(f'<general name="{j}" joint="{j}" biastype="affine" gainprm="{KP}" biasprm="0 {-KP} {SLOWS - KD}" forcerange="{-STALL} {STALL}"/>' for j in JOINTS)}</actuator>
 </mujoco>"""
 
 
-def make_model(grip=PADS, slabs=()):
-    return mujoco.MjModel.from_xml_string(xml(grip, slabs))
+def make_model(grip=PADS, slabs=(), crate=None):
+    return mujoco.MjModel.from_xml_string(xml(grip, slabs, crate))
 
 
 def joint_torque(d):

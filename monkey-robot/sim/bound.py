@@ -41,10 +41,10 @@ def ground(slabs, x, y):
 
 class Him:
     """The monkey standing on some slabs, a bit different every seed."""
-    def __init__(self, slabs, seed, at=(0, 0, 0), watch=None):
-        r = self.r = np.random.default_rng(seed); m = self.m = make_model((BARE, PADS, .6)[seed % 3], slabs=slabs); self.hands = hand_geoms(m); m.geom_friction[list(self.hands), 0] *= r.uniform(.85, 1.15)
+    def __init__(self, slabs, seed, at=(0, 0, 0), watch=None, crate=None):
+        r = self.r = np.random.default_rng(seed); m = self.m = make_model((BARE, PADS, .6)[seed % 3], slabs=slabs, crate=crate); self.hands = hand_geoms(m); m.geom_friction[list(self.hands), 0] *= r.uniform(.85, 1.15)
         k = r.uniform(.95, 1.08); m.body_mass *= k; m.body_inertia *= k; power = r.uniform(.88, 1); m.actuator_gainprm[:, 0] *= power; m.actuator_biasprm[:, 1:3] *= power; m.actuator_forcerange *= power
-        d = self.d = mujoco.MjData(m); x, y, yaw = at; d.qpos[7:] = np.clip(STILL + r.normal(0, .02, 10), LOW, HIGH); mujoco.mj_forward(m, d)
+        d = self.d = mujoco.MjData(m); x, y, yaw = at; d.qpos[7:17] = np.clip(STILL + r.normal(0, .02, 10), LOW, HIGH); mujoco.mj_forward(m, d)
         d.qpos[:3] = x, y, ground(slabs, x, y) + max(0, -lowest(m, d)) + .001; d.qpos[3], d.qpos[6] = math.cos(yaw / 2), math.sin(yaw / 2); mujoco.mj_forward(m, d)
         self.slabs, self.old, self.deep, self.tilt, self.n, self.watch, self.fell = slabs, STILL, 0.0, 0.0, 0, watch, False
 
