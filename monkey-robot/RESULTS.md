@@ -10,7 +10,7 @@ When he feels a sudden bump he takes quick steps the way he is pushed, further f
 |---|---|---|---|---|
 | Tap, 0.15 m/s | 60 | 60 | 60 | 60 |
 | Push, 0.4 m/s | 60 | 59 | 60 | 58 |
-| Whack, 0.65 m/s (0.4 with pads) | 60 | 57 to 58 | 60 | 50 to 58 |
+| Whack, 0.65 m/s (0.4 with pads) | 60 | 55 to 57 | 60 | 50 to 55 |
 
 He moves 2 to 11 cm. Before this, a 0.4 push knocked him over about half the time.
 
@@ -123,7 +123,7 @@ With 200 tries each, bare plastic got there 197 times and pads 195, falling 3 an
 
 **Both work, but pads look safer.** Bare plastic is quicker, but it is close to the edge: on a floor only a little more slippery he can't cope.
 
-## Shoves
+## Shoves before he learned to catch himself
 
 Shoved once a second from random directions for 5 seconds while standing: he never fell at 0.2 m/s, fell in 20% of tries at 0.3, 48% at 0.4 and 80% at 0.5.
 
