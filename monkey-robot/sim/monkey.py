@@ -25,10 +25,11 @@ def _arm(side, s):
       <geom type="sphere" size="0.016" mass="0.021" contype="0" conaffinity="0" class="fur"/>
       <body name="{side}_upper">
         <joint name="{side}_out" axis="{s} 0 0" range="-25 100"/>
-        <geom type="capsule" fromto="0 0 0 0 0 {-UPPER}" size="0.015" mass="0.034" class="fur"/>
+        <geom name="{side}_upperfur" type="capsule" fromto="0 0 0 0 0 {-UPPER}" size="0.015" mass="0.034" class="fur"/>
         <body name="{side}_fore" pos="0 0 {-UPPER}">
           <joint name="{side}_elbow" axis="0 -1 0" range="0 140"/>
-          <geom type="capsule" fromto="0 0 0 0 0 {-FORE + 0.006}" size="0.011" mass="0.043" class="fur"/>
+          <geom type="capsule" fromto="0 0 0 0 0 {-FORE + 0.006}" size="0.011" mass="0.043" contype="0" conaffinity="0" class="fur"/>
+          <geom name="{side}_forefur" type="capsule" fromto="0 0 -0.004 0 0 {-FORE + 0.014}" size="0.015" mass="0" class="fur"/>
           <body name="{side}_hand" pos="0 0 {-FORE}">
             <joint name="{side}_wrist" axis="0 -1 0" range="-110 60"/>
             <body name="{side}_grip" euler="{s*PALM_TILT} 0 0">
@@ -36,11 +37,31 @@ def _arm(side, s):
               <geom name="{side}_index" type="capsule" fromto="0.030 {-s*0.0085} {z} 0.061 {-s*0.0095} {z}" size="0.006" mass="0.0015" class="hand"/>
               <geom name="{side}_middle" type="capsule" fromto="0.030 {s*0.0075} {z} 0.059 {s*0.0095} {z}" size="0.006" mass="0.0015" class="hand"/>
               <geom name="{side}_thumb" type="capsule" fromto="0.016 {-s*0.010} {z} 0.032 {-s*0.027} {z}" size="0.006" mass="0.001" class="hand"/>
+              <geom name="{side}_palmfur" type="box" pos="0.009 0 0" size="0.019 0.015 0.011" mass="0" contype="0" conaffinity="0" class="fur"/>
+              <geom name="{side}_indexfur" type="capsule" fromto="0.030 {-s*0.007} -0.001 0.0595 {-s*0.009} -0.0035" size="0.0075" mass="0" contype="0" conaffinity="0" class="fur"/>
+              <geom name="{side}_middlefur" type="capsule" fromto="0.030 {s*0.007} -0.001 0.0575 {s*0.009} -0.0035" size="0.0075" mass="0" contype="0" conaffinity="0" class="fur"/>
+              <geom name="{side}_thumbfur" type="capsule" fromto="0.018 {-s*0.012} -0.003 0.030 {-s*0.028} -0.008" size="0.0075" mass="0" contype="0" conaffinity="0" class="fur"/>
             </body>
           </body>
         </body>
       </body>
     </body>"""
+
+
+# The shapes named ...fur, side and face have no weight. They are the size of the furry model, so he can't go into himself.
+def self_pairs():
+    """Every two parts of him that could run into each other, and how close they may come (metres)."""
+    arm = lambda s: [f"{s}_{p}" for p in ("forefur", "palmfur", "indexfur", "middlefur", "thumbfur")]
+    trunk = ["side_r", "side_l", "seat", "face"]
+    out = [(a, b, 0.002) for s in "rl" for a in arm(s) for b in trunk]
+    out += [(a, f"{s}_upperfur", 0) for s in "rl" for a in arm(s)[1:]]                    # hand on its own upper arm
+    out += [(a, b, 0.001) for a in arm("r") for b in arm("l") + ["l_upperfur"]] + [(a, "r_upperfur", 0.001) for a in arm("l")]
+    out += [(f"{s}_upperfur", b, 0) for s in "rl" for b in ("side_r", "side_l", "face")]
+    return out
+
+
+def _solid():
+    return "".join(f'<pair geom1="{a}" geom2="{b}" margin="{gap}" condim="3" friction="0.25 0.25 0.002 0.0001 0.0001" solref="0.005 1" solimp="0.98 0.999 0.0005"/>' for a, b, gap in self_pairs())
 
 
 # Each motor's order (ctrl) is the angle it should go to, in radians.
@@ -56,19 +77,22 @@ def xml(grip):
   </asset>
   <default>
     <joint damping="{SLOWS + 0.01}" armature="0.003" frictionloss="0.02"/>
+    <geom contype="1" conaffinity="0"/>
     <default class="fur"><geom rgba=".27 .67 .15 1" friction="0.25 0.002 0.0001" priority="1"/></default>
     <default class="face"><geom rgba=".85 .85 .85 1" contype="0" conaffinity="0" mass="0"/></default>
     <default class="hand"><geom rgba=".45 .47 .45 1" friction="{grip} 0.003 0.0001" priority="2"/></default>
   </default>
   <worldbody>
     <light pos="0 0 3" dir="0 0 -1" castshadow="true"/>
-    <geom name="floor" type="plane" size="100 100 0.1" material="g"/>
+    <geom name="floor" contype="0" conaffinity="1" type="plane" size="100 100 0.1" material="g"/>
     <body name="body">
       <freejoint name="root"/>
       <site name="imu" pos="0 0 0.05"/>
-      <geom name="base" type="ellipsoid" pos="0 0 0.034" size="0.033 0.038 0.032" mass="0.070" class="fur"/>
-      <geom name="seat" type="box" pos="0 0 0.006" size="0.026 0.031 0.006" mass="0.020" class="fur"/>
-      <geom name="torso" type="ellipsoid" pos="0 0 0.068" size="0.031 0.038 0.050" mass="0.075" class="fur"/>
+      <geom name="base" type="ellipsoid" pos="0 0 0.034" size="0.033 0.038 0.032" mass="0.070" contype="0" conaffinity="0" class="fur"/>
+      <geom name="seat" type="box" pos="0 0 0.006" size="0.020 0.025 0.006" mass="0.020" class="fur"/>
+      <geom name="torso" type="ellipsoid" pos="0 0 0.068" size="0.031 0.038 0.050" mass="0.075" contype="0" conaffinity="0" class="fur"/>
+      <geom name="side_r" type="capsule" fromto="0.001 -0.004 0.035 0.001 -0.004 0.103" size="0.033" mass="0" class="fur"/>
+      <geom name="side_l" type="capsule" fromto="0.001 0.004 0.035 0.001 0.004 0.103" size="0.033" mass="0" class="fur"/>
       <geom name="battery" type="box" pos="{BATTERY_X} 0 0.053" size="0.010 0.017 0.030" mass="0.140" contype="0" conaffinity="0" class="fur"/>
       <geom type="ellipsoid" pos="0.010 0 0.055" size="0.0245 0.022 0.032" class="face"/>
       {_arm("r", -1)}{_arm("l", 1)}
@@ -77,7 +101,8 @@ def xml(grip):
         <geom type="sphere" size="0.010" mass="0.021" contype="0" conaffinity="0" class="fur"/>
         <body name="head">
           <joint name="head_nod" axis="0 1 0" range="-35 35"/>
-          <geom name="skull" type="sphere" pos="0 0 0.045" size="0.043" mass="0.094" class="fur"/>
+          <geom name="skull" type="sphere" pos="0 0 0.045" size="0.043" mass="0.094" contype="0" conaffinity="0" class="fur"/>
+          <geom name="face" type="ellipsoid" pos="0.014 0 0.045" size="0.046 0.045 0.046" mass="0" class="fur"/>
           <geom type="ellipsoid" pos="0.016 0 0.037" size="0.032 0.031 0.030" class="face"/>
           <geom type="sphere" pos="0.041 0.014 0.053" size="0.009" class="face" rgba=".05 .05 .05 1"/>
           <geom type="sphere" pos="0.041 -0.014 0.053" size="0.009" class="face" rgba=".05 .05 .05 1"/>
@@ -87,6 +112,7 @@ def xml(grip):
       </body>
     </body>
   </worldbody>
+  <contact>{_solid()}</contact>
   <actuator>{"".join(f'<general name="{j}" joint="{j}" biastype="affine" gainprm="{KP}" biasprm="0 {-KP} {SLOWS - KD}" forcerange="{-STALL} {STALL}"/>' for j in JOINTS)}</actuator>
 </mujoco>"""
 
@@ -100,7 +126,12 @@ def joint_torque(d):
     return d.actuator_force - SLOWS * d.qvel[6:]
 
 
-
 def hand_geoms(m):
     """Geom number -> which hand (0 right, 1 left)."""
     return {m.geom(f"{side}_{g}").id: h for h, side in enumerate("rl") for g in HAND_GEOMS}
+
+
+def overlap(d):
+    """How deep any part of him is inside another right now, in millimetres. The floor doesn't count."""
+    c = d.contact; mine = (c.geom[:d.ncon] != 0).all(1)
+    return float(max(0, -1000 * c.dist[:d.ncon][mine].min())) if mine.any() else 0.0

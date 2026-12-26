@@ -33,7 +33,7 @@ A real, printed version of the Deep Monke monkey that learns skills digitally an
 - **Weight target:** 640 g (motors 210 g, battery about 100 g, the rest is an estimate).
 - **10 motors:** each arm has shoulder forward/back, shoulder out/in, elbow and wrist (4 x 2). The head turns and nods (2).
 - **Arms:** 17.4 cm from shoulder to wrist, then the hand. These are the model's own proportions.
-- **Base:** smooth and replaceable, with a flat seat. The simulation showed a rounded one rolls over.
+- **Base:** smooth and replaceable, with a flat seat about 4 x 5 cm. The simulation showed a rounded one rolls over, and a bigger one catches his forearms.
 - **Hands:** the Deep Monke hand: a flat palm, two fingers and a thumb in one solid piece, about 8 cm long.
 - **Battery and board:** as far forward in the body as they fit, about 2 cm ahead of the middle. This lets his hands sit under him instead of behind.
 - **Wrists:** one motor in each, so the palm stays flat on the floor. Without them he rocked and jittered. See [RESULTS.md](RESULTS.md).

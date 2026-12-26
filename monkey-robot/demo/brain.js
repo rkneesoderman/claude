@@ -105,7 +105,7 @@ export class Monkey {
     if (this.fell) {
       if (!this.rising && (this.flat += DT) > 1) {      // lie still for a second, feel which way he landed, then try
         const l = this.landed; this.tries++;
-        this.rising = { t: 0, start: Array.from(this.order).slice(0, 8), move: this.k.getup[l], side: l === 'left' || l === 'right' };
+        this.rising = { t: 0, start: Array.from(this.order).slice(0, 8), move: this.k.getup[this.tries % 2 ? l : { left: 'right', right: 'left' }[l] || l], side: l === 'left' || l === 'right' };
       }
       if (this.rising) {
         const r = this.rise(roll, pitch, gyro);

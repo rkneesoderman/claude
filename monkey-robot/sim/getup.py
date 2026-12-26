@@ -5,7 +5,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 from multiprocessing import Pool
 import mujoco
 import numpy as np
-from monkey import BARE, PADS, SHOULDER_Y, make_model
+from monkey import BARE, PADS, SHOULDER_Y, make_model, overlap
 from walk import CENTRE, DT, FEWEST, HIGH, LOW, MOST, SCALE, SUB, arm, targets
 
 SAVED = pathlib.Path(__file__).parent / "getup.json"
@@ -95,7 +95,8 @@ def get_up(seed, moves, watch=None):
     m, d = state = fallen(seed); t = 0.0
     first = side = landed(d.xmat[1].reshape(3, 3))
     for tries in range(1, 7):
-        if side in ("left", "right"): t += roll_over(moves["side"], side, state, watch)
+        if side in ("left", "right"):                # every second try he uses the other arm, so he can't get stuck
+            t += roll_over(moves["side"], side if tries % 2 else dict(left="right", right="left")[side], state, watch)
         else:
             r = attempt(moves[side or "back"], side or "back", state, watch); t += r["seconds"]
             if r["ok"]: return first, tries, t
@@ -109,7 +110,7 @@ def attempt(x, side, seed_or_state, watch=None, walk_params=None):
     m, d = fallen(seed_or_state) if np.isscalar(seed_or_state) else seed_or_state
     move, start, t, sat, end = unpack(np.asarray(x), side), d.ctrl[:8].copy(), 0.0, 0.0, 0.0
     begin = sum(T for _, T in move[0])
-    old = d.ctrl.copy(); strain = 0.0
+    old = d.ctrl.copy(); deep = 0.0; rub = 0.0
     while True:
         R = d.xmat[1].reshape(3, 3); gyro = d.qvel[3:6].tolist()
         q = orders(move, t, start, walk_params, math.atan2(R[2, 1], R[2, 2]), math.atan2(-R[2, 0], math.hypot(R[2, 1], R[2, 2])), gyro)
@@ -119,16 +120,17 @@ def attempt(x, side, seed_or_state, watch=None, walk_params=None):
             if t > end: break
         d.ctrl[:] = old; old = np.r_[np.clip(q, LOW[:8], HIGH[:8]), 0, 0]
         mujoco.mj_step(m, d, SUB); t += DT
+        o = overlap(d); deep = max(deep, o); rub += o * DT
         if t > begin and not sat: sat = float(R[2, 2]) + 1e-9
         if watch: watch(m, d)
     up, high = float(d.xmat[1][8]), float(d.geom("skull").xpos[2])
-    return dict(up=up, high=high, sat=sat, ok=up > .95 and high > .21, seconds=t - 1)
+    return dict(up=up, high=high, sat=sat, ok=up > .95 and high > .21, seconds=t - 1, deep=deep, rub=rub)
 
 
 def points(a):
     x, side, seeds = a
     R = [attempt(x, side, s) for s in seeds]
-    return -np.mean([1.5 * r["sat"] + r["up"] + 8 * min(r["high"], .22) + 1.5 * r["ok"] - .08 * r["seconds"] for r in R]) + .01 * np.mean(np.maximum(0, np.abs(x) - 2.5) ** 2)
+    return -np.mean([1.5 * r["sat"] + r["up"] + 8 * min(r["high"], .22) + 1.5 * r["ok"] - .08 * r["seconds"] - .5 * min(max(0, r["deep"] - .5), 4) - min(r["rub"], 2) for r in R]) + .01 * np.mean(np.maximum(0, np.abs(x) - 2.5) ** 2)
 
 
 if __name__ == "__main__":                        # practise the front and back moves more, then test on new falls

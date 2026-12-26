@@ -1,6 +1,10 @@
 # What the simulation found
 
-26 December 2026, third version: upright, faster, bigger arm swings, and he gets up by himself. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
+26 December 2026, fourth version: his body is solid, so his hands can't go into it. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
+
+## Solid body
+
+In the third version his fingers sank up to 1 cm into his own body while getting up, which printed plastic can't do. Now every part has a hard shape the size of the furry model. The deepest overlap in the tests is under 1 mm. In the demo's fur, a fingertip still presses in about 3 mm when he gets up from his front. He practised both getting up and walking again in this body.
 
 ## The walk
 
@@ -8,9 +12,9 @@ Straight ahead at full speed.
 
 | | Second version | Now |
 |---|---|---|
-| Speed | 8 to 10 cm/s | 31 to 41 cm/s |
+| Speed | 8 to 10 cm/s | 29 to 39 cm/s |
 | How far each hand swings | about 2 cm | 7 to 8 cm |
-| Body ahead of his hands | about 3 cm | about 1 cm |
+| Body ahead of his hands | about 3 cm | 1.2 to 1.5 cm |
 | Leaning forward | about 1 degree | about 2 |
 
 What fixed it: the battery and board moved forward, so his hands can be under him. The learning now gives marks for speed and arm swing, and takes them away for leaning. In sharp turns he shortens his steps and pivots.
@@ -19,15 +23,15 @@ What fixed it: the battery and board moved forward, so his hands can be under hi
 
 ## Getting up
 
-Knocked over 200 times on slippery to grippy floors. 3 times he landed sitting up. He got up from all the other 197.
+Knocked over 200 times on slippery to grippy floors. 4 times he landed sitting up. He got up from all the other 196.
 
 | Landed on | Falls | Got up | First go | Time |
 |---|---|---|---|---|
-| Front | 58 | 58 | 58 | 4.5 s |
-| Back | 107 | 107 | 107 | 4.1 s |
-| Side | 32 | 32 | 26 | 6.1 s |
+| Front | 47 | 47 | 47 | 4.6 s |
+| Back | 118 | 118 | 118 | 3.9 s |
+| Side | 31 | 31 | 30 | 5.6 s |
 
-He feels which side he is lying on and plays the move he learned for it. It swings him into a sit, then he puts his palms down and pushes up. From his side he rolls over first.
+He feels which side he is lying on and plays the move he learned for it. It swings him into a sit, then he puts his palms down and pushes up. From his side he rolls over first, and if that fails he tries with the other arm.
 
 ## Grip test
 
@@ -35,20 +39,20 @@ He feels which side he is lying on and plays the move he learned for it. It swin
 
 | Floor and hands | Friction | Got there | Time | Fell |
 |---|---|---|---|---|
-| Almost like ice | 0.1 | 0% | | 20% |
-| Slippery | 0.2 | 10% | 3.7 s | 30% |
-| **Bare plastic** | 0.3 | 95% | 4.0 s | 5% |
-| In between | 0.6 | 100% | 4.8 s | 0% |
-| **Grip pads** | 1.0 | 100% | 5.9 s | 3% |
-| Very grippy | 1.3 | 100% | 7.0 s | 8% |
+| Almost like ice | 0.1 | 0% | | 53% |
+| Slippery | 0.2 | 7% | 3.8 s | 40% |
+| **Bare plastic** | 0.3 | 100% | 4.2 s | 0% |
+| In between | 0.6 | 100% | 4.7 s | 0% |
+| **Grip pads** | 1.0 | 100% | 5.3 s | 0% |
+| Very grippy | 1.3 | 100% | 6.2 s | 5% |
 
-With 200 tries each, bare plastic got there 199 times and pads 200, falling 1 and 3 times. Friction values are typical ones, not measured.
+With 200 tries each, bare plastic got there 197 times and pads 195, falling 3 and 5 times. Friction values are typical ones, not measured.
 
-**Pads now look like the safer choice.** Bare plastic is quicker, but it is close to the edge: on a floor only a little more slippery he can't cope.
+**Both work, but pads look safer.** Bare plastic is quicker, but it is close to the edge: on a floor only a little more slippery he can't cope.
 
 ## Shoves
 
-Shoved once a second from random directions for 5 seconds while standing: he never fell at 0.2 m/s, fell in 18% of tries at 0.3, 50% at 0.4 and 82% at 0.5.
+Shoved once a second from random directions for 5 seconds while standing: he never fell at 0.2 m/s, fell in 20% of tries at 0.3, 48% at 0.4 and 80% at 0.5.
 
 ## Not solved yet
 
