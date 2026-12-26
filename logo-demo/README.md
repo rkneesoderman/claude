@@ -1,5 +1,7 @@
 # Logo demo
 
+**Watch it:** [`logo-demo.mp4`](logo-demo.mp4)
+
 An 11-second animation test: a clay Claude logo rolls in, squishes, flips, hops, spins its wheels and falls from
 the sky. Unofficial, not made or endorsed by Anthropic.
 
@@ -12,7 +14,7 @@ pip install bpy==5.3.1 numpy scipy fonttools
 ```
 
 ```bash
-python demo.py frames --pct 67 --spp 4
+python demo.py frames --pct 50 --spp 2
 ```
 
 ```bash
