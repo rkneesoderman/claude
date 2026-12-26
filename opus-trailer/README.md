@@ -1,6 +1,6 @@
 # Opus 5.6 trailer
 
-A 74-second claymation trailer for Claude Opus 5.6, made by Claude itself. A lump of clay is asked to
+A 77-second claymation trailer for Claude Opus 5.6, made by Claude itself. A lump of clay is asked to
 make its own trailer, so it builds each feature by hand on a tabletop set.
 
 **Watch it:** [`opus-trailer.mp4`](opus-trailer.mp4) (1080p, with sound)

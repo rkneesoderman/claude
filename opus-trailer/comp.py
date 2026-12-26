@@ -105,7 +105,7 @@ def overlay(name, t, lab):
 
 yy, xx = np.mgrid[0:H, 0:W]
 VIG = (1 - .20 * (((xx / W - .5) ** 2 + (yy / H - .5) ** 2) / .5) ** 1.3)[..., None].astype("f")
-GR = [np.random.default_rng(i).normal(0, 2.0, (H, W, 1)).astype("f") for i in range(8)]
+GR = [np.random.default_rng(i).normal(0, 1.2, (H, W, 1)).astype("f") for i in range(8)]
 _c = {}
 
 
@@ -153,7 +153,7 @@ if __name__ == "__main__":
     n = round(sum(b for _, b in ORDER) * BAR * FPS)
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                           "-i", sys.argv[2], "-af", "loudnorm=I=-15:TP=-1.5:LRA=14", "-ar", "48000", "-c:a", "aac", "-b:a", "256k",
-                          "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709",
+                          "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709",
                           "-color_trc", "bt709", "-movflags", "+faststart", sys.argv[3]], stdin=subprocess.PIPE)
     for k in range(n):
         p.stdin.write(frame(fr, k / FPS).tobytes())

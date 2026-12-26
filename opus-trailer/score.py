@@ -1,4 +1,4 @@
-"""Score and foley, synthesised from scratch with numpy. 100 bpm, 31 bars, cut to the picture.
+"""Score and foley, synthesised from scratch with numpy. 100 bpm, 32 bars, cut to the picture.
 
   python score.py out.wav
 """
@@ -11,7 +11,7 @@ from scipy.signal import butter, fftconvolve, sosfilt
 SR = 48000
 BEAT = .6
 BAR = 2.4
-END = 74.4
+END = 76.8
 N = int((END + 1) * SR)
 rng = np.random.default_rng(56)
 bus = {k: np.zeros((N, 2)) for k in ("dry", "music", "foley")}
