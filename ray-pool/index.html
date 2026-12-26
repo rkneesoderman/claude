@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Ray Pool</title>
-<meta name="claude:search" content="Ray Pool is a real-time ray tracing simulation for VR headsets, computers and phones. You stand in a sunlit white-tiled poolroom with round windows and a pool of moving water, and grab, throw and float mirror, gold and glass balls. You can move the sun, turn off gravity, limit the rays per pixel, and shine a beam that bounces off mirrors and splits into a rainbow in glass. Also known as a WebXR ray tracer, optics sandbox or poolrooms demo.">
+<meta name="claude:search" content="Ray Pool is a ray traced poolroom for VR headsets, computers and phones. The light, reflections and moving water were path traced ahead of time, so it runs smoothly. You stand in a white-tiled room with round windows and a pool, and grab, throw and float mirror, gold and glass balls. Switch between day, sunset and night, turn off gravity, or shine a beam that bounces off mirrors and splits into a rainbow in glass. Also known as a WebXR ray tracing demo, optics sandbox or poolrooms demo.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700&family=Limelight&display=swap" rel="stylesheet">
@@ -21,11 +21,9 @@ button:hover{background:#d5eceb}
 button[aria-pressed=true]{background:var(--ink);color:var(--tile)}
 #vr{background:var(--red);border-color:var(--red);color:#fff}
 #vr:hover{background:#c93320}
-label{display:flex;align-items:center;gap:6px;font-size:15px;min-height:44px}
-input{accent-color:var(--pool);width:84px;height:44px;margin:0}
-output{min-width:1.3em;font-variant-numeric:tabular-nums}
+span{display:flex}span button{border-radius:0;margin-left:-2px}span button:first-child{border-radius:4px 0 0 4px;margin:0}span button:last-child{border-radius:0 4px 4px 0}
 #msg{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:#fff;font-size:18px;pointer-events:none}
-@media(max-width:600px){#bar{gap:4px 8px;padding:8px}button{padding:0 10px;font-size:15px}input{width:84px}header p{font-size:15px}}
+@media(max-width:600px){#bar{gap:4px 8px;padding:8px}button{padding:0 10px;font-size:15px}header p{font-size:15px}}
 </style></head><body>
 <canvas id="c" tabindex="0" aria-label="A ray traced poolroom. Drag to look around, drag a ball to throw it, tap the floor to walk."></canvas>
 <header><h1>Ray Pool</h1><p id="tip">Drag a ball to throw it. Drag anywhere else to look. Click the floor or use W A S D to walk.</p></header>
@@ -35,8 +33,7 @@ output{min-width:1.3em;font-variant-numeric:tabular-nums}
 <button id="grav" aria-pressed="false">Zero gravity</button>
 <button id="reset">Reset balls</button>
 <button id="snd" aria-pressed="true">Sound</button>
-<label>Sun <input id="sun" type="range" min="-10" max="70" value="37"></label>
-<label>Rays per pixel <input id="rays" type="range" min="1" max="10" value="7"><output id="raysO">7</output></label>
+<span role="group" aria-label="Time of day"><button id="t0" aria-pressed="true">Day</button><button id="t1" aria-pressed="false">Sunset</button><button id="t2" aria-pressed="false">Night</button></span>
 </div>
 <div id="msg">Filling the pool…</div>
 <script src="shaders.js"></script>

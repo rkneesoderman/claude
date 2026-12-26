@@ -1,5 +1,5 @@
 'use strict';
-// Physics, water and the light-beam ray tracer (on the CPU). Sizes match shaders.js.
+// Ball physics and the path of the light beam. Sizes match bake/bake.c.
 const ROOM={x0:-4.5,x1:4.5,y1:3.8,z0:-7,z1:3.6,px0:-2.1,px1:2.1,pz0:-5,pz1:-.5,pd:1,w:-.1,
   cols:[[-2.8,-5.35],[2.8,-5.35]],cr:.26,b0:[-2.9,0,.25],b1:[-1.15,.7,.8]};
 const V={add:(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
@@ -24,30 +24,10 @@ let balls=[],hands=[],zeroG=false,onHit=()=>{};
 function resetBalls(){balls=BALLS.map(b=>({...b,p:[...b.at],v:[0,0,0],w:[0,0,0],q:[.35,.2,.1,.9],m:b.rho*b.r**3*1000,held:null}))}
 resetBalls();
 
-// ---- water: a wave equation on a grid, plus a few steady swells ----
-const N=128,H=new Float32Array(N*N),HV=new Float32Array(N*N),HT=new Float32Array(N*N),WTEX=new Float32Array(N*N*4);
-const DX=(ROOM.px1-ROOM.px0)/N,DZ=(ROOM.pz1-ROOM.pz0)/N;
-const SW=[[.9,.4,.75],[-.5,.85,.6],[.2,-1,.95],[-.95,-.3,.48],[.6,-.8,.42],[-.1,1,1.25]].map(([x,z,l])=>{const n=Math.hypot(x,z),k=6.2832/l;return{kx:x/n*k,kz:z/n*k,a:.0026*l,w:Math.sqrt(9.8*k)*.55}});
-const sx=SW.map(()=>new Float32Array(N*2)),sz=SW.map(()=>new Float32Array(N*2));
-function splash(x,z,r,amt){
-  const ci=(x-ROOM.px0)/DX-.5,cj=(z-ROOM.pz0)/DZ-.5,R=Math.max(r/DX,1.5),e=Math.ceil(R*2);
-  for(let j=Math.max(0,Math.floor(cj-e));j<=Math.min(N-1,cj+e);j++)for(let i=Math.max(0,Math.floor(ci-e));i<=Math.min(N-1,ci+e);i++){
-    const d=((i-ci)**2+(j-cj)**2)/(R*R);HV[j*N+i]+=amt*Math.exp(-d*1.6)*(1-d*.8)}}
-function stepWater(){
-  for(let j=0;j<N;j++){const u=(j?j-1:0)*N,d=(j<N-1?j+1:j)*N,o=j*N;
-    for(let i=0;i<N;i++){const l=i?i-1:0,r=i<N-1?i+1:i;HV[o+i]=(HV[o+i]+(H[u+i]+H[d+i]+H[o+l]+H[o+r]-4*H[o+i])*.22)*.992}}
-  for(let i=0;i<N*N;i++)H[i]=Math.max(-.12,Math.min(.12,(H[i]+HV[i])*.999))}
-function buildWater(t){
-  SW.forEach((s,n)=>{for(let i=0;i<N;i++){const a=s.kx*i*DX-s.w*t,b=s.kz*i*DZ;sx[n][i*2]=Math.sin(a);sx[n][i*2+1]=Math.cos(a);sz[n][i*2]=Math.sin(b)*s.a;sz[n][i*2+1]=Math.cos(b)*s.a}});
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++){let h=H[j*N+i];for(let n=0;n<SW.length;n++)h+=sx[n][i*2]*sz[n][j*2+1]+sx[n][i*2+1]*sz[n][j*2];HT[j*N+i]=h}
-  const F=.85;
-  for(let j=0;j<N;j++){const ju=Math.max(j-1,0),jd=Math.min(j+1,N-1);for(let i=0;i<N;i++){const il=Math.max(i-1,0),ir=Math.min(i+1,N-1),o=j*N+i,h=HT[o];
-    const l=HT[j*N+il],r=HT[j*N+ir],u=HT[ju*N+i],d=HT[jd*N+i];
-    const xx=(l+r-2*h)/(DX*DX),zz=(u+d-2*h)/(DZ*DZ),xz=(HT[jd*N+ir]-HT[jd*N+il]-HT[ju*N+ir]+HT[ju*N+il])/(4*DX*DZ);
-    // light bent by the surface bunches up where this determinant nears zero: that is a caustic
-    const det=(1+F*xx)*(1+F*zz)-F*F*xz*xz;
-    WTEX[o*4]=h;WTEX[o*4+1]=(r-l)/(2*DX);WTEX[o*4+2]=(d-u)/(2*DZ);WTEX[o*4+3]=Math.min(1/(Math.abs(det)+.2),4)*.95}}}
-function waterN(x,z){const i=Math.max(0,Math.min(N-1,Math.floor((x-ROOM.px0)/DX))),j=Math.max(0,Math.min(N-1,Math.floor((z-ROOM.pz0)/DZ))),o=(j*N+i)*4;return V.norm([-WTEX[o+1],1,-WTEX[o+2]])}
+// ---- ripples: the water itself is a baked loop; splashes only add rings on top (x, z, age, strength) ----
+const rings=[];let bob=0;
+function ring(x,z,a){const l=rings[rings.length-1];if(l&&l[2]<.12&&Math.hypot(l[0]-x,l[1]-z)<.3)return;rings.push([x,z,0,Math.min(a,1.2)]);if(rings.length>6)rings.shift()}
+function stepRings(dt){bob+=dt;for(const r of rings)r[2]+=dt;while(rings[0]&&rings[0][2]>4)rings.shift()}
 
 // ---- balls ----
 function contact(b,n,depth,e=.62){
@@ -58,11 +38,11 @@ function stepBalls(dt){
   for(const b of balls){
     if(b.held){let v=V.mul(V.sub(b.held.target,b.p),22);const l=V.len(v);if(l>11)v=V.mul(v,11/l);b.v=V.add(V.mul(b.v,.35),v,.65)}
     else if(!zeroG)b.v[1]-=9.8*dt;
-    const over=inPool(b.p[0],b.p[2]),dep=(ROOM.w-(b.p[1]-b.r))/(2*b.r),f=over?Math.max(0,Math.min(1,dep)):0;
+    const over=inPool(b.p[0],b.p[2]),dep=(ROOM.w+Math.sin(bob*1.7+b.at[0]*3)*.012-(b.p[1]-b.r))/(2*b.r),f=over?Math.max(0,Math.min(1,dep)):0;
     if(f>0){
       if(!b.held&&!zeroG)b.v[1]+=9.8*(f*f*(3-2*f))/b.rho*dt;
       const drag=Math.exp(-dt*f*(1.6+.7/b.rho));
-      if(f<1){splash(b.p[0],b.p[2],b.r,b.v[1]*f*(1-f)*.022);
+      if(f<1){const s=V.len(b.v);if(s>.3)ring(b.p[0],b.p[2],s*b.r*2);
         if(!b.wet&&b.v[1]<-.5)onHit(b,-b.v[1],'water')}
       b.v=V.mul(b.v,drag)}
     b.wet=f>0;
@@ -83,6 +63,7 @@ function stepBalls(dt){
     for(const h of hands)if(h&&!(b.held&&b.held.hand===h)){const d=V.sub(b.p,h.p),l=V.len(d)||1,s=r+.045;
       if(l<s&&h.free){const n=V.mul(d,1/l),vn=V.dot(V.sub(b.v,h.v),n);b.p=V.add(b.p,n,s-l);if(vn<0)b.v=V.add(b.v,n,-vn*1.5)}}
     if(!b.p.every(Number.isFinite)||b.p[1]<-2){b.p=[...b.at];b.v=[0,0,0]}
+    b.w=V.mul(b.w,Math.exp(-dt*(.12+2.2*f))); // air, and much more so water, slows the spin
     const w=b.w,q=b.q,h=dt/2;
     const nq=[q[0]+h*(w[0]*q[3]+w[1]*q[2]-w[2]*q[1]),q[1]+h*(w[1]*q[3]+w[2]*q[0]-w[0]*q[2]),q[2]+h*(w[2]*q[3]+w[0]*q[1]-w[1]*q[0]),q[3]-h*(w[0]*q[0]+w[1]*q[1]+w[2]*q[2])],l=Math.hypot(...nq);b.q=nq.map(x=>x/l)}
   for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){
@@ -90,7 +71,7 @@ function stepBalls(dt){
     const n=V.mul(d,1/l),ia=1/a.m,ib=1/b.m,k=(s-l)/(ia+ib);a.p=V.add(a.p,n,-k*ia);b.p=V.add(b.p,n,k*ib);
     const vn=V.dot(V.sub(b.v,a.v),n);if(vn<0){const J=-vn*1.75/(ia+ib);a.v=V.add(a.v,n,-J*ia);b.v=V.add(b.v,n,J*ib);if(vn<-.3)onHit(a,-vn,'ball')}}
   // swishing a hand through the water
-  for(const h of hands)if(h&&inPool(h.p[0],h.p[2])&&Math.abs(h.p[1]-ROOM.w)<.12)splash(h.p[0],h.p[2],.06,Math.max(-1,Math.min(1,h.v[1]*.5-Math.hypot(h.v[0],h.v[2])*.3))*.004)}
+  for(const h of hands)if(h&&inPool(h.p[0],h.p[2])&&Math.abs(h.p[1]-ROOM.w)<.1&&V.len(h.v)>.25)ring(h.p[0],h.p[2],V.len(h.v)*.25)}
 
 // ---- the same scene for one ray at a time ----
 function boxExit(o,d,lo,hi){let t=1e9,n;for(let i=0;i<3;i++){const s=((d[i]>0?hi[i]:lo[i])-o[i])/(d[i]||1e-9);if(s<t){t=s;n=[0,0,0];n[i]=-Math.sign(d[i])}}return{t,n}}
@@ -120,7 +101,7 @@ function traceBeam(o,d,seg,spot,col=[1,.97,.88],hue=-1,left=16){
     if(h.id==='water'||h.id==='ball'&&h.ball.k===2){
       if(hue<0){for(let i=0;i<7;i++)traceBeam(o=V.add(h.p,d,-2e-3),d,(a,b,c)=>{if(V.len(V.sub(b,a))>.004)seg(a,b,c)},spot,HUES[i],i,left);return}
       const under=o[1]<ROOM.w&&inPool(o[0],o[2]),wi=1.29+.015*hue;
-      if(h.id==='water'){const n=V.mul(waterN(h.p[0],h.p[2]),under?-1:1),f=V.refract(d,n,under?wi:1/wi);d=f||V.reflect(d,n);o=V.add(h.p,d,2e-3)}
+      if(h.id==='water'){const n=[0,under?-1:1,0],f=V.refract(d,n,under?wi:1/wi);d=f||V.reflect(d,n);o=V.add(h.p,d,2e-3)}
       else{const gi=1.38+.05*hue,f=V.refract(d,h.n,(under?wi:1)/gi);if(!f){d=V.reflect(d,h.n);o=V.add(h.p,d,2e-3);continue}
         const p=V.add(h.p,f,-2*V.dot(h.n,f)*h.ball.r),n=V.norm(V.sub(p,h.ball.p));seg(h.p,p,col);
         d=V.refract(f,V.mul(n,-1),gi/(p[1]<ROOM.w&&inPool(p[0],p[2])?wi:1))||V.reflect(f,n);o=V.add(p,n,2e-3)}

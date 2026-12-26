@@ -1,6 +1,8 @@
 # Ray Pool
 
-A real-time ray tracing simulation for VR headsets, computers and phones. You stand in a white-tiled poolroom with round windows over the sea. Every pixel is traced live by a shader: mirrors, glass, ripples, soft shadows and the bright caustic lines on the pool floor. There are no 3D models and no libraries.
+A ray traced poolroom for VR headsets, computers and phones. You stand in a white-tiled room with round windows over the sea, and throw mirror, gold and glass balls into the pool.
+
+All the ray tracing is **prebaked**. A path tracer ran once and saved the results as files (about 2 MB). While you play, the page only draws textured shapes, so headsets have far less to do.
 
 ## Controls
 
@@ -10,28 +12,33 @@ A real-time ray tracing simulation for VR headsets, computers and phones. You st
 | Light beam | Hold trigger | Light beam button or B | Light beam button |
 | Walk | Left stick | W A S D or click the floor | Tap the floor |
 | Look or turn | Right stick left and right | Drag, or Q and E | Drag |
-| Move the sun | Right stick up and down | Sun slider | Sun slider |
+| Day, sunset, night | Right stick up and down | Buttons | Buttons |
 | Reset balls | A or X | Reset balls or R | Reset balls |
 | Zero gravity | B or Y | Zero gravity or G | Zero gravity |
 
 With bare hands, pinch to grab a ball, or pinch at nothing to shine the beam. You can walk into the pool.
 
-**Rays per pixel** limits how many rays each pixel may follow. Turn it down to 1 and mirrors, glass and water go dark, because nothing follows the light past the first surface.
-
 ## How to run
 
 No build step. Serve the folder with any static server and open `index.html`. VR needs a WebXR browser (such as Meta Quest Browser) over HTTPS, then press **Enter VR**. It needs WebGL 2.
 
-It changes resolution by itself to hold the frame rate. Add `?scale=0.8` to the address to fix it.
+## What is baked
 
-## What's in here
+In `baked/`, with one set each for day, sunset and night:
 
-- `shaders.js` the ray tracer, plus upscaling and beam drawing
-- `world.js` ball physics, floating, the water simulation, and the beam's own ray tracer
-- `main.js` input, VR, sun, sound and drawing
+- `light-*` all light on the room, including five bounces and soft shadows
+- `share-*` how much of that light is direct sun, and how much came through the water
+- `mirror-*` what mirrors and glass see, from the middle of the room
+- `sky-*` sky, clouds, sea, sun and moon
+- `waves`, `caustics` a six second loop of the water, and the light it focuses (about a million photons per frame)
+- `room.json`, `probes.json`, `tile.png` the room's shape, light in the air for the painted balls, and the tile pattern
 
-The room's sizes appear in both `shaders.js` and `world.js`, so change them together.
+## What still runs live
 
-## What is simplified
+Anything that depends on you: how the balls move, their shadows on the room, splash rings, the lamp ball's glow, and the path of the light beam. Balls reflect the room but not each other.
 
-Soft shadows, bounced light and caustics use formulas instead of thousands of random rays, so the picture has no noise at headset speed. The colour split in the beam is exaggerated so you can see it, and beams do not show up in mirrors.
+## Baking it again
+
+`bake/bake.sh` rebuilds everything in about half a minute on four processor cores. It needs a C compiler and Python with Pillow and numpy. `bake/bake.c` holds the room, colours and lights. The room's sizes also appear in `world.js` and `shaders.js`, and the sun angles in `main.js`, so change them together.
+
+The earlier version that traced rays live is in this repo's history.
