@@ -22,7 +22,7 @@ export function popToy(ui) {
   const near = ndc => { ray.setFromCamera(ndc, cam); const p = ray.ray.intersectPlane(pl, v); if (!p) return -1; let m = 9, k = -1; L.forEach((b, i) => { const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < m) { m = d; k = i; } }); return m < SIZE[size] * 1.15 ? k : -1; };
   function ripple(i) { const c = L[i] || L[L.length >> 1]; L.forEach((b, k) => { if (!b.p) wave.push([k, Math.hypot(b.x - c.x, b.z - c.z) * .16 + rand(0, .02)]); }); }
   return {
-    name: 'Pop', scene: S, cam, get title() { return over ? 'All popped' : combo > 4 ? combo + ' in a row' : popped + ' of ' + L.length; }, get hint() { return 'Tap, or drag across the bubbles'; },
+    name: 'Pop', multi: true, scene: S, cam, get title() { return over ? 'All popped' : combo > 4 ? combo + ' in a row' : popped + ' of ' + L.length; }, get hint() { return 'Tap, or drag across the bubbles. Use every finger'; },
     controls: () => [{ label: 'Bubbles', value: size, options: Object.keys(SIZE).map(x => [x, x]), set(x) { size = x; reset(); } }, { button: 'Pop the lot', run() { touched = true; ripple(Math.floor(rand(0, L.length))); } }, { button: 'Fresh sheet', run: reset }],
     start() { touched = false; tt = 0; reset(); }, stop() { press = false; }, resized() { if ((cam.aspect >= 1) !== (W > 6)) reset(); },
     pointer(type, ndc) { if (type === 'down') { press = true; touched = true; } if (type === 'up') press = false; if (!press) return; const k = near(ndc); if (k >= 0) { last = k; pop(k); } }, key(d) { if (d) { touched = true; const l = L.map((b, i) => b.p ? -1 : i).filter(i => i >= 0); pop(l[Math.floor(rand(0, l.length))]); } },

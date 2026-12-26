@@ -2,6 +2,8 @@
 import * as THREE from './lib/three.module.min.js';
 export { THREE };
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// phones and tablets get lighter shadows, fewer blades and a lower starting resolution
+export const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 900;
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
@@ -22,7 +24,8 @@ export const sound = {
   unlock() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-    ac = new C(); out = ac.createGain(); out.gain.value = on ? .9 : 0;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { } // iPhones: play even with the ring switch off
+    ac = new C(); document.addEventListener('visibilitychange', () => document.hidden ? ac.suspend() : ac.resume()); out = ac.createGain(); out.gain.value = on ? .9 : 0;
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = .002;
     out.connect(comp).connect(ac.destination);
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
@@ -116,7 +119,7 @@ export function studio({ turn = Math.PI / 4, block = true, wall = 0x5e95ba } = {
   g.computeVertexNormals(); g.index.array.reverse(); g.computeVertexNormals();
   const back = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: new THREE.Color(wall).multiplyScalar(.5), emissive: wall, emissiveIntensity: .5, side: THREE.DoubleSide })); back.receiveShadow = true; scene.add(back);
   const key = new THREE.DirectionalLight(0xfff0dc, 3.1); key.position.set(9, 13, 11); key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 7; key.shadow.bias = -.0004; key.shadow.normalBias = .03;
+  key.shadow.mapSize.setScalar(phone ? 1024 : 2048); key.shadow.radius = 7; key.shadow.bias = -.0004; key.shadow.normalBias = .03;
   Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 55 }); scene.add(key, key.target);
   const fill = new THREE.DirectionalLight(0x9fd0ff, .5); fill.position.set(-10, 5, 6); scene.add(fill);
   const set = new THREE.Group(); set.rotation.y = turn; scene.add(set);

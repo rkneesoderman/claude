@@ -1,5 +1,6 @@
 // Soap: real cuts. Every piece is a convex solid; a cut splits it with a plane and both halves stay solid.
 import { THREE, studio, sound, buzz, clamp, rand, ease, steel, Shake, solid, Bits, smooth } from './core.js';
+import { rapier } from './physics.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), EPS = 1e-4;
 
 // a piece = list of faces {v:[Vector3], skin} in soap space
@@ -29,7 +30,7 @@ function split(faces, n, d, capSkin = 0) { // returns [below, above]
 }
 
 export async function soapToy(ui) {
-  const R = (await import('./lib/rapier.es.js')).default; await R.init();
+  const R = await rapier();
   const st = studio({ turn: .0 }), cam = new THREE.PerspectiveCamera(30, 1, .1, 200), shake = new Shake(), S = st.set; st.set.rotation.y = -.42;
   const LOOK = {
     Swirl: ['#f7b8c4', `float w=fbm(p*1.6)*3.2; float s=sin((p.x*1.1+p.y*2.2+w*2.4)*3.); in_=mix(vec3(.93,.34,.42),vec3(1.,.86,.8),smoothstep(-.35,.35,s)); in_=mix(in_,vec3(.98,.62,.2),smoothstep(.62,.75,vn(p*2.4+w)));`],

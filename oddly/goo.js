@@ -1,5 +1,5 @@
 // Two toys on one engine: bars of paint that drop at a chosen viscosity, and a hydraulic press.
-import { THREE, studio, sound, buzz, clamp, rand, ease, roundedBox, steel, Shake, solid } from './core.js';
+import { THREE, studio, sound, buzz, clamp, rand, ease, roundedBox, steel, Shake, solid, phone } from './core.js';
 const C = .1, toWorld = v => v.set((v.x - 32) * C, (v.y - 14) * C, (v.z - 32) * C), MAXV = 90000, G0 = 150;
 
 class Engine {
@@ -48,7 +48,7 @@ export function gooToy(ui) {
   E.onframe = r => { simT += r.dt; wait -= r.dt; while (due.length && due[0].t <= simT) due.shift().f(); let m = 14; for (let i = 1; i < r.pos.length; i += 9)if (r.pos[i] > m && r.pos[i] < 33) m = r.pos[i]; topY = m; };
   const hover = 33;
   function drop() {
-    if (drops >= 6) return; const o = drops % 2, t = tintOf(drops), v0 = visc < 1 ? 50 : visc < 5 ? 35 : 10; // thin paint is thrown down harder so it splashes
+    if (drops >= (phone ? 4 : 6)) return; const o = drops % 2, t = tintOf(drops), v0 = visc < 1 ? 50 : visc < 5 ? 35 : 10; // thin paint is thrown down harder so it splashes
     E.send({ add: [-6, 6].map(s => [0, 32 + (o ? 0 : s), hover, 32 + (o ? s : 0), o ? 10 : 2.2, 2.2, o ? 2.2 : 10, -v0, t]) });
     const h = hover - 2.5 - topY, delay = (-v0 + Math.sqrt(v0 * v0 + 2 * G0 * Math.max(h, 1))) / G0, thick = clamp(Math.log10(visc * 2) / 2.6);
     sound.noise({ f: 500, to: 1100, q: 2, dur: .12, gain: .05 });

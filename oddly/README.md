@@ -1,6 +1,6 @@
 # Oddly
 
-Eight satisfying things to touch, based on the "oddly satisfying" videos people watch on loop. It runs in a browser on a phone or computer.
+Ten satisfying things to touch, based on the "oddly satisfying" videos people watch on loop. It runs in a browser on a phone or computer.
 
 | Toy | What you do |
 |---|---|
@@ -8,7 +8,9 @@ Eight satisfying things to touch, based on the "oddly satisfying" videos people 
 | **Soap** | Cut a bar with a knife, push a wire grid through it to make cubes, or peel off a curl. Every cut is real, and shows the pattern inside |
 | **Coil** | A steel coil of 1, 10, 50 or 200 tonnes rolls downhill through a concrete chute full of cars and into the sea. Nothing steers it or slows it. Drag to look around |
 | **Cloth** | A quilt made of 1 to 4,096 faces drops onto stairs, a cone or a ball. Grab it and drag |
-| **Grass** | A steel bar or ball pushes through 4,200 soft blades, in slow motion or at full speed |
+| **Grass** | A steel bar or ball pushes through 4,200 soft blades (2,400 on phones), in slow motion or at full speed |
+| **Dominoes** | Pick a shape or draw a line, knock it down, then watch it stand itself back up |
+| **Beads** | 1,536 mixed beads fall through brass pegs and build a picture. Each bead is gently guided to its slot. Drag through them to scatter them |
 | **Press** | A hydraulic press on layer cake, jelly, clay, honey or sand |
 | **Wash** | Pressure wash the grime off a mosaic |
 | **Pop** | Bubble wrap. Tap, drag, or pop the lot |
@@ -29,7 +31,8 @@ npx http-server oddly
 - `solver/toys.c` is the quilt and the grass.
 - `solver/build.sh` compiles both to WebAssembly (needs clang and wasm-ld).
 - `goo-worker.js` runs the goo off the main thread. It always simulates the time that really passed, so it keeps the right speed on any screen.
-- `soap.js` splits solid shapes with a plane, and Rapier handles the tumbling.
+- `soap.js` splits solid shapes with a plane, and Rapier handles the tumbling. Rapier also runs `dominoes.js`.
+- `main.js` has the tabs and panel. On small screens the panel folds into one row with a More button.
 - `cars.js` divides each car into columns that push back harder the more they are squashed, so what a coil does to a car comes from its weight.
 - `core.js` has the studio, lighting and sound.
 

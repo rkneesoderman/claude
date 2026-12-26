@@ -1,4 +1,4 @@
-import { THREE, renderer, sound, clamp } from './core.js';
+import { THREE, renderer, sound, clamp, phone } from './core.js';
 import { gooToy, pressToy } from './goo.js';
 import { soapToy } from './soap.js';
 import { coilToy } from './coil.js';
@@ -6,20 +6,26 @@ import { washToy } from './wash.js';
 import { popToy } from './pop.js';
 import { clothToy } from './cloth.js';
 import { grassToy } from './grass.js';
-const $ = id => document.getElementById(id), make = { goo: gooToy, soap: soapToy, coil: coilToy, cloth: clothToy, grass: grassToy, press: pressToy, wash: washToy, pop: popToy }, toys = {}, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+import { dominoToy } from './dominoes.js';
+import { beadsToy } from './beads.js';
+const $ = id => document.getElementById(id), make = { goo: gooToy, soap: soapToy, coil: coilToy, cloth: clothToy, grass: grassToy, dominoes: dominoToy, beads: beadsToy, press: pressToy, wash: washToy, pop: popToy }, toys = {}, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let cur = null, id = '', token = 0, dirty = true;
-const ui = { refresh() { dirty = true; } };
+const ui = { room: .7, refresh() { dirty = true; }, redraw() { if (cur) controls(); } };
+// on small screens the panel is one row: the main choice, More, and the main button
+const small = matchMedia('(max-width:600px),(max-height:520px)'), more = document.createElement('button'), top_ = $('top'); let full = false; more.id = 'more';
+const setMore = v => { full = v; more.textContent = v ? 'Less' : 'More'; more.setAttribute('aria-expanded', v); $('controls').classList.toggle('open', v); }; more.onclick = () => setMore(!full); setMore(false); small.onchange = () => { setMore(false); if (cur) controls(); };
 function controls() {
-  const box = $('controls'); box.replaceChildren(...cur.controls().map(c => {
-    if (c.button) { const b = document.createElement('button'); b.textContent = c.button; b.className = 'act'; if ('pressed' in c) b.setAttribute('aria-pressed', c.pressed); b.onclick = () => { c.run(); controls(); dirty = true; }; return b; }
+  const box = $('controls'), list = cur.controls(), end = list.length - 1; box.replaceChildren(...list.map((c, i) => {
+    if (c.button) { const b = document.createElement('button'); b.textContent = c.button; b.className = i === end ? 'act go' : 'act'; if ('pressed' in c) b.setAttribute('aria-pressed', c.pressed); b.onclick = () => { c.run(); controls(); dirty = true; }; return b; }
     const f = document.createElement('div'), l = document.createElement('span'), g = document.createElement('div'); f.className = 'pick'; l.textContent = c.label; g.className = 'seg'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', c.label);
     g.append(...c.options.map(([v, t]) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', v === c.value); b.onclick = () => { const k = [...g.children].indexOf(b), n = [...box.children].indexOf(f); c.set(v); controls(); box.children[n]?.querySelectorAll('button')[k]?.focus({ preventScroll: true }); dirty = true; }; return b; })); f.append(l, g); return f;
-  }));
+  }), more); (small.matches ? box : $('dock')).append(top_);
+  box.querySelectorAll('.seg').forEach(g => { const b = g.querySelector('[aria-pressed=true]'); if (b) g.scrollLeft = b.offsetLeft - g.offsetLeft - (g.clientWidth - b.offsetWidth) / 2; });
 }
 function size() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, scale)); renderer.setSize(w, h, false); if (cur) { cur.cam.aspect = w / h; view(); cur.resized?.(); } }
 // keep the subject clear of the panel at the bottom
-function view() { const w = innerWidth, h = innerHeight, b = $('dock').offsetHeight, t = innerHeight < 520 ? 40 : 104, off = Math.max(0, (b - t) / 2); cur.cam.aspect = w / h; cur.cam.setViewOffset(w, h, 0, off, w, h); }
-let scale = 2, avg = 1 / 60, tick = 0, info = false, warned = false;
+function view() { if (small.matches && full) return; const w = innerWidth, h = innerHeight, b = $('dock').offsetHeight, t = innerHeight < 520 ? 62 : 104; ui.room = clamp((h - b - t) / h, .4, 1); const off = Math.max(0, (b - t) / 2); cur.cam.aspect = w / h; cur.cam.setViewOffset(w, h, 0, off, w, h); }
+let scale = phone ? 1.5 : 2, avg = 1 / 60, tick = 0, info = false, warned = false;
 // which graphics chip the browser really gave us: laptops often hand pages the weak built-in one
 const chip = (() => { try { const g = renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); } catch { return ''; } })(), soft = /swiftshader|llvmpipe|basic render|software/i.test(chip), weak = /intel|radeon\(tm\) graphics|vega \d+ graphics/i.test(chip) && !/arc/i.test(chip), nice = (chip.match(/(NVIDIA|AMD|Intel|Apple|Radeon|Mali|Adreno|SwiftShader)[^,(]*(\([^)]*\)[^,(]*)?/i)?.[0] || chip || 'unknown').replace(/ Direct3D.*| vs_.*/, '').trim();
 function speed() { const f = Math.round(1 / avg); if (info) $('stat').textContent = `${f} frames a second on ${nice}`; else if (!warned && T > 6 && f < 45 && (soft || weak)) { warned = true; $('stat').textContent = soft ? 'Your browser is not using your graphics card. Turn on graphics acceleration in its settings, then restart it.' : `Your browser is using ${nice}. For a smoother ride, set it to High performance in Windows Settings, Display, Graphics.`; $('stat').hidden = false; setTimeout(() => { if (!info) $('stat').hidden = true; }, 14000); } }
@@ -27,12 +33,14 @@ $('spd').onclick = () => { info = !info; $('spd').setAttribute('aria-pressed', i
 async function open(n) {
   if (!make[n]) n = 'goo'; if (n === id) return; const k = ++token; id = n; cur?.stop?.(); document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + n ? (a.setAttribute('aria-current', 'page'), a.scrollIntoView({ block: 'nearest', inline: 'center' })) : a.removeAttribute('aria-current'));
   if (!toys[n]) { $('wait').hidden = false; await new Promise(r => setTimeout(r, 30)); try { toys[n] = await make[n](ui); } catch (e) { console.error(e); if (k === token) $('wait').textContent = 'This toy could not start in this browser. Try another one below.'; return; } }
-  if (k !== token) return; $('wait').hidden = true; cur = toys[n]; cur.cam.aspect = innerWidth / innerHeight; cur.start(); controls(); view(); dirty = true; window.toy = cur;
+  if (k !== token) return; $('wait').hidden = true; cur = toys[n]; setMore(false); cur.cam.aspect = innerWidth / innerHeight; cur.start(); controls(); view(); dirty = true; window.toy = cur;
 }
 addEventListener('hashchange', () => open(location.hash.slice(1))); document.querySelector('nav').onclick = e => { const a = e.target.closest('a'); if (a) { e.preventDefault(); try { history.replaceState(null, '', a.getAttribute('href')); } catch { } open(a.hash.slice(1)); } };
-const c = $('c'), p = new THREE.Vector2(), at = e => p.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); let held = null;
+const c = $('c'), p = new THREE.Vector2(), at = e => p.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); let held = null; const extra = new Set;
+c.addEventListener('webglcontextrestored', () => location.reload()); // phones drop graphics memory in the background
 addEventListener('pointerdown', () => sound.unlock(), true); addEventListener('keydown', () => sound.unlock(), true); addEventListener('pointerup', () => sound.unlock(), true);
-c.onpointerdown = e => { if (held !== null || !cur) return; held = e.pointerId; try { c.setPointerCapture(held); } catch { } cur.pointer('down', at(e)); }; c.onpointermove = e => { if (cur && (held === null || held === e.pointerId)) cur.pointer('move', at(e)); }; const up = e => { if (e.pointerId === held) { held = null; cur?.pointer('up', at(e)); } }; c.onpointerup = up; c.onpointercancel = up; c.oncontextmenu = e => e.preventDefault();
+c.onpointerdown = e => {
+  if (!cur) return; if (full) setMore(false); if (held !== null) { if (cur.multi) { extra.add(e.pointerId); cur.pointer('down', at(e)); } return; } held = e.pointerId; try { c.setPointerCapture(held); } catch { } cur.pointer('down', at(e)); }; c.onpointermove = e => { if (cur && (held === null || held === e.pointerId || extra.has(e.pointerId))) cur.pointer('move', at(e)); }; const up = e => { if (extra.delete(e.pointerId)) return; if (e.pointerId === held) { held = null; if (extra.size) { held = [...extra][0]; extra.delete(held); return; } cur?.pointer('up', at(e)); } }; c.onpointerup = up; c.onpointercancel = up; c.oncontextmenu = e => e.preventDefault();
 const key = (e, on) => { if (!cur || e.target.closest?.('button,a') || e.repeat && e.key === ' ') return; const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (d) { cur.arrow?.(d, on); if (on) cur.nudge?.(d); e.preventDefault(); } else if (e.key === ' ') { cur.key?.(on); e.preventDefault(); } }; addEventListener('keydown', e => key(e, true)); addEventListener('keyup', e => key(e, false));
 $('snd').onclick = () => { sound.set(!sound.on); $('snd').setAttribute('aria-pressed', sound.on); $('snd').textContent = sound.on ? 'Sound on' : 'Sound off'; };
 addEventListener('resize', size); new ResizeObserver(() => cur && view()).observe($('dock')); size();

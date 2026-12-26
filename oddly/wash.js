@@ -1,6 +1,7 @@
 // Pressure washer: a mosaic hides under years of grime.
 import { THREE, studio, sound, buzz, clamp, rand, ease, canvasTex, steel, solid, lerp } from './core.js';
-const W = 8, H = 5, MW = 512, MH = 320;
+// upright phones get an upright mosaic
+const tall = innerWidth < innerHeight, [W, H, MW, MH] = tall ? [5, 8, 320, 512] : [8, 5, 512, 320];
 const ART = {
   Koi(x, w, h) {
     x.fillStyle = '#0f5f78'; x.fillRect(0, 0, w, h); x.lineWidth = 9; for (let i = 0; i < 26; i++) { x.strokeStyle = i % 2 ? '#1d8196' : '#0b4a63'; x.beginPath(); x.arc(w * .5, h * .5, 40 + i * 42, 0, 7); x.stroke(); }
@@ -15,7 +16,7 @@ const ART = {
   }
 };
 function mosaic(draw) { // redraw the picture as small stones with grout
-  const w = 1280, h = 800, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); draw(x, w, h); const d = x.getImageData(0, 0, w, h).data, S = 16;
+  const [w, h] = tall ? [800, 1280] : [1280, 800], c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); if (tall && draw !== ART.Sunrise) { x.translate(w, 0); x.rotate(Math.PI / 2); draw(x, h, w); } else draw(x, w, h); const d = x.getImageData(0, 0, w, h).data, S = 16;
   return canvasTex(w * 1.6, h * 1.6, (y) => { y.scale(1.6, 1.6); y.fillStyle = '#8b857a'; y.fillRect(0, 0, w, h); for (let j = 0; j < h; j += S)for (let i = 0; i < w; i += S) { const k = (Math.min(h - 1, j + 8) * w + i + 8) * 4, b = rand(.88, 1.1); y.fillStyle = `rgb(${d[k] * b},${d[k + 1] * b},${d[k + 2] * b})`; y.save(); y.translate(i + S / 2, j + S / 2); y.rotate(rand(-.07, .07)); y.beginPath(); y.roundRect(-S / 2 + 1.1, -S / 2 + 1.1, S - 2.2, S - 2.2, 2.4); y.fill(); y.fillStyle = 'rgba(255,255,255,.13)'; y.fillRect(-S / 2 + 2, -S / 2 + 2, S - 5, 2); y.restore(); } });
 }
 export function washToy(ui) {
@@ -43,7 +44,7 @@ export function washToy(ui) {
     start: reset, stop() { on = false; jet.set(0); hiss.set(0); },
     pointer(type, ndc) { ray.setFromCamera(ndc, cam); const p = ray.ray.intersectPlane(pl, v); if (p) { aim.set(clamp(p.x, -W / 2 - .2, W / 2 + .2), 0, clamp(p.z, -H / 2 - .2, H / 2 + .2)); } if (type === 'down') { on = true; touched = true; pos.copy(aim); prev.copy(aim); } if (type === 'up') on = false; },
     update(dt) {
-      tt += dt; let go = on && !done; if (!touched) { go = tt > .4 && tt < 5; const k = (tt - .4) * .55; aim.set(-2.9 + 5.8 * Math.abs((k % 2) - 1), 0, -1.35 + Math.floor(k + .0) * .42); if (tt < .5) { pos.copy(aim); prev.copy(aim); } }
+      tt += dt; let go = on && !done; if (!touched) { go = tt > .4 && tt < 5; const k = (tt - .4) * .55; aim.set(W * -.36 + W * .72 * Math.abs((k % 2) - 1), 0, -1.35 + Math.floor(k + .0) * .42); if (tt < .5) { pos.copy(aim); prev.copy(aim); } }
       prev.copy(pos); pos.lerp(aim, ease(26, dt)); let work = 0; if (go) { const d = prev.distanceTo(pos), n = Math.max(1, Math.ceil(d / .1)); for (let i = 1; i <= n; i++)work += brush(lerp(prev.x, pos.x, i / n), lerp(prev.z, pos.z, i / n), Math.max(dt / n, .006)); }
       const jt = go ? .012 : 0; wand.position.set(pos.x + .34 + rand(-jt, jt), .6, pos.z + .8 + rand(-jt, jt)); wand.rotation.set(1.02, 0, -.5); const tip = wand.position, { rx, rz } = N0[noz], a = fan.geometry.attributes.position; fan.visible = go; a.setXYZ(0, tip.x, tip.y, tip.z); a.setXYZ(1, pos.x - rx, .01, pos.z); a.setXYZ(2, pos.x + rx, .01, pos.z); a.setXYZ(3, tip.x, tip.y, tip.z); a.setXYZ(4, pos.x, .01, pos.z - rz * 1.2); a.setXYZ(5, pos.x, .01, pos.z + rz * 1.2); a.needsUpdate = true; fan.material.opacity = .2 + rand(0, .12);
       if (go) for (let i = 0; i < 26; i++) { const k = di++ % N * 3, x = rand(-rx, rx), z = rand(-rz, rz); dp[k] = pos.x + x; dp[k + 1] = .03; dp[k + 2] = pos.z + z; dv[k] = x * 5 + rand(-2, 2); dv[k + 1] = rand(.1, .75); dv[k + 2] = z * 3 + rand(-2.4, .8); dl[k / 3] = 1; }
@@ -51,7 +52,7 @@ export function washToy(ui) {
       cnt += (Math.min(1, work / 60) - cnt) * ease(12, dt); jet.set(go ? .2 : 0, (noz === 'Jet' ? 2600 : 1500) + cnt * 1300); hiss.set(go ? .05 + .06 * cnt : 0, 5200); if (go && work > 10) buzz(6);
       const was = pct; upload(dt); if (!done && Math.floor(pct * 4) > mile) { mile = Math.floor(pct * 4); if (mile < 4) sound.tone({ f: 440 * 2 ** (mile * 4 / 12), dur: .5, gain: .12, type: 'triangle', room: .8 }); }
       if (!done && pct > .965) { done = true; on = false; dirt.fill(0); wet.fill(1); shine = .001; sound.chord(); buzz([20, 40, 60]); ui.refresh(); } if (shine) { shine += dt; uShine.value = -7 + shine * 9; }
-      const d = 10.6 * Math.max(1, 1.5 / cam.aspect * .86), low = Math.max(0, 1 - cam.aspect); cam.position.set(0, d * .84, d * .56); cam.lookAt(0, 0, .25 + low * .6);
+      const f = Math.tan(cam.fov * Math.PI / 360) * 2, d = tall ? Math.max((W + .5) / f / cam.aspect + 2.2, (H * .86 + .9) / f / ui.room) : 10.6 * Math.max(1, 1.5 / cam.aspect * .86), low = Math.max(0, 1 - cam.aspect); cam.position.set(0, d * .84, d * .56); cam.lookAt(0, 0, .25 + (tall ? 0 : low * .6));
     }
   };
 }
