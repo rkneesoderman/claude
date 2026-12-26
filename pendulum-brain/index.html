@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pendulum brain</title>
+<meta name="claude:search" content="A small neural network learns to balance a pendulum upright by driving a cart left and right, live in the page. Watch sixty brains try at once on a tomato-red stage, follow each generation's score, then shove the pole to test the winner. Also known as cart-pole or the inverted pendulum, trained by neuroevolution.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#240d18);--ink:light-dark(#2a0f1c,#ffeee6);--soft:light-dark(#6d5560,#c9a9b0);--line:light-dark(#e6dcdf,#4d2c3a);--add:light-dark(#e0452a,#f0593a);--sub:light-dark(#2f5fd0,#5a86ea)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 'Familjen Grotesk',system-ui,sans-serif;overflow-x:clip}
+.stage{background:#ff6b4a;color:#2a0f1c}
+.in{max-width:1240px;margin:auto;padding:24px max(16px,4vw)}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px}
+h2{font-size:22px;line-height:1.2;margin:0 0 6px}
+p{margin:0;max-width:66ch}
+#status{font-size:17px;min-height:3em}
+canvas{display:block;width:100%;height:clamp(200px,34vw,390px);touch-action:manipulation}
+canvas.push{cursor:pointer}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button,label.sel{font:inherit;font-weight:700;min-height:44px;padding:0 18px;border:2px solid #2a0f1c;border-radius:8px;background:transparent;color:#2a0f1c;cursor:pointer}
+button.main{background:#2a0f1c;color:#fff}
+button:hover{background:#2a0f1c;color:#fff}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:2px}
+label.sel{display:flex;align-items:center;gap:8px;padding-right:6px}
+select{font:inherit;font-weight:700;min-height:40px;border:0;background:transparent;color:inherit;cursor:pointer}
+option{background:#fff;color:#2a0f1c}
+[hidden]{display:none!important}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,72px);padding-block:36px 48px}
+.two p{color:var(--soft)}
+#net{display:block;width:100%;height:290px;margin-top:12px}
+#net text{fill:var(--ink);font-size:14px}
+#chart{position:relative;height:262px;margin:28px 0 28px 0;padding-left:36px;outline-offset:4px}
+#bars{position:absolute;inset:0 0 0 36px;display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--soft)}
+#bars i{flex:1;max-width:44px;height:100%;display:flex;align-items:flex-end}
+#bars i::before{content:"";width:100%;height:var(--h);background:var(--add);border-radius:4px 4px 0 0}
+#bars i:hover::before{background:var(--ink)}
+.g{position:absolute;left:0;right:0;border-top:1px solid var(--line);font-size:13px;color:var(--soft)}
+.g span{position:absolute;top:-10px;background:var(--bg);padding-right:6px}
+#tip{position:absolute;top:-28px;right:0;font-size:14px}
+#axis{position:absolute;top:calc(100% + 4px);left:36px;font-size:13px;color:var(--soft)}
+table{border-collapse:collapse;width:100%;margin-top:8px}th,td{text-align:left;padding:4px 0;border-bottom:1px solid var(--line)}
+summary{min-height:44px;line-height:44px;cursor:pointer}
+.how{border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));column-gap:clamp(28px,5vw,72px);row-gap:12px;padding-block:32px 48px}.how h2{grid-column:1/-1;margin:0}
+@media(max-width:640px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<section class="stage"><div class="in">
+<h1>Pendulum brain</h1>
+<p id="status">Sixty small neural networks are about to try.</p>
+<canvas id="c" role="img" aria-label="Carts on a rail, each balancing a pole"></canvas>
+<div class="bar">
+  <span class="bar" id="trainBar" style="margin:0">
+    <button class="main" id="pause">Pause</button>
+    <label class="sel">Speed <select id="speed"><option value="1">Real time</option><option value="5">5 times</option><option value="0">Fastest</option></select></label>
+    <button id="try">Try the best so far</button>
+  </span>
+  <span class="bar" id="testBar" style="margin:0" hidden>
+    <button class="main" id="left">← Push left</button>
+    <button class="main" id="right">Push right →</button>
+    <button id="off">Switch brain off</button>
+    <button id="more">Keep training</button>
+  </span>
+  <button id="reset">Start from scratch</button>
+</div>
+</div></section>
+<section class="in two">
+  <div>
+    <h2>The brain on stage</h2>
+    <p>Orange links add, blue links subtract, thicker is stronger. Circles fill as they fire.</p>
+    <svg id="net" role="img" aria-label="Network with four inputs, six hidden neurons and one output"></svg>
+  </div>
+  <div>
+    <h2>How long the typical brain lasts</h2>
+    <p>Median time upright in each generation, over five tries of up to 10 seconds.</p>
+    <div id="chart">
+      <div class="g" style="top:0"><span>10 s</span></div><div class="g" style="top:50%"><span>5 s</span></div>
+      <div id="bars"></div><div id="tip"></div><div id="axis">The first bar appears after generation 1</div>
+    </div>
+    <details><summary>Show the numbers</summary><table><thead><tr><th>Generation</th><th>Typical</th><th>Best</th></tr></thead><tbody id="rows"></tbody></table></details>
+  </div>
+</section>
+<section class="in how">
+  <h2>How it learns</h2>
+  <p>Nobody tells the network how to balance. Every brain starts with random links. Fifty times a second it reads the cart's position and speed and the pole's tilt and swing, then picks how hard to push the cart. It scores points for staying upright, near the middle, without wasted effort.</p>
+  <p>The best six brains survive unchanged. The rest are replaced by slightly altered copies of the top twelve. Training pauses once the best brain balances through 40 new tries, 20 seconds each, with random shoves.</p>
+</section>
+
+<script id="core">
+// Physics, network and evolution. No page code in here, so it also runs in Node.
+const Core = (() => {
+  const DT = .02, TRACK = 2.4, FALL = .9, FORCE = 15, HALF = .7; // seconds, metres, radians, newtons, half pole length
+  const M = 1, m = .1, G = 9.81;
+  const IN = 4, HID = 6, SIZE = (IN + 1) * HID + HID + 1;
+  const POP = 60, KEEP = 6, PARENTS = 12, TRIALS = 5, STEPS = 500;
+  const rnd = a => (Math.random() * 2 - 1) * a;
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+
+  // Weights: for each hidden neuron 4 links + bias, then 6 output links + bias.
+  function think(w, s, trace) {
+    const x = [s.x / TRACK, s.v / 3, s.a / .5, s.w / 3], h = [];
+    let k = 0, o = 0;
+    for (let j = 0; j < HID; j++) {
+      let t = 0;
+      for (let i = 0; i < IN; i++) t += w[k++] * x[i];
+      h.push(Math.tanh(t + w[k++]));
+    }
+    for (let j = 0; j < HID; j++) o += w[k++] * h[j];
+    o = Math.tanh(o + w[k]);
+    if (trace) Object.assign(trace, { x, h, o });
+    return o;
+  }
+
+  // Cart-pole equations of motion for a uniform rod; a = 0 is upright.
+  function move(s, u) {
+    const sin = Math.sin(s.a), cos = Math.cos(s.a);
+    const t = (u * FORCE + m * HALF * s.w * s.w * sin) / (M + m);
+    const aa = (G * sin - cos * t) / (HALF * (4 / 3 - m * cos * cos / (M + m)));
+    const xa = t - m * HALF * aa * cos / (M + m);
+    s.v += xa * DT; s.x += s.v * DT;
+    s.w += aa * DT; s.a += s.w * DT;
+  }
+  const failed = s => Math.abs(s.a) > FALL || Math.abs(s.x) > TRACK;
+  const start = () => ({ x: rnd(1), v: rnd(.4), a: rnd(.25), w: rnd(.4), dead: 0 });
+  const shoves = n => Array.from({ length: n }, () => ({ at: 60 + Math.floor(Math.random() * 380), by: rnd(1.3) }));
+
+  // After a fall the cart coasts and the pole drops to the rail (only for show).
+  function coast(s) {
+    s.dead++;
+    move(s, 0); s.v *= .9;
+    if (Math.abs(s.a) > 1.5) { s.a = Math.sign(s.a) * 1.5; s.w = 0; }
+    if (Math.abs(s.x) > TRACK) { s.x = Math.sign(s.x) * TRACK; s.v = 0; }
+  }
+
+  class Trainer {
+    constructor(saved) {
+      this.gen = 1; this.history = []; this.learned = 0; // the generation that first passed the exam
+      this.pop = Array.from({ length: POP }, () => Array.from({ length: SIZE }, () => gauss()));
+      this.best = this.pop[0];
+      if (saved) Object.assign(this, saved);
+      this.begin();
+    }
+    save() { const { gen, history, learned, pop, best } = this; return { gen, history, learned, pop, best }; }
+    begin() {
+      this.t = 0;
+      this.trials = Array.from({ length: TRIALS }, () => ({ from: start(), shoves: shoves(2) }));
+      this.runs = this.pop.map(() => this.trials.map(t => ({ ...t.from })));
+      this.score = this.pop.map(() => 0); this.life = this.pop.map(() => 0);
+    }
+    // One tick for every brain in every trial. Returns true when a generation ended.
+    step() {
+      let alive = 0;
+      this.runs.forEach((run, i) => run.forEach((s, k) => {
+        if (s.dead) return coast(s);
+        for (const p of this.trials[k].shoves) if (p.at === this.t) s.w += p.by;
+        const u = think(this.pop[i], s);
+        move(s, u);
+        if (failed(s)) { s.dead = 1; return; }
+        alive++; this.life[i]++;
+        this.score[i] += 1 - .4 * Math.abs(s.x) / TRACK - .3 * Math.abs(s.a) / FALL - .1 * u * u;
+      }));
+      this.t++;
+      if (alive && this.t < STEPS) return false;
+      this.evolve();
+      return true;
+    }
+    evolve() {
+      const order = this.pop.map((_, i) => i).sort((a, b) => this.score[b] - this.score[a]);
+      const secs = this.life.map(n => n * DT / TRIALS).sort((a, b) => a - b);
+      this.history.push({ gen: this.gen, median: (secs[POP / 2 - 1] + secs[POP / 2]) / 2, best: secs[POP - 1] });
+      const top = order.map(i => this.pop[i]);
+      const passed = exam(top[0]);
+      if (passed || !this.learned) this.best = top[0]; // never swap a proven brain for an unproven one
+      if (passed && !this.learned) this.learned = this.gen;
+      const size = Math.max(.08, .5 * .93 ** this.gen); // mutations shrink as brains improve
+      this.pop = top.map((w, i) => i < KEEP ? w : top[Math.floor(Math.random() * PARENTS)].map(v => v + gauss() * size));
+      this.gen++;
+      this.begin();
+    }
+  }
+
+  // Fresh starts and shoves the brain was not selected on.
+  function exam(w, tries = 40, steps = 1000) {
+    for (let n = 0; n < tries; n++) {
+      const s = start(), sh = [...shoves(2), ...shoves(2).map(p => ({ ...p, at: p.at + 440 }))];
+      for (let t = 0; t < steps; t++) {
+        for (const p of sh) if (p.at === t) s.w += p.by;
+        move(s, think(w, s));
+        if (failed(s)) return false;
+      }
+    }
+    return true;
+  }
+  return { DT, TRACK, HALF, IN, HID, POP, think, move, failed, start, coast, exam, Trainer };
+})();
+</script>
+<script>
+{
+const $ = id => document.getElementById(id), { DT, TRACK, HALF, IN, HID, POP } = Core;
+const cv = $('c'), g = cv.getContext('2d'), INK = '#2a0f1c';
+let T, mode = 'train', paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let one, upright = 0, brainOn = true, nudge = null, trace = {}, last = 0, debt = 0;
+
+function draw() {
+  const r = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); }
+  g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H);
+  const k = Math.min(W / (TRACK * 2 + .7), (H - 30) / (HALF * 2 + .5)), rail = H - 22, X = x => W / 2 + x * k;
+  g.fillStyle = '#d94a2d'; g.fillRect(X(-TRACK - .3), rail, (TRACK * 2 + .6) * k, 10);
+  g.fillStyle = INK;
+  for (const s of [-1, 1]) g.fillRect(X(s * (TRACK + .3)) - 4, rail - 18, 8, 28);
+  g.fillRect(X(0) - 1, rail + 10, 2, 8);
+  const cart = (s, lead) => {
+    const x = X(s.x), w = .42 * k, h = .2 * k, y = rail - h - .07 * k, L = HALF * 2 * k;
+    const tx = x + Math.sin(s.a) * L, ty = y - Math.cos(s.a) * L;
+    g.lineCap = 'round'; g.lineWidth = lead ? .075 * k : 2; g.strokeStyle = lead ? '#fff' : INK;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(tx, ty); g.stroke();
+    g.fillStyle = lead ? '#fff' : INK;
+    g.beginPath(); g.arc(tx, ty, (lead ? .09 : .04) * k, 0, 7); g.fill();
+    g.fillStyle = INK; g.beginPath(); g.roundRect(x - w / 2, y, w, h, .04 * k); g.fill();
+    if (!lead) return;
+    for (const d of [-.13, .13]) { g.beginPath(); g.arc(x + d * k, rail - .06 * k, .06 * k, 0, 7); g.fill(); }
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, .045 * k, 0, 7); g.fill();
+    if (nudge && nudge.left > 0) {
+      const d = nudge.dir, bx = tx - d * .2 * k;
+      g.fillStyle = INK; g.beginPath(); g.moveTo(bx, ty); g.lineTo(bx - d * 16, ty - 11); g.lineTo(bx - d * 16, ty - 4);
+      g.lineTo(bx - d * 44, ty - 4); g.lineTo(bx - d * 44, ty + 4); g.lineTo(bx - d * 16, ty + 4); g.lineTo(bx - d * 16, ty + 11); g.fill();
+    }
+  };
+  if (mode === 'test') return cart(one, true);
+  for (let i = POP - 1; i >= 0; i--) {
+    const s = T.runs[i][0], a = 1 - s.dead / 45;
+    if (a <= 0) continue;
+    g.globalAlpha = i ? .22 * a : a; cart(s, !i);
+  }
+  g.globalAlpha = 1;
+}
+
+let edges = [], nodes = [];
+function buildNet() {
+  const svg = $('net'), W = svg.clientWidth, H = 290, names = ['Position', 'Speed', 'Tilt', 'Swing'];
+  const P = [], xi = 84, xh = W / 2 + 10, xo = W - 76;
+  for (let i = 0; i < IN; i++) P.push([xi, H * (i + .5) / IN]);
+  for (let j = 0; j < HID; j++) P.push([xh, H * (j + .5) / HID]);
+  P.push([xo, H / 2]);
+  let e = '';
+  for (let j = 0; j < HID; j++) {
+    for (let i = 0; i < IN; i++) e += line(P[i], P[IN + j]);
+    e += line(P[IN + j], P[IN + HID]);
+  }
+  function line(a, b) { return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`; }
+  svg.innerHTML = e + P.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="12" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><circle cx="${p[0]}" cy="${p[1]}" r="0"/>`).join('')
+    + names.map((n, i) => `<text x="${xi - 20}" y="${P[i][1] + 5}" text-anchor="end">${n}</text>`).join('')
+    + `<text x="${xo + 20}" y="${H / 2 - 3}">Push</text><text x="${xo + 20}" y="${H / 2 + 14}">cart</text>`;
+  edges = [...svg.querySelectorAll('line')]; nodes = [...svg.querySelectorAll('circle')].filter((_, i) => i % 2);
+  shown = null;
+}
+let shown = null;
+function drawNet() {
+  const w = mode === 'test' ? T.best : T.pop[0];
+  if (shown !== w) {
+    shown = w;
+    edges.forEach((l, n) => { // five edges per hidden neuron: four in, one out
+      const j = Math.floor(n / 5), i = n % 5, v = i < IN ? w[j * 5 + i] : w[HID * 5 + j];
+      l.setAttribute('stroke', v > 0 ? 'var(--add)' : 'var(--sub)');
+      l.setAttribute('stroke-width', Math.min(7, .4 + Math.abs(v) * 1.8).toFixed(1));
+    });
+  }
+  const s = mode === 'test' ? one : T.runs[0][0], on = !s.dead && (mode === 'train' || brainOn);
+  if (on) Core.think(w, s, trace);
+  const v = on ? [...trace.x, ...trace.h, trace.o] : [];
+  nodes.forEach((c, i) => {
+    const a = Math.max(-1, Math.min(1, v[i] || 0));
+    c.setAttribute('r', (Math.sqrt(Math.abs(a)) * 11).toFixed(1));
+    c.setAttribute('fill', a > 0 ? 'var(--add)' : 'var(--sub)');
+  });
+}
+
+const sec = n => n.toFixed(1) + ' s';
+function chart() {
+  const h = T.history = T.history.slice(-40);
+  $('bars').innerHTML = h.map((d, i) => `<i data-i="${i}" style="--h:${Math.max(.5, d.median * 10)}%"></i>`).join('');
+  $('rows').innerHTML = h.map(d => `<tr><td>${d.gen}</td><td>${sec(d.median)}</td><td>${sec(d.best)}</td></tr>`).join('');
+  $('axis').textContent = h.length ? (h.length > 1 ? `Generations ${h[0].gen} to ${h.at(-1).gen}` : 'Generation 1') : 'The first bar appears after generation 1';
+  tip(h.length - 1);
+}
+function tip(i) { const d = T.history[i]; $('tip').textContent = d ? `Generation ${d.gen}: ${sec(d.median)}, best ${sec(d.best)}` : ''; }
+$('bars').onpointerover = e => { const b = e.target.closest('i'); if (b) tip(+b.dataset.i); };
+$('bars').onpointerleave = () => tip(T.history.length - 1);
+
+function status() {
+  let s;
+  if (mode === 'train') {
+    const up = T.runs.filter(r => !r[0].dead).length;
+    s = `Generation ${T.gen}: ${up} of ${POP} brains still balancing. The white pole ${T.gen > 1 ? 'is the best brain from last time' : 'is one brain picked at random'}.`;
+  } else if (!brainOn) s = 'Brain off. Without it, the pole falls.';
+  else if (one.dead) s = 'It fell. Setting it up again.';
+  else s = `${T.learned ? `Learned in ${T.learned} generation${T.learned > 1 ? 's' : ''}.` : 'Still learning, so it may fall.'} Upright for ${Math.floor(upright * DT)} s. Push the pole with the buttons, the arrow keys or a tap beside it.`;
+  if ($('status').textContent !== s) $('status').textContent = s;
+}
+function setMode(m) {
+  mode = m; debt = 0; nudge = null;
+  $('trainBar').hidden = m !== 'train'; $('testBar').hidden = m !== 'test'; cv.className = m === 'test' ? 'push' : '';
+  if (m === 'test') { setBrain(true); one = { x: 0, v: 0, a: .12, w: 0, dead: 0 }; upright = 0; }
+}
+function setBrain(on) { brainOn = on; $('off').textContent = on ? 'Switch brain off' : 'Switch brain on'; }
+function setPause(p) { paused = p; $('pause').textContent = p ? 'Play' : 'Pause'; }
+function push(dir) {
+  if (mode !== 'test' || one.dead) return;
+  one.w += dir * 1.1; nudge = { dir, left: 18 };
+}
+function tick() { // one 20 ms step; returns true when training should hand over
+  if (mode === 'train') {
+    if (!T.step()) return false;
+    chart();
+    if (T.learned === T.gen - 1) { setMode('test'); return true; }
+    return false;
+  }
+  if (nudge) nudge.left--;
+  if (one.dead) { Core.coast(one); if (one.dead > 70) { one = { x: 0, v: 0, a: .12, w: 0, dead: 0 }; upright = 0; } return false; }
+  Core.move(one, brainOn ? Core.think(T.best, one) : 0); upright++;
+  if (Core.failed(one)) one.dead = 1;
+  return false;
+}
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (mode === 'test' || !paused) {
+    const sp = mode === 'test' ? 1 : +$('speed').value;
+    if (sp) { debt += dt * sp; while (debt >= DT) { debt -= DT; if (tick()) break; } }
+    else { const end = performance.now() + 10; while (performance.now() < end) if (tick()) break; }
+  }
+  draw(); drawNet(); status();
+  requestAnimationFrame(frame);
+}
+
+$('pause').onclick = () => setPause(!paused);
+$('try').onclick = () => setMode('test');
+$('more').onclick = () => { setMode('train'); setPause(false); };
+$('left').onclick = () => push(-1); $('right').onclick = () => push(1);
+$('off').onclick = () => { setBrain(!brainOn); };
+$('reset').onclick = () => { T = new Core.Trainer(); setMode('train'); setPause(false); chart(); };
+cv.onpointerdown = e => { if (mode === 'test') push(e.offsetX < cv.clientWidth / 2 + one.x * Math.min(cv.clientWidth / (TRACK * 2 + .7), (cv.clientHeight - 30) / (HALF * 2 + .5)) ? 1 : -1); };
+addEventListener('keydown', e => {
+  if (mode !== 'test' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'ArrowLeft') push(-1); else if (e.key === 'ArrowRight') push(1); else return;
+  e.preventDefault();
+});
+const ro = new ResizeObserver(buildNet);
+function boot(saved) {
+  T = new Core.Trainer(saved && saved.pop ? saved : null);
+  setPause(paused); setMode(T.learned ? 'test' : 'train'); chart(); buildNet(); ro.observe($('net'));
+  requestAnimationFrame(t => { last = t; frame(t); });
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => T.save());
+hot?.ready ? hot.ready(boot) : boot(hot?.data);
+}
+</script>
+</body>
+</html>
