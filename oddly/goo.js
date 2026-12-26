@@ -17,13 +17,13 @@ class Engine {
   async inline() {
     if (this.run || this.loading) return; this.loading = true; this.w?.terminate(); this.w = null;
     for (const src of ['solver/solver.wasm.js', 'goo-worker.js']) await new Promise(r => { const s = document.createElement('script'); s.src = src; s.onload = s.onerror = r; document.head.append(s); });
-    this.run = self.makeGoo(); if (this.last) this.run({ ...this.last, steps: 0 }); this.busy = false;
+    this.run = self.makeGoo(); if (this.last) this.run({ ...this.last, dt: 0 }); this.busy = false;
   }
   send(o) { if (o.clear) { this.q.add = []; this.q.clear = 1; } if (o.add) this.q.add = [...(this.q.add || []), ...o.add]; if (o.material) { this.q.material = o.material; this.last = { material: o.material }; } if (o.iso) this.q.iso = o.iso; }
   step(dt, extra) {
-    this.acc = Math.min(this.acc + dt, 1 / 30); if (this.busy || this.acc < 1 / 61) return;
-    const m = { ...this.q, ...extra, steps: 1 }; this.acc = Math.max(0, this.acc - 1 / 60); this.q = {}; this.busy = true;
-    if (this.w) this.w.postMessage(m); else if (this.run) this.got(this.run(m)); else { this.q = m; delete this.q.steps; }
+    this.acc = Math.min(this.acc + dt, 1 / 40); if (this.busy) return; // always simulate the time that really passed
+    const m = { ...this.q, ...extra, dt: this.acc }; this.acc = 0; this.q = {}; this.busy = true;
+    if (this.w) this.w.postMessage(m); else if (this.run) this.got(this.run(m)); else { this.q = m; delete this.q.dt; }
   }
   got(r) {
     this.busy = false; const g = this.geo; this.info = r;
@@ -31,12 +31,12 @@ class Engine {
     g.index.array.set(r.idx); g.index.clearUpdateRanges(); g.index.addUpdateRange(0, r.idx.length); g.index.needsUpdate = true; g.setDrawRange(0, r.idx.length); this.onframe?.(r);
   }
 }
-const mat = (eta, G, Y, o = {}) => [o.K || 15000, G, eta / G, Y, o.fric || 0, o.tens ?? .012, o.g || G0, o.slip || 0];
+const mat = (eta, G, Y, o = {}) => [o.K || 9000, G, eta / G, Y, o.fric || 0, o.tens ?? .012, o.g || G0, o.slip || 0];
 function frameCam(cam, aspect, y = .8, dist = 12.2, up = 4.9) { const d = dist * Math.max(1, 1.02 / aspect * .78); cam.fov = 30; cam.position.set(0, up * d / dist, d); cam.lookAt(0, y, 0); }
 
 export function gooToy(ui) {
   const st = studio(), E = new Engine(), cam = new THREE.PerspectiveCamera(30, 1, .1, 200), shake = new Shake(); st.set.add(E.mesh);
-  const VIS = { 0.5: mat(4, 5000, 1e9), 3: mat(60, 5000, 6000), 10: mat(250, 5000, 4000), 50: mat(2500, 5000, 2200), 200: mat(30000, 5000, 2600) };
+  const VIS = { 0.5: 6, 3: 70, 10: 500, 50: 3000, 200: 30000 }; // thickness, in cells squared per second
   const COL = { Orange: ['#e06205', '#e06205'], Sherbet: ['#ff5a3c', '#ffd23e'], Berry: ['#c3184f', '#ff9fc0'], Cream: ['#f3e6cf', '#7a3a1d'] };
   let visc = 10, colour = 'Orange', drops = 0, wait = .5, topY = 14, down = null, ballPos = null, drag = 0, auto = true, stringT = 0, simT = 0; const due = []; // sounds and drops follow the goo's own clock, so slow devices stay in step
   const barMat = new THREE.MeshPhysicalMaterial({ roughness: .3, clearcoat: 1, clearcoatRoughness: .07 }), bars = [0, 1].map(() => { const b = new THREE.Mesh(roundedBox(2.06, .5, .5, .1), barMat); b.castShadow = true; st.set.add(b); return b; });
@@ -44,11 +44,11 @@ export function gooToy(ui) {
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(), v = new THREE.Vector3();
   const tintOf = i => i % 4 / 3 * (colour === 'Orange' ? 0 : 1);
   function look() { E.a.value.set(COL[colour][0]); E.b.value.set(COL[colour][1]); }
-  function reset() { E.send({ clear: 1, material: VIS[visc] }); drops = 0; due.length = 0; wait = .45; topY = 14; auto = true; }
-  E.onframe = r => { simT += 1 / 60; wait -= 1 / 60; while (due.length && due[0].t <= simT) due.shift().f(); let m = 14; for (let i = 1; i < r.pos.length; i += 9)if (r.pos[i] > m && r.pos[i] < 33) m = r.pos[i]; topY = m; };
+  function reset() { E.send({ clear: 1, material: mat(1, 1, 1) }); drops = 0; due.length = 0; wait = .45; topY = 14; auto = true; }
+  E.onframe = r => { simT += r.dt; wait -= r.dt; while (due.length && due[0].t <= simT) due.shift().f(); let m = 14; for (let i = 1; i < r.pos.length; i += 9)if (r.pos[i] > m && r.pos[i] < 33) m = r.pos[i]; topY = m; };
   const hover = 33;
   function drop() {
-    if (drops >= 6) return; const o = drops % 2, t = tintOf(drops), v0 = visc < 1 ? 75 : visc < 5 ? 45 : 10; // thin paint is thrown down harder so it splashes
+    if (drops >= 6) return; const o = drops % 2, t = tintOf(drops), v0 = visc < 1 ? 50 : visc < 5 ? 35 : 10; // thin paint is thrown down harder so it splashes
     E.send({ add: [-6, 6].map(s => [0, 32 + (o ? 0 : s), hover, 32 + (o ? s : 0), o ? 10 : 2.2, 2.2, o ? 2.2 : 10, -v0, t]) });
     const h = hover - 2.5 - topY, delay = (-v0 + Math.sqrt(v0 * v0 + 2 * G0 * Math.max(h, 1))) / G0, thick = clamp(Math.log10(visc * 2) / 2.6);
     sound.noise({ f: 500, to: 1100, q: 2, dur: .12, gain: .05 });
@@ -83,7 +83,7 @@ export function gooToy(ui) {
         const l = st.set.worldToLocal(ballPos.clone()); l.y = Math.max(l.y, .3); l.x = clamp(l.x, -2.7, 2.7); l.z = clamp(l.z, -2.7, 2.7); l.y = Math.min(l.y, 3.4); ball.position.copy(l); m = [l.x / C + 32, l.y / C + 14, l.z / C + 32];
         stringT -= dt * drag; if (stringT < 0) { stringT = rand(.25, .5); sound.noise({ f: rand(300, 700), to: rand(700, 1500), q: 5, dur: .09, gain: .14 }); sound.tone({ f: rand(110, 200), to: rand(200, 420), dur: .07, gain: .08 }); }
       }
-      E.step(dt, { ball: m, r: 3 }); frameCam(cam, cam.aspect); shake.apply(cam, dt);
+      E.step(dt, { ball: m, r: 3, flow: { nu: VIS[visc] } }); frameCam(cam, cam.aspect); shake.apply(cam, dt);
     }
   }; toy.engine = E; return toy;
 }
@@ -93,11 +93,11 @@ export function pressToy(ui) {
   // each thing: solver material, shapes to place, colours
   const cyl = (h, r, y, t = 0) => [2, 32, 14.4 + y + h, 32, r, h, r, 0, t];
   const ITEMS = {
-    'Layer cake': { m: mat(1e6, 4500, 1100), a: [0, 1, 2, 3, 4, 5].map(i => cyl(1.45, 8, i * 2.95, i % 2)), c: ['#d92f62', '#fff0d8'] },
-    Jelly: { m: mat(1e7, 2600, 1e9, { tens: .4, K: 11000 }), a: [[0, 32, 14.5 + 6, 32, 7, 6, 7, 0, 0]], c: ['#e3173e', '#e3173e'], glass: 1 },
-    Clay: { m: mat(1e6, 5000, 1700), a: [[1, 32, 14.4 + 8.5, 32, 8.5, 8.5, 8.5, 0, 0]], c: ['#b5552c', '#b5552c'], matte: 1 },
-    Honey: { m: mat(700, 5000, 5000), a: [cyl(7, 7.5, 0)], c: ['#e08a00', '#e08a00'], glass: 1 },
-    Sand: { m: mat(1e6, 5000, 160, { fric: .75, tens: .002 }), a: [cyl(7.5, 8, 0)], c: ['#3aa6c9', '#3aa6c9'], matte: 1, sand: 1 }
+    'Layer cake': { m: mat(1e6, 4500, 1100), a: [0, 1, 2, 3, 4, 5].map(i => cyl(1.45, 7.6, i * 2.95, i % 2)), c: ['#d92f62', '#fff0d8'] },
+    Jelly: { m: mat(1e7, 2600, 1e9, { tens: .4, K: 9000 }), a: [[0, 32, 14.5 + 6, 32, 7, 6, 7, 0, 0]], c: ['#e3173e', '#e3173e'], glass: 1 },
+    Clay: { m: mat(1e6, 4500, 1700), a: [[1, 32, 14.4 + 8.5, 32, 8.5, 8.5, 8.5, 0, 0]], c: ['#b5552c', '#b5552c'], matte: 1 },
+    Honey: { m: mat(700, 4500, 5000), a: [cyl(7, 7.5, 0)], c: ['#e08a00', '#e08a00'], glass: 1 },
+    Sand: { m: mat(1e6, 4000, 160, { fric: .75, tens: .002 }), a: [cyl(7.5, 8, 0)], c: ['#3aa6c9', '#3aa6c9'], matte: 1, sand: 1 }
   };
   let item = 'Layer cake', hold = false, plate = 45, kg = 0, best = 0, touched = false, t0 = 0, crackle = 0, wasDown = false; const MIN = 15.4, MAX = 38, hum = sound.loop('lowpass', 6), squish = sound.loop('bandpass', 2);
   const ram = new THREE.Group(); st.set.add(ram);
@@ -115,11 +115,11 @@ export function pressToy(ui) {
     key(down) { this.pointer(down ? 'down' : 'up'); },
     update(dt) {
       t0 += dt; const go = hold || (!touched && t0 > .7 && t0 < 3.6); const load = clamp(kg / 160), v = go ? -(plate > 32 ? 16 : 9) * (1 - .55 * load) : 26, moving = go ? plate > MIN + .05 : plate < MAX - .05;
-      E.step(dt, { plate: { v, min: MIN, max: MAX, r: 15 } }); ram.position.y += ((plate - 14.15) * C - ram.position.y) * ease(40, dt);
+      E.step(dt, { damp: item === 'Jelly' ? 4 : 14, plate: { v, min: MIN, max: MAX, r: 15 } }); ram.position.y += ((plate - 14.15) * C - ram.position.y) * ease(40, dt);
       hum.set(moving ? .16 + .2 * load : 0, 90 + 130 * load); squish.set(go && moving && kg > 2 ? .05 + .1 * load : 0, 380 + 500 * load);
       if (go && moving && kg > 3) { crackle -= dt; if (crackle < 0) { crackle = rand(.03, .11); const s = item === 'Sand'; sound.noise({ f: s ? rand(3000, 7000) : rand(300, 1100), to: s ? 2500 : rand(500, 1800), q: s ? 1 : 5, dur: s ? .03 : .06, gain: .12 }); buzz(5); } }
       if (go && plate <= MIN + .05 && !wasDown) { wasDown = true; shake.hit(.6); buzz(40); sound.tone({ f: 90, to: 36, dur: .4, gain: .7 }); sound.noise({ f: 1800, to: 200, dur: .16, gain: .3, type: 'lowpass' }); } if (!go) wasDown = false;
-      frameCam(cam, cam.aspect, .75, 11.6, 3.4); if (go && kg > 4 && !document.hidden) shake.hit(.14 + .1 * load); shake.apply(cam, dt);
+      frameCam(cam, cam.aspect, .75, 11.6, 3.4); shake.apply(cam, dt);
     }
   };
 }

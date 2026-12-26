@@ -55,7 +55,7 @@ export async function soapToy(ui) {
     const c = V(), seen = new Set, pts = []; for (const f of faces) for (const p of f.v) { const k = p.x.toFixed(3) + p.y.toFixed(3) + p.z.toFixed(3); if (!seen.has(k)) { seen.add(k); pts.push(p); c.add(p); } }
     c.divideScalar(pts.length); const at = c.clone().applyQuaternion(rot).add(pos), flat = new Float32Array(pts.length * 3); pts.forEach((p, i) => flat.set([p.x - c.x, p.y - c.y, p.z - c.z], i * 3));
     const desc = R.ColliderDesc.convexHull(flat); if (!desc) return null;
-    const b = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setRotation(rot).setLinearDamping(.05).setAngularDamping(.4)); world.createCollider(desc.setFriction(.45).setRestitution(.06).setDensity(1).setContactForceEventThreshold(1), b);
+    const b = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setRotation(rot).setLinearDamping(.15).setAngularDamping(1.4)); world.createCollider(desc.setFriction(.45).setRestitution(0).setDensity(1).setContactForceEventThreshold(1), b);
     if (lin) b.setLinvel(lin, true); if (ang) b.setAngvel(ang, true);
     const m = new THREE.Mesh(geometry(faces, c), getMat()); m.castShadow = m.receiveShadow = true; S.add(m); const o = { faces, c, b, m, v: 0 }; pieces.push(o); sync(o); return o;
   }
@@ -97,7 +97,7 @@ export async function soapToy(ui) {
   function topOf(o) { const b = new THREE.Box3().setFromObject(o.m); S.updateMatrixWorld(); const bb = { minX: 9, maxX: -9, minZ: 9, maxZ: -9, y: -9 }; for (const f of o.faces) for (const p of f.v) { const q = p.clone().sub(o.c).applyQuaternion(o.m.quaternion).add(o.m.position); bb.minX = Math.min(bb.minX, q.x); bb.maxX = Math.max(bb.maxX, q.x); bb.minZ = Math.min(bb.minZ, q.z); bb.maxZ = Math.max(bb.maxZ, q.z); bb.y = Math.max(bb.y, q.y); } return bb; }
   function finishKnife() {
     const n = turn ? V(0, 0, 1) : V(1, 0, 0), d = turn ? kx : kx, k = cut(n, d, .55), H = V(turn ? 0 : kx, .06, turn ? kx : 0);
-    sound.noise({ f: 900, to: 180, dur: .07, gain: .7, type: 'lowpass' }); sound.tone({ f: 240, to: 95, dur: .09, gain: .5 }); sound.noise({ f: 3800, to: 1800, dur: .02, gain: .25 }); buzz(18); shake.hit(.28); if (k) { cuts += k; freeze = .05; crumbs(H, 14, turn ? V(1.4, .02, .03) : V(.03, .02, .6)); }
+    sound.noise({ f: 900, to: 180, dur: .07, gain: .7, type: 'lowpass' }); sound.tone({ f: 240, to: 95, dur: .09, gain: .5 }); sound.noise({ f: 3800, to: 1800, dur: .02, gain: .25 }); buzz(18); shake.hit(.28); if (k) { cuts += k; crumbs(H, 14, turn ? V(1.4, .02, .03) : V(.03, .02, .6)); }
     if (k && !turn) { const l = pieces.slice(-2).map(o => { const b = topOf(o); return b.maxX - b.minX; }), mm = Math.min(...l) * 25; if (last && Math.abs(mm - last) / last < .14) { streak++; sound.tone({ f: 520 * Math.pow(2, Math.min(streak, 12) * 2 / 12), dur: .35, gain: .13, type: 'triangle', delay: .05, room: .7 }); } else streak = 0; last = mm; msg = `${mm.toFixed(0)} mm slice` + (streak ? `, ${streak + 1} even in a row` : ''); } else if (k) msg = `${pieces.length} pieces`; ui.refresh();
   }
   function startShave() {
@@ -145,7 +145,7 @@ export async function soapToy(ui) {
       }
       creak.set(speed ? .05 + .06 * speed : 0, 700 + 500 * Math.sin(t * 9) * .4); if (speed > .02) { gr -= dt * (.4 + speed); if (gr < 0) { gr = rand(.012, .04); grain(speed); if (Math.random() < .25) { buzz(4); const p = tool === 'Peeler' ? plane.position.clone().setZ(rand(-.7, .7)) : V(turn || tool === 'Wires' ? rand(-1.5, 1.5) : kx, 2 * HY, turn ? kx : rand(-.6, .6)); crumbs(p, 1, V(.02, .02, .02), .7); } } }
       if (queue.length) queue.shift()();
-      world.step(); for (const o of [...pieces]) {
+      world.timestep = clamp(dt, 1 / 240, 1 / 45); world.step(); for (const o of [...pieces]) {
         const v0 = o.v; const lv = o.b.linvel(); o.v = Math.hypot(lv.x, lv.y, lv.z); if (v0 - o.v > .9 && taps < 5) { taps++; const s = clamp(o.b.mass() * 1.4, .05, 1); sound.tone({ f: 620 - 420 * Math.sqrt(s) + rand(-50, 50), to: 150, dur: .05 + .05 * s, gain: .07 + .3 * s * clamp(v0 / 5) }); sound.noise({ f: 1500 + rand(-400, 900), dur: .02, gain: .08 }); }
         sync(o); if (o.m.position.y < -7.4) drop(o);
       } taps = Math.max(0, taps - dt * 40);

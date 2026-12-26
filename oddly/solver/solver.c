@@ -25,6 +25,7 @@ static int lo[3], hi[3];
 // material
 static float K=22000,G=6000,tau=.05f,yield0=1e9f,fric=0,tens=.01f,grav=200,rho0=5;
 // pedestal: half size, top height. Goo slides off its edges.
+static float drag=0; EX void damping(float d){drag=d;}
 static float ped=20, top=14, slip=0;
 // press plate: disc
 static float plY=1e9f, plV=0, plR=0, plF=0;
@@ -105,7 +106,7 @@ EX void step(float dt){
   float cx=NX*.5f,cz=NZ*.5f;
   for(int z=lo[2];z<hi[2];z++)for(int y=lo[1];y<hi[1];y++){ V*g=grid+(z*NY+y)*NX;
     for(int x=lo[0];x<hi[0];x++){ float m=wasm_f32x4_extract_lane(g[x],3); if(m<=0)continue;
-      float v[4]; wasm_v128_store(v,MUL(g[x],SPL(1/m))); v[1]-=grav*dt;
+      float v[4]; wasm_v128_store(v,MUL(g[x],SPL(1/m))); v[1]-=grav*dt; {float q=1/(1+drag*dt);v[0]*=q;v[1]*=q;v[2]*=q;}
       float dx=x-cx,dz=z-cz;
       if(y<=top&&__builtin_fabsf(dx)<=ped&&__builtin_fabsf(dz)<=ped){
         if(y>top-2){ v[0]*=slip;v[2]*=slip; if(v[1]<0)v[1]=0; } else v[0]=v[1]=v[2]=0; }
@@ -163,6 +164,71 @@ EX void step(float dt){
   for(int i=0;i<n;)if(wasm_f32x4_extract_lane(ps[i].x,1)<2.5f)ps[i]=ps[--n];else i++;
 }
 
+
+// ---- liquids: incompressible, with implicit viscosity ----
+// Nothing here can store energy like a spring, so paint never bounces or wobbles,
+// and it stays stable at one or two steps a frame however thick it is.
+// Speeds live on cell faces: U[0] on x faces, U[1] on y faces, U[2] on z faces.
+#define NC (NX*NY*NZ)
+static float U[3][NC],WT[3][NC],BB[3][NC],DG[3][NC],phi[NC],rhs[NC],den[NC],pd[NC]; static unsigned char ty[NC]; static int act[3][NC/2],nact[3],fl[NC/2],nfl;
+static const int SS[3]={1,NX,NX*NY};
+static inline int solidCell(int x,int y,int z){ return y<(int)top&&x>=NX/2-(int)ped&&x<NX/2+(int)ped&&z>=NZ/2-(int)ped&&z<NZ/2+(int)ped; }
+EX void flow(float dt,float nu,float free_){
+  if(!n)return; V a=ps[0].x,b=a; for(int i=1;i<n;i++){a=wasm_f32x4_min(a,ps[i].x);b=wasm_f32x4_max(b,ps[i].x);}
+  float A[4],B[4];wasm_v128_store(A,a);wasm_v128_store(B,b);int l[3],h[3],M[3]={NX,NY,NZ};
+  for(int k=0;k<3;k++){l[k]=(int)A[k]-2;h[k]=(int)B[k]+4;if(l[k]<1)l[k]=1;if(h[k]>M[k]-1)h[k]=M[k]-1;}
+  #define ROWS for(int z=l[2]-1;z<=h[2];z++)for(int y=l[1]-1;y<=h[1];y++)
+  int len=h[0]-l[0]+2;
+  ROWS{int o=(z*NY+y)*NX+l[0]-1;for(int c=0;c<3;c++){__builtin_memset(U[c]+o,0,len*4);__builtin_memset(WT[c]+o,0,len*4);}__builtin_memset(den+o,0,len*4);__builtin_memset(ty+o,0,len);}
+  // particles -> faces
+  for(int i=0;i<n;i++){P*p=ps+i;float X[4],v[4],C[3][4];wasm_v128_store(X,p->x);wasm_v128_store(v,p->v);wasm_v128_store(C[0],p->c0);wasm_v128_store(C[1],p->c1);wasm_v128_store(C[2],p->c2);
+    ty[((int)X[2]*NY+(int)X[1])*NX+(int)X[0]]=1;
+    for(int c=0;c<4;c++){ float q[3]={X[0]-(c==0?0:.5f),X[1]-(c==1?0:.5f),X[2]-(c==2?0:.5f)}; int g[3]={(int)q[0],(int)q[1],(int)q[2]}; float f[3]={q[0]-g[0],q[1]-g[1],q[2]-g[2]};
+      int o=(g[2]*NY+g[1])*NX+g[0]; float w00=(1-f[1])*(1-f[2]),w10=f[1]*(1-f[2]),w01=(1-f[1])*f[2],w11=f[1]*f[2],x0=1-f[0],x1=f[0];
+      if(c==3){ den[o]+=w00*x0;den[o+1]+=w00*x1;den[o+NX]+=w10*x0;den[o+NX+1]+=w10*x1;o+=NX*NY;den[o]+=w01*x0;den[o+1]+=w01*x1;den[o+NX]+=w11*x0;den[o+NX+1]+=w11*x1; continue; }
+      float cx=C[0][c],cy=C[1][c],cz=C[2][c],e=v[c]-cx*f[0]-cy*f[1]-cz*f[2]; float*u=U[c]+o,*w=WT[c]+o;
+      #define PUT(d,W,E) {float t0=(W)*x0,t1=(W)*x1;u[d]+=t0*(E);u[d+1]+=t1*((E)+cx);w[d]+=t0;w[d+1]+=t1;}
+      PUT(0,w00,e) PUT(NX,w10,e+cy) PUT(NX*NY,w01,e+cz) PUT(NX*NY+NX,w11,e+cy+cz)
+  }}
+  // cell types: 0 air, 1 paint, 2 stone, 3 steel ball
+  float bs[3]={bvx,bvy,bvz};
+  ROWS for(int x=l[0]-1;x<=h[0];x++){int o=(z*NY+y)*NX+x;if(solidCell(x,y,z))ty[o]=2;else if(br>0){float dx=x+.5f-bx,dy=y+.5f-by,dz=z+.5f-bz;if(dx*dx+dy*dy+dz*dz<(br-.3f)*(br-.3f))ty[o]=3;}}
+  // close pinholes
+  nfl=0; for(int z=l[2];z<h[2];z++)for(int y=l[1];y<h[1];y++)for(int x=l[0];x<h[0];x++){int o=(z*NY+y)*NX+x;if(!ty[o]){int c=(ty[o-1]==1)+(ty[o+1]==1)+(ty[o-NX]==1)+(ty[o+NX]==1)+(ty[o-NX*NY]==1)+(ty[o+NX*NY]==1);if(c>=5)ty[o]=4;}if((ty[o]==1||ty[o]==4)&&nfl<NC/2)fl[nfl++]=o;}
+  for(int i=0;i<nfl;i++)ty[fl[i]]=1;
+  // speeds, gravity, contact with solids
+  for(int c=0;c<3;c++){ nact[c]=0; int S=SS[c]; float gv=c==1?-grav*dt:0;
+    for(int z=l[2];z<h[2];z++)for(int y=l[1];y<h[1];y++)for(int x=l[0];x<h[0];x++){int o=(z*NY+y)*NX+x;float w=WT[c][o];int t0=ty[o-S],t1=ty[o];
+      if(t0>1||t1>1){ int both=t0>1&&t1>1; int m=t0==3||t1==3; if(m)U[c][o]=bs[c],WT[c][o]=-1; else if(!both||!free_||w<=0)U[c][o]=0,WT[c][o]=w>0?-1:both&&!free_?-1:0; else {U[c][o]=U[c][o]/w;if(nact[c]<NC/2)act[c][nact[c]++]=o;} if(!both)WT[c][o]=-1; continue; }
+      if(w>1e-6f){U[c][o]=U[c][o]/w+gv;if(nact[c]<NC/2)act[c][nact[c]++]=o;}else {U[c][o]=0;WT[c][o]=0;} }}
+  // thickness: each face drags on its neighbours (solved backwards in time, so any strength is stable)
+  float k=nu*dt; if(k>1e-3f){ int its=k<.3f?4:k<2?9:k<20?20:34; float om=k<.3f?1:k<2?1.25f:k<20?1.55f:1.78f;
+    for(int c=0;c<3;c++){ float*u=U[c],*w=WT[c],*bb=BB[c],*dg=DG[c]; int*q=act[c],m=nact[c];
+      for(int i=0;i<m;i++){int o=q[i];bb[o]=u[o];int e=(w[o-1]!=0)+(w[o+1]!=0)+(w[o-NX]!=0)+(w[o+NX]!=0)+(w[o-NX*NY]!=0)+(w[o+NX*NY]!=0);dg[o]=1/(1+k*e);}
+      for(int it=0;it<its;it++){ if(it&1)for(int i=m-1;i>=0;i--){int o=q[i];float s=u[o-1]+u[o+1]+u[o-NX]+u[o+NX]+u[o-NX*NY]+u[o+NX*NY];u[o]+=om*((bb[o]+k*s)*dg[o]-u[o]);}
+        else for(int i=0;i<m;i++){int o=q[i];float s=u[o-1]+u[o+1]+u[o-NX]+u[o+NX]+u[o-NX*NY]+u[o+NX*NY];u[o]+=om*((bb[o]+k*s)*dg[o]-u[o]);} } } }
+  // pressure: make the flow keep its volume; crowded cells may expand a little
+  static float old[NC]; for(int i=0;i<nfl;i++)old[fl[i]]=phi[fl[i]]; ROWS __builtin_memset(phi+(z*NY+y)*NX+l[0]-1,0,len*4);
+  for(int i=0;i<nfl;i++){int o=fl[i];float d=0;int e=0;for(int c=0;c<3;c++){d+=U[c][o+SS[c]]-U[c][o];e+=(ty[o-SS[c]]<2)+(ty[o+SS[c]]<2);}
+    float ex=den[o]/rho0-1; ex=ex<0?0:ex>.6f?.6f:ex; d-=ex*.18f/dt; rhs[o]=-d; pd[o]=e?1.f/e:0; phi[o]=old[o]*.9f; }
+  for(int it=0;it<32;it++){ int r=it&1; for(int j=0;j<nfl;j++){int o=fl[r?nfl-1-j:j];float s=phi[o-1]+phi[o+1]+phi[o-NX]+phi[o+NX]+phi[o-NX*NY]+phi[o+NX*NY];phi[o]+=1.72f*((rhs[o]+s)*pd[o]-phi[o]);} }
+  for(int c=0;c<3;c++){int S=SS[c];for(int i=0;i<nact[c];i++){int o=act[c][i];int t0=ty[o-S],t1=ty[o];if(t0>1||t1>1)continue;if(t0==1||t1==1)U[c][o]-=phi[o]-phi[o-S];}}
+  // faces -> particles
+  float px0=NX*.5f-ped,px1=NX*.5f+ped,lim=2.5f/dt;
+  for(int i=0;i<n;){P*p=ps+i;float X[4],v[4]={0,0,0,0},C[3][4]={{0}};wasm_v128_store(X,p->x);
+    for(int c=0;c<3;c++){ float q[3]={X[0]-(c==0?0:.5f),X[1]-(c==1?0:.5f),X[2]-(c==2?0:.5f)}; int g[3]={(int)q[0],(int)q[1],(int)q[2]}; float f0=q[0]-g[0],f1=q[1]-g[1],f2=q[2]-g[2]; float*u=U[c]+(g[2]*NY+g[1])*NX+g[0];
+      float a0=u[0],a1=u[1],b0=u[NX],b1=u[NX+1]; u+=NX*NY; float c0=u[0],c1=u[1],d0=u[NX],d1=u[NX+1];
+      float ax=a0+(a1-a0)*f0,bx_=b0+(b1-b0)*f0,cx=c0+(c1-c0)*f0,dx=d0+(d1-d0)*f0, ab=ax+(bx_-ax)*f1,cd=cx+(dx-cx)*f1;
+      v[c]=ab+(cd-ab)*f2; C[2][c]=cd-ab; C[1][c]=(bx_-ax)*(1-f2)+(dx-cx)*f2; C[0][c]=((a1-a0)*(1-f1)+(b1-b0)*f1)*(1-f2)+((c1-c0)*(1-f1)+(d1-d0)*f1)*f2;
+      v[c]=v[c]>lim?lim:v[c]<-lim?-lim:v[c]; }
+    p->v=wasm_v128_load(v);p->c0=wasm_v128_load(C[0]);p->c1=wasm_v128_load(C[1]);p->c2=wasm_v128_load(C[2]);
+    float oy=X[1]; for(int c=0;c<3;c++)X[c]+=v[c]*dt;
+    if(X[1]<top+.12f&&X[0]>px0-.12f&&X[0]<px1+.12f&&X[2]>px0-.12f&&X[2]<px1+.12f){ if(oy>=top-.3f)X[1]=top+.12f; else {float e[4]={X[0]-px0,px1-X[0],X[2]-px0,px1-X[2]};int m=0;for(int j=1;j<4;j++)if(e[j]<e[m])m=j;if(m==0)X[0]=px0-.12f;if(m==1)X[0]=px1+.12f;if(m==2)X[2]=px0-.12f;if(m==3)X[2]=px1+.12f;} }
+    if(br>0){float dx=X[0]-bx,dy=X[1]-by,dz=X[2]-bz,d2=dx*dx+dy*dy+dz*dz;if(d2<br*br&&d2>1e-6f){float s=br/fsqrt(d2);X[0]=bx+dx*s;X[1]=by+dy*s;X[2]=bz+dz*s;}}
+    X[0]=mn(mx(X[0],2.6f),NX-3.6f);X[2]=mn(mx(X[2],2.6f),NZ-3.6f);X[1]=mn(X[1],NY-4);
+    if(X[1]<5.5f){ps[i]=ps[--n];continue;} X[3]=0;p->x=wasm_v128_load(X);i++; }
+}
+
 // ---- surface: splat to a grid twice as fine, blur, surface nets, smooth ----
 #define FX (NX*2)
 #define FY (NY*2)
@@ -201,6 +267,7 @@ EX int mesh(float iso,float floorY){
   blur(fld,l,h);blur(col,l,h);
   static const int ea[12]={0,2,4,6,0,1,4,5,0,1,2,3},eb[12]={1,3,5,7,2,3,6,7,4,5,6,7};
   for(int z=l[2];z<h[2]-1;z++)for(int y=l[1];y<h[1]-1;y++){int o=AT(0,y,z);for(int x=l[0];x<h[0]-1;x++){int i=o+x;
+    if(x+4<h[0]-1){V T=SPL(iso),c=wasm_f32x4_gt(wasm_v128_load(fld+i),T),all=c,any=c; static const int Q[7]={1,FX,FX+1,FX*FY,FX*FY+1,FX*FY+FX,FX*FY+FX+1};for(int k=0;k<7;k++){c=wasm_f32x4_gt(wasm_v128_load(fld+i+Q[k]),T);all=wasm_v128_and(all,c);any=wasm_v128_or(any,c);}if(!wasm_v128_any_true(any)||wasm_i32x4_all_true(all)){x+=3;continue;}}
     int m=(fld[i]>iso)|(fld[i+1]>iso)<<1|(fld[i+FX]>iso)<<2|(fld[i+FX+1]>iso)<<3|(fld[i+FX*FY]>iso)<<4|(fld[i+FX*FY+1]>iso)<<5|(fld[i+FX*FY+FX]>iso)<<6|(fld[i+FX*FY+FX+1]>iso)<<7;
     if(m==0||m==255)continue; if(nv>=MAXV)return ni=0;
     float px=0,py=0,pz=0,cs=0,fs=0;int k=0;

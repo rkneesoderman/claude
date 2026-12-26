@@ -133,9 +133,9 @@ export const steel = (o = {}) => new THREE.MeshPhysicalMaterial({ color: 0xc9d2d
 
 // camera shake that dies away on its own
 export class Shake {
-  constructor() { this.a = 0; this.t = 0; }
+  constructor(k = 0) { this.k = k; this.a = 0; this.t = 0; }
   hit(x) { if (!calm) this.a = Math.min(1.4, Math.max(this.a, x)); }
-  apply(cam, dt) { this.a *= Math.exp(-7 * dt); this.t += dt * 42; const a = this.a * this.a; cam.position.x += Math.sin(this.t * 1.1) * a * .3; cam.position.y += Math.sin(this.t * 1.7 + 1) * a * .3; cam.rotation.z += Math.sin(this.t * .9 + 2) * a * .02; }
+  apply(cam, dt) { this.a *= Math.exp(-7 * dt); this.t += dt * 42; const a = this.a * this.a * this.k; if (!a) return; cam.position.x += Math.sin(this.t * 1.1) * a * .3; cam.position.y += Math.sin(this.t * 1.7 + 1) * a * .3; cam.rotation.z += Math.sin(this.t * .9 + 2) * a * .02; }
 }
 // little solid bits that fly, bounce once and shrink away
 export class Bits {

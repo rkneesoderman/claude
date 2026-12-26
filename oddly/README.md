@@ -1,12 +1,14 @@
 # Oddly
 
-Six satisfying things to touch, based on the "oddly satisfying" videos people watch on loop. It runs in a browser on a phone or computer.
+Eight satisfying things to touch, based on the "oddly satisfying" videos people watch on loop. It runs in a browser on a phone or computer.
 
 | Toy | What you do |
 |---|---|
 | **Goo** | Bars of paint drop onto a stone block. Change the viscosity from 0.5 (splashes) to 200 (stacks), or drag a steel ball through it |
 | **Soap** | Cut a bar with a knife, push a wire grid through it to make cubes, or peel off a curl. Every cut is real, and shows the pattern inside |
-| **Coil** | A steel coil of 1, 10, 50 or 200 tonnes rolls down a concrete chute full of cars. Drag to steer. The cars stay crushed |
+| **Coil** | A steel coil of 1, 10, 50 or 200 tonnes rolls downhill through a concrete chute full of cars and into the sea. Nothing steers it or slows it. Drag to look around |
+| **Cloth** | A quilt made of 1 to 4,096 faces drops onto stairs, a cone or a ball. Grab it and drag |
+| **Grass** | A steel bar or ball pushes through 4,200 soft blades, in slow motion or at full speed |
 | **Press** | A hydraulic press on layer cake, jelly, clay, honey or sand |
 | **Wash** | Pressure wash the grime off a mosaic |
 | **Pop** | Bubble wrap. Tap, drag, or pop the lot |
@@ -23,10 +25,16 @@ npx http-server oddly
 
 ## How it works
 
-- `solver/solver.c` is a 3D material point solver, compiled to WebAssembly by `solver/build.sh` (needs clang and wasm-ld). It moves up to 26,000 particles and builds the smooth surface. Goo and Press both use it: paint, honey, clay, jelly and sand are the same equations with different numbers.
-- `goo-worker.js` runs the solver off the main thread. If a device can't keep up, the goo goes into slow motion instead of stuttering.
+- `solver/solver.c` moves up to 26,000 particles and builds the smooth surface around them. Goo uses an incompressible liquid solver (`flow`) with implicit viscosity, which cannot store energy, so paint never bounces. The press uses a material point solver (`step`) for things that hold a shape.
+- `solver/toys.c` is the quilt and the grass.
+- `solver/build.sh` compiles both to WebAssembly (needs clang and wasm-ld).
+- `goo-worker.js` runs the goo off the main thread. It always simulates the time that really passed, so it keeps the right speed on any screen.
 - `soap.js` splits solid shapes with a plane, and Rapier handles the tumbling.
 - `cars.js` divides each car into columns that push back harder the more they are squashed, so what a coil does to a car comes from its weight.
 - `core.js` has the studio, lighting and sound.
 
 `lib/` holds three.js (MIT) and Rapier (Apache 2.0), with their licences.
+
+## If it feels slow
+
+Press **Speed** to see the frame rate and which graphics chip the browser is using. Laptops with two chips often give the browser the weaker one. On Windows, go to Settings, Display, Graphics, pick your browser and choose High performance.
