@@ -22,20 +22,21 @@ On a Mac, use `pip3` instead of `pip`, and `mjpython` instead of `python` for `w
 
 | Type this | What it does |
 |---|---|
-| `python watch.py pads hold` | Stage 1: head up in place |
-| `python watch.py pads go` | Stage 2: head up while getting to a spot |
-| `python watch.py pads go --floor bare` | The walk it learned with grip pads, with the pads taken off |
-| `python watch.py bare go` | The walk it learned without pads |
-| `python learn.py pads` | Make it learn again (a few minutes, replaces the saved walk) |
-| `python learn.py pads 60 1,2,3 --fresh` | Learn from nothing, three attempts, keep the best |
-| `python grip_test.py` | Run the whole grip test again |
+| `python watch.py hold` | Stage 1: head up in place |
+| `python watch.py hold --shove 0.3` | The same, while being shoved once a second |
+| `python watch.py go` | Stage 2: walk to a spot and stop there |
+| `python watch.py go --hands pads` | The same with grip pads |
+| `python learn.py --more` | Keep learning from the saved walk (a few minutes, replaces it) |
+| `python grip_test.py` | Run the whole grip and shove test again |
+
+Learning from nothing (`python learn.py`) often gets stuck at stage 2, so use `--more`.
 
 ## Files
 
 - `sim/monkey.py` the body, weights and motors. Change sizes here, then learn again
-- `sim/walk.py` one attempt, and what counts as doing well
+- `sim/walk.py` how he moves, and what counts as doing well
 - `sim/learn.py` the learning
-- `sim/grip_test.py` the test with and without grip
-- `sim/watch.py` the 3D window
-- `sim/walks/` what it has learned
+- `sim/walk.json` what he has learned
+- `sim/grip_test.py` the test on slippery and grippy floors
+- `sim/watch.py` the 3D window, which shows plain shapes. The browser demo shows the furry model
 - `sim/tests/` checks: `pip install pytest`, then `python -m pytest tests`

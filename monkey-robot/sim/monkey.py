@@ -7,25 +7,36 @@ RATED = 0.363                  # N·m it can hold continuously (3.7 kgf·cm)
 TOP_SPEED = 11.9               # rad/s with no load (0.088 s per 60 degrees)
 KP, KD = 12.0, 0.25            # how hard a motor chases its target
 SLOWS = STALL / TOP_SPEED      # torque lost per rad/s: full torque when still, none at top speed
-JOINTS = ["r_swing", "r_out", "r_elbow", "l_swing", "l_out", "l_elbow", "head_turn", "head_nod"]
+JOINTS = ["r_swing", "r_out", "r_elbow", "r_wrist", "l_swing", "l_out", "l_elbow", "l_wrist", "head_turn", "head_nod"]
 SHOULDER_Z = 0.101             # shoulder height above the bottom of the base
-UPPER, FORE = 0.087, 0.118
-HAND = (0.055, 0.016, 0.01375) # half length, width and height: a knuckle pad with a 22 cm curve. Under 11 cm long it topples
-HAND_ANGLE = 16                # degrees the hand is tipped down from square to the forearm
+SHOULDER_Y = 0.052
+UPPER, FORE = 0.087, 0.087     # shoulder to elbow to wrist: the Deep Monke model at 0.32 scale, like everything here
+SOLE = 0.011                   # wrist to the bottom of the palm
+PALM_TILT = 4.6                # degrees, so the palm lies flat with the hands a little inside the shoulders
+HAND_GEOMS = ("palm", "index", "middle", "thumb")
 
 
 def _arm(side, s):
+    z = -SOLE + 0.006
     return f"""
-    <body name="{side}_shoulder" pos="0 {s*0.052} {SHOULDER_Z}">
+    <body name="{side}_shoulder" pos="0 {s*SHOULDER_Y} {SHOULDER_Z}">
       <joint name="{side}_swing" axis="0 -1 0" range="-150 150"/>
-      <geom type="sphere" size="0.012" mass="0.021" contype="0" conaffinity="0" class="fur"/>
+      <geom type="sphere" size="0.016" mass="0.021" contype="0" conaffinity="0" class="fur"/>
       <body name="{side}_upper">
-        <joint name="{side}_out" axis="{s} 0 0" range="-20 100"/>
-        <geom type="capsule" fromto="0 0 0 0 0 {-UPPER}" size="0.013" mass="0.034" class="fur"/>
+        <joint name="{side}_out" axis="{s} 0 0" range="-25 100"/>
+        <geom type="capsule" fromto="0 0 0 0 0 {-UPPER}" size="0.015" mass="0.034" class="fur"/>
         <body name="{side}_fore" pos="0 0 {-UPPER}">
           <joint name="{side}_elbow" axis="0 -1 0" range="0 140"/>
-          <geom type="capsule" fromto="0 0 0 0 0 {-FORE}" size="0.011" mass="0.022" class="fur"/>
-          <geom name="{side}_fist" type="ellipsoid" pos="0 0 {-FORE}" euler="0 {HAND_ANGLE} 0" size="{HAND[0]} {HAND[1]} {HAND[2]}" mass="0.013" class="fist"/>
+          <geom type="capsule" fromto="0 0 0 0 0 {-FORE + 0.006}" size="0.011" mass="0.043" class="fur"/>
+          <body name="{side}_hand" pos="0 0 {-FORE}">
+            <joint name="{side}_wrist" axis="0 -1 0" range="-110 60"/>
+            <body name="{side}_grip" euler="{s*PALM_TILT} 0 0">
+              <geom name="{side}_palm" type="box" pos="0.009 0 {-SOLE + 0.007}" size="0.022 0.016 0.007" mass="0.009" class="hand"/>
+              <geom name="{side}_index" type="capsule" fromto="0.030 {-s*0.0085} {z} 0.061 {-s*0.0095} {z}" size="0.006" mass="0.0015" class="hand"/>
+              <geom name="{side}_middle" type="capsule" fromto="0.030 {s*0.0075} {z} 0.059 {s*0.0095} {z}" size="0.006" mass="0.0015" class="hand"/>
+              <geom name="{side}_thumb" type="capsule" fromto="0.016 {-s*0.010} {z} 0.032 {-s*0.027} {z}" size="0.006" mass="0.001" class="hand"/>
+            </body>
+          </body>
         </body>
       </body>
     </body>"""
@@ -46,7 +57,7 @@ def xml(grip):
     <joint damping="{SLOWS + 0.01}" armature="0.003" frictionloss="0.02"/>
     <default class="fur"><geom rgba=".27 .67 .15 1" friction="0.25 0.002 0.0001" priority="1"/></default>
     <default class="face"><geom rgba=".85 .85 .85 1" contype="0" conaffinity="0" mass="0"/></default>
-    <default class="fist"><geom rgba=".2 .5 .12 1" friction="{grip} 0.003 0.0001" priority="2"/></default>
+    <default class="hand"><geom rgba=".45 .47 .45 1" friction="{grip} 0.003 0.0001" priority="2"/></default>
   </default>
   <worldbody>
     <light pos="0 0 3" dir="0 0 -1" castshadow="true"/>
@@ -87,7 +98,7 @@ def joint_torque(d):
     return d.actuator_force - SLOWS * d.qvel[6:]
 
 
-def lowest(d, hand):
-    """Height of the lowest point of a hand."""
-    g = d.geom(hand)
-    return g.xpos[2] - sum((a * r) ** 2 for a, r in zip(HAND, g.xmat[6:9])) ** 0.5
+
+def hand_geoms(m):
+    """Geom number -> which hand (0 right, 1 left)."""
+    return {m.geom(f"{side}_{g}").id: h for h, side in enumerate("rl") for g in HAND_GEOMS}

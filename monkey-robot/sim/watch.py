@@ -1,6 +1,6 @@
-"""Watch the monkey in a 3D window.  python watch.py [pads|bare|both] [hold|go] [--floor pads|bare]
+"""Watch the monkey in a 3D window.  python watch.py [go|hold] [--hands bare|pads] [--shove 0.2]
 Drag to look around, scroll to zoom, close the window to stop."""
-import argparse, json, pathlib, sys, time
+import argparse, json, pathlib, time
 import mujoco.viewer
 import numpy as np
 from monkey import BARE, PADS
@@ -11,14 +11,12 @@ class Closed(Exception): pass
 
 
 a = argparse.ArgumentParser()
-a.add_argument("walk", nargs="?", default="pads", choices=["pads", "bare", "both"])
 a.add_argument("stage", nargs="?", default="go", choices=["hold", "go"])
-a.add_argument("--floor", choices=["pads", "bare"], help="what its hands are like (default: what it learned with)")
+a.add_argument("--hands", default="bare", choices=["pads", "bare"])
+a.add_argument("--shove", type=float, default=0, help="shove him this hard once a second (metres per second)")
 a = a.parse_args()
-grip = dict(pads=PADS, bare=BARE, both=PADS)[a.floor or a.walk]
-f = pathlib.Path(__file__).parent / "walks" / f"{a.walk}.json"
-if not f.exists(): sys.exit(f"No learned walk yet. First run: python learn.py {a.walk}")
-params = np.array(json.loads(f.read_text())[a.stage])
+grip = dict(pads=PADS, bare=BARE)[a.hands]
+params = np.array(list(json.loads((pathlib.Path(__file__).parent / "walk.json").read_text())["walk"].values()))
 for seed in range(900, 1000):                        # a new target spot each time
     goal = spot(seed) if a.stage == "go" else None
     view = None; due = 0
@@ -37,8 +35,8 @@ for seed in range(900, 1000):                        # a new target spot each ti
         view.sync(); due += DT; time.sleep(max(0, due - time.time()))
 
     try:
-        r = rollout(params, grip, 20, seed, show, goal=goal)
+        r = rollout(params, grip, 15, seed, show, goal=goal, shove=a.shove)
     except Closed:
         break
-    print("fell over" if r["fell"] else "got there" if r["arrived"] else "ran out of time", f"after {r['time']:.1f}s")
+    print("fell over" if r["fell"] else "got there" if r["arrived"] else "still up", f"after {r['time']:.1f}s")
     view.close()

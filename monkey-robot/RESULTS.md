@@ -1,36 +1,42 @@
 # What the simulation found
 
-26 December 2026. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
+26 December 2026, second version: Deep Monke hands, wrists and a smoother walk. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
+
+## Less wobble
+
+Measured on a steady straight walk, on bare plastic and grip pads.
+
+| | First version | Now |
+|---|---|---|
+| Rocking side to side | 4 to 9 degrees each way | about 1 |
+| Rocking forward and back | 2 to 5 | under 0.5 |
+| Twisting | 7 to 17 | about 2 |
+
+What fixed it: a wrist motor in each arm, so a flat palm stays planted while the body moves over it, as in the game. The learning now also loses marks for wobbling and jittering. Slower steps made the wobble worse, so he takes 2.5 a second.
 
 ## Grip test
 
-Friction was 1.0 for soft grip pads and 0.3 for bare plastic. These are typical values, not measured ones. Each row is 40 tries, to spots 60 to 100 cm away and up to 35 degrees to either side, with 20 seconds to get there.
+One walk for every floor. 40 tries each, to spots 50 to 100 cm away and up to 60 degrees to either side, with 14 seconds to get there and stop.
 
-| Learned on | Tested on | Got there | Time | Fell | Hardest-working motor |
-|---|---|---|---|---|---|
-| Pads | Pads | 98% | 12.8 s | 0% | 119% |
-| Pads | Bare | 100% | 11.1 s | 0% | 109% |
-| Bare | Pads | 40% | 16.0 s | 35% | 112% |
-| Bare | Bare | 100% | 10.3 s | 0% | 87% |
-| Both | Pads | 92% | 12.3 s | 8% | 123% |
-| Both | Bare | 100% | 8.0 s | 0% | 90% |
+| Floor and hands | Friction | Got there | Time | Fell |
+|---|---|---|---|---|
+| Almost like ice | 0.1 | 15% | 12.7 s | 0% |
+| Slippery | 0.2 | 100% | 8.5 s | 0% |
+| **Bare plastic** | 0.3 | 100% | 7.8 s | 0% |
+| In between | 0.6 | 100% | 8.8 s | 0% |
+| **Grip pads** | 1.0 | 93% | 9.9 s | 0% |
+| Very grippy | 1.3 | 70% | 9.9 s | 0% |
 
-The last column is average effort compared with what the motor can keep up all day. Over 100% it would overheat on a long walk.
+Friction values are typical ones, not measured. **Bare plastic is still the better choice.** With pads he can't pivot, so he circles spots that are to the side or behind him.
 
-- **It does not need grip pads.** Bare plastic was as good or better, faster and easier on the motors.
-- **Too much grip makes turning hard,** because the hands can't pivot. In the demo, sharp turns with pads made it fall.
-- **Very slippery floors (friction 0.1) stop the single-surface walks.** The walk learned on both still got there every time.
-- All three held their head up in place 100% of the time.
+The hardest-working motor averages 53 to 60% of what it can keep up, where the first version was at 87 to 123%.
 
-## Changes to the robot
+## Shoves
 
-- **Hands:** small round fists and hands shorter than 11 cm topple. They need to be about 11 cm long with a gentle 22 cm curve.
-- **Base:** a rounded one rolls over. It needs a flat seat.
+Shoved once a second from random directions, he never fell at 0.2 or 0.3 m/s, fell in 60% of tries at 0.4, and always at 0.5. He is weakest when shoved forward while standing. The first version toppled at about 0.17 forward or backward.
 
 ## Not solved yet
 
-- **Getting up.** It starts already up on its hands, and can't rise from sitting or after a fall.
-- **Shoves.** It takes sideways shoves up to about 0.5 m/s, but falls forward or backward at about 0.2 m/s.
-- **Lifting its hands.** Both hands are down for most of the walk, so it is more of a shuffle than big swinging steps. They also skid.
-- **Overheating** with pads, as above.
-- **Knowing where to go.** The simulation tells it where the spot is. A real one needs steering or a camera.
+- **Getting up.** He starts already up on his hands, and can't rise from sitting or after a fall.
+- **Big swings.** His steps are small, about 2 cm each, with both hands down most of the time.
+- **Knowing where to go.** The simulation tells him where the spot is. A real one needs steering or a camera.

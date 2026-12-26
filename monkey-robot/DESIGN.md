@@ -21,7 +21,7 @@ A real, printed version of the Deep Monke monkey that learns skills digitally an
 
 | In the game | On the robot | Expected |
 |---|---|---|
-| Hand sticks where it touches | Grippy TPU pad on a solid fist | Yes, on floors with some grip |
+| Hand sticks where it touches | Flat palm with solid fingers, bare plastic | Yes, on floors with some grip |
 | Pushing the ground moves the body | Shoulders and elbows push the body up and forward | Yes |
 | Alternate hands to run | **Main skill:** walks one hand after the other, with its base off the floor as much as possible | To be tested first |
 | Fling with both hands to jump | Both arms push at once | Small hops, a few centimetres at best |
@@ -30,11 +30,12 @@ A real, printed version of the Deep Monke monkey that learns skills digitally an
 ## The robot
 
 - **Size:** about 25 cm tall sitting on its base. The game model is 78 cm, so this is about 0.32 scale, with a body about 7.5 cm wide.
-- **Weight target:** 600 g or less (motors 170 g, battery about 100 g, the rest is an estimate).
-- **8 motors:** each arm has shoulder forward/back, shoulder out/in and elbow (3 x 2). The head turns and nods (2). Three per arm is the fewest that can put a hand anywhere within reach.
-- **Arms:** start at 23 cm shoulder to fist, the model's own proportion. The length is a setting in the simulation and may get shorter.
+- **Weight target:** 640 g (motors 210 g, battery about 100 g, the rest is an estimate).
+- **10 motors:** each arm has shoulder forward/back, shoulder out/in, elbow and wrist (4 x 2). The head turns and nods (2).
+- **Arms:** 17.4 cm from shoulder to wrist, then the hand. These are the model's own proportions.
 - **Base:** smooth and replaceable, with a flat seat. The simulation showed a rounded one rolls over.
-- **Hands:** about 11 cm long with a gentle 22 cm curve. The simulation showed small fists topple. See [RESULTS.md](RESULTS.md).
+- **Hands:** the Deep Monke hand: a flat palm, two fingers and a thumb in one solid piece, about 8 cm long.
+- **Wrists:** one motor in each, so the palm stays flat on the floor. Without them he rocked and jittered. See [RESULTS.md](RESULTS.md).
 - **Shell:** thin printed plastic, green with pale face, ears and belly. The game mesh is a visual reference; the printable parts are drawn new.
 
 ## Parts
@@ -43,7 +44,7 @@ Based on the [XGO-Duck parts list](https://github.com/LuwuDynamics/xgoduck_hardw
 
 | Part | Amount |
 |---|---|
-| Feetech HD-1910 (HD-1910-C001) motor and cable | 8, plus 1 spare |
+| Feetech HD-1910 (HD-1910-C001) motor and cable | 10, plus 1 spare |
 | Arduino Uno Q | 1 |
 | XGO-Duck expansion board (balance sensor and motor connections) | 1 |
 | Ready-made 2-cell 18650 pack, 8.4 V when full, with built-in protection | 1 |
@@ -57,7 +58,7 @@ The simulated hands get two surfaces: soft TPU pads (friction about 1.0) and bar
 
 ## Is it strong enough?
 
-The motor's data sheet gives, at its highest listed voltage, 3.7 kgf·cm of torque it can hold and 15 kgf·cm when stalled. Rough sums at 600 g:
+The motor's data sheet gives, at its highest listed voltage, 3.7 kgf·cm of torque it can hold and 15 kgf·cm when stalled. Rough sums from before the simulation, at 600 g. In the simulation the hardest-working motor averages about 55% of what it can keep up:
 
 | Pose | Needed per shoulder | Verdict |
 |---|---|---|
@@ -84,7 +85,7 @@ Each step is its own piece of work. Only steps 1 and 2 get planned first.
 1. **Simulated monkey.** Simple shapes, right sizes, weights and motor limits. Check it can sit, push up and hold.
 2. **Learn to walk on its hands, with and without grip.** Grip means soft TPU pads, no grip means bare hard plastic fists. Pass: it walks forward for 20 seconds without tipping over, using both hands in turn, with average shoulder torque under 3.7 kgf·cm. This settles arm length and motors.
 3. **Printable parts**, then buy, print and assemble. Test one arm first.
-4. **Run the skill on the robot.** The XGO-Duck robot software expects a 15-motor duck, so it needs adapting to 8. Check its licence first; I did not find one for the hardware files.
+4. **Run the skill on the robot.** The XGO-Duck robot software expects a 15-motor duck, so it needs adapting to 10. Check its licence first; I did not find one for the hardware files.
 5. **New tricks.**
 
 ## Approaches considered
@@ -92,11 +93,11 @@ Each step is its own piece of work. Only steps 1 and 2 get planned first.
 | Approach | Trade-off | |
 |---|---|---|
 | Two legs with a monkey on top | Reuses the duck's legs, but isn't how this monkey moves | Dropped by the owner |
-| **Arms only, 3 motors each** | True to the game, fewer motors, rests on its belly. Must learn everything from scratch | **Chosen by the owner** |
+| **Arms only** (3 motors each at first, now 4 with wrists) | True to the game, fewer motors, rests on its seat. Must learn everything from scratch | **Chosen by the owner** |
 | Arms only, 2 motors each | Cheaper, but can't place its hands freely, so turning is poor | Not offered as a choice |
 
 ## Decided by whom
 
 - **Owner:** the monkey, no legs, moves with its arms like the games, learns digitally first, 3D printed.
-- **Claude, open to change:** 25 cm size, 8 motors, moving head, solid fists, parts, training tools, step order.
+- **Claude, open to change:** 25 cm size, 10 motors, moving head, solid hands, parts, training tools, step order.
 - **Not known yet:** which 3D printer, whether there is an NVIDIA card, and the budget. None of these changes steps 1 and 2.

@@ -1,125 +1,168 @@
-"""One attempt at holding its head up or walking to a target: a repeating arm pattern, corrected by what the tilt sensor feels."""
+"""How he moves, like the monkeys in Deep Monke: a planted palm stays put while the body travels over it, then lifts and swings
+forward. The learning picks the 21 numbers: pace, step, lift, height, sway, and how strongly he corrects a tilt."""
 import math
 import mujoco
 import numpy as np
-from monkey import RATED, joint_torque, lowest, make_model
+from monkey import FORE, RATED, SHOULDER_Y, UPPER, hand_geoms, joint_torque, make_model
 
 DT, SUB = 0.02, 8              # 50 decisions a second, 8 physics steps each
 HEAD_UP = 0.185                # metres. Sitting, the head is at 0.17, so this needs a push-up on the hands
-N = 27                         # how many numbers describe a walk
-#            swing        out         elbow
-CENTRE = np.r_[-29, 12, 45, np.zeros(12), 1.5, np.zeros(11)]      # a steady push-up, arms still
-SCALE = np.r_[15, 8, 20, np.full(6, 12.0), np.full(6, 5.0), 0.4, np.full(11, 0.15)]
-
-
-def targets(params, t, tilt, gyro, heading):
-    """Where each motor should point (radians). The left arm copies the right arm half a cycle later."""
-    v = CENTRE + SCALE * params
-    mid, wave, k = np.radians(v[:3]), np.radians(v[3:15]).reshape(4, 3), v[16:27]
-    f = np.clip(v[15], 0.5, 3.0)
-    roll, pitch = tilt
-    out = np.zeros(8)
-    for side, lag, s in ((0, 0.0, -1), (3, np.pi, 1)):
-        p = 2 * np.pi * f * t + lag
-        q = mid + wave[0] * np.sin(p) + wave[1] * np.cos(p) + wave[2] * np.sin(2 * p) + wave[3] * np.cos(2 * p)
-        q[0] += k[0] * pitch + k[1] * gyro[1] * 0.3 + s * k[8] * heading
-        q[1] += s * (k[2] * roll + k[3] * gyro[0] * 0.3)
-        q[2] += k[4] * pitch + k[5] * gyro[1] * 0.3 + s * (k[6] * roll + k[7] * gyro[0] * 0.3)
-        out[side:side + 3] = q
-    out[6] = np.clip(-k[9] * heading, -1, 1)
-    out[7] = np.clip(k[10], -0.6, 0.6)
-    return np.clip(out, LOW, HIGH)
-
-
+NAMES = ["pace", "hold", "step", "lift", "height", "ahead", "width", "sway", "sway_when", "lean", "wrist_tilt", "wrist_spin", "reach_tilt",
+         "reach_spin", "side_tilt", "side_spin", "push_tilt", "push_spin", "steer", "catch", "nod"]
+CENTRE = np.array([1.3, .62, .05, .018, .150, -.012, .040, .008, 0, 0, .5, .08, .1, .02, .3, .03, .02, .002, .5, 0, 0])
+SCALE = np.array([.3, .06, .02, .006, .007, .008, .004, .006, .5, .05, .4, .05, .2, .03, .3, .04, .03, .004, .4, .03, .15])
+FEWEST = np.array([.6, .5, .0, .006, .12, -.05, .034, 0, -2, -.2] + [-3] * 11)
+MOST = np.array([2.5, .85, .11, .05, .166, .04, .06, .04, 2, .2] + [3] * 11)
+N = len(NAMES)
 LOW, HIGH = make_model().jnt_range[1:].T
 
 
+def arm(x, y, z):
+    """Shoulder swing, shoulder out and elbow that put the wrist at (x forward, y outward, z up) from the shoulder."""
+    far = min(math.sqrt(x * x + y * y + z * z), UPPER + FORE - 1e-4)
+    elbow = math.acos(max(-1, min(1, (far * far - UPPER ** 2 - FORE ** 2) / (2 * UPPER * FORE))))
+    down = UPPER + FORE * math.cos(elbow)
+    out = math.asin(max(-1, min(1, y / down)))
+    return math.atan2(x, -z) - math.atan2(FORE * math.sin(elbow), down * math.cos(out)), out, elbow
+
+
+def targets(params, phase, walk, roll, pitch, gyro, heading):
+    """Where each motor should point. phase counts steps; walk goes from 0 (stand still) to 1 (walking)."""
+    v = np.minimum(np.maximum(CENTRE + SCALE * params, FEWEST), MOST).tolist()
+    _, hold, step, lift, height, ahead, width, sway, when, lean, wt, ws, rt, rs, st, ss, pt, ps, steer, catch, nod = v
+    wx, wy = gyro[0], gyro[1]
+    lean_now = pitch - lean
+    side = walk * sway * math.cos(2 * math.pi * (phase - hold / 2) + when)     # body goes over the planted hand
+    out = []
+    for lag, s in ((0.0, -1), (0.5, 1)):
+        u = (phase + lag) % 1.0
+        long = walk * step * (1 + s * max(-1, min(1, steer * heading)))        # turns by stepping further on one side
+        up = 0.0
+        if u < hold: x = long * (0.5 - u / hold)
+        else:                                                                  # swing, leaving and landing at floor speed
+            q = (u - hold) / (1 - hold); slope = -long * (1 - hold) / hold
+            x = long * (-0.5 + 3 * q * q - 2 * q ** 3) + slope * (q - 3 * q * q + 2 * q ** 3)
+            up = walk * lift * math.sin(math.pi * q) ** 2
+        x += ahead + rt * 0.1 * lean_now + rs * 0.1 * wy
+        y = width - SHOULDER_Y + s * side + st * 0.1 * s * -roll + ss * 0.1 * s * -wx + (catch * s * -wx if up else 0)
+        z = -height + up + s * (pt * roll + ps * wx)
+        swing, spread, elbow = arm(x, y, z)
+        out += [swing, spread, elbow, -(swing + elbow) - pitch * wt - wy * ws + lean]
+    return np.minimum(np.maximum(np.array(out + [max(-1, min(1, -0.8 * heading)), nod]), LOW), HIGH)
+
+
+def pace(params):
+    return float(np.clip(CENTRE[0] + SCALE[0] * params[0], FEWEST[0], MOST[0]))
+
+
 def spot(seed):
-    """A place to get to: 0.6 to 1.0 m away, up to 35 degrees to either side."""
+    """A place to get to: 0.5 to 1.0 m away, up to 60 degrees to either side."""
     rng = np.random.default_rng(seed + 10**6)
-    far, angle = rng.uniform(0.6, 1.0), np.radians(rng.uniform(-35, 35))
+    far, angle = rng.uniform(0.5, 1.0), np.radians(rng.uniform(-60, 60))
     return np.array([far * np.cos(angle), far * np.sin(angle)])
 
 
-def rollout(params, grip, seconds=6.0, seed=0, watch=None, vary=True, goal=None):
-    """grip is the hands' friction. Weight, grip, motor power, sensor noise and start pose vary with the seed.
-    With no goal it should stay where it is. With a goal (x, y) the attempt ends when it gets within 10 cm."""
+def lowest(m, d):
+    """How far below zero the hands reach, when the body is at height zero."""
+    low = 1.0
+    for g in hand_geoms(m):
+        R, s, z = d.geom_xmat[g].reshape(3, 3), m.geom_size[g], d.geom_xpos[g][2]
+        low = min(low, z - (np.abs(R[2]) @ s if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_BOX else s[0] + abs(R[2, 2]) * s[1]))
+    return low
+
+
+def rollout(params, grip, seconds=6.0, seed=0, watch=None, vary=True, goal=None, shove=0.0):
+    """He stands still, walks to the goal if there is one, then stands still again until the time is up.
+    grip is the hands' friction. Weight, grip, motor power, sensor noise and start vary with the seed. shove is in m/s, once a second."""
+    params = np.asarray(params, float)
     rng = np.random.default_rng(seed)
     m = make_model(grip)
+    hands = hand_geoms(m)
     if vary:
-        m.geom_friction[[m.geom("r_fist").id, m.geom("l_fist").id], 0] *= rng.uniform(0.85, 1.15)
+        m.geom_friction[list(hands), 0] *= rng.uniform(0.8, 1.2)
         k = rng.uniform(0.95, 1.10)
         m.body_mass *= k; m.body_inertia *= k
         power = rng.uniform(0.85, 1.0)        # a tired battery
         m.actuator_gainprm[:, 0] *= power; m.actuator_biasprm[:, 1:3] *= power; m.actuator_forcerange *= power
     d = mujoco.MjData(m)
-    zero = np.zeros(3)
-    d.qpos[7:] = np.clip(targets(params, 0, (0, 0), zero, 0) + rng.normal(0, 0.03, 8), LOW, HIGH)
+    start = targets(params, 0, 0, 0, 0, (0, 0, 0), 0)
+    d.qpos[7:] = np.clip(start + (rng.normal(0, 0.02, 10) if vary else 0), LOW, HIGH)
     mujoco.mj_forward(m, d)
-    d.qpos[2] = max(0, -min(lowest(d, "r_fist"), lowest(d, "l_fist"))) + 0.002
-    fists = {m.geom("r_fist").id: 0, m.geom("l_fist").id: 1}
-    floor = m.geom("floor").id
-    old = d.qpos[7:].copy(); clear = one = slip = down = 0.0; plants = [0, 0]; was = [True, True]; air = [0, 0]
-    tq = np.zeros(8); steps = 0; fell = False; heading = 0.0; head_up = height = 0.0; arrived = False; drift = 0.0
-    for i in range(int(seconds / DT)):
+    d.qpos[2] = max(0, -lowest(m, d)) + 0.001
+    floor, skull = m.geom("floor").id, m.geom("skull").id
+    total = int(seconds / DT)
+    old = start; before = np.zeros(3); plants, air = [0, 0], [0, 0]
+    phase = walk = clear = one = slip = head_up = tq = 0.0; fell = arrived = False; when = seconds
+    turn = 0.0; log = []; shakes = []
+    phase = float(rng.integers(2)) / 2
+    for i in range(total):
         R = d.xmat[1].reshape(3, 3)
         noise = rng.normal(0, 0.01, 5) if vary else np.zeros(5)
-        tilt = (np.arctan2(R[2, 1], R[2, 2]) + noise[0], np.arctan2(-R[2, 0], np.hypot(R[2, 1], R[2, 2])) + noise[1])
-        gyro = d.qvel[3:6] + noise[2:] * 5
-        heading = np.arctan2(R[1, 0], R[0, 0])
+        roll, pitch = math.atan2(R[2, 1], R[2, 2]), math.atan2(-R[2, 0], math.hypot(R[2, 1], R[2, 2]))
+        yaw = math.atan2(R[1, 0], R[0, 0]); gyro = d.qvel[3:6].copy()
+        heading = 0.0; far = 0.0
         if goal is not None:                      # steer by the direction to the goal
-            way = goal - d.qpos[:2]
-            heading = (heading - np.arctan2(way[1], way[0]) + np.pi) % (2 * np.pi) - np.pi
-        new = targets(params, i * DT, tilt, gyro, heading)
+            way = goal - d.qpos[:2]; far = float(np.hypot(*way))
+            if far < 0.10 and not arrived: arrived = True; when = i * DT
+            if not arrived: heading = max(-0.8, min(0.8, (yaw - math.atan2(way[1], way[0]) + math.pi) % (2 * math.pi) - math.pi))
+        going = goal is not None and not arrived and i > 25
+        walk = min(1.0, walk + DT / 0.8) if going else max(0.0, walk - DT / 0.8)
+        if walk > 0: phase += pace(params) * DT
+        new = targets(params, phase, walk, roll + noise[0], pitch + noise[1], (gyro + noise[2:] * 5).tolist(), heading)
+        if shove and i % 50 == 40:
+            a = rng.uniform(0, 2 * np.pi); d.qvel[:2] += shove * np.array([np.cos(a), np.sin(a)])
         d.ctrl[:] = old                           # orders arrive one decision (20 ms) late, as on real hardware
         mujoco.mj_step(m, d, SUB)
-        tq += np.abs(joint_torque(d))
+        tq = tq + np.abs(joint_torque(d)[:8])
         old = new
-        touch, body, where = [False, False], False, [None, None]
-        for n, (a, b) in enumerate(d.contact.geom[:d.ncon].tolist()):
+        touch, body = [False, False], False
+        pos = d.contact.pos
+        for c, (a, b) in enumerate(d.contact.geom[:d.ncon].tolist()):
             if floor != a and floor != b: continue
             g = a if b == floor else b
-            if g in fists: touch[fists[g]] = True; where[fists[g]] = d.contact.pos[n]
-            else: body = True
-        for h, name in enumerate(("r_fist", "l_fist")):
+            if g not in hands: body = True; continue
+            h = hands[g]
+            if not touch[h]:
+                touch[h] = True; v = np.zeros(6); mujoco.mj_objectVelocity(m, d, mujoco.mjtObj.mjOBJ_GEOM, g, v, 0)
+                x, y, z = pos[c] - d.geom_xpos[g]
+                slip += math.hypot(v[3] + v[1] * z - v[2] * y, v[4] + v[2] * x - v[0] * z) * DT
+        for h in (0, 1):
             if touch[h]:
-                v = np.zeros(6); mujoco.mj_objectVelocity(m, d, mujoco.mjtObj.mjOBJ_GEOM, m.geom(name).id, v, 0)
-                x, y, z = where[h] - d.geom(name).xpos
-                contact_v = v[3] + v[1] * z - v[2] * y, v[4] + v[2] * x - v[0] * z   # speed of the hand where it touches
-                slip += math.hypot(*contact_v) * DT; down += DT
-                if air[h] >= 2: plants[h] += 1     # a new plant only counts after 40 ms in the air
+                if air[h] >= 3: plants[h] += 1     # a new plant only counts after 60 ms in the air
                 air[h] = 0
             else: air[h] += 1
-        clear += not body; one += touch[0] != touch[1]; steps += 1
-        h = d.geom("skull").xpos[2]
-        head_up += h > HEAD_UP and R[2, 2] > 0.9     # high and within about 25 degrees of upright
-        height += np.clip((h - 0.15) / 0.07, 0, 1) * max(0, R[2, 2])
-        drift = max(drift, float(np.hypot(*d.qpos[:2])))
+        now = d.qvel[3:6].copy(); shake = np.abs(now - before).mean() / DT; before = now
+        if goal is None or walk > 0.5:             # wobble only counts while he does what he was asked
+            shakes.append(shake); log.append((roll, pitch, gyro[2], d.qpos[2]))
+        n = i + 1
+        clear += not body; one += touch[0] != touch[1]
+        head_up += d.geom_xpos[skull][2] > HEAD_UP and R[2, 2] > 0.9
         if watch: watch(m, d)
-        if goal is not None and np.hypot(*(goal - d.qpos[:2])) < 0.10:
-            arrived = True; break
         if R[2, 2] < 0.5 or not np.isfinite(d.qpos).all():
             fell = True; break
-    T = seconds / DT
-    left = 0.0 if goal is None else float(np.hypot(*(goal - d.qpos[:2])))
+    A = np.array(log[10:] if len(log) > 20 else log or [(0, 0, 0, 0)]); shakes = shakes or [0]
     full = 1.0 if goal is None else float(np.hypot(*goal))
-    return dict(progress=(full - left) / full if goal is not None else 0.0, arrived=arrived, drift=drift, fell=fell,
-                time=steps * DT, head_up=head_up / (steps if arrived else T), height=float(height / (steps if arrived else T)),
-                turned=float(abs(heading)), clear=clear / steps, one_hand=one / steps, slip=float(slip), plants=plants,
-                torque=float((tq / steps)[:6].max() / RATED))
+    left = 0.0 if goal is None or arrived else float(np.hypot(*(goal - d.qpos[:2])))
+    return dict(progress=(full - left) / full if goal is not None else 0.0, arrived=arrived, drift=float(np.hypot(*d.qpos[:2])), fell=fell,
+                time=n * DT, when=when, head_up=float(head_up / total), clear=clear / n, one_hand=one / n, slip=float(slip), plants=plants,
+                roll=float(np.degrees(A[:, 0].std())), pitch=float(np.degrees(A[:, 1].std())), twist=float(np.degrees(A[:, 2].std())),
+                bob=float(100 * A[:, 3].std()), shake=float(np.mean(shakes)), torque=float((tq / n).max() / RATED))
+
+
+def wobble(r):
+    """0 is perfectly smooth. Degrees of sideways and forward rocking, twisting, centimetres of bobbing, and jitter."""
+    return 0.10 * r["roll"] + 0.10 * r["pitch"] + 0.012 * r["twist"] + 0.15 * r["bob"] + 0.012 * r["shake"]
 
 
 def score_hold(r, seconds, fall_cost=1.0):
-    """Stage 1: head up, as high as it can, without wandering off, turning, falling or straining."""
-    s = r["head_up"] + 0.5 * r["height"] + 1.0 * r["clear"] * r["time"] / seconds
-    s -= 2.0 * min(r["drift"], 1) + 0.3 * r["turned"] + 0.3 * r["slip"] / r["time"]
+    """Stage 1: head up in place, base off the floor, calm, back on balance after a shove."""
+    s = r["head_up"] + r["clear"] * r["time"] / seconds - 0.5 * min(r["drift"], 1) - 0.5 * wobble(r)
     return float(s - max(0, r["torque"] - 0.8) - fall_cost * r["fell"])
 
 
 def score_go(r, seconds, fall_cost=1.0):
-    """Stage 2: get to the spot, soon, head up, stepping hand after hand instead of dragging its belly or skidding."""
-    steps = min(1, min(r["plants"]) / r["time"])     # one plant a second per hand earns full marks
-    s = 2.0 * np.clip(r["progress"], -1, 1) * (0.15 + 0.6 * r["clear"] + 0.25 * steps)
-    s += r["arrived"] * r["clear"] * (1.0 - 0.5 * r["time"] / seconds) + 0.8 * r["head_up"] + 0.2 * r["height"] + 0.8 * r["clear"] * r["time"] / seconds
-    s -= 0.5 * r["slip"] / r["time"] / 0.15 * 0.3
-    return float(s - max(0, r["torque"] - 0.8) - fall_cost * r["fell"])
+    """Stage 2: get to the spot and stop there, head up, lifting hand after hand, without wobbling, jittering or skidding."""
+    steps = min(1, min(r["plants"]) / max(1, r["when"]))
+    s = 2.0 * np.clip(r["progress"], -1, 1) * (0.3 + 0.35 * r["clear"] + 0.35 * steps) + r["arrived"] * (1 - 0.6 * r["when"] / seconds)
+    s += 0.5 * r["head_up"] - 1.0 * min(wobble(r), 2) * r["time"] / seconds - 2.0 * r["slip"] / r["time"]
+    return float(s - max(0, r["torque"] - 0.8) - fall_cost * (2 - r["time"] / seconds) * r["fell"])
