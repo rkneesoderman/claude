@@ -118,14 +118,16 @@ class Monkey:
         """Runs on its hands, facing +x at yaw 0. head = (turn, nod). amp 0 stands still."""
         pitch = pitch + amp * (.62 + .05 * math.sin(2 * TAU * ph))
         up = mix(.10, .055 + .035 * math.cos(2 * TAU * (ph - self.STANCE / 2)), amp)
-        B = rotmat("X", pitch)                          # tips the chest towards -y, its front
+        # shoulders swing: the reaching arm goes forward and up, the weight drops onto the planted one
+        swing, sway = .34 * amp * math.cos(TAU * ph), .20 * amp * math.cos(TAU * (ph - self.STANCE / 2))
+        B = rotmat("Z", -swing) @ rotmat("Y", sway) @ rotmat("X", pitch)                          # tips the chest towards -y, its front
         piv = V3(0, .04, .16)
         at = lambda p: B @ (V3(*p) - piv) + piv + V3(0, 0, up)
         R, P, Q = [B], [piv], [piv + V3(0, 0, up)]      # rotation, rest pivot, posed pivot for each part
         for sx, off in ((1, 0.), (-1, .5)):
             s0, e0, h0 = V3(sx * .16, .04, .41), V3(sx * .39, .09, .27), V3(sx * .61, .05, .11)
             S = at(s0)
-            f, lift = step(ph + off, self.S, .26, self.STANCE)
+            f, lift = step(ph + off, self.S, .36, self.STANCE)
             f, lift = f * amp, lift * amp
             tip = V3(sx * (.38 - .11 * amp), .0 - f - .10 * amp, self.FLOOR + lift)
             if track:                                   # on a curve: pin each hand to its own spot on the floor
@@ -750,7 +752,7 @@ def lights(c, k=(-2.5, -5.5, 5.5), r=(3.5, 3.0, 5.5)):
         aim(o, V3(*c) + V3(0, 0, .8))
 
 
-V_ = 5.2                                                # running speed, m/s
+V_ = 4.0                                                # running speed, m/s
 LANES = [(1.9, 1.15, .0), (.9, -1.35, .37), (-1.1, 1.3, .62), (-1.7, -.95, .85)]
 
 
@@ -923,7 +925,7 @@ def frame(t):
         lights((c, 0, 0), (-2.5, -5.0, 4.6), (3.5, 2.8, 4.8))
     else:                # through the hatch; the Stoker does not fit
         w0 = CUTS["E"]
-        for i, (m, t0, yw) in enumerate(zip(M, [.25, .55, .95, 1.25], [-2.5, 2.2, -2.0, 2.5])):
+        for i, (m, t0, yw) in enumerate(zip(M, [.05, .35, .65, .95], [-2.5, 2.2, -2.0, 2.5])):
             px, py, yaw, dist, stop, path_ = escape(i, u - t0)
             cheer = seg(t, 15.0, 15.2) * (stop > .99)
             spin = math.sin(math.pi * stop)             # a small hop while it turns to look back
@@ -960,7 +962,7 @@ if A.steps:
 if A.check:                                             # follow each palm while it should be planted
     pal = [np.nonzero(Monkey.W[:, c] > .95)[0] for c in (3, 6)]
     pal = [p[np.argsort(Monkey.rest[p, 2])[:60]] for p in pal]
-    for name, a, b in (("A run", 1.95, 2.88), ("B", 2.92, 6.28), ("C", 6.32, 8.98), ("D", 9.02, 11.0), ("E run", 12.25, 13.45)):
+    for name, a, b in (("A run", 1.95, 2.88), ("B", 2.92, 6.28), ("C", 6.32, 8.98), ("D", 9.02, 11.0), ("E run", 12.25, 13.7)):
         gapz, low, slip, none = [], [], [], 0
         prev = None
         T_ = np.arange(a, b, 1 / 48)
