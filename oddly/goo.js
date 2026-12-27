@@ -51,13 +51,13 @@ export function gooToy(ui) {
   E.onframe = r => { simT += r.dt; wait -= r.dt; while (due.length && due[0].t <= simT) due.shift().f(); let m = 14; for (let i = 1; i < r.pos.length; i += 9)if (r.pos[i] > m && r.pos[i] < 33) m = r.pos[i]; topY = m; };
   const hover = 33;
   function drop() {
-    if (drops >= (phone ? 4 : 6)) return; const o = drops % 2, t = tintOf(drops), v0 = visc < 1 ? 50 : visc < 5 ? 35 : 10; // thin paint is thrown down harder so it splashes
+    if (drops >= (phone ? 4 : 6)) return; const o = drops % 2, t = tintOf(drops++), v0 = visc < 1 ? 50 : visc < 5 ? 35 : 10; // thin paint is thrown down harder so it splashes
     E.send({ add: [-6, 6].map(s => [0, 32 + (o ? 0 : s), hover, 32 + (o ? s : 0), o ? 10 : 2.2, 2.2, o ? 2.2 : 10, -v0, t]) });
-    const h = hover - 2.5 - topY, delay = (-v0 + Math.sqrt(v0 * v0 + 2 * G0 * Math.max(h, 1))) / G0, thick = clamp(Math.log10(visc * 2) / 2.6);
+    wait = .75; const h = hover - 2.5 - topY, delay = (-v0 + Math.sqrt(v0 * v0 + 2 * G0 * Math.max(h, 1))) / G0, thick = clamp(Math.log10(visc * 2) / 2.6);
     sound.play('valve', { gain: .1, rate: 1.4 });
     due.push({ t: simT + delay, f() { sound.play('splat', { gain: .75, rate: 1.15 - .5 * thick, cut: 9000 - 6500 * thick });
     sound.play('thud', { gain: .3 + .3 * thick, rate: 1 - .25 * thick }); if (thick < .5) for (let i = 0; i < 9; i++)sound.play('drip', { gain: .16, delay: rand(.05, .6), rate: rand(.6, 1.3), pan: rand(-.5, .5) });
-    shake.hit(.35); buzz(14); } }); drops++; wait = .75;
+    shake.hit(.35); buzz(14); } });
   }
   const toy = {
     name: 'Goo', scene: st.scene, cam, get title() { return 'Viscosity ' + visc; },

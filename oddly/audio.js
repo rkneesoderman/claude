@@ -89,7 +89,7 @@ const BEDS = {
   sing: () => { const o = buf(3), n = o.length; for (const [f, a] of [[880, 1], [882, .7], [2042, .3], [3740, .1]]) for (let i = 0; i < n; i++) { const t = i / SR; o[i] += Math.sin(TAU * Math.round(f * 3) / 3 * t + .8 * Math.sin(TAU * 5 * t)) * a * (1 + .3 * Math.sin(TAU * 11 * t)); } return mix(o, loop(pinkish(3.35, 2500, 7500)), .5); }
 };
 // which sounds to have ready first for each toy
-const FIRST = { goo: 'splat blub drip', soap: 'chop creak thud @cream', coil: 'slam crumple scrap shatter clank @rumble @grind', cloth: 'soft @air', grass: '@leaves grit', dominoes: 'clack mal1 mal2 bell', beads: 'tick mal2 mal3 @beads', press: 'thud splat squish crack crunch valve drip blub splash clank can creak @hum @squelch', jelly: 'splat blub squish @squelch', music: 'mal0 mal1 mal2 mal3 bass0 bass1 chip0 chip1 chip2 tri0 tri1 box0 box1 pad0 pad1 @lights @vinyl', sand: 'soft crunch thud @sand', glass: 'ring tink shatter @sing', shredder: 'slam crumple scrap clank groan tink tyre @grind @tear @motor', wash: '@water @foam @scrape bell', pop: 'pop thud bell' };
+const FIRST = { goo: 'splat blub drip squish valve thud', soap: 'chop creak thud @cream', coil: 'slam crumple scrap shatter clank @rumble @grind', cloth: 'soft @air', grass: '@leaves grit', dominoes: 'clack mal1 mal2 bell', beads: 'tick mal2 mal3 @beads', press: 'thud splat squish crack crunch valve drip blub splash clank can creak @hum @squelch', jelly: 'splat blub squish @squelch', music: 'mal0 mal1 mal2 mal3 bass0 bass1 chip0 chip1 chip2 tri0 tri1 box0 box1 pad0 pad1 @lights @vinyl', sand: 'soft crunch thud @sand', glass: 'ring tink shatter @sing', shredder: 'slam crumple scrap clank groan tink tyre @grind @tear @motor', wash: '@water @foam @scrape bell', pop: 'pop thud bell' };
 const bank = {}, beds = {}, last = {}; let ac, out, wet, on = true, busy = 0, ends = [];
 const level = (o, want, len) => { // same loudness for every take, measured where it is loudest
   let m = 0, pk = 0, s = 0; const w = len * SR | 0; for (let i = 0; i < o.length; i++) { s += o[i] * o[i]; if (i >= w) s -= o[i - w] ** 2; m = Math.max(m, s); pk = Math.max(pk, Math.abs(o[i])); } const g = Math.min(want / Math.sqrt(m / w + 1e-12), 1.6 / pk); for (let i = 0; i < o.length; i++) { const x = o[i] * g; o[i] = Math.abs(x) > .7 ? Math.sign(x) * (.7 + .3 * Math.tanh((Math.abs(x) - .7) / .3)) : x; } return o; };
@@ -106,6 +106,8 @@ function plan(list) {
 const idle = () => { const f = d => { const t = performance.now(); do { const q = jobs.shift(); if (q) q[0] ? bed(q[1]) : take(q[1], q[2]); } while (jobs.length && performance.now() - t < 5 && (!d || d.timeRemaining() > 6)); jobs.length ? setTimeout(idle, 12) : busy = 0; }; window.requestIdleCallback ? requestIdleCallback(f, { timeout: 120 }) : setTimeout(f, 20); };
 // evens the toys out, so switching between them never makes you reach for the volume
 const TRIM = { shredder: .6, wash: .78, cloth: 2.3, beads: 2, glass: 1.4, jelly: 1.45, pop: 1.35, coil: .95, soap: .72, dominoes: .85 }; let trim = 1;
+// a sound that fails must never take a toy down with it
+let told = false; const safe = f => function (...a) { try { return f.apply(this, a); } catch (e) { if (!told) { told = true; console.warn('Sound problem:', e); } } };
 const live = () => ac && on && ac.state === 'running';
 export const sound = {
   get on() { return on; }, names: { SHOTS, BEDS, take, bed },
@@ -118,8 +120,9 @@ export const sound = {
     const hp = ac.createBiquadFilter(), sh = ac.createBiquadFilter(), comp = ac.createDynamicsCompressor(), lim = ac.createWaveShaper(); hp.type = 'highpass'; hp.frequency.value = 32; sh.type = 'highshelf'; sh.frequency.value = 7000; sh.gain.value = -2; Object.entries({ threshold: -17, knee: 14, ratio: 3, attack: .006, release: .18 }).forEach(([k, v]) => comp[k].value = v); // glue, then a soft ceiling so nothing ever crackles
     const c = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, a = Math.abs(x); c[i] = Math.sign(x) * (a < .6 ? a : .6 + .36 * Math.tanh((a - .6) / .36)); } lim.curve = c; out.connect(hp).connect(sh).connect(comp).connect(lim).connect(ac.destination);
     // a real sounding room: early reflections, then a tail that gets darker as it fades, different in each ear
-    const T = 1.7, ir = ac.createBuffer(2, SR * T, SR); for (let k = 0; k < 2; k++) { const q = ir.getChannelData(k); let y = 0; for (let i = 0; i < q.length; i++) { const t = i / SR, a = 1 - Math.exp(-TAU * (700 + 6500 * Math.exp(-t * 4.5)) / SR); y += a * (Math.random() * 2 - 1 - y); q[i] = t < .011 ? 0 : y * Math.exp(-t * 4.3) * Math.min(1, (t - .011) * 45); } for (const t of [.009, .014, .019, .027, .036, .048]) q[(t + R(0, .004)) * SR | 0] += R(.5, 1) * (R() < .5 ? -1 : 1) * (1 - t * 10); high(q, 180); }
-    const cv = ac.createConvolver(), g = ac.createGain(); cv.buffer = ir; g.gain.value = .75; wet = ac.createGain(); wet.connect(cv).connect(g).connect(out);
+    wet = ac.createGain(); const SR = ac.sampleRate, T = 1.7, ir = ac.createBuffer(2, SR * T | 0, SR); // the echo has to match the sound card's own rate, often 48000, or the browser refuses it
+    for (let k = 0; k < 2; k++) { const q = ir.getChannelData(k); let y = 0; for (let i = 0; i < q.length; i++) { const t = i / SR, a = 1 - Math.exp(-TAU * (700 + 6500 * Math.exp(-t * 4.5)) / SR); y += a * (Math.random() * 2 - 1 - y); q[i] = t < .011 ? 0 : y * Math.exp(-t * 4.3) * Math.min(1, (t - .011) * 45); } for (const t of [.009, .014, .019, .027, .036, .048]) q[(t + R(0, .004)) * SR | 0] += R(.5, 1) * (R() < .5 ? -1 : 1) * (1 - t * 10); high(q, 180); }
+    const cv = ac.createConvolver(), g = ac.createGain(); cv.buffer = ir; g.gain.value = .75; wet.connect(cv).connect(g).connect(out);
   },
   // gain is loudness, rate is pitch and size together (bigger things are lower and longer), cut dulls it, pan is -1 left to 1 right
   play(name, { gain = .4, rate = 1, delay = 0, pan = R(-.12, .12), room = .16, cut = 0, vary = .04, take: k } = {}) {
@@ -142,3 +145,5 @@ export const sound = {
   },
   chord() { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.note('bell', f, { gain: .24 - i * .015, delay: i * .085, pan: (i - 2) * .22, room: .6 })); this.note('bass', 130.8, { gain: .22, room: .5 }); }
 };
+for (const k of ['set', 'prepare', 'unlock', 'play']) sound[k] = safe(sound[k]);
+{ const make = sound.loop; sound.loop = (...a) => { const l = make(...a); l.set = safe(l.set); return l; }; }
