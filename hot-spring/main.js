@@ -187,14 +187,14 @@ function readHands(frame,dt,head){
     if(s.hand){J=HD.names.map(n=>{const q=frame.getJointPose?.(s.hand.get(n),refSpace);return q&&mmul(M,q.transform.matrix)});if(J.some(q=>!q))J=null}
     else{const q=s.gripSpace&&frame.getPose(s.gripSpace,refSpace);if(q){const W=mmul(mmul(M,q.transform.matrix),GRIP[side]);J=HD[side].rest.map(m=>mmul(W,m))}}
     if(J){if(putHand(side,side,J,dt,h)&&h.v>.25&&time>(h.next||0)){h.next=time+.07;h.buzz(clamp(h.v*.12,.03,.25),25)}}else snd?.swish(side,null,0);
-    const b=s.gamepad?.buttons||[],a=!!(b[4]?.pressed||s.hand&&h.pinch);if(a&&!h.b[0])rig.down=!rig.down;h.b=[a];h.out=b[5]?.pressed?(h.out||0)+dt:0;if(h.out>.8){session.end();h.out=-99}
+    const b=s.gamepad?.buttons||[],a=!!(b[4]?.pressed||s.hand&&h.pinch);if(a&&!h.b[0])rig.down=!rig.down;h.b=[a];h.out=b[5]?.pressed?(h.out||0)+dt:0;if(h.out>.8){const z=session;h.out=-99;setTimeout(()=>z.end())}
     const ax=s.gamepad?.axes||[],x=ax[2]||0,y=ax[3]||0;
     if(!s.hand&&s.handedness==='left'&&Math.hypot(x,y)>.15){const f=fwd(head),l=Math.hypot(f[0],f[2])||1,fx=f[0]/l,fz=f[2]/l,p=pos(head),v=(inBath(p[0],p[2])?.8:1.5)*dt,r=[...p];step(r,p[0]+(-fx*y-fz*x)*v,p[2]+(-fz*y+fx*x)*v);rig.p[0]+=r[0]-p[0];rig.p[2]+=r[2]-p[2]}
     if(!s.hand&&s.handedness==='right'){if(Math.abs(x)>.7&&!h.turned){h.turned=true;const a=-Math.sign(x)*Math.PI/6,p=pos(head),c=Math.cos(a),n=Math.sin(a),dx=rig.p[0]-p[0],dz=rig.p[2]-p[2];rig.p[0]=p[0]+c*dx+n*dz;rig.p[2]=p[2]-n*dx+c*dz;rig.yaw+=a}if(Math.abs(x)<.4)h.turned=false}
     return h})}
 const layer=(s,k)=>{const l=new XRWebGLLayer(s,gl,{antialias:true,depth:true,alpha:false,framebufferScaleFactor:k});try{l.fixedFoveation=1}catch{}s.updateRenderState({baseLayer:l,depthNear:.05,depthFar:90})};
 $('vr').onclick=async()=>{audio();try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking']});
-    await gl.makeXRCompatible?.();layer(s,small?.8:.9);level=0;watch.t=0;watch.n=0;watch.skip=1500;try{const f=[...(s.supportedFrameRates||[])].filter(x=>x>=72).sort((a,b)=>a-b)[0];if(f)s.updateTargetFrameRate(f)?.catch?.(()=>{})}catch{}
+    await gl.makeXRCompatible?.();layer(s,SHARP[0]);level=0;watch.t=0;watch.n=0;watch.skip=1500;try{const f=[...(s.supportedFrameRates||[])].filter(x=>x>=72).sort((a,b)=>a-b)[0];if(f)s.updateTargetFrameRate(f)?.catch?.(()=>{})}catch{}
     rig.tall=0;try{refSpace=await s.requestReferenceSpace('local-floor')}catch{refSpace=await s.requestReferenceSpace('local');rig.tall=1.6}
     session=s;rig.p=[0,DECK,4.2];rig.yaw=0;rig.sit=0;rig.down=false;hands=[];last=0;slow=0;
     s.addEventListener('selectstart',e=>{const h=hands.find(h=>h.src===e.inputSource);if(h)h.pinch=true});s.addEventListener('selectend',e=>{const h=hands.find(h=>h.src===e.inputSource);if(h)h.pinch=false});
@@ -202,11 +202,12 @@ $('vr').onclick=async()=>{audio();try{const s=await navigator.xr.requestSession(
 navigator.xr?.isSessionSupported?.('immersive-vr').then(async ok=>{if(ok){while(!ready)await new Promise(r=>setTimeout(r,200));await loadLite();$('vr').hidden=false;TIP+=' In VR, the left stick walks, the right stick turns, and A or X sits you down in the bath. Hold B or Y to leave. Drag your hands through the water.';if(!me.sit)$('tip').textContent=TIP}}).catch(()=>{});
 
 // ---------- keep a headset smooth, or let go of it ----------
+const SHARP=/Quest 2/.test(navigator.userAgent)?[.7,.6,,.45]:[small?.8:.9,.7,,.5]; // picture size at each level; a Quest 2 starts lower
 const watch={t:0,n:0,skip:0};
 function guard(s,ms){
   if(watch.skip>0){watch.skip-=Math.min(ms,400);return}watch.t+=ms;watch.n++;if(watch.t<1000)return;const f=watch.n*1000/watch.t;watch.t=watch.n=0;
   if(f<20&&level>0||f<9){Promise.resolve(s.end()).catch(()=>{});$('tip').textContent='VR was closed because this headset could not keep up. You can still look around here.';return}
-  if(f<50&&level<3){level++;watch.skip=700;if(level!==2)layer(s,level===1?.7:.5)}}
+  if(f<50&&level<3){level++;watch.skip=700;if(level!==2)layer(s,SHARP[level])}}
 
 // ---------- frame ----------
 function tick(now){const ms=last?now-last:16;last=now;const dt=Math.min(ms/1000,.05);time+=dt;for(let i=0;i<12;i++)if(rings[i*4+3]){rings[i*4+2]+=dt;if(rings[i*4+2]>4)rings[i*4+3]=0}
