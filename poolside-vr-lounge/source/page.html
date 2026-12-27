@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poolside VR lounge</title>
+<meta name="claude:search" content="A relaxing WebXR lounge for VR headsets like the Meta Quest with seventeen rooms to sit in: tiled pool rooms, Backrooms levels, an empty mall, a huge airport concourse, a live ray tracing demo and Frutiger Aero style rooms. The Train is a detailed double-decker ride through a city, farmland, rivers, tunnels and giant pool halls, with a driver’s cab. The Flight is a window seat on a detailed airliner that takes off over a city, rivers, farmland and volumetric clouds, with six games on the seat screen. Each room has a tablet for talking to Claude, a crying-face mascot and things to do.">
+<style>
+:root{color-scheme:light;--ink:#1d2b25;--acc:#12805f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#cfd0b8;color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#ui{position:fixed;left:16px;bottom:16px;width:min(330px,calc(100vw - 32px));background:rgba(247,244,232,.94);border-radius:16px;padding:16px}
+#ui h1{margin:0 0 10px;font-size:32px;line-height:1.05;font-weight:800}
+button{font:600 16px system-ui,sans-serif;border:0;border-radius:12px;min-height:44px;padding:8px 12px;background:#e2dcc6;color:var(--ink);cursor:pointer}
+button:hover{background:#d6cfb4}button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#vr{width:100%;min-height:54px;font-size:20px;background:var(--acc);color:#fff;}#vr:hover{background:#0d6a4e}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}button[aria-pressed=true]{background:#1d2b25;color:#fff}.rooms button{flex:1 1 130px;font-size:14px;min-height:40px;padding:6px 8px}[hidden]{display:none!important}#vrfield{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;border:0;font-size:16px;pointer-events:none}#links{font-size:14px;margin-top:8px;max-height:130px;overflow:auto}#ui{max-height:calc(100vh - 32px);overflow:auto}#links a{color:#0d6a4e;overflow-wrap:anywhere}.row>*{flex:1 1 90px}
+#st{font-size:14px;margin:10px 0 0}
+details{margin-top:8px;font-size:14px}summary{cursor:pointer;font-weight:600}ul{margin:6px 0 0;padding-left:18px}
+#hide{position:absolute;top:8px;right:8px;font-size:14px;background:none}
+#show{position:fixed;left:16px;bottom:16px;display:none}
+</style></head><body>
+<canvas id="c" aria-label="3D view of the pool hall and water tank"></canvas>
+<div id="ui"><button id="hide">Hide</button><h1>Poolside</h1>
+<button id="vr">Enter VR</button>
+<div class="row rooms" role="group" aria-label="Room"><button id="r-pool">Pool hall</button><button id="r-back">Level 0</button><button id="r-one">Level 1</button><button id="r-flood">Flooded Windows</button><button id="r-slide">Waterslides</button><button id="r-arch">Blue Arches</button><button id="r-train">The Train</button><button id="r-mall">Empty Mall</button><button id="r-port">Airport</button><button id="r-fly">The Flight</button><button id="r-sub">Dark Suburbs</button><button id="r-ray">Ray Lab</button><button id="r-aero">Frutiger Aero</button><button id="r-dorf">DORFic</button><button id="r-dark">Dark Aero</button><button id="r-aqua">Aqua Aero</button><button id="r-metro">Frutiger Metro</button></div>
+<div class="row rooms" role="group" aria-label="Things to do"><button data-play="hoop">Ball toss</button><button data-play="pen">Light pen</button><button data-play="bubbles">Bubbles</button><button data-play="pads">Music pads</button><button data-play="seek">Find Cry Man</button><button data-play="room">Special</button></div>
+<div class="row"><button id="tankbtn">Hide tank</button><button id="tabbtn">Hide tablet</button></div>
+<div class="row"><button id="conn" hidden>Set up Claude</button><button id="micset" hidden>Set up mic</button></div>
+<div class="row"><button id="shake">Shake</button><button id="reset">Refill</button><button id="back">Put back</button></div>
+<p id="st">Loading the room…</p>
+<div id="links" hidden><b>Links Claude found</b><ul id="linklist"></ul></div>
+<div class="row" role="group" aria-label="Picture in VR"><button id="q-smooth">Smooth</button><button id="q-sharp">Sharp</button></div>
+<details><summary>Controls</summary><ul>
+<li>Change rooms with the buttons above, or tap Rooms on the tablet while you’re in VR.</li>
+<li>Smooth draws fewer pixels so the headset keeps up. Sharp is crisper but can flicker. Pick one before entering VR.</li>
+<li>Recenter onto the chair: click either thumbstick, tap Recenter on the tablet, or hold the Meta button.</li>
+<li>Left controller: X hides or shows the tank, Y hides or shows the tablet.</li>
+<li>Right controller: A refills the water, B puts the tank back.</li>
+<li>Hold grip on the tank or the tablet to pick it up. Point at the tablet and pull the trigger to press things; the thumbstick scrolls.</li>
+<li>First time: press Set up Claude (and Set up mic) here before entering VR, so the permission question doesn’t interrupt you.</li>
+<li>Ray Lab traces its reflections live. If it runs slowly, tap Play, then Ray bounces, until it says 1.</li>
+<li>In The Train and The Flight, point at the screen in front of you and pull the trigger. Games, the map, jumping to a place and outside views are all on it. In the train you can also drive.</li>
+<li>Things to do: tap Play on the tablet, or use the buttons above. Tap one again to put it away. The last button changes with the room. Frame rate is in the Play menu too.</li>
+<li>Computer: drag the tank to slosh it, drag anywhere else to look around, click the tablet and type. In a game, click to throw, launch or tap; hold and drag to draw, blow bubbles or move the arm.</li></ul></details></div>
+<button id="show">Menu</button>
+<input id="vrfield" autocomplete="off" tabindex="-1" aria-hidden="true">
+<script id="simsrc" type="text/plain">
+/*SIM*/
+</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+{
+/*ASSETS*/
+/*MAIN*/
+}
+</script>
+</body></html>
