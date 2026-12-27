@@ -62,14 +62,9 @@ async function setTime(i){next3=i;[0,1,2].forEach(k=>$('t'+k).setAttribute('aria
 [0,1,2].forEach(i=>$('t'+i).onclick=()=>setTime(i));
 
 // ---------- sound ----------
-let ac=null,sound=true,lastS=0;
-function audio(){if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch{}ac?.resume?.()}
-onHit=(b,v,what)=>{
-  if(!ac||!sound)return;const t=ac.currentTime;if(t-lastS<.03)return;lastS=t;
-  const g=ac.createGain(),o=ac.createOscillator(),pan=ac.createStereoPanner(),vol=clamp(v*.05,.01,.25);pan.pan.value=clamp(b.p[0]/4,-.8,.8);
-  o.connect(g).connect(pan).connect(ac.destination);
-  if(what==='water'){o.frequency.setValueAtTime(180+30/b.r,t);o.frequency.exponentialRampToValueAtTime(700,t+.14);g.gain.setValueAtTime(vol*1.4,t);g.gain.exponentialRampToValueAtTime(1e-4,t+.25);o.start(t);o.stop(t+.26)}
-  else{const f=b.k===4?110:(b.k===2?330:240)/b.r;o.type=b.k===4?'sine':'triangle';o.frequency.value=f;const d=b.k===4?.12:b.k===1?.7:.3;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(1e-4,t+d);o.start(t);o.stop(t+d)}};
+let ac=null,player=null,sound=true;
+function audio(){if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)();player=makePlayer(ac)}catch(e){console.error(e)}ac?.resume?.()}
+onHit=(...a)=>{if(sound&&ac?.state==='running')player?.hit(...a)};
 
 // ---------- drawing ----------
 const bS=new Float32Array(40),bM=new Float32Array(40),ringU=new Float32Array(24);let list=[],beach;
@@ -199,15 +194,15 @@ function loop(now){
   if(session)return;requestAnimationFrame(loop);if(document.hidden){last=0;return}
   const{dt}=tick(now);if(!ready)return;walk(dt);
   if(grab){const r=ray(aim);grab.ball.held&&(grab.ball.held.target=V.add(r.o,r.d,grab.dist))}
+  const cam=pose(me.yaw,me.pitch,me.p);player?.listen(cam);
   simulate(dt);beamN=0;
-  const cam=pose(me.yaw,me.pitch,me.p);
   if(beamOn){const r=ray(aim),h=solidBall(r.o,r.d),o=V.add(V.add(V.add(me.p,[cam[0],cam[1],cam[2]],.28),[cam[4],cam[5],cam[6]],-.3),fwd(cam),.35);traceBeam(o,V.norm(V.sub(h.p,o)),seg,spot)}
   const dpr=Math.min(devicePixelRatio||1,2),w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   uploadScene();gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clear(gl.DEPTH_BUFFER_BIT);drawView(cam,proj(),null,0,0,w,h)}
 function xrLoop(now,frame){
   const s=frame.session;if(s!==session)return;s.requestAnimationFrame(xrLoop);const{dt}=tick(now);if(!ready)return;
   const vp=frame.getViewerPose(refSpace);if(!vp)return;
-  const head=mmul(rigM(),vp.transform.matrix),hp=pos(head);readHands(frame,dt,head);
+  const head=mmul(rigM(),vp.transform.matrix),hp=pos(head);readHands(frame,dt,head);player?.listen(head);
   rig.p[1]+=(ground(hp[0],hp[2])+rig.tall-rig.p[1])*(1-Math.exp(-dt*5));
   simulate(dt);beamN=0;
   for(const h of hands)if(h.shine)traceBeam(V.add(h.o,h.d,.05),h.d,seg,spot);else if(!h.ball)quad(V.add(h.o,h.d,.04),V.add(h.o,h.d,.35),.004,[.5,.12,.08]);

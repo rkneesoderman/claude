@@ -21,7 +21,7 @@ const BALLS=[
   {r:.13,c:[.95,.96,.97],k:1,rho:.5, at:[.9,0,-2.5]},
   {r:.17,c:[.35,.85,.95],k:2,rho:.6, at:[-.2,0,-3.4]}];
 let balls=[],hands=[],zeroG=false,onHit=()=>{};
-function resetBalls(){balls=BALLS.map(b=>({...b,p:[...b.at],v:[0,0,0],w:[0,0,0],q:[.35,.2,.1,.9],m:b.rho*b.r**3*1000,held:null}))}
+function resetBalls(){balls=BALLS.map(b=>({...b,p:[...b.at],v:[0,0,0],w:[0,0,0],on:[],met:new Map(),wetAt:-9,q:[.35,.2,.1,.9],m:b.rho*b.r**3*1000,held:null}))}
 resetBalls();
 
 // ---- ripples: the water itself is a baked loop; splashes only add rings on top (x, z, age, strength) ----
@@ -32,11 +32,16 @@ function stepRings(dt){const beat=Math.floor(bob*1.3);bob+=dt;
   for(const r of rings)r[2]+=dt;while(rings[0]&&rings[0][2]>4)rings.shift()}
 
 // ---- balls ----
+let clock=0;
+function fresh(b,n){ // true when the ball has just arrived at this surface, not while it rests, rolls or is pressed on it
+  let c=b.on.find(c=>V.dot(c.n,n)>.8);if(!c){b.on.push(c={t:-9});if(b.on.length>6)b.on.shift()}
+  const first=clock-c.t>.12;c.t=clock;c.n=n;return first}
 function contact(b,n,depth,e=.62){
-  b.p=V.add(b.p,n,depth);const vn=V.dot(b.v,n);
-  if(vn<0){if(vn<-.35)onHit(b,-vn,'tile');b.v=V.add(b.v,n,-vn*(1+(vn<-.35?e:0)))}
+  b.p=V.add(b.p,n,depth);const vn=V.dot(b.v,n),first=fresh(b,n);if(b.held)e=0;
+  if(vn<0){if(first&&vn<-.35)onHit(b,-vn,'tile');b.v=V.add(b.v,n,-vn*(1+(vn<-.35?e:0)))}
   b.v=V.mul(b.v,.9985);b.w=V.mul(V.cross(n,b.v),1/b.r)}
 function stepBalls(dt){
+  clock+=dt;
   for(const b of balls){
     if(b.held){let v=V.mul(V.sub(b.held.target,b.p),22);const l=V.len(v);if(l>11)v=V.mul(v,11/l);b.v=V.add(V.mul(b.v,.35),v,.65)}
     else if(!zeroG)b.v[1]-=9.8*dt;
@@ -45,9 +50,9 @@ function stepBalls(dt){
       if(!b.held&&!zeroG)b.v[1]+=9.8*(f*f*(3-2*f))/b.rho*dt;
       const drag=Math.exp(-dt*f*(1.6+.7/b.rho));
       if(f<1){const s=V.len(b.v);if(s>.3)ring(b.p[0],b.p[2],s*b.r*2);
-        if(!b.wet&&b.v[1]<-.5)onHit(b,-b.v[1],'water')}
+        if(clock-b.wetAt>.25&&b.v[1]<-.5)onHit(b,-b.v[1],'water')}
       b.v=V.mul(b.v,drag)}
-    b.wet=f>0;
+    b.wet=f>0;if(b.wet)b.wetAt=clock;
     b.p=V.add(b.p,b.v,dt);
     const p=b.p,r=b.r,R=ROOM;
     if(p[0]<R.x0+r)contact(b,[1,0,0],R.x0+r-p[0]);if(b.p[0]>R.x1-r)contact(b,[-1,0,0],b.p[0]-R.x1+r);
@@ -71,7 +76,8 @@ function stepBalls(dt){
   for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){
     const a=balls[i],b=balls[j],d=V.sub(b.p,a.p),l=V.len(d)||1,s=a.r+b.r;if(l>=s)continue;
     const n=V.mul(d,1/l),ia=1/a.m,ib=1/b.m,k=(s-l)/(ia+ib);a.p=V.add(a.p,n,-k*ia);b.p=V.add(b.p,n,k*ib);
-    const vn=V.dot(V.sub(b.v,a.v),n);if(vn<0){const J=-vn*1.75/(ia+ib);a.v=V.add(a.v,n,-J*ia);b.v=V.add(b.v,n,J*ib);if(vn<-.3)onHit(a,-vn,'ball')}}
+    const vn=V.dot(V.sub(b.v,a.v),n);const first=clock-(a.met.get(b)??-9)>.12;a.met.set(b,clock);
+    if(vn<0){const J=-vn*(first||!a.held&&!b.held?1.75:1)/(ia+ib);a.v=V.add(a.v,n,-J*ia);b.v=V.add(b.v,n,J*ib);if(first&&vn<-.3)onHit(a,-vn,'ball',b)}}
   // swishing a hand through the water
   for(const h of hands)if(h&&inPool(h.p[0],h.p[2])&&Math.abs(h.p[1]-ROOM.w)<.1&&V.len(h.v)>.25)ring(h.p[0],h.p[2],V.len(h.v)*.25)}
 
