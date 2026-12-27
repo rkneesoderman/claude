@@ -77,10 +77,15 @@ SCAN = [(x, y) for x in (0., .2, .4, .65) for y in (-.1, .1)]
 wrap = lambda a: (a + np.pi) % (2 * np.pi) - np.pi
 
 
+NB = 14
+SPEC = int(mujoco.mjtState.mjSTATE_CTRL) | int(mujoco.mjtState.mjSTATE_XFRC_APPLIED)
+
+
 class Env:
     def __init__(self, n, seed=0, rough=.3, threads=4):
         self.n, self.r = n, np.random.default_rng(seed)
         flat = mujoco.MjModel.from_xml_string(xml(practice=True))
+        assert flat.nbody == NB
         self.maps = [terrain(l, i) for i, l in enumerate((.25, .5, .75, 1., 1., 1.25))]
         rough_models = [mujoco.MjModel.from_xml_string(xml("rough", (h, 8.), True)) for h in self.maps]
         self.map = np.full(n, -1)
@@ -93,8 +98,9 @@ class Env:
         self.ro = rollout.Rollout(nthread=threads)
         self.state = np.zeros((n, 60))
         self.sens = np.zeros((n, 23))
+        self.help = 1.                   # harness strength, faded out as it learns
         self.vmax, self.hard = 1.4, 0.   # raised as practice goes on
-        for a in "phase v vgoal yaw yawgoal jump t next push lag air stray".split():
+        for a in "phase v vgoal yaw yawgoal jump t next push lag air stray since".split():
             setattr(self, a, np.zeros(n))
         self.jump[:] = -1
         self.act = np.zeros((n, NJ))
@@ -222,7 +228,17 @@ class Env:
             self.state[k, 32] += p * np.sin(a)
             self.push[k] = self.t[k] + r.uniform(1.5, 5, m)
         target = (STAND + SCALE * act) @ ARMS.T
-        st, se = self.ro.rollout(self.models, self.data, self.state, np.repeat(target[:, None], SUB, 1))
+        ctl = np.zeros((self.n, NM + 6 * NB))
+        ctl[:, :NM] = target
+        if self.help > 0:                # a harness on the hips: holds upright and tows gently
+            vw, wl = self.state[:, 31:34], self.state[:, 34:37]
+            ww = np.einsum("nij,nj->ni", self.R, wl)
+            tilt = np.cross(self.R[:, :, 2], [0, 0, 1.])
+            want = self.v[:, None] * np.stack([np.cos(self.yaw), np.sin(self.yaw)], 1)
+            ctl[:, NM + 6:NM + 8] = self.help * 250 * np.clip(want - vw[:, :2], -1, 1)
+            ctl[:, NM + 9:NM + 12] = self.help * (700 * tilt - 70 * ww * [1, 1, .3])
+            ctl[:, NM + 11] += self.help * 60 * self.err
+        st, se = self.ro.rollout(self.models, self.data, self.state, np.repeat(ctl[:, None], SUB, 1), control_spec=SPEC)
         self.state, self.sens = st[:, -1].copy(), se[:, -1].copy()
         self.state[:, 0] = 0
         old = self.act
@@ -240,8 +256,12 @@ class Env:
         # legs far from the stride asked for: also a fail, otherwise it settles for a shuffle
         legs = [J[c + j] for c in "RL" for j in ("hip_pitch", "knee")]
         ref = reference(self.phase, self.v, mov * 1., self.jump)
+        self.since = np.where(self.jump >= 0, 0, self.since + CDT)
         self.stray += (((self.state[:, 8:31] - ref)[:, legs] ** 2).sum(1) - self.stray) * CDT / .5
-        fell = slow | flop | (self.stray > np.where(self.map >= 0, .36, .26) + .1 * (self.jump >= 0)) | (self.R[:, 2, 2] < .55) | (self.high < np.where(inj, .42, .6)) | (self.sens[:, 10] < .4) | ~np.isfinite(s).all(1)
+        far_off = (self.stray > np.where(self.map >= 0, .36, .26)) & (self.jump < 0) & (self.since > .8)
+        down = (self.R[:, 2, 2] < .55) | (self.high < np.where(self.jump >= 0, .42, .6)) | (self.sens[:, 10] < .4) | ~np.isfinite(self.state).all(1)
+        fell = slow | flop | far_off | down
+        self.why = dict(slow=slow, flop=flop, far_off=far_off, down=down)
         rew = np.where(fell, 0, rew)
         far = (self.map >= 0) & (np.abs(s[:, 1:3]).max(1) > 7)
         out = ((self.t > 12) | far) & ~fell

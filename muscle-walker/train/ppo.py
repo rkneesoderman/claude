@@ -33,7 +33,7 @@ if len(sys.argv) > 3:
 
 
 def save(name, mins):
-    d = dict(mean=mean, var=var, cnt=cnt, std=np.array(P["std"]), vmax=env.vmax, hard=env.hard, it=it, mins=mins)
+    d = dict(mean=mean, var=var, cnt=cnt, std=np.array(P["std"]), vmax=env.vmax, help=env.help, hard=env.hard, it=it, mins=mins)
     for k in ("pi", "v"):
         for i, (w, b) in enumerate(P[k]):
             d[f"{k}{i}w"], d[f"{k}{i}b"] = np.array(w), np.array(b)
@@ -76,6 +76,7 @@ def update(P, m, u, k, lr, *b):
 
 env = Env(N)
 env.vmax, env.hard = vmax, hard
+env.help = float(z["help"]) if len(sys.argv) > 3 and "help" in z else 1.
 z0 = lambda: jax.tree.map(jnp.zeros_like, P)
 m, u, k, lr = z0(), z0(), 0, 5e-4
 obs = env.observe()
@@ -137,11 +138,13 @@ while True:
     it += 1
     mins = t0 + (time.time() - T0) / 60
     life = N * H * CDT / max(falls, 1)
-    if life > 7 and it % 5 == 0:        # doing well: ask for more
+    if it % 5 == 0 and life > 5 and env.help > 0:
+        env.help = max(0, env.help - .025)
+    elif life > 6.5 and it % 5 == 0:     # doing well: ask for more
         env.vmax, env.hard = min(env.vmax + .03, 3.4), min(env.hard + .02, 1)
     if it % 10 == 0:
         s = np.nanmean(stats, 0)
-        print(f"{it} {mins:.1f}m {it*N*H/1e6:.1f}M rew {s[0]:.3f} pose {s[1]:.2f} vel {s[2]:.2f} feet {s[3]:.2f} gaze {s[4]:.2f} jump {s[5]:.2f} cost {s[6]:.2f} life {life:.1f}s vmax {env.vmax:.2f} hard {env.hard:.2f} std {np.exp(std).mean():.2f} kl {kl:.3f} lr {lr:.0e}", flush=True)
+        print(f"{it} {mins:.1f}m {it*N*H/1e6:.1f}M rew {s[0]:.3f} pose {s[1]:.2f} vel {s[2]:.2f} feet {s[3]:.2f} gaze {s[4]:.2f} jump {s[5]:.2f} cost {s[6]:.2f} life {life:.1f}s help {env.help:.2f} vmax {env.vmax:.2f} hard {env.hard:.2f} std {np.exp(std).mean():.2f} kl {kl:.3f} lr {lr:.0e}", flush=True)
     while marks and mins >= marks[0]:
         save(f"p{marks.pop(0)}", mins)
     if it % 50 == 0:
