@@ -84,20 +84,21 @@ def _crate(at):
     return f'<body name="crate" pos="{at[0]} {at[1]} {CRATE[2]}"><freejoint name="crate"/><geom name="crate" type="box" size="{CRATE[0]} {CRATE[1]} {CRATE[2]}" mass="0.045" contype="1" conaffinity="1" friction="0.5 0.003 0.0001" rgba=".8 .55 .25 1"/></body>'
 
 
-PALM = (.075, .082, .010, .040)     # your hand in VR: half length, half width, half thickness, half length of the fingers
+PALM = (.068, .070, .010)     # your hand in VR: half length, half width, half thickness of the palm. Fingers: two pieces each, moved by the demo
 
 
 def _hand(at):
-    """A big open hand he can stand on. The demo moves it, nothing holds it up here."""
+    """A real-sized open hand he can stand on (he is seen 1.5 times smaller in VR). The demo moves it, nothing holds it up here."""
     if at is None: return ""
-    a, b, c, f = PALM; look = 'contype="0" conaffinity="1" friction="1 0.003 0.0001" priority="3" mass="3"'
-    return f'<body name="your_palm" pos="{at[0]} {at[1]} 0"><freejoint name="your_palm"/><geom name="your_palm" type="box" size="{a} {b} {c}" {look}/><geom name="your_fingers" type="box" pos="{a + f} 0 0" size="{f} {b * .9} {c}" {look}/></body>'
+    look = 'contype="0" conaffinity="1" friction="1 0.003 0.0001" priority="3"'; a, b, c = PALM
+    fingers = "".join(f'<geom name="your_{n}{k}" type="capsule" size="0.0125 0.03" pos="{a + .03 + .05 * k} {b * (.75 - .5 * n)} {-c}" euler="0 90 0" mass="0.1" {look}/>' for n in range(5) for k in range(2))
+    return f'<body name="your_palm" gravcomp="1" pos="{at[0]} {at[1]} 0"><freejoint name="your_palm"/><geom name="your_palm" type="box" size="{a} {b} {c}" mass="600" {look}/>{fingers}</body>'
 
 
 def xml(grip, slabs=(), crate=None, palm=None):
     return f"""
 <mujoco model="monkey">
-  <option timestep="0.0025" integrator="implicitfast" cone="elliptic" impratio="10"/>
+  <option timestep="0.0025" integrator="implicitfast" cone="elliptic" impratio="10"><flag midphase="disable"/></option>
   <visual><global offwidth="1280" offheight="720"/><headlight ambient=".45 .45 .45" diffuse=".5 .5 .5"/></visual>
   <asset>
     <texture name="g" type="2d" builtin="checker" rgb1=".80 .82 .85" rgb2=".68 .71 .75" width="256" height="256"/>

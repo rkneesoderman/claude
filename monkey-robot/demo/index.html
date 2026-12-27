@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Push the monkey</title>
-<meta name="claude:search" content="A physics toy with the furry green Deep Monke as a small 3D robot that has no legs and walks on its hands. Drive it, make it hop, leap, wave and dance, watch it jump or flip itself up onto boxes, walk ramps, pick up and throw a crate, and fetch a yellow crying-face ball. Drag on it to shove it and it catches itself. In a VR headset it is small enough to hold, with an RC controller in one hand and a pointer in the other. Black and white checkered floor, yellow title, tabs of buttons along the bottom.">
+<meta name="claude:search" content="A physics toy with the furry green Deep Monke as a small 3D robot that has no legs and walks on its hands. Drive it, make it hop, leap, wave and dance, watch it jump or flip itself up onto boxes, walk ramps, pick up and throw a crate, and fetch a yellow crying-face ball. Drag on it to shove it and it catches itself. In a VR headset it is small enough to balance on your own hand, be petted, grabbed and thrown. Black and white checkered floor, yellow title, tabs of buttons along the bottom.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito+Sans:wght@500;700&display=swap">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -46,7 +46,7 @@ fieldset:not(.on){display:none}
   <nav aria-label="Controls"><button data-tab="move" aria-pressed="true">Move</button><button data-tab="climb">Climb</button><button data-tab="things">Things</button><button data-tab="tricks">Tricks</button><button data-tab="shove">Shove</button><button data-tab="hands">Hands</button></nav>
   <fieldset data-in="move"><legend>Move</legend><button id="walk">Walk</button><button id="stop">Stop</button><button id="up">Put him upright</button></fieldset>
   <fieldset data-in="move"><legend>Drive (hold)</legend><button data-drive="0,1" aria-label="Turn left">◀</button><button data-drive="1,0" aria-label="Go forward">▲</button><button data-drive="0,-1" aria-label="Turn right">▶</button></fieldset>
-  <fieldset data-in="tricks"><legend>Tricks</legend><button data-trick="hop">Hop</button><button data-trick="leap">Leap</button><button data-trick="wave">Wave</button><button data-trick="dance">Dance</button></fieldset>
+  <fieldset data-in="tricks"><legend>Tricks</legend><button data-trick="hop">Hop</button><button data-trick="leap">Leap</button><button data-trick="wave">Wave</button><button data-trick="dance">Dance</button><button data-act="pet">Pet him</button></fieldset>
   <fieldset data-in="climb"><legend>Climb</legend><button data-thing="" aria-pressed="true">Nothing</button><button data-thing="box">Box</button><button data-thing="stairs">Stairs</button><button data-thing="playground">Playground</button></fieldset>
   <fieldset data-in="climb"><legend>Height of a step</legend><button data-high="0.02">2 cm</button><button data-high="0.03" aria-pressed="true">3 cm</button><button data-high="0.04">4 cm</button><button data-high="0.06">6 cm</button><button data-high="0.08">8 cm</button></fieldset>
   <fieldset data-in="things"><legend>Ball</legend><button data-act="toss">Toss it</button><button data-act="fetch">Bring it here</button><button data-act="drop">Drop it</button></fieldset>
@@ -97,7 +97,7 @@ try {
   const slabs = new Set(Object.values(monkey.k.things).flatMap(t => t.blocks).map((_, n) => monkey.id(`slab${n}`)));      // drawn by build() below, and not part of him
   for (let i = 0; i < m.ngeom; i++) {
     const t = m.geom_type[i], s = m.geom_size.slice(i * 3, i * 3 + 3), c = m.geom_rgba.slice(i * 4, i * 4 + 3); let g;
-    if (t === G.mjGEOM_PLANE.value || slabs.has(i) || i === monkey.id('crate') || i === monkey.id('your_palm') || i === monkey.id('your_fingers')) continue;
+    if (t === G.mjGEOM_PLANE.value || slabs.has(i) || i === monkey.id('crate') || (i >= monkey.id('your_palm') && i < monkey.id('your_palm') + 11)) continue;
     if (t === G.mjGEOM_CAPSULE.value) { g = new T.CapsuleGeometry(s[0], s[1] * 2, 8, 20); g.rotateX(Math.PI / 2) }
     else if (t === G.mjGEOM_BOX.value) g = new T.BoxGeometry(s[0] * 2, s[1] * 2, s[2] * 2);
     else { g = ball.clone(); t === G.mjGEOM_SPHERE.value ? g.scale(s[0], s[0], s[0]) : g.scale(...s) }
@@ -125,6 +125,13 @@ try {
   const toy = new T.Mesh(new T.SphereGeometry(monkey.k.ball, 32, 20), new T.MeshStandardMaterial({ map: ballPic, roughness: .5 })); { const p = toy.geometry.attributes.position, u = toy.geometry.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, .5 + p.getX(i) / monkey.k.ball * .4, .5 + p.getY(i) / monkey.k.ball * .4) } toy.castShadow = true; scene.add(toy);
   const crate = new T.Group(), wood = new T.MeshStandardMaterial({ color: 0xd9a05b, roughness: .8 }), dark = new T.MeshStandardMaterial({ color: 0x9a6430, roughness: .8 }), [ca, cb, cc] = monkey.k.lift.half; { const bit = (x, y, z, w, h, d, m) => { const o = new T.Mesh(new T.BoxGeometry(w * 2, h * 2, d * 2), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; crate.add(o) }; bit(0, 0, 0, ca * .94, cb * .94, cc * .94, wood); for (const s of [-1, 1]) for (const t of [-1, 1]) { bit(s * ca * .88, t * cb * .88, 0, ca * .12, cb * .12, cc, dark); bit(0, s * cb * .88, t * cc * .88, ca, cb * .12, cc * .12, dark); bit(s * ca * .88, 0, t * cc * .88, ca * .12, cb, cc * .12, dark) } } scene.add(crate);
   const wear = await dress(scene, monkey, './monke.glb');
+  // hearts when he is petted
+  const heart = document.createElement('canvas'); heart.width = heart.height = 64; { const c = heart.getContext('2d'); c.fillStyle = '#e8364f'; c.beginPath(); c.moveTo(32, 56); c.bezierCurveTo(-8, 28, 8, 2, 32, 18); c.bezierCurveTo(56, 2, 72, 28, 32, 56); c.fill() }
+  const heartPic = new T.CanvasTexture(heart); heartPic.colorSpace = T.SRGBColorSpace; const hearts = Array.from({ length: 6 }, () => { const o = new T.Sprite(new T.SpriteMaterial({ map: heartPic, transparent: true, depthWrite: false })); o.visible = false; o.userData.born = -1e9; scene.add(o); return o }); let nextHeart = 0;
+  const love = t => {
+    if (monkey.love > .5 && monkey.petted > 0 && !monkey.fell && t > nextHeart) { nextHeart = t + 420; const o = hearts.find(o => t - o.userData.born > 1500), s = monkey.id('skull') * 3; if (o) { o.userData.born = t; o.userData.from = [d.geom_xpos[s] + (Math.random() - .5) * .09, d.geom_xpos[s + 1] + (Math.random() - .5) * .09, d.geom_xpos[s + 2] + .065] } }
+    for (const o of hearts) { const a = (t - o.userData.born) / 1500; o.visible = a < 1; if (a >= 1) continue; const [x, y, z] = o.userData.from; o.position.set(x + .008 * Math.sin(a * 9), y, z + a * .12); o.scale.setScalar(.03 * Math.min(1, a * 6)); o.material.opacity = Math.min(1, 2.5 * (1 - a)) }
+  };
   const arrow = new T.ArrowHelper(new T.Vector3(1, 0, 0), new T.Vector3(), .1, 0xd9241c, .035, .025); arrow.visible = false; scene.add(arrow);
 
   let inVR = false, seen = performance.now(), turn = -0.95, tilt = .32, zoom = 1.05; const eye = new T.Vector3(0, 0, .11);
@@ -134,7 +141,7 @@ try {
     if (!inVR && w && h && (cv.width !== Math.round(w * gl.getPixelRatio()) || cv.height !== Math.round(h * gl.getPixelRatio()))) { gl.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix() }
     const P = d.geom_xpos, R = d.geom_xmat;
     for (const o of body) { const i = o.userData.i, p = i * 3, r = i * 9; o.matrix.set(R[r], R[r + 1], R[r + 2], P[p], R[r + 3], R[r + 4], R[r + 5], P[p + 1], R[r + 6], R[r + 7], R[r + 8], P[p + 2], 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; o.updateMatrixWorld() }
-    wear();
+    wear(); love(performance.now());
     if (built !== monkey.thing) build(); trail();
     const t = performance.now(), keep = 1 - Math.exp((seen - t) / 120); seen = t;      // follow him just as closely on a slow screen
     eye.x += (d.qpos[0] - eye.x) * keep; eye.y += (d.qpos[1] - eye.y) * keep; eye.z += (.11 + monkey.ground(d.qpos[0], d.qpos[1]) - eye.z) * keep;
@@ -147,7 +154,7 @@ try {
   }
 
   // ---------- controls ----------
-  let hard = .4, endless = false, note = '', noteUntil = 0;
+  let petUntil = 0, hard = .4, endless = false, note = '', noteUntil = 0;
   const tell = (t, ms = 2500) => { note = t; noteUntil = performance.now() + ms };
   const shove = (f, l) => { monkey.push(f, l); shovedAt = performance.now() }; let shovedAt = 0;
   const go = () => { if (monkey.fell) return; endless = true; monkey.walkTo(d.qpos[0] + 500 * Math.cos(monkey.yaw), d.qpos[1] + 500 * Math.sin(monkey.yaw)) };
@@ -182,7 +189,7 @@ try {
   const here = () => { const a = [eye.x + .5 * Math.cos(turn), eye.y + .5 * Math.sin(turn)]; return monkey.route(...a) ? a : [d.qpos[0], d.qpos[1]] };      // on the floor, towards you
   const spare = far => { for (let i = 0; i < 40; i++) { const a = Math.random() * 6.3, p = [d.qpos[0] + far * Math.cos(a), d.qpos[1] + far * Math.sin(a)]; if (monkey.route(...p) && (far < .7 || monkey.ground(...p) < .005)) return p } return here() };
   const act = {
-    ballMesh: toy, tap: null, drive: (f, l) => { if (monkey.riding && !monkey.palmLow) { if (f || l) tell('Put your hand on the floor first') } else if (!monkey.fell) monkey.steer(f, l) },
+    ballMesh: toy, tap: null, shove, pet: () => { petUntil = performance.now() + 3000 }, drive: (f, l) => { if (monkey.riding && !monkey.palmLow) { if (f || l) tell('Put your hand on the floor first') } else if (!monkey.fell) monkey.steer(f, l) },
     go: (x, y) => { if (monkey.riding && !monkey.palmLow) return tell('Put your hand on the floor first'); if (monkey.fell) return tell('Wait until he is up'); if (Math.hypot(x - d.qpos[0], y - d.qpos[1]) > 6) return tell('Tap somewhere closer'); endless = false; if (!(monkey.ball?.held ? monkey.bring([x, y]) : monkey.walkTo(x, y))) tell("He can't get there. Try another spot.") },
     toss: () => { const [x, y] = spare(.5 + .5 * Math.random()), [a, b] = d.qpos; monkey.tossBall(a, b, .35, [(x - a) * 1.9, (y - b) * 1.9, 1.2]) },
     fetch: to => { endless = false; if (monkey.riding && !monkey.palmLow) return tell('Put your hand on the floor first'); if (!monkey.ball) act.toss(); if (!monkey.fetch(to || here())) tell("He can't get to the ball") }, drop: () => monkey.dropBall(),
@@ -224,12 +231,14 @@ try {
   let last = performance.now(), owed = 0, wasFell = false; const ACTS = Object.fromEntries(all('[data-act]').map(b => [b.dataset.act, b])), tricks = all('[data-trick]'), DOING = { sit: 'Sitting down', pull: 'Flipping himself up', lift: 'Picking up the crate', lower: 'Putting it back', throw: 'Throw!', missed: 'Missed. Trying again', reach: 'Reaching for the ball', got: 'Got it!', place: 'Here you go', give: 'Here you go', done: 'Here you go', hop: 'Hop!', leap: 'Leap!', wave: 'Waving hello', dance: 'Dancing', bound: 'Up he goes!' };
   gl.setAnimationLoop(now => {
     const dt = Math.min(.1, (now - last) / 1000); inVR = !!stepVR?.(dt); owed = Math.min(.1, owed + dt); last = now;
+    if (now < petUntil) { const a = now / 260; monkey.pet([Math.cos(monkey.yaw + Math.sin(a) * 1.2), Math.sin(monkey.yaw + Math.sin(a) * 1.2), .8], .3, dt) }
     while (owed >= .02) { monkey.step(); owed -= .02 }
     $('walk').disabled = $('stop').disabled = monkey.fell; tricks.forEach(b => b.disabled = monkey.fell || !!monkey.doing); if (monkey.fell && held.size) wasFell = true; else if (wasFell) { wasFell = false; steer() }
     const off = { fetch: false, drop: !monkey.ball?.held, lift: !!monkey.holding, lower: !monkey.holding, throw: !monkey.holding }; for (const k in off) ACTS[k].disabled = off[k];
     if (now < noteUntil) say(note);
+    else if (monkey.love > .25 && monkey.petted > 0 && !monkey.fell) say('He likes that');
     else if (monkey.air > 1) say('Whee!');
-    else if (monkey.hung || (monkey.riding && !monkey.palmLow && !monkey.doing && !monkey.caught)) say(monkey.boarding ? 'Up he comes' : 'Standing on your hand');
+    else if (monkey.hung || (monkey.riding && !monkey.palmLow && !monkey.doing && !monkey.caught)) say(monkey.hung ? 'In your hand' : 'Balancing on your hand');
     else if (monkey.pulling) say('Flipping himself up');
     else if (monkey.fell) say(monkey.rising ? (monkey.tries > 1 ? `Getting up, try ${monkey.tries}` : 'Getting up') : "He's down", true);
     else if (monkey.caught) say(monkey.caught.landing ? 'Landing!' : 'Catching himself');

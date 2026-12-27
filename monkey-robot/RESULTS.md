@@ -16,9 +16,23 @@ Dropped from 10 to 150 cm while flying sideways, in any direction, 60 tries each
 
 In the air he reaches out towards where he is flying, then takes quick braking steps. Low and fast is hardest: from 10 cm at 2 m/s he always falls, because there is no time to get his hands out.
 
-## Standing on your hand in VR
+## Balancing on your hand in VR
 
-The palm is a solid object in the physics. He stayed on it through 30 seconds of normal waving, with a hop, a wave and a dance on top. In very fast swings (over 2 m/s) he sometimes slips and gets put back. He gets help: he goes along with most of the movement, is pulled gently to the middle, and climbing on from the grip button is a cheat. A real robot on a real hand would fall much sooner.
+Your hand is solid and turns the way yours does. Nothing holds him on it, he only has his own reflexes and quick steps. 32 tries of 10 seconds each, starting up to 4 cm off the middle while the hand goes up:
+
+| Your hand | Before practice | Now |
+|---|---|---|
+| Nearly still | 94% | 94% |
+| Carried slowly | 84% | 97% |
+| Carried at normal speed | 0% | 72% |
+| Tilting 10 degrees | 12% | 94% |
+| Tilting 20 degrees | 0% | 94% |
+| Tilting 30 degrees | 0% | 0% (3.5 s) |
+| Swung quickly | 0% | 0% (1.7 s) |
+
+When he walks onto a hand on the floor by himself he stops about 2 cm from the middle. Then he stayed on in 32 out of 32 lifts, also while being petted. To do it he crouches low and keeps his hands close together.
+
+Petting is acted, not felt: a hand near his fur makes him lean his head into it and close his eyes. It does not press on him.
 
 ## Tall boxes and carrying things
 

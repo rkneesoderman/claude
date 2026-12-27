@@ -40,11 +40,13 @@ export async function dress(scene, monkey, url) {
     if (s && arms[s][f]) return [monkey.id(`${s}_${PART[f] || 'grip'}`, 'mjOBJ_BODY'), arms[s][f].clone().multiply(rest[b.name])];
     return /^(head|neck|eye)/.test(n) ? [monkey.id('head', 'mjOBJ_BODY'), head.clone().multiply(rest[b.name])] : [monkey.id('body', 'mjOBJ_BODY'), torso.clone().multiply(rest[b.name])];
   });
-  const at = new T.Matrix4();
+  const at = new T.Matrix4(), lids = bones.map((b, n) => /^eyelid/.test(b.name) ? n : -1).filter(n => n >= 0), pivot = new Map(lids.map(n => [n, V().setFromMatrixPosition(follow[n][1])])), lid = new T.Matrix4(); let shut = 0;
   return () => {
     const { xpos: p, xmat: r } = monkey.d;
+    shut += ((monkey.love > .3 && !monkey.fell ? 1 : 0) - shut) * .12;      // eyes closed when he is petted
     follow.forEach(([i, own], n) => {
       const a = i * 3, b = i * 9; at.set(r[b], r[b + 1], r[b + 2], p[a], r[b + 3], r[b + 4], r[b + 5], p[a + 1], r[b + 6], r[b + 7], r[b + 8], p[a + 2], 0, 0, 0, 1);
+      if (shut > .01 && pivot.has(n)) { const p = pivot.get(n); at.multiply(lid.makeTranslation(p.x, p.y, p.z)).multiply(lid.makeRotationY(2 * shut)).multiply(lid.makeTranslation(-p.x, -p.y, -p.z)) }
       bones[n].matrix.multiplyMatrices(at, own); bones[n].matrixWorldNeedsUpdate = true;
     });
   };

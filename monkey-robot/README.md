@@ -37,6 +37,7 @@ On a Mac, use `pip3` instead of `pip`, and `mjpython` instead of `python` for `w
 | `python lift.py` | Test picking up the crate. Add a number of seconds to practise more |
 | `python handle.py throw` | Test throwing the crate. Add a number of seconds to practise more |
 | `python land.py bare` | Test landing when he is thrown (needs [Node](https://nodejs.org)). `pads` for grip pads. Add a number of seconds to practise more |
+| `python ride.py` | Test balancing on a moving, tilting hand (needs Node). Add a number of seconds to practise more |
 | `python getup.py 20` | Practise getting up for 20 more rounds, then test it on 200 falls |
 | `python grip_test.py` | Run the whole grip and shove test again |
 
@@ -55,9 +56,10 @@ Learning from nothing (`python learn.py`) often gets stuck at stage 2, so use `-
 - `sim/pull.py` flipping up onto tall boxes
 - `sim/lift.py`, `sim/handle.py` picking up and throwing the crate
 - `sim/land.py`, `sim/land_try.mjs` landing when thrown
-- `demo/vr.js` the VR mode
+- `sim/ride.py`, `sim/ride_try.mjs` balancing on your hand
+- `demo/vr.js`, `demo/hand.js` the VR mode and your hands in it
 - `demo/path.js` finding his way to a spot
-- `sim/walk.json`, `sim/getup.json`, `sim/tricks.json`, `sim/bound.json`, `sim/catch.json`, `sim/ramp.json`, `sim/pull.json`, `sim/pull_pads.json`, `sim/lift.json`, `sim/handle.json`, `sim/land.json` what he has learned
+- `sim/walk.json`, `sim/getup.json`, `sim/tricks.json`, `sim/bound.json`, `sim/catch.json`, `sim/ramp.json`, `sim/pull.json`, `sim/pull_pads.json`, `sim/lift.json`, `sim/handle.json`, `sim/land.json`, `sim/ride.json` what he has learned
 - `sim/grip_test.py` the test on slippery and grippy floors
 - `sim/watch.py` the 3D window, which shows plain shapes. The browser demo shows the furry model
 - `sim/tests/` checks: `pip install pytest`, then `python -m pytest tests`
