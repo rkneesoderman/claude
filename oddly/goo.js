@@ -1,5 +1,6 @@
 // Two toys on one engine: bars of paint that drop at a chosen viscosity, and a hydraulic press.
 import { THREE, studio, sound, buzz, clamp, rand, ease, roundedBox, steel, Shake, solid, phone } from './core.js';
+import { crushables } from './crush.js';
 const C = .1, toWorld = v => v.set((v.x - 32) * C, (v.y - 14) * C, (v.z - 32) * C), MAXV = 90000, G0 = 150;
 
 class Engine {
@@ -8,9 +9,10 @@ class Engine {
     try { this.w = new Worker('goo-worker.js'); this.w.onmessage = e => e.data.error ? this.inline() : this.got(e.data); this.w.onerror = () => this.inline(); } catch { this.inline(); }
     const g = this.geo = new THREE.BufferGeometry(), at = (n, s) => { const a = new THREE.BufferAttribute(new Float32Array(MAXV * s), s); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); };
     at('position', 3); at('normal', 3); at('tint', 1); g.setIndex(new THREE.BufferAttribute(new Uint32Array(MAXV * 6), 1).setUsage(THREE.DynamicDrawUsage)); g.setDrawRange(0, 0);
-    this.a = { value: new THREE.Color() }; this.b = { value: new THREE.Color() }; this.grain = { value: 0 };
+    this.a = { value: new THREE.Color() }; this.b = { value: new THREE.Color() }; this.grain = { value: 0 }; this.melon = { value: 0 };
     this.mat = solid(new THREE.MeshPhysicalMaterial({ roughness: .3, clearcoat: 1, clearcoatRoughness: .07 }), `
-      diffuseColor.rgb=mix(gA,gB,smoothstep(0.,1.,v_tint)); if(grain>0.){float s=vn(vP*9.)*.6+vn(vP*21.)*.4;diffuseColor.rgb*=.72+.5*s;rough=.95;}`, { gA: this.a, gB: this.b, grain: this.grain }, 'ATTR float tint;');
+      diffuseColor.rgb=mix(gA,gB,smoothstep(0.,1.,v_tint)); if(grain>0.){float s=vn(vP*9.)*.6+vn(vP*21.)*.4;diffuseColor.rgb*=.72+.5*s;rough=.95;}
+      if(melon>0.){vec3 red=vec3(.8,.035,.05)*(.8+.4*vn(vP*3.)),pale=vec3(.86,.85,.6);diffuseColor.rgb=mix(mix(mix(red,pale,smoothstep(.22,.46,v_tint)),vec3(.3,.5,.1),smoothstep(.55,.72,v_tint)),vec3(.02,.13,.035),smoothstep(.8,.92,v_tint));}`, { melon: this.melon, gA: this.a, gB: this.b, grain: this.grain }, 'ATTR float tint;');
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.scale.setScalar(C); this.mesh.position.set(-3.2, -1.4, -3.2); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
   }
   // some browsers refuse workers in embedded pages: then run it here instead
@@ -19,7 +21,7 @@ class Engine {
     for (const src of ['solver/solver.wasm.js', 'goo-worker.js']) await new Promise(r => { const s = document.createElement('script'); s.src = src; s.onload = s.onerror = r; document.head.append(s); });
     this.run = self.makeGoo(); if (this.last) this.run({ ...this.last, dt: 0 }); this.busy = false;
   }
-  send(o) { if (o.clear) { this.q.add = []; this.q.clear = 1; } if (o.add) this.q.add = [...(this.q.add || []), ...o.add]; if (o.material) { this.q.material = o.material; this.last = { material: o.material }; } if (o.iso) this.q.iso = o.iso; }
+  send(o) { if (o.clear) { this.q.add = []; this.q.clear = 1; delete this.q.crack; } if (o.add) this.q.add = [...(this.q.add || []), ...o.add]; if (o.material) { this.q.material = o.material; this.last = { material: o.material }; } if (o.iso) this.q.iso = o.iso; if (o.crack) this.q.crack = 1; }
   step(dt, extra) {
     this.acc = Math.min(this.acc + dt, 1 / 40); if (this.busy) return; // always simulate the time that really passed
     const m = { ...this.q, ...extra, dt: this.acc }; this.acc = 0; this.q = {}; this.busy = true;
@@ -92,21 +94,25 @@ export function pressToy(ui) {
   const st = studio(), E = new Engine(), cam = new THREE.PerspectiveCamera(30, 1, .1, 200), shake = new Shake(); st.set.add(E.mesh);
   // each thing: solver material, shapes to place, colours
   const cyl = (h, r, y, t = 0) => [2, 32, 14.4 + y + h, 32, r, h, r, 0, t];
+  const things = crushables(st.set), RIPE = mat(1e6, 6500, 2300), BURST = mat(1e6, 2400, 170);
   const ITEMS = {
+    Watermelon: { m: RIPE, a: [[4, 32, 14.4 + 8.4, 32, 10, 8.4, 8.4, 0, 0]], c: ['#c81830', '#c81830'], melon: 1 },
+    Cans: { thing: things.cans }, 'Toy truck': { thing: things.truck },
     'Layer cake': { m: mat(1e6, 4500, 1100), a: [0, 1, 2, 3, 4, 5].map(i => cyl(1.45, 7.6, i * 2.95, i % 2)), c: ['#d92f62', '#fff0d8'] },
     Jelly: { m: mat(1e7, 2600, 1e9, { tens: .4, K: 9000 }), a: [[0, 32, 14.5 + 6, 32, 7, 6, 7, 0, 0]], c: ['#e3173e', '#e3173e'], glass: 1 },
     Clay: { m: mat(1e6, 4500, 1700), a: [[1, 32, 14.4 + 8.5, 32, 8.5, 8.5, 8.5, 0, 0]], c: ['#b5552c', '#b5552c'], matte: 1 },
     Honey: { m: mat(700, 4500, 5000), a: [cyl(7, 7.5, 0)], c: ['#e08a00', '#e08a00'], glass: 1 },
     Sand: { m: mat(1e6, 4000, 160, { fric: .75, tens: .002 }), a: [cyl(7.5, 8, 0)], c: ['#3aa6c9', '#3aa6c9'], matte: 1, sand: 1 }
   };
-  let item = 'Layer cake', hold = false, plate = 45, kg = 0, best = 0, touched = false, t0 = 0, crackle = 0, wasDown = false; const MIN = 15.4, MAX = 38, hum = sound.loop('lowpass', 6), squish = sound.loop('bandpass', 2);
+  let item = 'Watermelon', burst = false, hold = false, plate = 45, kg = 0, best = 0, touched = false, t0 = 0, crackle = 0, wasDown = false; const MIN = 15.4, MAX = 38, hum = sound.loop('lowpass', 6), squish = sound.loop('bandpass', 2);
   const ram = new THREE.Group(); st.set.add(ram);
   const disc = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [1.42, 0], [1.5, .05], [1.5, .42], [1.44, .5], [.6, .5], [.52, .62], [.52, .8], [0, .8]].map(p => new THREE.Vector2(...p)), 96), steel({ color: 0xa9b1b6, roughness: .32 }));
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, 9, 48), steel({ roughness: .05 })); rod.position.y = 5.2;
   const band = new THREE.Mesh(new THREE.CylinderGeometry(1.505, 1.505, .2, 96, 1, true), new THREE.MeshStandardMaterial({ roughness: .5, map: canvasStripes() })); band.position.y = .24; ram.add(disc, rod, band); ram.traverse(o => { o.castShadow = o.receiveShadow = true; });
   function canvasStripes() { const c = document.createElement('canvas'); c.width = 1024; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#f2b90f'; x.fillRect(0, 0, 1024, 32); x.fillStyle = '#1b1c1e'; for (let i = -1; i < 32; i++) { x.beginPath(); x.moveTo(i * 32, 32); x.lineTo(i * 32 + 16, 32); x.lineTo(i * 32 + 48, 0); x.lineTo(i * 32 + 32, 0); x.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
-  function reset() { const I = ITEMS[item]; E.send({ clear: 1, material: I.m, add: I.a }); E.a.value.set(I.c[0]); E.b.value.set(I.c[1]); E.grain.value = I.sand ? 1 : 0; E.mat.clearcoat = I.matte ? .0 : 1; E.mat.roughness = I.matte ? .75 : I.glass ? .12 : .35; best = 0; t0 = 0; wasDown = false; }
-  E.onframe = r => { plate = r.plate; kg += (r.force * .0016 - kg) * .18; };
+  function reset() { const I = ITEMS[item]; burst = false; kg = 0; for (const k in things) things[k].show?.(I.thing === things[k]); best = 0; t0 = 0; wasDown = false; if (I.thing) { E.send({ clear: 1, add: [] }); return; } E.send({ clear: 1, material: I.m, add: I.a }); E.melon.value = I.melon || 0; E.a.value.set(I.c[0]); E.b.value.set(I.c[1]); E.grain.value = I.sand ? 1 : 0; E.mat.clearcoat = I.matte ? .0 : 1; E.mat.roughness = I.matte ? .75 : I.glass ? .12 : .35; }
+  E.onframe = r => { plate = r.plate; const T = ITEMS[item].thing; kg += ((T ? T.press((plate - 14.15) * C, hold || !touched) : r.force * .0016) - kg) * .18;
+    if (item === 'Watermelon' && !burst && plate < 14.4 + 16.8 * .74) { burst = true; E.send({ crack: 1, material: BURST }); things.splash(); shake.hit(.9); buzz([30, 20, 50]); sound.noise({ f: 1500, to: 240, q: .6, dur: .3, gain: .75, type: 'lowpass' }); sound.noise({ f: 3800, to: 1200, dur: .05, gain: .5 }); sound.tone({ f: 150, to: 45, dur: .22, gain: .6 }); for (let i = 0; i < 8; i++)sound.noise({ f: rand(500, 1400), to: rand(300, 900), q: 4, dur: .06, gain: .16, delay: rand(.06, .5) }); } };
   return {
     name: 'Press', scene: st.scene, cam, engine: E, get title() { return kg > 1 ? Math.round(kg) + ' tonnes' : item; }, get hint() { return 'Hold anywhere to press, let go to lift'; },
     controls: () => [{ label: 'Under the press', value: item, options: Object.keys(ITEMS).map(x => [x, x]), set(x) { item = x; reset(); } }, { button: 'Fresh one', run: reset }],
@@ -116,10 +122,10 @@ export function pressToy(ui) {
     update(dt) {
       t0 += dt; const go = hold || (!touched && t0 > .7 && t0 < 3.6); const load = clamp(kg / 160), v = go ? -(plate > 32 ? 16 : 9) * (1 - .55 * load) : 26, moving = go ? plate > MIN + .05 : plate < MAX - .05;
       E.step(dt, { damp: item === 'Jelly' ? 4 : 14, plate: { v, min: MIN, max: MAX, r: 15 } }); ram.position.y += ((plate - 14.15) * C - ram.position.y) * ease(40, dt);
-      hum.set(moving ? .16 + .2 * load : 0, 90 + 130 * load); squish.set(go && moving && kg > 2 ? .05 + .1 * load : 0, 380 + 500 * load);
-      if (go && moving && kg > 3) { crackle -= dt; if (crackle < 0) { crackle = rand(.03, .11); const s = item === 'Sand'; sound.noise({ f: s ? rand(3000, 7000) : rand(300, 1100), to: s ? 2500 : rand(500, 1800), q: s ? 1 : 5, dur: s ? .03 : .06, gain: .12 }); buzz(5); } }
+      hum.set(moving ? .16 + .2 * load : 0, 90 + 130 * load); squish.set(go && moving && kg > 2 && !ITEMS[item].thing ? .05 + .1 * load : 0, 380 + 500 * load);
+      if (go && moving && kg > 3 && !ITEMS[item].thing) { crackle -= dt; if (crackle < 0) { crackle = rand(.03, .11); const s = item === 'Sand'; sound.noise({ f: s ? rand(3000, 7000) : rand(300, 1100), to: s ? 2500 : rand(500, 1800), q: s ? 1 : 5, dur: s ? .03 : .06, gain: .12 }); buzz(5); } }
       if (go && plate <= MIN + .05 && !wasDown) { wasDown = true; shake.hit(.6); buzz(40); sound.tone({ f: 90, to: 36, dur: .4, gain: .7 }); sound.noise({ f: 1800, to: 200, dur: .16, gain: .3, type: 'lowpass' }); } if (!go) wasDown = false;
-      frameCam(cam, cam.aspect, .75, 11.6, 3.4); shake.apply(cam, dt);
+      things.update(dt); frameCam(cam, cam.aspect, .75, 11.6, 3.4); shake.apply(cam, dt);
     }
   };
 }

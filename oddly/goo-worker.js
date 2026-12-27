@@ -10,6 +10,7 @@ self.makeGoo = function () {
     if (m.iso) iso = m.iso;
     if (m.clear) { e.clear(); ball = null; }
     for (const a of m.add || []) e.add(...a);
+    if (m.crack) e.crack();
     if (!m.dt) return null;
     if (frame++ % 8 === 0) e.sortP();
     if (m.flow) { // liquids: one step, or two for thin paint on a slow frame

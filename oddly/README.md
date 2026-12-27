@@ -1,6 +1,6 @@
 # Oddly
 
-Ten satisfying things to touch, based on the "oddly satisfying" videos people watch on loop. It runs in a browser on a phone or computer.
+Eleven satisfying things to touch, based on the "oddly satisfying" videos people watch on loop. It runs in a browser on a phone or computer.
 
 | Toy | What you do |
 |---|---|
@@ -11,7 +11,8 @@ Ten satisfying things to touch, based on the "oddly satisfying" videos people wa
 | **Grass** | A steel bar or ball pushes through 4,200 soft blades (2,400 on phones), in slow motion or at full speed |
 | **Dominoes** | Pick a shape or draw a line, knock it down, then watch it stand itself back up |
 | **Beads** | 1,536 mixed beads fall through brass pegs and build a picture. Each bead is gently guided to its slot. Drag through them to scatter them |
-| **Press** | A hydraulic press on layer cake, jelly, clay, honey or sand |
+| **Press** | A hydraulic press. Burst a watermelon, fold drinks cans, flatten a toy truck, or squash layer cake, jelly, clay, honey or sand |
+| **Jelly** | Bears, cubes, rings, hearts and stars, from firm to completely soft. Drop them on a table, over steel bars or into a jar, then poke and pull them |
 | **Wash** | Pressure wash the grime off a mosaic |
 | **Pop** | Bubble wrap. Tap, drag, or pop the lot |
 
@@ -29,7 +30,9 @@ npx http-server oddly
 
 - `solver/solver.c` moves up to 26,000 particles and builds the smooth surface around them. Goo uses an incompressible liquid solver (`flow`) with implicit viscosity, which cannot store energy, so paint never bounces. The press uses a material point solver (`step`) for things that hold a shape.
 - `solver/toys.c` is the quilt and the grass.
-- `solver/build.sh` compiles both to WebAssembly (needs clang and wasm-ld).
+- `solver/jelly.c` fills each jelly shape with small tetrahedra. Strong inner drag and a limit on how fast a jelly can rise keep it from bouncing.
+- `crush.js` has the cans and the toy truck for the press.
+- `solver/build.sh` compiles them to WebAssembly (needs clang and wasm-ld).
 - `goo-worker.js` runs the goo off the main thread. It always simulates the time that really passed, so it keeps the right speed on any screen.
 - `soap.js` splits solid shapes with a plane, and Rapier handles the tumbling. Rapier also runs `dominoes.js`.
 - `main.js` has the tabs and panel. On small screens the panel folds into one row with a More button.
