@@ -99,6 +99,7 @@ class Env:
         self.state = np.zeros((n, 60))
         self.sens = np.zeros((n, 23))
         self.help = 1.                   # harness strength, faded out as it learns
+        self.tight = 0.                  # how strictly the stride is judged
         self.vmax, self.hard = 1.4, 0.   # raised as practice goes on
         for a in "phase v vgoal yaw yawgoal jump t next push lag air stray since".split():
             setattr(self, a, np.zeros(n))
@@ -258,7 +259,7 @@ class Env:
         ref = reference(self.phase, self.v, mov * 1., self.jump)
         self.since = np.where(self.jump >= 0, 0, self.since + CDT)
         self.stray += (((self.state[:, 8:31] - ref)[:, legs] ** 2).sum(1) - self.stray) * CDT / .5
-        far_off = (self.stray > np.where(self.map >= 0, .36, .26)) & (self.jump < 0) & (self.since > .8)
+        far_off = (self.stray > np.where(self.map >= 0, .36, .26) - .12 * self.tight) & (self.jump < 0) & (self.since > .8)
         down = (self.R[:, 2, 2] < .55) | (self.high < np.where(self.jump >= 0, .42, .6)) | (self.sens[:, 10] < .4) | ~np.isfinite(self.state).all(1)
         fell = slow | flop | far_off | down
         self.why = dict(slow=slow, flop=flop, far_off=far_off, down=down)
@@ -285,6 +286,7 @@ class Env:
         w[[J["Rhip_yaw"], J["Lhip_yaw"], J["Rhip_roll"], J["Lhip_roll"]]] = 2
         for c in "RL":
             w[[J[c + a] for a in ARM]] = .4
+            w[[J[c + 'hip_pitch'], J[c + 'knee']]] = 2
         err2 = (w * (q - ref) ** 2).sum(1)
         pose = .5 * np.exp(-3 * err2) + .5 * np.exp(-.8 * err2)
         vx, vy = self.vloc[:, 0] - self.v, self.vloc[:, 1]
@@ -314,7 +316,7 @@ class Env:
         cross = np.clip(.12 - gap, 0, .2)
         cost = .012 * ((act - old) ** 2).sum(1) / 4 + .0004 * np.clip((qd ** 2).sum(1), 0, 400) + .06 * np.clip(slip, 0, 2) \
             + 1.2 * cross + .02 * np.clip((s[:, 34:36] ** 2).sum(1), 0, 10) + .0015 * (act ** 2).sum(1)
-        walk = .33 * pose + .22 * vel + .08 * head + .19 * feet + .05 * hw + .06 * up + .07 * gaze
+        walk = .37 * pose + .20 * vel + .07 * head + .18 * feet + .05 * hw + .06 * up + .07 * gaze
         jmp = .22 * pose + .10 * vel + .06 * head + .20 * feet + .30 * hz + .05 * up + .07 * gaze
         return np.maximum(np.where(inj, jmp, walk) - cost, 0), dict(pose=pose, vel=vel, feet=feet, gaze=gaze, hz=hz[inj], cost=cost)
 
