@@ -50,7 +50,7 @@ small{display:block;opacity:.75;font-size:13px}
 <li><b>Monkey:</b> spawn menu, Toys tab. He sits on your right shoulder. Grip him to pick him up, let go anywhere to put him down, and he walks after you. Let go near your shoulder to put him back. Stroke his head. MONKEY COLOR in the same menu changes his color. Let go of a hat at his head and he wears it, tiny; grip it to take it off.</li>
 <li><b>Guns:</b> spawn menu, Guns tab. Trigger shoots; pull it again when empty to reload. Hold the front of a long gun with your other hand to steady it.</li>
 <li><b>Food:</b> pay, then hold it to your mouth.</li>
-<li><b>Saloon:</b> in the Wild West there's a tin of hand-rolled cigarettes and a brass lighter on the bar. They only work in the saloon.</li>
+<li><b>Saloon:</b> in the Wild West there are cigarettes and a lighter on the bar, old-timey and normal. They only work in the saloon.</li>
 <li><b>Let people watch:</b> open this page on a computer while you play.</li>
 </ul></details>
 </div></div>
@@ -5545,10 +5545,10 @@ WK_STEP.pwest=(dt,now)=>{const W=MWS,T=TW,t=now*0.001,me=wkMe(),V=W.V||(W.V=new 
   // water runs out where the tank was hit
   LV.shotAt=(hp)=>{const [cx,cz,R,y0,y1]=T.TANK;if(hp.y>y0&&hp.y<y1&&Math.abs(Math.hypot(hp.x-cx,hp.z-cz)-R)<0.25){W.lk=W.lk||[];if(W.lk.length>5)W.lk.shift();W.lk.push({p:hp.clone(),d:new THREE.Vector3(hp.x-cx,0,hp.z-cz).normalize(),t:14})}};
   if(W.lk)for(let i=W.lk.length-1;i>=0;i--){const l=W.lk[i];if((l.t-=dt)<0){W.lk.splice(i,1);continue}if(Math.random()<dt*36)smoke(l.p,l.d.clone().multiplyScalar(1.5*Math.min(1,l.t/5)+0.3).add(V.set((Math.random()-0.5)*0.1,0.1,(Math.random()-0.5)*0.1)),{s0:0.05,gr:0.07,a0:0.5,life:1.15,buoy:-6,turb:0,col:[0.62,0.80,0.90]})}
-  // a pack of cigarettes and a lighter on the saloon bar. They stay in the saloon: carry them out and they're back on the bar, and a cigarette goes out and is gone
-  {const inBar=p=>p.x>-21&&p.x<-7.9&&p.z>-42.2&&p.z<-25.9,gone=it=>!it||!PC.items.includes(it);if(Math.hypot(me[0]+14.7,me[2]+34)<22){if(gone(W.cgP))W.cgP=makePack([-13.35,1.30,-28.3],Math.PI+0.3,true);if(gone(W.cgL))W.cgL=makeWestLighter([-13.23,1.30,-28.35],Math.PI-0.4)}
+  // cigarettes and a lighter on the saloon bar, old-timey (cgP, cgL) and normal (cgP2, cgL2). They stay in the saloon: carry them out and they're back on the bar, and a cigarette goes out and is gone
+  {const inBar=p=>p.x>-21&&p.x<-7.9&&p.z>-42.2&&p.z<-25.9,gone=it=>!it||!PC.items.includes(it);if(Math.hypot(me[0]+14.7,me[2]+34)<22){if(gone(W.cgP))W.cgP=makePack([-13.35,1.30,-28.3],Math.PI+0.3,true);if(gone(W.cgL))W.cgL=makeWestLighter([-13.23,1.30,-28.35],Math.PI-0.4);if(gone(W.cgP2))W.cgP2=makePack([-12.93,1.30,-28.3],Math.PI+0.3);if(gone(W.cgL2))W.cgL2=makeLighter([-12.81,1.30,-28.33],Math.PI-0.4,0xe03131)}
     if(!gone(W.cgL)){const f=W.cgL.flip;f.rotation.z+=((W.cgL.on?-2.2:0)-f.rotation.z)*Math.min(1,dt*22)}   // the lid flips open
-    for(const it of [W.cgP,W.cgL])if(!gone(it)&&!inBar(it.G.position)){for(let i=0;i<2;i++)if(PC.held[i]===it){PC.held[i]=null;haptic(i,0.4,60)}it.G.position.copy(it.home);it.G.rotation.set(0,it===W.cgP?Math.PI+0.3:Math.PI-0.4,0);it.vel.set(0,0,0);it.rest=true;beep(420,0.08,'sine',0.05)}
+    for(const it of [W.cgP,W.cgL,W.cgP2,W.cgL2])if(!gone(it)&&!inBar(it.G.position)){for(let i=0;i<2;i++)if(PC.held[i]===it){PC.held[i]=null;haptic(i,0.4,60)}it.G.position.copy(it.home);it.G.rotation.set(0,it.kind==='pack'?Math.PI+0.3:Math.PI-0.4,0);it.vel.set(0,0,0);it.rest=true;beep(420,0.08,'sine',0.05)}
     for(const c of CIG.list.slice())if(!inBar(c.G.position)){cigOut(c);cigGone(c)}}
   // hand out hats and guns a few at a time
   W.pk=((W.pk??-1)+1)%W.pads.length;for(let k=0;k<2;k++){const p=W.pads[(W.pk+k*7)%W.pads.length],it=p.it;if(!it||!PC.items.includes(it)){if(!p.w||now>p.w){p.it=p.mk();p.w=0}}else if(!p.w&&it.G.position.distanceToSquared(V.set(p.x,p.y,p.z))>9){p.w=now+20000}else if(p.w&&now>p.w&&PC.items.length<70){p.it=p.mk();p.w=0}}
