@@ -973,7 +973,7 @@ const tube=(r,len,m,ax='x')=>{const g=new T.CylinderGeometry(r,r,len,14);if(ax==
  for(const[x,z]of[[-L/2+.08,-Wd/2],[-L/2+.08,Wd/2],[.2,-Wd/2],[.2,Wd/2]]){const l=mesh(new T.CylinderGeometry(.02,.022,y-.04,10),PM.alu);l.position.set(x,(y-.04)/2,z);g.add(l)}
  for(const z of[-Wd/2-.02,Wd/2+.02]){const wh=tube(.06,.035,PM.rope,'z');wh.position.set(.45,.06,z);g.add(wh);const st=mesh(new T.BoxGeometry(.04,y-.06,.03),PM.alu);st.position.set(.45,y/2,z);g.add(st)}
  const tw=rbox(.95,.035,.56,.015,PM.towel);tw.position.set(-.45,y+.035,0);tw.rotation.y=.06;g.add(tw);
- const fold=rbox(.28,.06,.5,.03,PM.towel);fold.position.set(.38,y+.32,0);fold.rotation.z=.75;g.add(fold);
+ const fold=rbox(.28,.06,.5,.03,PM.towel);fold.position.set(.715,y+.375,0);fold.rotation.z=.75;g.add(fold);
  TPL.ledge=g}
 // dodge: a lifeguard tower (storage box, ladder, high seat, umbrella, rescue tube)
 {const g=new T.Group(),bw=1.55,bh=1.25,bd=.72;
@@ -981,7 +981,7 @@ const tube=(r,len,m,ax='x')=>{const g=new T.CylinderGeometry(r,r,len,14);if(ax==
  for(const x of[-.37,.37]){const d=new T.Mesh(new T.PlaneGeometry(.66,.95),PM.paint);d.position.set(x,bh/2,bd/2+.004);g.add(d);const e=mesh(new T.BoxGeometry(.68,.97,.01),new T.MeshStandardMaterial({color:0xd9d6cc,roughness:.6}));e.position.set(x,bh/2,bd/2-.001);g.add(e);
   const k=mesh(new T.SphereGeometry(.025,10,8),PM.alu);k.position.set(x+(x<0?.25:-.25),bh/2,bd/2+.02);g.add(k)}
  const cr=new T.Mesh(new T.PlaneGeometry(.5,.5),PM.cross);cr.position.set(-.37,bh/2+.1,bd/2+.012);g.add(cr);
- const sg=new T.Mesh(new T.PlaneGeometry(1.2,.3),PM.sign);sg.position.set(0,bh+1.38,.32);g.add(sg);
+ const sg=new T.Mesh(new T.PlaneGeometry(1.2,.3),PM.sign);sg.position.set(0,bh+1.32,.352);g.add(sg);const sb=mesh(new T.BoxGeometry(1.38,.34,.04),PM.paint);sb.position.set(0,bh+1.32,.33);g.add(sb);
  for(const x of[-.62,.62])for(const z of[-.26,.26]){const p=mesh(new T.BoxGeometry(.07,1.05,.07),PM.paint);p.position.set(x,bh+.52,z);p.rotation.x=z*.2;g.add(p)}
  const seat=rbox(1.35,.08,.62,.03,PM.paint);seat.position.y=bh+1.06;g.add(seat);
  const bk=rbox(1.35,.62,.06,.03,PM.paint);bk.position.set(0,bh+1.4,-.3);g.add(bk);
@@ -1417,11 +1417,10 @@ GM.sheet.customProgramCacheKey=()=>'sheet';
  im.castShadow=true;g.add(im);
  g.userData.h=99;TPLG.star=g}
 // roll under: a washing line strung from the wall, white sheets drying on it
-function grassSpan(lane,side){const g=new T.Group(),lx=lane*LANE,x0=side*(W-.04),x1=lx-side*1.05,len=Math.abs(x0-x1),xc=(x0+x1)/2,y=3.02;
- const br=mesh(new T.BoxGeometry(.06,.06,.8),GM.white);br.position.set(x0,y,0);g.add(br);
- const pl=mesh(new T.BoxGeometry(.12,.2,.12),GM.white);pl.position.set(x0,y,0);g.add(pl);
+function grassSpan(lane,side){const g=new T.Group(),lx=lane*LANE,x0=side*(W-.2),x1=lx-side*1.05,len=Math.abs(x0-x1),xc=(x0+x1)/2,y=3.02;
+ const br=mesh(new T.BoxGeometry(.04,.04,.8),GM.white);br.position.set(x0,y,0);g.add(br);
  const cb=mesh(new T.BoxGeometry(.04,.04,.8),GM.white);cb.position.set(x1,y,0);g.add(cb);
- const rope=mesh(new T.CylinderGeometry(.008,.008,CEIL-y,6),GM.line,false);rope.position.set(x1,(CEIL+y)/2,0);g.add(rope);const rope2=rope.clone();rope2.position.x=x0-side*.12;g.add(rope2);
+ const rope=mesh(new T.CylinderGeometry(.008,.008,CEIL-y,6),GM.line,false);rope.position.set(x1,(CEIL+y)/2,0);g.add(rope);const rope2=rope.clone();rope2.position.x=x0;g.add(rope2);
  for(const z of[-.3,.3]){const l=mesh(new T.CylinderGeometry(.006,.006,len,6),GM.line,false);l.rotation.z=Math.PI/2;l.position.set(xc,y-.02,z);g.add(l);
   let x=Math.min(x0,x1)+.25;while(x<Math.max(x0,x1)-.35){const sw=Math.min(1.1+Math.random()*.6,Math.max(x0,x1)-.15-x);if(sw<.4)break;
    const sg=new T.PlaneGeometry(sw,.98,8,6);const s=mesh(sg,GM.sheet,true,true);s.position.set(x+sw/2,y-.02-.49,z+(Math.random()-.5)*.03);g.add(s);
@@ -1679,7 +1678,7 @@ const TPLJ={};
  const mk=macaque(true);seat(g,r,mk,.1,.05);mk.rotation.y=.2;g.add(mk);g.userData.h=2.45;TPLJ.star=g}
 // pillar: the trunk of a huge cedar, crown far overhead, snow banked around its roots
 {const g=new T.Group(),tr=mesh(new T.CylinderGeometry(.36,.52,16,20),J.bark);tr.position.y=8;g.add(tr);
- for(let i=0;i<5;i++){const rt=mesh(new T.CapsuleGeometry(.12,.5,4,8),J.bark);const a=i/5*Math.PI*2;rt.position.set(Math.cos(a)*.5,.1,Math.sin(a)*.5);rt.rotation.set(Math.sin(a)*1.2,0,-Math.cos(a)*1.2);g.add(rt)}
+ {const pf=[[1.0,-.08],[.8,.1],[.64,.32],[.55,.7],[.5,1.2]].map(([r,y])=>new T.Vector2(r,y)),lg=new T.LatheGeometry(pf,30),p=lg.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),y=p.getY(i),k=1+.2*Math.max(0,1-y)*Math.cos(Math.atan2(z,x)*5);p.setX(i,x*k);p.setZ(i,z*k)}lg.computeVertexNormals();g.add(mesh(lg,J.bark))}
  const bank=mesh(new T.SphereGeometry(.95,24,12,0,Math.PI*2,0,Math.PI/2),J.cap,false);bank.scale.y=.32;g.add(bank);
  const coneG=new T.ConeGeometry(1,1,11,3);coneG.translate(0,.5,0);
  for(let k=0;k<5;k++){const cn=mesh(coneG,J.needle);const t=k/4;cn.scale.set(2.4-t*1.6,2.6,2.4-t*1.6);cn.position.y=8.5+k*1.8;g.add(cn);const sn=mesh(capGeo(coneG,.45,1.04),J.cap,false);sn.scale.copy(cn.scale);sn.position.copy(cn.position);g.add(sn)}
@@ -2026,7 +2025,7 @@ const aqSchools=[],aqRays=[];let aqShark=null;const aqMore=[];
    if(d>0){const tip=new T.Vector3(0,l,0).applyMatrix4(m);for(const s of[-1,1])br(tip.x,tip.y,tip.z,a+s*.45,b+s*.35,l*.75,r*.75,d-1)}};br(0,0,0,0,0,.35,.06,3);return P})());
  per72(53,off=>{for(let z0=0;z0<PER;z0+=1.6+rnd()*2)for(const s of[-1,1]){const z=z0+off;if(!inZ(z))continue;
    const d=AQW+.9+Math.pow(rnd(),1.3)*26,x=s*d,sc=.5+rnd()*1.6;rk.push([x,-.4+sc*.25,z,0,rnd()*6,0,sc*1.3,sc*.8,sc*1.1]);
-   for(let k=0;k<3;k++){const cx=x+(rnd()-.5)*sc*2,cz=z+(rnd()-.5)*sc*2,cs=.8+rnd()*1.4;co.push([cx,-.4+sc*.5*rnd(),cz,(rnd()-.5)*.3,rnd()*6,(rnd()-.5)*.3,cs,cs,cs,new T.Color().setHSL([.02,.08,.9,.13,.55][Math.floor(rnd()*5)],.7,.55).getHex()])}
+   for(let k=0;k<3;k++){const cx=x+(rnd()-.5)*sc*2,cz=z+(rnd()-.5)*sc*2,cs=.8+rnd()*1.4;rnd();{const e=1-((cx-x)**2+(cz-z)**2)/(1.1*sc)**2;co.push([cx,e>0?-.45+sc*.25+sc*.62*Math.sqrt(e):-.45,cz,(rnd()-.5)*.3,rnd()*6,(rnd()-.5)*.3,cs,cs,cs,new T.Color().setHSL([.02,.08,.9,.13,.55][Math.floor(rnd()*5)],.7,.55).getHex()])}}
    if(rnd()<.5)br.push([x+(rnd()-.5)*2,-.4,z+(rnd()-.5)*2,0,rnd()*6,0,.5+rnd()*.5,.35+rnd()*.3,.5+rnd()*.5,new T.Color().setHSL(.1+rnd()*.25,.5,.5).getHex()]);
    if(rnd()<.55){const kx=s*(AQW+1.5+rnd()*18);for(let k=0;k<3;k++)kp.push([kx+(rnd()-.5),-.4,z+(rnd()-.5),0,rnd()*6,0,.35,5+rnd()*5,1])}}});
  aquaG.add(instL(RG,AQ.rock,rk),instL(cG,AQ.coral,co),instL(new T.SphereGeometry(1,16,8,0,Math.PI*2,0,Math.PI/2),AQ.brain,br));
@@ -2070,12 +2069,13 @@ function aquaTick(dt,t){if(!aquaG.visible)return;
  AQ.ray.opacity=.1+Math.sin(t*.7)*.015;
  if(S&&S.obs)for(const o of S.obs){if(o.type!=='star')continue;if(!o.jl){o.jl=[];o.m.traverse(c=>c.userData.jelly&&o.jl.push(c))}
   o.jl.forEach((j,i)=>{const k=t*1.4+i*1.7;j.position.y=j.userData.y0+Math.sin(k*.5)*.35;const p=1+Math.sin(k*3)*.12;j.scale.set(p,2-p,p)})}}
+AQ.tg=AQ.glass.clone();AQ.tg.opacity=.2;AQ.tg.color.set(0xc4ecff);AQ.tw=new T.MeshPhysicalMaterial({color:0x2fa6dc,emissive:0x0c5c8c,emissiveIntensity:.45,transparent:true,opacity:.42,roughness:.04,clearcoat:1,depthWrite:false});
 const TPLA={};
 // jump: a round touch tank with starfish and anemones
-{const g=new T.Group(),r=.82;const side=mesh(new T.CylinderGeometry(r,r,.72,40,1,true),AQ.glass,false,false);side.position.y=.36;side.renderOrder=3;g.add(side);
+{const g=new T.Group(),r=.82;const side=mesh(new T.CylinderGeometry(r,r,.72,40,1,true),AQ.tg,false,false);side.position.y=.36;side.renderOrder=3;g.add(side);
  const bs=mesh(new T.CylinderGeometry(r+.02,r+.04,.16,40),AQ.black);bs.position.y=.08;g.add(bs);
  const rim=mesh(new T.TorusGeometry(r,.035,8,48),AQ.steel);rim.rotation.x=Math.PI/2;rim.position.y=.72;g.add(rim);
- const wt=mesh(new T.CylinderGeometry(r-.02,r-.02,.5,40),AQ.water,false,false);wt.position.y=.42;wt.renderOrder=2;g.add(wt);
+ const wt=mesh(new T.CylinderGeometry(r-.02,r-.02,.5,40),AQ.tw,false,false);wt.position.y=.42;wt.renderOrder=2;g.add(wt);
  const sd=mesh(new T.CircleGeometry(r-.02,40),AQ.sand);sd.rotation.x=-Math.PI/2;sd.position.y=.17;g.add(sd);
  const st=new T.Shape();for(let i=0;i<10;i++){const a=i/10*Math.PI*2,rr=i%2?.05:.14;i?st.lineTo(Math.cos(a)*rr,Math.sin(a)*rr):st.moveTo(Math.cos(a)*rr,Math.sin(a)*rr)}
  const sg=new T.ExtrudeGeometry(st,{depth:.02,bevelEnabled:true,bevelThickness:.015,bevelSize:.015,bevelSegments:2});
@@ -2083,10 +2083,10 @@ const TPLA={};
  for(let k=0;k<12;k++){const a=mesh(new T.CylinderGeometry(.012,.02,.12,5),new T.MeshStandardMaterial({color:0x9a5cff,emissive:0x3a1060}));a.position.set(-.1+(Math.random()-.5)*.16,.23,-.1+(Math.random()-.5)*.16);a.rotation.set((Math.random()-.5)*.8,0,(Math.random()-.5)*.8);g.add(a)}
  TPLA.ledge=g}
 // dodge: a tall glowing jellyfish column
-{const g=new T.Group(),r=.55,H=2.7;const tank=mesh(new T.CylinderGeometry(r,r,H,40,1,true),AQ.glass,false,false);tank.position.y=.3+H/2;tank.renderOrder=3;g.add(tank);
+{const g=new T.Group(),r=.55,H=2.7;const tank=mesh(new T.CylinderGeometry(r,r,H,40,1,true),AQ.tg,false,false);tank.position.y=.3+H/2;tank.renderOrder=3;g.add(tank);
  const glow=mesh(new T.CylinderGeometry(r-.02,r-.02,H,32),AQ.tankG,false,false);glow.position.y=.3+H/2;glow.renderOrder=2;g.add(glow);
  for(const[y,h]of[[.15,.3],[.3+H+.08,.16]]){const c=mesh(new T.CylinderGeometry(r+.06,r+.06,h,40),AQ.black);c.position.y=y;g.add(c)}
- const ring=mesh(new T.TorusGeometry(r+.06,.02,6,40),AQ.led,false);ring.rotation.x=Math.PI/2;ring.position.y=.31;g.add(ring);
+ const wb=mesh(new T.CylinderGeometry(r-.03,r-.03,H,32),AQ.tw,false,false);wb.position.y=.3+H/2;wb.renderOrder=1;g.add(wb);for(const y of[.31,.3+H-.01]){const ring=mesh(new T.TorusGeometry(r+.06,.02,6,40),AQ.led,false);ring.rotation.x=Math.PI/2;ring.position.y=y;g.add(ring)}
  const bell=new T.SphereGeometry(.13,16,8,0,Math.PI*2,0,Math.PI/2);
  for(let i=0;i<4;i++){const j=new T.Group(),y0=.9+i*.5;j.position.set((Math.random()-.5)*.4,y0,(Math.random()-.5)*.4);j.userData={jelly:1,y0};g.add(j);
   j.add(new T.Mesh(bell,AQ.jelly));const pts=[];for(let k=0;k<8;k++){const a=k/8*Math.PI*2;pts.push(Math.cos(a)*.09,0,Math.sin(a)*.09,Math.cos(a)*.07,-.32-Math.random()*.15,Math.sin(a)*.07)}
@@ -2099,9 +2099,11 @@ const TPLA={};
 TPLA.coin=TPL.coin;
 // roll under: a small acrylic crossing tube full of water, with fish in it, bridging over the walkway
 function aquaSpan(lane,side){const g=new T.Group(),[xa,xb]=spanX(lane,side),x0=side>0?xa:xb,x1=side*AQW,len=Math.abs(x1-x0),xc=(x0+x1)/2,cy=2.36,r=.36;
- const tg=new T.CylinderGeometry(r,r,len,28,1,true);tg.rotateZ(Math.PI/2);const t=mesh(tg,AQ.glass,false,false);t.position.set(xc,cy,0);t.renderOrder=3;g.add(t);
- const wg=new T.CylinderGeometry(r-.02,r-.02,len,20);wg.rotateZ(Math.PI/2);const w=mesh(wg,AQ.water,false,false);w.position.set(xc,cy,0);w.renderOrder=2;g.add(w);
- const cap=mesh(new T.CircleGeometry(r,28),AQ.glass,false,false);cap.rotation.y=Math.PI/2;cap.position.set(x0,cy,0);g.add(cap);
+ const tg=new T.CylinderGeometry(r,r,len,28,1,true);tg.rotateZ(Math.PI/2);const t=mesh(tg,AQ.tg,false,false);t.position.set(xc,cy,0);t.renderOrder=3;g.add(t);
+ const wg=new T.CylinderGeometry(r-.02,r-.02,len,20);wg.rotateZ(Math.PI/2);const w=mesh(wg,AQ.tw,false,false);w.position.set(xc,cy,0);w.renderOrder=2;g.add(w);
+ // both ends are sealed with bolted steel plates
+ for(const x of[x0,x1]){const pt=mesh(new T.CylinderGeometry(r+.06,r+.06,.08,32),AQ.steel);pt.rotation.z=Math.PI/2;pt.position.set(x,cy,0);g.add(pt);const dm=mesh(new T.SphereGeometry(r*.8,24,10,0,Math.PI*2,0,Math.PI/2),AQ.steel);dm.scale.y=.3;const o=Math.sign(x-xc);dm.rotation.z=-o*Math.PI/2;dm.position.set(x+o*.04,cy,0);g.add(dm);
+  for(let q=0;q<8;q++){const a=q/8*Math.PI*2,bt=mesh(new T.SphereGeometry(.022,8,6),AQ.black);bt.position.set(x+o*.045,cy+Math.sin(a)*(r+.02),Math.cos(a)*(r+.02));g.add(bt)}}
  for(const x of[x0,x1]){const c=mesh(new T.TorusGeometry(r+.02,.05,8,32),AQ.steel);c.rotation.y=Math.PI/2;c.position.set(x,cy,0);g.add(c)}
  const fg=merge([[new T.SphereGeometry(1,10,7),TR([0,0,0],[0,0,0],[.09,.22,.5]),0xffd23a],[new T.ConeGeometry(.2,.3,4),TR([0,0,-.6],[-Math.PI/2,0,0],[.3,1,1.2]),0xffb020]]);
  for(let k=0;k<4;k++){const f=mesh(fg,AQ.fish,false);f.scale.setScalar(.28);f.position.set(xc+(k-1.5)*len/5,cy+(Math.random()-.5)*.25,(Math.random()-.5)*.2);f.rotation.y=Math.PI/2*(k%2?1:-1);g.add(f)}
@@ -2157,10 +2159,11 @@ const ROLLERS={
  mall:()=>rollerG(r=>{r.add(mesh(new T.SphereGeometry(.6,40,28),new T.MeshPhysicalMaterial({roughness:.12,clearcoat:1,clearcoatRoughness:.05,map:canvasTex(512,256,(g,w,h)=>{g.fillStyle='#ff4f9a';g.fillRect(0,0,w,h);const c=['#ffd23a','#ffffff','#6ad8ff'];for(let i=0;i<9;i++){g.strokeStyle=c[i%3];g.lineWidth=18;g.beginPath();for(let y=-10;y<=h+10;y+=8)g.lineTo(i*w/9+Math.sin(y*.024)*70,y);g.stroke()}})})))},.6),
  bamboo:()=>rollerG(r=>{const b=mesh(axleX(new T.CylinderGeometry(.56,.56,1.0,32)),OM.sake);r.add(b);for(const s of[-1,1]){const l=mesh(axleX(new T.CylinderGeometry(.58,.58,.05,32)),OM.wood);l.position.x=s*.5;r.add(l)}
   for(const x of[-.3,0,.3]){const b2=mesh(axleX(new T.TorusGeometry(.57,.03,6,40)),OM.rope);b2.rotation.set(0,Math.PI/2,0);b2.position.x=x;r.add(b2)}},.58),
- aqua:()=>rollerG(r=>{const b=mesh(new T.SphereGeometry(.55,32,24),OM.puff);r.add(b);const bl=mesh(new T.SphereGeometry(.53,24,16,0,Math.PI*2,Math.PI*.55,Math.PI*.45),OM.puffB);bl.scale.setScalar(1.03);r.add(bl);
+ aqua:()=>rollerG(R0=>{const r=new T.Group();r.scale.setScalar(.66);R0.add(r);const b=mesh(new T.SphereGeometry(.55,32,24),OM.puff);r.add(b);const bl=mesh(new T.SphereGeometry(.53,24,16,0,Math.PI*2,Math.PI*.55,Math.PI*.45),OM.puffB);bl.scale.setScalar(1.03);r.add(bl);
   for(let i=0;i<40;i++){const v=new T.Vector3().randomDirection(),c=mesh(new T.ConeGeometry(.03,.18,5),OM.puffB);c.position.copy(v).multiplyScalar(.58);c.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v);r.add(c)}
   for(const s of[-1,1]){const e=mesh(new T.SphereGeometry(.1,12,8),OM.eye);e.position.set(s*.25,.15,.47);r.add(e)}const mo=mesh(new T.TorusGeometry(.07,.028,8,16),OM.puffB);mo.position.set(0,-.02,.55);r.add(mo);
-  for(const s of[-1,1]){const f=mesh(new T.SphereGeometry(.2,14,10),OM.puff);f.scale.set(.9,.7,.2);f.position.set(s*.62,.02,.05);f.rotation.y=s*.5;r.add(f)}r.userData.bob=true},.62)};
+  for(const s of[-1,1]){const f=mesh(new T.SphereGeometry(.2,14,10),OM.puff);f.scale.set(.9,.7,.2);f.position.set(s*.62,.02,.05);f.rotation.y=s*.5;r.add(f)}const wt=mesh(new T.SphereGeometry(.59,32,24),AQ.tw,false,false);wt.renderOrder=1;R0.add(wt);const gb=mesh(new T.SphereGeometry(.62,36,26),AQ.tg,false,false);gb.renderOrder=2;R0.add(gb);
+  const hp=new T.Group();R0.add(hp);hp.name='hoop';r.name='fish';for(const q of[0,1]){const h=mesh(new T.TorusGeometry(.605,.018,8,48),AQ.steel);h.rotation.y=q*Math.PI/2;hp.add(h)}R0.userData.bob=true},.62)};
 // sweepers: cross from lane to lane; jump them
 const SWEEP={
  pool:()=>{const g=new T.Group();const b=rbox(1.0,.4,.8,.12,OM.white);b.position.y=.3;g.add(b);const t=rbox(.9,.06,.7,.03,OM.blue);t.position.y=.52;g.add(t);
@@ -2179,11 +2182,11 @@ const SWEEP={
   const bd=rbox(.95,.08,1.2,.03,OM.wood);bd.position.set(0,.2,-.05);g.add(bd);
   for(let i=0;i<6;i++){const lg=mesh(axleX(new T.CylinderGeometry(.09,.09,.8,10)),OM.wood);lg.position.set(0,.34+Math.floor(i/3)*.16,-.3+(i%3)*.22);g.add(lg)}
   const sn=mesh(new T.SphereGeometry(.4,16,8,0,Math.PI*2,0,Math.PI/2),OM.snow);sn.scale.set(1.1,.35,1.2);sn.position.y=.6;g.add(sn);
-  const ln=mesh(new T.CylinderGeometry(.07,.07,.16,10),OM.lamp);ln.position.set(.35,.7,.4);g.add(ln);return g},
+  const ln=mesh(new T.CylinderGeometry(.07,.07,.16,10),OM.lamp);ln.position.set(.35,.74,.4);g.add(ln);const lp=mesh(new T.CylinderGeometry(.02,.025,.46,8),OM.wood);lp.position.set(.35,.44,.4);g.add(lp);const lc=mesh(new T.ConeGeometry(.1,.07,10),OM.wood);lc.position.set(.35,.85,.4);g.add(lc);return g},
  mall:()=>{const g=new T.Group();const dk=mesh(new T.CylinderGeometry(.55,.58,.16,32),OM.grey);dk.position.y=.1;g.add(dk);const mo=mesh(new T.CylinderGeometry(.3,.35,.3,24),OM.red);mo.position.y=.33;g.add(mo);
   const hd=mesh(new T.CylinderGeometry(.025,.025,1.3,8),OM.grey);hd.position.set(0,.85,.4);hd.rotation.x=-.5;g.add(hd);const bar=mesh(axleX(new T.CylinderGeometry(.03,.03,.6,8)),OM.dark);bar.position.set(0,1.42,.72);g.add(bar);
   const fl=new T.Mesh(new T.CircleGeometry(.9,32),new T.MeshBasicMaterial({map:soft,color:0xbfe8ff,transparent:true,opacity:.35,depthWrite:false}));fl.rotation.x=-Math.PI/2;fl.position.y=.02;g.add(fl);return g},
- bamboo:()=>{const g=new T.Group();const bd=rbox(1.0,.1,1.0,.03,OM.wood);bd.position.y=.38;g.add(bd);
+ bamboo:()=>{const g=new T.Group();const bd=rbox(1.0,.1,1.0,.03,OM.wood);bd.position.y=.38;g.add(bd);const ax=mesh(axleX(new T.CylinderGeometry(.035,.035,1.24,10)),OM.wood);ax.position.y=.34;g.add(ax);for(const s of[-1,1])for(let q=0;q<4;q++){const sp=mesh(new T.CylinderGeometry(.018,.018,.62,6),OM.wood);sp.position.set(s*.58,.34,0);sp.rotation.x=q*Math.PI/4;g.add(sp)}
   for(const s of[-1,1]){const w=mesh(axleX(new T.TorusGeometry(.32,.04,8,24)),OM.wood);w.rotation.set(0,Math.PI/2,0);w.position.set(s*.58,.34,0);g.add(w)}
   for(let i=0;i<7;i++){const c=mesh(new T.CylinderGeometry(.06,.06,1.2,10),OM.bam);c.rotation.x=Math.PI/2;c.position.set(-.33+i*.11,.5+((i%2)*.08),0);g.add(c)}
   for(const s of[-1,1]){const h=mesh(new T.CylinderGeometry(.025,.025,1.0,6),OM.wood);h.rotation.x=Math.PI/2;h.position.set(s*.3,.45,.9);g.add(h)}return g},
@@ -2323,7 +2326,7 @@ const reg=(id,G,tpl,span,deck,tick,extra=[])=>{XL[id]={M:MX[id],G,vis:[G,...extr
   for(const y of[.55,1.0])for(const[x,z,sx,sz]of[[0,-.45,.9,.03],[0,.45,1.0,.03],[-.45,0,.03,.9],[.48,0,.03,.9]]){const b=mesh(new T.BoxGeometry(sx,.03,sz),m);b.position.set(x,y,z);g.add(b)}
   for(let i=0;i<7;i++){const v=mesh(new T.BoxGeometry(.015,.45,.015),m);v.position.set(-.45+i*.15,.78,-.45);g.add(v);const v2=v.clone();v2.position.z=.45;g.add(v2)}
   for(const x of[-.35,.35])for(const z of[-.35,.35]){const w=mesh(axleX(new T.CylinderGeometry(.07,.07,.04,12)),GA.tyre);w.position.set(x,.07,z);g.add(w);const l=mesh(new T.BoxGeometry(.03,.45,.03),m);l.position.set(x,.32,z);g.add(l)}
-  const h=mesh(new T.CylinderGeometry(.025,.025,1.0,8),xm(0xd8281e));h.rotation.z=Math.PI/2;h.position.set(0,1.05,.62);g.add(h);return g}}
+  const h=mesh(new T.CylinderGeometry(.025,.025,1.0,8),xm(0xd8281e));h.rotation.z=Math.PI/2;h.position.set(0,1.05,.62);g.add(h);for(const x of[-.44,.44]){const a=mesh(new T.BoxGeometry(.03,.03,.2),m);a.position.set(x,1.03,.54);a.rotation.x=-.25;g.add(a)}const bt=mesh(new T.BoxGeometry(.93,.025,.93),m);bt.position.y=.54;g.add(bt);return g}}
 
 // =================== LEVEL 2: PIPE DREAMS ===================
 // long dim maintenance tunnels: pipes crowding every wall and the ceiling, caged bulbs, valve wheels, steam hissing out of the joints
@@ -2346,7 +2349,7 @@ const reg=(id,G,tpl,span,deck,tick,extra=[])=>{XL[id]={M:MX[id],G,vis:[G,...extr
  G.add(mesh(merge(runs.map(([x,y,r,c])=>[new T.CylinderGeometry(r,r,LZ,14,1,true),TR([x,y,DZ],[Math.PI/2,0,0]),c])),P2.pipe,false,true));
  const fl=[];for(const z of zs(6))for(const[x,y,r]of runs)fl.push([x,y,z,Math.PI/2,0,0,r*1.35,.1,r*1.35]);addI(G,new T.CylinderGeometry(1,1,1,14),P2.flange,fl);
  const vp=[];for(const z of zs(12,5))for(const s of[-1,1])vp.push([s*(W-.12),CEIL/2,z+s*2,0,0,0,.1,CEIL,.1]);addI(G,new T.CylinderGeometry(1,1,1,10),P2.flange,vp);
- const vw=[];for(const z of zs(24,9))for(const s of[-1,1])vw.push([s*(W-.98),1.76,z,0,Math.PI/2,0,1.2,1.2,1.2]);addI(G,new T.TorusGeometry(.22,.035,8,20),P2.valve,vw);
+ const vw=[];for(const z of zs(24,9))for(const s of[-1,1])vw.push([s*(W-.98),1.76,z,0,s*Math.PI/2,0,1.2,1.2,1.2]);const VG=(R,r,h)=>merge([[new T.TorusGeometry(R,r,8,20),TR([0,0,0]),0xffffff],[new T.SphereGeometry(r*1.7,10,8),TR([0,0,0]),0xffffff],...[0,1,2].map(i=>[new T.CylinderGeometry(r*.6,r*.6,2*R,6),TR([0,0,0],[0,0,i*Math.PI/3]),0xffffff]),[new T.CylinderGeometry(r*.8,r*.8,h,8),TR([0,0,h/2],[Math.PI/2,0,0]),0xffffff]]);addI(G,VG(.22,.035,.45),P2.valve,vw);
  const bl=[],sh=[],gl=[];for(const z of zs(6,3)){bl.push([0,CEIL-.75,z,0,0,0,1,1,1]);sh.push([0,CEIL-.6,z,0,0,0,1,1,1]);gl.push([0,.01,z,-Math.PI/2,0,0,5,5,1])}
  addI(G,new T.SphereGeometry(.09,12,8),P2.bulb,bl);addI(G,new T.ConeGeometry(.28,.22,16,1,true),P2.dark,sh);addI(G,new T.PlaneGeometry(1,1),glowP(0xffc070,.34),gl);
  const steam=[];for(const z of zs(12,7)){for(let i=0;i<3;i++){const s=new T.Sprite(new T.SpriteMaterial({map:puffT(),color:0xdedad2,transparent:true,opacity:0,depthWrite:false}));s.userData.st={x:(z%36?1:-1)*(W-.6),z,ph:i/3};G.add(s);steam.push(s)}}
@@ -2354,14 +2357,14 @@ const reg=(id,G,tpl,span,deck,tick,extra=[])=>{XL[id]={M:MX[id],G,vis:[G,...extr
  {const g=new T.Group(),p=mesh(new T.CylinderGeometry(.28,.28,LANE*.92,20),P2.rust);p.rotation.z=Math.PI/2;p.position.y=.42;g.add(p);
   for(const x of[-.9,.9]){const f=mesh(new T.CylinderGeometry(.38,.38,.1,20),P2.flange);f.rotation.z=Math.PI/2;f.position.set(x,.42,0);g.add(f)}
   for(const x of[-.5,.5]){const s=mesh(new T.BoxGeometry(.14,.3,.7),P2.dark);s.position.set(x,.15,0);g.add(s)}T2.ledge=g}
- {const g=new T.Group(),b=mesh(new T.CylinderGeometry(.6,.6,2.3,28),P2.boiler);b.position.y=1.25;g.add(b);const top=mesh(new T.SphereGeometry(.6,28,14,0,Math.PI*2,0,Math.PI/2),P2.boiler);top.position.y=2.4;g.add(top);
+ {const g=new T.Group(),b=mesh(new T.CylinderGeometry(.6,.6,2.3,28),P2.boiler);b.position.y=1.25;g.add(b);const pn=mesh(new T.CylinderGeometry(.66,.7,.16,28),P2.dark);pn.position.y=.08;g.add(pn);const top=mesh(new T.SphereGeometry(.6,28,14,0,Math.PI*2,0,Math.PI/2),P2.boiler);top.position.y=2.4;g.add(top);
   for(const y of[.4,1.3,2.2]){const r=mesh(new T.TorusGeometry(.61,.03,6,28),P2.flange);r.rotation.x=Math.PI/2;r.position.y=y;g.add(r)}
   const ga=new T.Mesh(new T.CircleGeometry(.14,24),P2.gauge);ga.position.set(0,1.6,.61);g.add(ga);
   const pp=mesh(new T.CylinderGeometry(.08,.08,1.4,10),P2.rust);pp.position.set(.4,3.2,0);g.add(pp);g.userData.h=99;T2.star=g}
  T2.column=sqCol(xm(0x5e5c55,{roughness:.9}),HZ);T2.coin=TPL.coin;
- const span=(lane,side)=>{const g=new T.Group(),[xa,xb]=spanX(lane,side),w=xb-xa,xc=(xa+xb)/2;const p=mesh(new T.CylinderGeometry(.3,.3,w+1.2,20),P2.rust);p.rotation.z=Math.PI/2;p.position.set(xc,2.35,0);g.add(p);
+ const span=(lane,side)=>{const g=new T.Group(),[xa,xb]=spanX(lane,side),w=xb-xa,xc=(xa+xb)/2;const p=mesh(new T.CylinderGeometry(.3,.3,w+1.2,20),P2.rust);p.rotation.z=Math.PI/2;p.position.set(xc,2.35,0);g.add(p);for(const x of[xc-w/2-.58,xc+w/2+.58]){const f=mesh(new T.CylinderGeometry(.4,.4,.1,20),P2.flange);f.rotation.z=Math.PI/2;f.position.set(x,2.35,0);g.add(f)}
   for(const x of[xa+.2,xb-.2]){const f=mesh(new T.CylinderGeometry(.4,.4,.1,20),P2.flange);f.rotation.z=Math.PI/2;f.position.set(x,2.35,0);g.add(f);const h=mesh(new T.CylinderGeometry(.02,.02,CEIL-2.65,6),P2.flange);h.position.set(x,(CEIL+2.65)/2,0);g.add(h)}
-  const v=mesh(new T.TorusGeometry(.18,.03,8,18),P2.valve);v.position.set(xc,2.8,0);v.rotation.x=Math.PI/2;g.add(v);return g};
+  const v=mesh(VG(.18,.03,.2),P2.valve);v.position.set(xc,2.8,0);v.rotation.x=Math.PI/2;g.add(v);return g};
  const deck=(L,ramp)=>{const g=deckShell(L,ramp,P2.dark,P2.grate,P2.grate),w=LANE*.94;for(const s of[-1,1]){const r=mesh(new T.BoxGeometry(.05,.05,L),xm(0xd8a81c)),y=DH+.9;r.position.set(s*(w/2-.05),y,0);g.add(r);
   for(let z=-L/2+.2;z<L/2;z+=1.5){const p=mesh(new T.BoxGeometry(.05,.9,.05),xm(0xd8a81c));p.position.set(s*(w/2-.05),DH+.45,z);g.add(p)}}return g};
  MX.lv2=P2;reg('lv2',G,T2,span,deck,(dt,t)=>{for(const s of steam){const d=s.userData.st,k=(t*.4+d.ph)%1;s.position.set(d.x-Math.sign(d.x)*k*1.2,CEIL-1.15-k*.3+k*k*.8,d.z);s.scale.setScalar(.4+k*1.8);s.material.opacity=.4*Math.sin(k*Math.PI)}})}
@@ -2391,7 +2394,7 @@ const reg=(id,G,tpl,span,deck,tick,extra=[])=>{XL[id]={M:MX[id],G,vis:[G,...extr
  const TR_={};
  {const g=new T.Group(),sh=new T.Shape();sh.moveTo(-.3,0);sh.lineTo(.3,0);sh.lineTo(.12,.25);sh.lineTo(.08,.72);sh.lineTo(-.08,.72);sh.lineTo(-.12,.25);sh.closePath();
   const ge=new T.ExtrudeGeometry(sh,{depth:LANE*.88,bevelEnabled:false});ge.translate(0,0,-LANE*.44);ge.rotateY(Math.PI/2);{const p=ge.attributes.position,u=ge.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,p.getX(i)/(LANE*.88)+.5,p.getY(i)/.72)}const m=mesh(ge,RN.jersey);g.add(m);TR_.ledge=g}
- {const g=new T.Group(),bg2=new T.CylinderGeometry(.32,.32,.92,20);for(const[x,y]of[[-.34,.46],[.34,.46],[0,1.4],[-.0,2.34]]){const b=mesh(bg2,RN.barrel);b.position.set(x,y,0);g.add(b)}g.userData.h=99;TR_.star=g}
+ {const g=new T.Group(),bg2=new T.CylinderGeometry(.32,.32,.92,20);for(const[x,y]of[[-.34,.46],[.34,.46],[0,1.38],[0,2.3]]){const b=mesh(bg2,RN.barrel);b.position.set(x,y,0);g.add(b)}g.userData.h=99;TR_.star=g}
  TR_.column=sqCol(xm(0x3a3434,{roughness:.9}),HZ);TR_.coin=TPL.coin;
  const span=(lane,side)=>{const g=new T.Group(),[xa,xb]=spanX(lane,side),w=xb-xa,xc=(xa+xb)/2;const s=mesh(new T.BoxGeometry(w,CEIL-2.05,.12),RN.shut);s.position.set(xc,(CEIL+2.05)/2,0);g.add(s);
   const e=mesh(new T.BoxGeometry(w,.12,.16),HZ);e.position.set(xc,2.08,0);g.add(e);for(const x of[xa,xb]){const r=mesh(new T.BoxGeometry(.12,CEIL,.24),xm(0x3a3c3e,{metalness:.6}));r.position.set(x,CEIL/2,0);g.add(r)}return g};
@@ -2508,9 +2511,9 @@ const reg=(id,G,tpl,span,deck,tick,extra=[])=>{XL[id]={M:MX[id],G,vis:[G,...extr
   G.add(mesh(merge(pp),new T.MeshStandardMaterial({map:art,roughness:.6,emissive:0xffffff,emissiveMap:art,emissiveIntensity:.18}),false));addI(G,new T.BoxGeometry(1,1,1),HO.gold,pf);addI(G,new T.BoxGeometry(1,1,1),HO.shade,pl)}
  const dp=[],fp=[],np=[],kn=[];let ni=0;
  for(const z of zs(6))for(const s of[-1,1]){const zc=z+(s>0?3:0),ry=s>0?-Math.PI/2:Math.PI/2;
-  dp.push([new T.BoxGeometry(.06,2.3,1.1),TR([s*(W-.03),1.15,zc]),0xffffff]);fp.push([new T.BoxGeometry(.08,2.45,1.32),TR([s*(W-.01),1.2,zc]),0xffffff]);
-  const pg=new T.PlaneGeometry(.22,.12),uv=pg.attributes.uv,n=(ni++)%12;for(let i=0;i<uv.count;i++)uv.setY(i,(11-n+uv.getY(i))/12);np.push([pg,TR([s*(W-.07),1.95,zc],[0,ry,0]),0xffffff]);
-  kn.push([s*(W-.1),1.05,zc-.4,0,0,0,1,1,1])}
+  dp.push([new T.BoxGeometry(.2,2.3,1.1),TR([s*(W-.03),1.15,zc]),0xffffff]);fp.push([new T.BoxGeometry(.08,2.45,1.32),TR([s*(W-.01),1.2,zc]),0xffffff]);
+  const pg=new T.PlaneGeometry(.22,.12),uv=pg.attributes.uv,n=(ni++)%12;for(let i=0;i<uv.count;i++)uv.setY(i,(11-n+uv.getY(i))/12);np.push([pg,TR([s*(W-.15),1.95,zc],[0,ry,0]),0xffffff]);
+  kn.push([s*(W-.16),1.05,zc-.4,0,0,0,1,1,1])}
  G.add(mesh(merge(fp),HO.frame,false,true),mesh(merge(dp),HO.door,false,true),mesh(merge(np),new T.MeshStandardMaterial({map:numT,metalness:.6,roughness:.3}),false));addI(G,new T.SphereGeometry(.05,10,8),HO.gold,kn);
  const sc=[],sg=[];for(const z of zs(6,1.5))for(const s of[-1,1]){const zc=z+(s>0?3:0);sc.push([s*(W-.2),2.4,zc,0,0,0,1,1,1]);sg.push([s*(W-.02),2.5,zc,0,-s*Math.PI/2,0,2.2,2.2,1])}
  addI(G,new T.CylinderGeometry(.1,.16,.22,14,1,true),HO.shade,sc);addI(G,new T.PlaneGeometry(1,1),glowP(0xffb860,.35),sg);
@@ -2522,7 +2525,7 @@ const reg=(id,G,tpl,span,deck,tick,extra=[])=>{XL[id]={M:MX[id],G,vis:[G,...extr
   const hd=mesh(new T.TorusGeometry(.07,.015,6,12,Math.PI),HO.gold);hd.position.set(x,y+h/2,0);g.add(hd)});TH.ledge=g}
  {const g=new T.Group(),b=mesh(new T.BoxGeometry(1.2,.12,.8),HO.runner);b.position.y=.25;g.add(b);for(const x of[-.55,.55]){const p=mesh(new T.CylinderGeometry(.03,.03,2.5,10),HO.gold);p.position.set(x,1.5,0);g.add(p)}
   const arc=mesh(new T.TorusGeometry(.55,.03,8,24,Math.PI),HO.gold);arc.position.y=2.75;g.add(arc);for(const x of[-.45,.45])for(const z of[-.3,.3]){const w=mesh(new T.SphereGeometry(.08,10,8),HO.door);w.position.set(x,.1,z);g.add(w)}
-  [[0,.55,.9,.45,.6,0x2a4a6a],[0,1.05,.8,.5,.5,0x7a2a1a],[.05,1.52,.6,.4,.45,0x8a6a3a],[-.05,1.9,.5,.35,.4,0x3a3a3a]].forEach(([x,y,w,h,d,c])=>{const s=rbox(w,h,d,.04,xm(c,{roughness:.6}));s.position.set(x,y,0);g.add(s)});g.userData.h=99;TH.star=g}
+  [[0,.53,.9,.45,.6,0x2a4a6a],[0,1.0,.8,.5,.5,0x7a2a1a],[.05,1.445,.6,.4,.45,0x8a6a3a],[-.05,1.815,.5,.35,.4,0x3a3a3a]].forEach(([x,y,w,h,d,c])=>{const s=rbox(w,h,d,.04,xm(c,{roughness:.6}));s.position.set(x,y,0);g.add(s)});g.userData.h=99;TH.star=g}
  {const g=new T.Group(),c=mesh(new T.CylinderGeometry(.42,.42,CEIL,28),HO.marble);c.position.y=CEIL/2;g.add(c);for(const y of[.15,CEIL-.2]){const r=mesh(new T.BoxGeometry(1.0,.3,1.0),HO.gold);r.position.y=y;g.add(r)}TH.column=g}TH.coin=TPL.coin;
  const span=(lane,side)=>{const g=new T.Group(),[xa,xb]=spanX(lane,side),w=xb-xa,xc=(xa+xb)/2;const f=mesh(new T.BoxGeometry(w,.85,.1),HO.gold);f.position.set(xc,2.5,0);g.add(f);
   for(const z of[-.06,.06]){const m=mesh(new T.BoxGeometry(w-.24,.62,.02),HO.mirror);m.position.set(xc,2.5,z);g.add(m)}const cr=mesh(new T.SphereGeometry(.12,12,8),HO.gold);cr.position.set(xc,2.98,0);g.add(cr);
@@ -2559,7 +2562,7 @@ const reg=(id,G,tpl,span,deck,tick,extra=[])=>{XL[id]={M:MX[id],G,vis:[G,...extr
  for(let z=Math.ceil(Z1/BAY)*BAY;z<Z0;z+=BAY){const k=((Math.round(z/BAY)%24)+24)%24,zc=z+BAY/2;
   for(const s of[-1,1]){const ry=s>0?-Math.PI/2:Math.PI/2;
    if(SIDE[s].includes(k)){const D=14,xm2=s*(W+D/2);
-    WL.push(pl(BAY,FC-3,TR([s*W,3+(FC-3)/2,zc],[0,ry,0]),3,FC));
+    {const q=pl(BAY,FC-3,TR([s*W,3+(FC-3)/2,zc],[0,ry,0]),3,FC),u=q[0].attributes.uv;for(let i=0;i<u.count;i++)u.setY(i,u.getY(i)+3/FC);WL.push(q)}
     FL.push(pl(BAY,D,TR([xm2,0,zc],[-Math.PI/2,0,Math.PI/2]),3,3));CL.push(pl(BAY,D,TR([xm2,FC,zc],[Math.PI/2,0,Math.PI/2]),1.2,1.2));
     WL.push(pl(D,FC,TR([xm2,FC/2,zc-BAY/2]),3,FC),pl(D,FC,TR([xm2,FC/2,zc+BAY/2],[0,Math.PI,0]),3,FC),pl(BAY,FC,TR([s*(W+D),FC/2,zc],[0,ry,0]),3,FC));
     darks.push([s*(W+D-.02),1.1,zc,0,ry,0,1.1,2.2,1]);doors.push([new T.BoxGeometry(.12,2.4,1.4),TR([s*(W+D-.05),1.2,zc]),0x6a4a2a]);
@@ -2730,10 +2733,10 @@ const reg=(id,G,tpl,span,deck,tick,extra=[])=>{XL[id]={M:MX[id],G,vis:[G,...extr
  {const gT=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#d8c08a';g.fillRect(0,0,w,h);for(let i=0;i<200;i++){g.fillStyle=`rgba(255,240,190,${Math.random()*.3})`;g.fillRect(Math.random()*w,Math.random()*h,4,4)}
    for(let i=0;i<4;i++){const x=30+i*64,y=h-20;g.fillStyle='#2a3a2a';g.beginPath();g.moveTo(x,y-160);g.lineTo(x+34,y);g.lineTo(x-34,y);g.fill();g.fillStyle='#f6f4ee';g.beginPath();g.moveTo(x,y-160);g.lineTo(x+14,y-100);g.lineTo(x-14,y-100);g.fill()}
    g.fillStyle='#8a3a2a';g.beginPath();g.arc(w-50,50,22,0,7);g.fill()});
-  const g=new T.Group();for(let i=0;i<4;i++){const pg=new T.PlaneGeometry(.48,2.1),uv=pg.attributes.uv;for(let k=0;k<uv.count;k++)uv.setX(k,(i+uv.getX(k))/4);const p=mesh(pg,new T.MeshStandardMaterial({map:gT,side:T.DoubleSide,roughness:.6}));p.position.set(-.54+i*.36,1.15,(i%2)*.18-.09);p.rotation.y=(i%2?-1:1)*.55;g.add(p);
-   const fr=mesh(new T.BoxGeometry(.5,.06,.06),RY.lac);fr.position.set(p.position.x,2.22,p.position.z);fr.rotation.y=p.rotation.y;g.add(fr);const fb=fr.clone();fb.position.y=.08;g.add(fb)}g.userData.h=99;TK.star=g}
+  const g=new T.Group();for(let i=0;i<4;i++){const pg=new T.PlaneGeometry(.48,2.18),uv=pg.attributes.uv;for(let k=0;k<uv.count;k++)uv.setX(k,(i+uv.getX(k))/4);const p=mesh(pg,new T.MeshStandardMaterial({map:gT,side:T.DoubleSide,roughness:.6}));p.position.set(-.54+i*.36,1.13,(i%2)*.18-.09);p.rotation.y=(i%2?-1:1)*.55;g.add(p);
+   const fr=mesh(new T.BoxGeometry(.5,.06,.06),RY.lac);fr.position.set(p.position.x,2.22,p.position.z);fr.rotation.y=p.rotation.y;g.add(fr);const fb=fr.clone();fb.position.y=.03;g.add(fb)}g.userData.h=99;TK.star=g}
  {const g=new T.Group(),p=mesh(new T.BoxGeometry(.38,RYC,.38),RY.dark);p.position.y=RYC/2;g.add(p);const st=mesh(new T.CylinderGeometry(.34,.4,.18,10),xm(0x6a6660,{roughness:.9}));st.position.y=.09;g.add(st);
-  const ch=mesh(new T.SphereGeometry(.26,16,12),new T.MeshStandardMaterial({color:0xd83a2a,emissive:0xff5a20,emissiveIntensity:1.1,roughness:.6}));ch.scale.y=1.3;ch.position.set(0,2.3,.32);g.add(ch);TK.column=g}TK.coin=TPL.coin;
+  const ch=mesh(new T.SphereGeometry(.26,16,12),new T.MeshStandardMaterial({color:0xd83a2a,emissive:0xff5a20,emissiveIntensity:1.1,roughness:.6}));ch.scale.y=1.3;ch.position.set(0,2.3,.46);g.add(ch);for(const y of[1.95,2.65]){const c=mesh(new T.CylinderGeometry(.13,.13,.05,14),RY.dark);c.position.set(0,y,.46);g.add(c)}const hk=mesh(new T.BoxGeometry(.035,.035,.5),RY.dark);hk.position.set(0,2.78,.25);g.add(hk);const hr=mesh(new T.CylinderGeometry(.01,.01,.14,6),RY.dark);hr.position.set(0,2.71,.46);g.add(hr);TK.column=g}TK.coin=TPL.coin;
  const norM=RY.nor(0,'♨','#1e2a52');
  const span=(lane,side)=>{const g=new T.Group(),[xa,xb]=spanX(lane,side),w=xb-xa,xc=(xa+xb)/2;const rod=mesh(new T.CylinderGeometry(.03,.03,w+.2,8),RY.dark);rod.rotation.z=Math.PI/2;rod.position.set(xc,2.82,0);g.add(rod);
   const n=Math.max(2,Math.round(w/.7));for(let i=0;i<n;i++){const pg=new T.PlaneGeometry(w/n-.03,.82),uv=pg.attributes.uv;for(let k=0;k<uv.count;k++)uv.setX(k,(i+uv.getX(k))/n);const p=new T.Mesh(pg,norM);p.position.set(xa+(i+.5)*w/n,2.4,0);g.add(p)}
@@ -2754,18 +2757,18 @@ const reg=(id,G,tpl,span,deck,tick,extra=[])=>{XL[id]={M:MX[id],G,vis:[G,...extr
  ROLLERS.fun=()=>rollerG(r=>{r.add(mesh(new T.SphereGeometry(.6,32,24),new T.MeshPhysicalMaterial({map:canvasTex(256,128,(g,w,h)=>{g.fillStyle='#ff5a9a';g.fillRect(0,0,w,h);const cs=['#fff2a0','#8fd0f2','#a6e08a','#ffffff'];for(let i=0;i<160;i++){g.fillStyle=cs[i%4];g.beginPath();g.arc(Math.random()*w,Math.random()*h,3+Math.random()*4,0,7);g.fill()}}),roughness:.2,clearcoat:1})))},.6);
  SWEEP.run=()=>{const g=new T.Group(),f=mesh(new T.BoxGeometry(.9,.1,1.2),xm(0xd8a81c,{metalness:.3}));f.position.y=.12;g.add(f);for(const x of[-.3,.3]){const fk=mesh(new T.BoxGeometry(.14,.06,1.1),xm(0x3a3c3e,{metalness:.6}));fk.position.set(x,.05,-.1);g.add(fk)}
   const pl=mesh(new T.BoxGeometry(1.0,.14,1.0),xm(0xa8814e));pl.position.set(0,.25,-.1);g.add(pl);const bx=mesh(new T.BoxGeometry(.7,.35,.6),xm(0xb88d58));bx.position.set(0,.5,-.1);g.add(bx);
-  const h=mesh(new T.CylinderGeometry(.025,.025,1.1,8),xm(0xd8a81c));h.position.set(0,.6,.7);h.rotation.x=-.5;g.add(h);return g};
+  const h=mesh(new T.CylinderGeometry(.025,.025,1.1,8),xm(0xd8a81c));h.position.set(0,.69,.77);h.rotation.x=.35;g.add(h);const pu=mesh(new T.BoxGeometry(.3,.34,.2),xm(0x3a3c3e,{metalness:.6}));pu.position.set(0,.25,.56);g.add(pu);const th=mesh(new T.CylinderGeometry(.03,.03,.36,8),xm(0x2a2c2e));th.rotation.z=Math.PI/2;th.position.set(0,1.2,.96);g.add(th);for(const x of[-.12,.12]){const w=mesh(axleX(new T.CylinderGeometry(.08,.08,.07,14)),OM.dark);w.position.set(x,.08,.62);g.add(w)}return g};
  SWEEP.lv2=()=>{const g=new T.Group(),b=rbox(.9,.45,1.0,.06,xm(0x5a6a5a,{metalness:.4}));b.position.y=.35;g.add(b);const st=mesh(new T.BoxGeometry(.92,.1,1.02),HZ);st.position.y=.62;g.add(st);
   for(const x of[-.38,.38])for(const z of[-.35,.35]){const w=mesh(axleX(new T.CylinderGeometry(.11,.11,.08,14)),xm(0x1a1a1a));w.position.set(x,.11,z);g.add(w)}
   const lt=mesh(new T.SphereGeometry(.07,10,8),new T.MeshStandardMaterial({color:0xffa020,emissive:0xff8000,emissiveIntensity:2}));lt.position.y=.72;g.add(lt);return g};
  SWEEP.lv4=()=>{const g=new T.Group(),k=xm(0x1a1a1c,{roughness:.5});for(let i=0;i<5;i++){const a=i/5*Math.PI*2,l=mesh(new T.BoxGeometry(.05,.04,.4),k);l.position.set(Math.sin(a)*.2,.08,Math.cos(a)*.2);l.rotation.y=a;g.add(l);const c=mesh(new T.SphereGeometry(.05,8,6),k);c.position.set(Math.sin(a)*.4,.05,Math.cos(a)*.4);g.add(c)}
   const p=mesh(new T.CylinderGeometry(.03,.03,.3,8),xm(0x8a9096,{metalness:.6}));p.position.y=.25;g.add(p);const s=rbox(.5,.09,.5,.04,k);s.position.y=.43;g.add(s);const b=rbox(.48,.55,.08,.04,k);b.position.set(0,.75,.24);g.add(b);g.userData.spin=1;return g};
  SWEEP.hotel=()=>{const g=new T.Group(),b=mesh(new T.BoxGeometry(.6,.6,1.0),xm(0xf2ead8));b.position.y=.4;g.add(b);for(const y of[.15,.4,.68]){const sh=mesh(new T.BoxGeometry(.64,.03,1.04),xm(0xc89a3a,{metalness:.7}));sh.position.y=y;g.add(sh)}
-  const tw=[0xf6f4ee,0xa8d8f0,0xf6f4ee];tw.forEach((c,i)=>{const t=rbox(.42,.12,.3,.04,xm(c,{roughness:.95}));t.position.set(0,.77+i*.1,-.25+i*.02);g.add(t)});const bag=mesh(new T.CylinderGeometry(.18,.18,.5,12),xm(0x3a3a3a));bag.position.set(0,.65,.35);g.add(bag);return g};
+  const tw=[0xf6f4ee,0xa8d8f0,0xf6f4ee];tw.forEach((c,i)=>{const t=rbox(.42,.12,.3,.04,xm(c,{roughness:.95}));t.position.set(0,.75+i*.11,-.25+i*.02);g.add(t)});const bag=mesh(new T.CylinderGeometry(.18,.18,.5,12),xm(0x3a3a3a));bag.position.set(0,.93,.32);g.add(bag);for(const x of[-.24,.24])for(const z of[-.4,.4]){const w=mesh(axleX(new T.CylinderGeometry(.07,.07,.05,14)),OM.dark);w.position.set(x,.07,z);g.add(w)}return g};
  SWEEP.fun=()=>{const g=new T.Group(),b=rbox(.7,.32,1.1,.12,xm(0xe8322a,{roughness:.3}));b.position.y=.3;g.add(b);const cb=rbox(.55,.25,.45,.1,new T.MeshPhysicalMaterial({color:0x9fd8ff,transparent:true,opacity:.6,roughness:.05}));cb.position.set(0,.55,.05);g.add(cb);
   for(const x of[-.36,.36])for(const z of[-.35,.35]){const w=mesh(axleX(new T.CylinderGeometry(.14,.14,.1,16)),xm(0x1a1a1a));w.position.set(x,.14,z);g.add(w)}return g};
  // in the inn a snow monkey wanders across the corridor
- SWEEP.ryokan=()=>{const g=new T.Group(),m=macaqueLo();m.scale.setScalar(1.7);g.add(m);g.userData.face=1;return g}}
+ SWEEP.ryokan=()=>{const g=new T.Group(),m=macaqueLo();m.scale.setScalar(1.7);m.position.y=-.075;g.add(m);g.userData.face=1;return g}}
 
 
 let aeX={},aeGlass=null;
@@ -2931,10 +2934,12 @@ let aeX={},aeGlass=null;
  reg('aero',G,TA,span,deck,tick,[dome]);
  ROLLERS.aero=()=>rollerG(r=>{const t=canvasTex(512,256,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='rgba(120,215,255,.45)';g.fillRect(0,0,w,h);const c=['rgba(120,230,60,.95)','rgba(255,255,255,.95)','rgba(20,140,240,.95)'];for(let i=0;i<6;i++){g.strokeStyle=c[i%3];g.lineWidth=20;g.beginPath();for(let y=-10;y<=h+10;y+=8)g.lineTo(i*w/6+20+Math.sin(y*.02)*46,y);g.stroke()}});
   const b=mesh(new T.SphereGeometry(.6,40,28),new T.MeshPhysicalMaterial({map:t,transparent:true,roughness:.05,clearcoat:1,side:T.DoubleSide,depthWrite:false}),true,false);b.renderOrder=3;r.add(b)},.62);
- SWEEP.aero=()=>{const g=new T.Group(),b=mesh(new T.SphereGeometry(.42,32,24),AE.white);b.scale.y=.85;b.position.y=.75;g.add(b);
-  const vz=mesh(new T.SphereGeometry(.3,24,16,0,Math.PI*2,0,Math.PI/2.4),new T.MeshStandardMaterial({color:0x103040,roughness:.1,metalness:.3}));vz.rotation.x=Math.PI/2;vz.position.set(0,.8,.2);g.add(vz);
-  for(const x of[-.1,.1]){const e=mesh(new T.SphereGeometry(.05,10,8),new T.MeshStandardMaterial({color:0x6fffea,emissive:0x2affd0,emissiveIntensity:2}),false);e.position.set(x,.84,.47);g.add(e)}
-  const gl=new T.Mesh(new T.PlaneGeometry(1.1,1.1),glowP(0x7affea,.35));gl.rotation.x=-Math.PI/2;gl.position.y=.02;g.add(gl);return g};
+ SWEEP.aero=()=>{const g=new T.Group(),bs=mesh(new T.CylinderGeometry(.4,.46,.2,32),AE.white);bs.position.y=.2;g.add(bs);const rg=mesh(new T.TorusGeometry(.44,.035,8,36),xm(0x4fc83a,{roughness:.2}));rg.rotation.x=Math.PI/2;rg.position.y=.2;g.add(rg);
+  for(const x of[-.34,.34])for(const z of[-.22,.22]){const w=mesh(axleX(new T.CylinderGeometry(.13,.13,.12,20)),OM.dark);w.position.set(x,.13,z);g.add(w)}
+  const b=mesh(new T.SphereGeometry(.4,32,24),AE.white);b.scale.y=.85;b.position.y=.58;g.add(b);
+  const vz=mesh(new T.SphereGeometry(.3,24,16,0,Math.PI*2,0,Math.PI/2.4),new T.MeshStandardMaterial({color:0x103040,roughness:.1,metalness:.3}));vz.rotation.x=Math.PI/2;vz.position.set(0,.62,.18);g.add(vz);
+  for(const x of[-.1,.1]){const e=mesh(new T.SphereGeometry(.05,10,8),new T.MeshStandardMaterial({color:0x6fffea,emissive:0x2affd0,emissiveIntensity:2}),false);e.position.set(x,.66,.45);g.add(e)}
+  const an=mesh(new T.CylinderGeometry(.012,.012,.2,6),OM.dark);an.position.y=1.0;g.add(an);const at=mesh(new T.SphereGeometry(.04,10,8),xm(0x4fc83a,{roughness:.2}));at.position.y=1.1;g.add(at);return g};
 }
 
 // =================== FINISH: every level gets the surfaces, scenery and light the open field has ===================
@@ -3067,7 +3072,7 @@ const FIN={},doFin=lv=>{const f=FIN[lv];if(f){FIN[lv]=null;f()}};
   for(const o of aquaG.children)if(o.material===AQ.caus)o.visible=false;   // the moving light now falls on everything, not just the sand
   // acrylic: faint sheen at the edges plus long soft highlights where it curves over
   const shell=aquaG.children.find(c=>c.material===AQ.glass);if(shell)shell.material=new T.ShaderMaterial({uniforms:{uT:timeU,uS:scrollU},transparent:true,depthWrite:false,side:T.DoubleSide,vertexShader:'varying vec3 vN,vP;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vN=normal;gl_Position=projectionMatrix*viewMatrix*p;}',fragmentShader:`uniform float uT,uS;varying vec3 vN,vP;void main(){vec3 v=normalize(vP-cameraPosition),n=normalize(vN);if(dot(n,v)>0.)n=-n;float f=pow(1.-max(dot(n,-v),0.),3.),a=atan(vP.y-1.,vP.x);
-   float s=exp(-pow((a-2.05)*9.,2.))*.5+exp(-pow((a-2.28)*22.,2.))*.35+exp(-pow((a-.95)*14.,2.))*.35;s*=.65+.35*sin((vP.z-uS)*.5236+sin(a*7.)*2.);gl_FragColor=vec4(vec3(.62,.93,1.)*(1.+s),clamp(f*.34+s*.26,0.,.6));
+   float s=exp(-pow((a-2.05)*9.,2.))*.5+exp(-pow((a-2.28)*22.,2.))*.35+exp(-pow((a-.95)*14.,2.))*.35;s*=.65+.35*sin((vP.z-uS)*.5236+sin(a*7.)*2.);gl_FragColor=vec4(vec3(.62,.93,1.)*(1.+s),clamp(.05+f*.36+s*.28,0.,.62));
    #include <encodings_fragment>
    }`});
   AQ.coral.roughness=.5;AQ.sand.color.set(0xb9c2c0);AQ.manta.color.set(0x8fb4c4)}};
@@ -3138,7 +3143,7 @@ const FIN={},doFin=lv=>{const f=FIN[lv];if(f){FIN[lv]=null;f()}};
     for(let i=0;i<w;i+=2){g.fillStyle=`hsl(24,${44+Math.random()*12}%,${25+Math.random()*7}%)`;g.fillRect(i,wh,2,h-wh)}for(let k=0;k<4;k++){g.strokeStyle='rgba(20,8,0,.55)';g.lineWidth=5;g.strokeRect(k*256+16,wh+34,224,h-wh-62);g.strokeStyle='rgba(255,196,130,.25)';g.lineWidth=2;g.strokeRect(k*256+20,wh+38,224,h-wh-62)}const q=g.createLinearGradient(0,wh-10,0,wh+16);q.addColorStop(0,'#e0b060');q.addColorStop(.6,'#8a5424');q.addColorStop(1,'#3a1e0a');g.fillStyle=q;g.fillRect(0,wh-10,w,26);g.fillStyle='#2e170a';g.fillRect(0,h-20,w,20)},[1,1]);m.wall.roughness=.6;
   m.floor.map=pxTex(512,(u,v)=>{const f=nz2(u*256,v*256,256,1),a=fbm2(u,v,4,5,3),k=.72+f*.3;return[176*k*(.9+a*.2),140*k*(.9+a*.2),92*k]},[1,1],(g,w,h)=>{const cs=['#e8322a','#2a7bd5','#2fa04a','#f2c218','#c84ad8','#ffffff'];for(let i=0;i<190;i++){g.save();g.translate(12+Math.random()*(w-24),12+Math.random()*(h-24));g.rotate(Math.random()*6);g.fillStyle='rgba(30,16,0,.3)';g.fillRect(-4,-1,9,5);g.fillStyle=cs[i%6];g.fillRect(-5,-2.5,9,4.6);g.restore()}});
   m.ceil.map=pxTex(256,(u,v)=>{const e=Math.min(u,1-u,v,1-v),p=nz2(u*90,v*90,90,3)>.82?.88:1,k=(.94+fbm2(u,v,4,4,2)*.08)*p;return e<.012?[150,140,106]:e<.022?[250,244,214]:[238*k,230*k,196*k]},[1,1]);
-  m.balloon.roughness=.34;m.balloon.clearcoat=.5;m.balloon.clearcoatRoughness=.3;m.balloon.envMapIntensity=.8;for(const k of['wall','floor','ceil'])m[k].needsUpdate=true}};
+  m.balloon.roughness=.34;m.balloon.clearcoat=.5;m.balloon.clearcoatRoughness=.3;m.balloon.envMapIntensity=.8;for(const k of['wall','floor','ceil'])m[k].needsUpdate=true;XL.fun.G.traverse(o=>{if(o.geometry&&o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width===6.4){o.position.y=.03;o.material.polygonOffset=true;o.material.polygonOffsetFactor=-2;o.material.polygonOffsetUnits=-8;o.material.needsUpdate=true}})}};
 
  // ---------- KORAKUKAN ----------
  FIN.ryokan=()=>{rocks();
@@ -3592,7 +3597,7 @@ function update(dt){
  const mv=S.speed*dt;S.dist+=mv;
  for(const o of S.obs){o.z+=mv;o.m.position.z=o.z}
  // rollers start rolling at you once they are close; sweepers slide across the lanes
- for(const o of S.obs){if(o.type==='roller'&&o.z>-32&&!o.got){o.z+=7*dt;o.m.position.z=o.z;if(o.rl.userData.bob){o.rl.position.y=o.r+Math.abs(Math.sin(S.t*6+o.a))*.35;o.rl.rotation.set(0,Math.sin(S.t*4+o.a)*.35,Math.sin(S.t*6+o.a)*.12)}else o.rl.rotation.x+=7/o.r*dt}
+ for(const o of S.obs){if(o.type==='roller'&&o.z>-32&&!o.got){o.z+=7*dt;o.m.position.z=o.z;if(o.rl.userData.bob){const u=o.bu||(o.bu={hoop:o.rl.getObjectByName('hoop'),fish:o.rl.getObjectByName('fish')});u.hoop.rotation.x+=7/o.r*dt;u.fish.position.y=Math.sin(S.t*3+o.a)*.05;u.fish.rotation.set(0,Math.sin(S.t*4+o.a)*.35,Math.sin(S.t*6+o.a)*.12)}else o.rl.rotation.x+=7/o.r*dt}
   if(o.type==='mover'){const x=LANE*Math.sin(S.t*o.w+o.ph),dx=x-o.m.position.x;if(o.m.userData.face){if(Math.abs(dx)>1e-4)o.m.rotation.y=Math.sign(dx)*Math.PI/2;o.m.position.y=Math.abs(Math.sin(S.t*11+o.ph))*.07}else o.m.rotation.z=dx*.4;o.m.position.x=x;if(o.m.userData.spin)o.m.rotation.y+=dt*5}}
  for(const k in S.pw)if(S.pw[k]>0){S.pw[k]=Math.max(0,S.pw[k]-dt);if(S.pw[k]===0){toast(POWS.find(q=>q.id===k).n+' wore off');if(k==='rocket'){S.inv=Math.max(S.inv,1.2);p.vy=2}}}
  S.inv=Math.max(0,S.inv-dt);
