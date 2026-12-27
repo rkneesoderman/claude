@@ -16,11 +16,29 @@ A VR sandbox with Gorilla Tag-style movement: no sticks, you push off the ground
 
 ![Aero](aero.jpg)
 
+![New rooms in seven levels](bigger-levels.jpg)
+
+![Wild West](wild-west.jpg)
+
+![Level 588](level-588.jpg)
+
 ## Levels
 
-Lobby (test world), Poolrooms, Backrooms, Levels 1 to 10, The Hub, Shinkansen, Airport, Airplane, Moon, School, Sunny Slides, Night Slides, Level 892, Level 33, Level -37, the Rotunda, the Spa, Palm, Grassrooms and Aero (brought over from the DreamTapes Unreal project).
+52 levels. The elevator goes to all of them.
 
-Levels 2 to 10 are based on the level descriptions on the Backrooms Fandom wiki. The elevator goes to all of them.
+- **Backrooms:** Backrooms, Levels 1 to 10, The Hub
+- **Poolrooms:** Poolrooms, Spa, Palm, Grassrooms, Sunny Slides, Night Slides, the Rotunda, Level 892, Level 33, Level -37, and Levels 30, 37.2, 37.5, 37.73, 71, 88, 137, 252, 298, 330, 330.1, 330.5, 524, 588, 699, 851, 989 and 989.3
+- **Styles:** Aero, Dorfic, Vaporwave, Y2K, Cosmic Bowling, Wild West
+- **Places:** Lobby (test world), Shinkansen, Airport, Airplane, Moon, School
+
+Some levels are based on the level descriptions on the Backrooms Fandom wiki.
+
+### Bigger levels
+
+Levels are getting new rooms so there is about twice as much to explore.
+
+- **Done:** Backrooms, 37.2, 37.5, 37.73, 71, 330, 330.1, 330.5, 588, 699, 892, 33, Sunny Slides, Night Slides, the Rotunda, Wild West
+- **Designed, not in the game yet:** Levels 2 to 6, 30, 88, 137, 252, 298, 524, 851, 989.3, Spa, Palm, Grassrooms, Dorfic, Vaporwave, Y2K, Cosmic Bowling
 
 ## How to play
 
