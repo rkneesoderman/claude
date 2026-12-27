@@ -8,14 +8,22 @@ typedef unsigned u32;
 #define NX 64
 #define NY 56
 #define NZ 64
+#ifdef SAND
+#define MAXP 62000
+#else
 #define MAXP 26000
+#endif
 #define EX __attribute__((visibility("default")))
 typedef v128_t V;
 #define ADD wasm_f32x4_add
 #define SUB wasm_f32x4_sub
 #define MUL wasm_f32x4_mul
 #define SPL wasm_f32x4_splat
-typedef struct { V x, v, c0, c1, c2; float s[6], J, t; } P;   // s: xx yy zz xy xz yz
+typedef struct { V x, v, c0, c1, c2; float s[6], J, t;
+#ifdef SAND
+  V r; // where this grain sat in the block, so colours and texture move with it
+#endif
+} P;   // s: xx yy zz xy xz yz
 static P ps[MAXP], tmp[MAXP];
 static V grid[NX*NY*NZ];
 static u32 cnt[NX*NY*NZ/8+1];
@@ -29,6 +37,21 @@ static float drag=0; EX void damping(float d){drag=d;}
 static float ped=20, top=14, slip=0;
 // press plate: disc
 static float plY=1e9f, plV=0, plR=0, plF=0;
+#ifdef SAND
+// Kinetic sand: stands on its own up to a limit, and past it flows slowly instead of snapping back (taup).
+// Blades are thin upright walls across z: count, first x, spacing, lower edge, half thickness, sideways and downward speed.
+static float relief=0; EX void loosen(float r){relief=r;}
+static float taup=.1f,plX=0,plZ=0,kx=0,kgap=1,ky=1e9f,kw=1,kvx=0,kvy=0; static int kn=0;
+static float ceil_=3,pack=0; EX void creep(float t,float c,float p){taup=t;ceil_=c;pack=p;} // c: most it can carry, times its limit. p: how fast squeezed sand settles into its new shape
+EX void plateAt(float x,float z){plX=x;plZ=z;}
+EX void blades(int c,float x,float gap,float y,float w,float vx,float vy){kn=c;kx=x;kgap=gap;ky=y;kw=w;kvx=vx;kvy=vy;}
+static inline float bladeD(float x){ float d=1e9f; for(int i=0;i<kn;i++){float e=x-kx-i*kgap;if(__builtin_fabsf(e)<__builtin_fabsf(d))d=e;} return d; }
+#define PCX (cx+plX)
+#define PCZ (cz+plZ)
+#else
+#define PCX cx
+#define PCZ cz
+#endif
 // ball
 static float bx=0,by=0,bz=0,br=0,bvx=0,bvy=0,bvz=0;
 static u32 seed=12345;
@@ -62,6 +85,9 @@ EX int add(int shape,float x,float y,float z,float hx,float hy,float hz,float vy
     p->x=wasm_f32x4_make(x+i+(rnd()-.5f)*q,y+j+(rnd()-.5f)*q,z+k+(rnd()-.5f)*q,0);
     p->v=wasm_f32x4_make(0,vy,0,0); p->c0=p->c1=p->c2=SPL(0);
     for(int m=0;m<6;m++)p->s[m]=0; p->J=1;p->t=t; a++;
+#ifdef SAND
+    p->r=wasm_f32x4_make(i,j,k,1);
+#endif
   } return a;
 }
 
@@ -110,7 +136,10 @@ EX void step(float dt){
       float dx=x-cx,dz=z-cz;
       if(y<=top&&__builtin_fabsf(dx)<=ped&&__builtin_fabsf(dz)<=ped){
         if(y>top-2){ v[0]*=slip;v[2]*=slip; if(v[1]<0)v[1]=0; } else v[0]=v[1]=v[2]=0; }
-      if(y>=plY&&dx*dx+dz*dz<plR*plR){ if(v[1]>plV){plF+=m*(v[1]-plV);v[1]=plV;} v[0]*=.6f;v[2]*=.6f; }
+      #ifdef SAND
+      if(kn&&y>ky-.4f){ float d=bladeD(x); if(__builtin_fabsf(d)<kw+.5f){ float o=(kw+.5f-__builtin_fabsf(d))*14; if(d>=0){if(v[0]<kvx+o)v[0]=kvx+o;}else if(v[0]>kvx-o)v[0]=kvx-o; v[1]+=(kvy-v[1])*.02f; v[2]*=.9f; } }
+#endif
+      if(y>=plY&&(x-PCX)*(x-PCX)+(z-PCZ)*(z-PCZ)<plR*plR){ if(v[1]>plV){plF+=m*(v[1]-plV);v[1]=plV;} v[0]*=.6f;v[2]*=.6f; }
       if(br>0){ float ex=x-bx,ey=y-by,ez=z-bz,d2=ex*ex+ey*ey+ez*ez; if(d2<br*br){
         float il=1/fsqrt(d2+1e-6f);ex*=il;ey*=il;ez*=il;
         float rx=v[0]-bvx,ry=v[1]-bvy,rz=v[2]-bvz,vn=rx*ex+ry*ey+rz*ez; if(vn<0){rx-=vn*ex;ry-=vn*ey;rz-=vn*ez;}
@@ -141,6 +170,10 @@ EX void step(float dt){
     float tr=a[0]+b[1]+c[2];
     float J=p->J*(1+dt*tr);
     if(rho>rho0)J+=(rho0/rho-J)*.03f;
+#ifdef SAND
+    else if(J<1&&rho<rho0*.85f)J+=(1-J)*relief;
+    if(J<.97f)J+=(.97f-J)*pack;
+#endif
     J=J<.55f?.55f:J>1+tens?1+tens:J; p->J=J;
     float *s=p->s, g2=2*G*dt, t3=tr/3;
     float dxy=.5f*(a[1]+b[0]),dxz=.5f*(a[2]+c[0]),dyz=.5f*(b[2]+c[1]);
@@ -154,13 +187,23 @@ EX void step(float dt){
     float n5=yz+wyz*(sz-sy)-wxy*xz-wxz*xy+g2*dyz;
     float len=fsqrt(n0*n0+n1*n1+n2*n2+2*(n3*n3+n4*n4+n5*n5))+1e-9f;
     float cap=yield0+fric*mx(K*(1-J),0), k=damp*(len>cap?cap/len:1);
+#ifdef SAND
+    if(len>cap){ k=1-(1-cap/len)*dt/(taup+dt); if(len*k>cap*ceil_)k=cap*ceil_/len; } // the ceiling matters: a loose spinning grain could wind itself up forever
+#endif
     s[0]=n0*k;s[1]=n1*k;s[2]=n2*k;s[3]=n3*k;s[4]=n4*k;s[5]=n5*k;
     V x=ADD(p->x,MUL(v,SPL(dt)));
     p->x=wasm_f32x4_min(wasm_f32x4_max(x,lo4),hi4);
     // a node sits up to a cell away, so also hold the plate line exactly
-    float y=wasm_f32x4_extract_lane(p->x,1),px=wasm_f32x4_extract_lane(p->x,0)-cx,pz=wasm_f32x4_extract_lane(p->x,2)-cz;
+    float y=wasm_f32x4_extract_lane(p->x,1),px=wasm_f32x4_extract_lane(p->x,0)-PCX,pz=wasm_f32x4_extract_lane(p->x,2)-PCZ;
     if(y>plY-.35f&&y<plY+3&&px*px+pz*pz<plR*plR&&plY-.35f>top)p->x=wasm_f32x4_replace_lane(p->x,1,plY-.35f);
+#ifdef SAND
+    if(kn&&y>ky){float q=wasm_f32x4_extract_lane(p->x,0),d=bladeD(q),w=kw*.8f;if(__builtin_fabsf(d)<w)p->x=wasm_f32x4_replace_lane(p->x,0,q-d+(d>=0?w:-w));}
+#endif
   }
+  #ifdef SAND
+  // last resort: drop a grain whose numbers went bad (tested on the bits, as fast maths ignores NaN)
+  for(int i=0;i<n;){ v128_t q=wasm_v128_and(wasm_v128_or(wasm_i32x4_ge(wasm_v128_and(ps[i].x,wasm_i32x4_splat(0x7fffffff)),wasm_i32x4_splat(0x42a00000)),wasm_i32x4_ge(wasm_v128_and(ps[i].v,wasm_i32x4_splat(0x7fffffff)),wasm_i32x4_splat(0x47000000))),wasm_i32x4_make(-1,-1,-1,0)); if(wasm_v128_any_true(q))ps[i]=ps[--n];else i++; }
+#endif
   for(int i=0;i<n;)if(wasm_f32x4_extract_lane(ps[i].x,1)<2.5f)ps[i]=ps[--n];else i++;
 }
 
@@ -294,5 +337,20 @@ EX int mesh(float iso,float floorY){
     for(int e=0;e<3;e++)for(int k=0;k<3;k++)nor[idx[i+e]*3+k]+=N[k];}
   return nv;
 }
+#ifdef SAND
+static V rg[NX*NY*NZ]; static float rest[MAXV*3]; EX float*restP(void){return rest;}
+EX float speed(void){ V m=SPL(0); for(int i=0;i<n;i++)if(wasm_f32x4_extract_lane(ps[i].x,1)>top)m=wasm_f32x4_max(m,wasm_f32x4_abs(ps[i].v)); float a[4];wasm_v128_store(a,m);return mx(a[0],mx(a[1],a[2])); }
+// give every surface point the original position of the sand around it
+EX void restOf(void){
+  __builtin_memset(rg,0,sizeof rg);
+  for(int i=0;i<n;i++){float X[4];wasm_v128_store(X,ps[i].x);int a=(int)X[0],b=(int)X[1],c=(int)X[2];float f=X[0]-a,g=X[1]-b,h=X[2]-c;
+    for(int m=0;m<8;m++){float w=((m&1)?f:1-f)*((m&2)?g:1-g)*((m&4)?h:1-h);V*q=rg+((c+(m>>2))*NY+b+(m>>1&1))*NX+a+(m&1);*q=ADD(*q,MUL(ps[i].r,SPL(w)));}}
+  for(int i=0;i<nv;i++){float*p=pos+i*3;int a=(int)p[0],b=(int)p[1],c=(int)p[2];float f=p[0]-a,g=p[1]-b,h=p[2]-c;V s=SPL(0);
+    for(int m=0;m<8;m++){float w=((m&1)?f:1-f)*((m&2)?g:1-g)*((m&4)?h:1-h)+1e-4f;s=ADD(s,MUL(rg[((c+(m>>2))*NY+b+(m>>1&1))*NX+a+(m&1)],SPL(w)));}
+    float q[4];wasm_v128_store(q,s);
+    for(int R=1;R<4&&q[3]<1e-6f;R++){ for(int z=c-R;z<=c+1+R;z++)for(int y=b-R;y<=b+1+R;y++)for(int x=a-R;x<=a+1+R;x++)if(x>=0&&y>=0&&z>=0&&x<NX&&y<NY&&z<NZ)s=ADD(s,rg[(z*NY+y)*NX+x]); wasm_v128_store(q,s); } // out on the skin: look further
+    float w=1/(q[3]+1e-9f);rest[i*3]=q[0]*w;rest[i*3+1]=q[1]*w;rest[i*3+2]=q[2]*w;}
+}
+#endif
 void*memset(void*d,int c,unsigned long n_){unsigned char*p=d;while(n_--)*p++=c;return d;}
 void*memcpy(void*d,const void*s,unsigned long n_){unsigned char*p=d;const unsigned char*q=s;while(n_--)*p++=*q++;return d;}

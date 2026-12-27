@@ -1,65 +1,64 @@
-// Kinetic sand: the knife leaves a clean face, then the slice leans over and crumbles.
+// Kinetic sand: one continuous material that takes a clean cut, then leans, stretches and slowly melts onto the stone.
 import { THREE, studio, sound, buzz, clamp, rand, ease, Shake, solid, steel, phone } from './core.js';
-import { rapier } from './physics.js';
-import { chamferBox, split } from './soap.js';
-import { Slices, Blade, mesh } from './slices.js';
-const V = (x, y, z) => new THREE.Vector3(x, y, z), I = new THREE.Quaternion(), HX = 1.55, HY = .58, HZ = .78;
-const wave = (x, y, z) => Math.sin(x * 9.1 + y * 5.3) * Math.sin(y * 11.7 - z * 7.9) * Math.sin(z * 10.3 + x * 6.1) + .5 * Math.sin(x * 23 + z * 17) * Math.sin(y * 21 - x * 9);
-export async function sandToy(ui) {
-  const R = await rapier(), st = studio({ turn: .0, wall: 0x7f9fb8 }), S = st.set, cam = new THREE.PerspectiveCamera(30, 1, .1, 200), shake = new Shake(); S.rotation.y = -.42;
-  const COL = { Rainbow: ['#e8265e', '#ff8a1f', '#ffd52e', '#2fb574', '#2b7de0'], Ocean: ['#0b4f8a', '#1583c4', '#36b8d6', '#9be3e0', '#f4ead0'], Candy: ['#ff5fa2', '#ffd9ea', '#b46cf0', '#ffd9ea', '#ff5fa2'], Green: ['#38a83a', '#38a83a', '#38a83a', '#38a83a', '#38a83a'] };
-  let col = 'Rainbow', tool = 'Knife', msg = '', gr = 0, cuts = 0, first = true, hush = 0; const cs = [0, 1, 2, 3, 4].map(() => ({ value: new THREE.Color() })), uni = Object.fromEntries(cs.map((c, i) => ['c' + i, c]));
-  // grains: fine speckle and a few that catch the light
-  const mat = solid(new THREE.MeshPhysicalMaterial({ roughness: .95, sheen: .4, sheenRoughness: .6 }), `
-    vec3 p=v_sp; float k=clamp((p.y+.58)/1.16*5.+.10*sin(p.x*3.1+p.z*2.)+.05*vn(p*22.),0.,4.99); vec3 c=k<1.?c0:k<2.?c1:k<3.?c2:k<4.?c3:c4;
-    float a=h31(floor(p*95.)),b=vn(p*48.),d=vn(p*13.); c*=.62+.42*a+.22*(b-.5)+.12*(d-.5); float g=step(.985,h31(floor(p*120.)+3.)); c+=g*.35; diffuseColor.rgb=c; rough=mix(.95,.25,g);`, uni, 'ATTR float skin;ATTR vec3 sp;');
-  // lumps are worn round and knobbly, never flat like a chip of glass
-  const lump = (f, c) => { let r = 0, n = 0; for (const q of f) for (const p of q.v) { r += p.distanceTo(c); n++; } r /= n; return p => { const d = p.clone().sub(c), l = d.length() || 1, k = l * .5 + r * .34 + wave(p.x, p.y, p.z) * r * .13 + wave(p.z * 2.7, p.x * 2.7, p.y * 2.7) * r * .05; return d.multiplyScalar(k / l).add(c); }; };
-  const E = new Slices(R, S, { grip: .8, spin: 2.6, max: 240, mesh: (f, c, x) => new THREE.Mesh(mesh(f, c, x.lump ? { fine: clamp((x.big || .2) * (phone ? .36 : .27), .055, .16), rough: lump(f, c) } : {}), mat) });
-  // ---- loose grains on a height map, so they pile up ----
-  const N = phone ? 2600 : 6500, gm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .9 }), N), o = new THREE.Object3D(), c = new THREE.Color(); gm.frustumCulled = false; gm.castShadow = gm.receiveShadow = true; S.add(gm);
-  const X = new Float32Array(N * 3), U = new Float32Array(N * 3), Z = new Float32Array(N), live = new Uint8Array(N), GN = 56, GH = new Float32Array(GN * GN), HALF = 2.05, cell = v => clamp((v + HALF) / (2 * HALF) * GN | 0, 0, GN - 1); let gi = 0; for (let i = 0; i < N; i++)gm.setColorAt(i, c);
-  const shade = y => { const k = clamp((y / (2 * HY)) * 5, 0, 4.99) | 0; return c.copy(cs[k].value).multiplyScalar(rand(.7, 1.1)); };
-  function grain(x, y, z, vx, vy, vz, y0) { const i = gi++ % N, j = i * 3; X[j] = x; X[j + 1] = y; X[j + 2] = z; U[j] = vx; U[j + 1] = vy; U[j + 2] = vz; Z[i] = rand(.010, .019); live[i] = 1; gm.setColorAt(i, shade(y0 ?? y)); gm.instanceColor.needsUpdate = true; }
-  function grains(dt) { let any = false; for (let i = 0; i < N; i++) { if (!live[i]) continue; any = true; const j = i * 3; U[j + 1] -= 12 * dt; X[j] += U[j] * dt; X[j + 1] += U[j + 1] * dt; X[j + 2] += U[j + 2] * dt; const inn = Math.abs(X[j]) < HALF && Math.abs(X[j + 2]) < HALF && X[j + 1] > -.4;
-      if (inn) { let a = cell(X[j]), b = cell(X[j + 2]), h = GH[b * GN + a]; if (X[j + 1] < h + Z[i] * .6) { let best = h, ba = a, bb = b; for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const e = a + p, f = b + q; if (e < 0 || f < 0 || e >= GN || f >= GN) { if (h > .03) { best = -1; ba = e; bb = f; } continue; } if (GH[f * GN + e] < best - .034) { best = GH[f * GN + e]; ba = e; bb = f; } } if (best < h) { X[j] += (ba - a) * .073; X[j + 2] += (bb - b) * .073; U[j] *= .5; U[j + 2] *= .5; U[j + 1] = 0; X[j + 1] = Math.max(best, 0) + Z[i]; } else { live[i] = 0; X[j + 1] = h + Z[i] * .5; GH[b * GN + a] += .0021; } } } else if (X[j + 1] < -7) live[i] = 0;
-      o.position.set(X[j], X[j + 1], X[j + 2]); o.rotation.set(i, i * 2, 0); o.scale.setScalar(Z[i]); o.updateMatrix(); gm.setMatrixAt(i, o.matrix); } if (any) gm.instanceMatrix.needsUpdate = true; }
-  const yOf = p => p.c.y; const spill = (p, n, k = 1) => { const s = p.size; for (let i = 0; i < n; i++) { const a = V(rand(-.5, .5) * s.x, rand(-.5, .5) * s.y, rand(-.5, .5) * s.z), y0 = p.c.y + a.y + HY; a.applyQuaternion(p.m.quaternion).add(p.m.position); const l = p.b.linvel(); grain(a.x, Math.max(a.y, .03), a.z, l.x * .5 + rand(-.8, .8) * k, l.y * .3 + rand(0, 1.1) * k, l.z * .5 + rand(-.8, .8) * k, y0); } };
-  const crunch = g => { for (let i = 0; i < 5; i++)i || sound.play('crunch', { gain: .6 * g, rate: rand(.8, 1.15), room: .07 }); };
-  const blade = new Blade(S, 1.75), stamp = new THREE.Group(); { const a = new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, .12, 64), steel({ roughness: .25 })), b = new THREE.Mesh(new THREE.CylinderGeometry(.09, .13, .7, 32), new THREE.MeshPhysicalMaterial({ color: 0x17324a, roughness: .35, clearcoat: .8 })); a.position.y = .06; b.position.y = .45; const k = new THREE.Mesh(new THREE.SphereGeometry(.2, 32, 24), b.material); k.position.y = .85; stamp.add(a, b, k); stamp.traverse(q => q.castShadow = true); S.add(stamp); }
-  let sx = 0, sz = 0, sy = 1.9, stampOn = false; const aim = V(0, 0, 0), ray = new THREE.Raycaster(), pl = new THREE.Plane(), BL = { Knife: 1, Comb: 7 };
-  function reset() { E.reset(); cs.forEach((q, i) => q.value.set(COL[col][i])); E.add(chamferBox(HX, HY, HZ, .05), V(0, HY + .004, 0), I.clone()); live.fill(0); GH.fill(0); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < N; i++)gm.setMatrixAt(i, o.matrix); gm.instanceMatrix.needsUpdate = true; msg = ''; cuts = 0; }
-  function crumble(p, hard = 1) { // slice to lumps, lumps to grains
-    if (E.list.indexOf(p) < 0) return; const vol = p.b.mass(); if (vol < .009) { spill(p, phone ? 14 : 30, .7 * hard); E.drop(p); return; } spill(p, clamp(vol * 900, 12, phone ? 70 : 170) | 0, .7 * hard); const n = Math.min(E.list.length > 110 ? 3 : 12, clamp(Math.round(vol * 22), 2, 12)); const side = Math.sign(p.m.position.x) || 1, gen = (p.gen || 0) + 1, { L, rot, org } = E.crack(p, n), many = E.list.length > (phone ? 70 : 120); E.drop(p);
-    for (const q of L) { const h = clamp(q.at.y / (2 * HY)); if (many || q.vol < .004 || Math.random() < (gen > 1 ? .55 : .25)) { for (let i = clamp(q.vol * 2600, 8, phone ? 45 : 110) | 0; i--;) { const a = V(rand(-.4, .4) * q.s.x, rand(-.4, .4) * q.s.y, rand(-.4, .4) * q.s.z).applyQuaternion(rot).add(q.at); grain(a.x, Math.max(a.y, .03), a.z, side * h * rand(0, 1.3) + rand(-.5, .5), rand(0, .8), rand(-.8, .8), q.c.y + rand(-.4, .4) * q.s.y + HY); } continue; }
-      const o = E.add(q.f, org, rot, { lump: true, gen, big: Math.max(q.s.x, q.s.y, q.s.z) }); if (!o) continue; o.b.setLinvel({ x: side * h * rand(.3, 2.1) * hard, y: rand(-.2, .3), z: Math.sign(q.at.z || 1) * rand(0, 1.3) * h * hard }, true); if (gen < 3 && Math.random() < .6) o.fuse = rand(.12, .8); }
-    if (hush < 0) { hush = .05; crunch(clamp(.35 + vol, .3, 1)); buzz(8); }
+import { Blade } from './slices.js';
+const V = (x, y, z) => new THREE.Vector3(x, y, z), C = phone ? .115 : .1, HX = 1.2, HY = .56, HZ = .7, MAXV = 90000, TOP = 2 * HY;
+class Sand {
+  constructor() {
+    this.q = {}; this.acc = 0; this.busy = false; try { this.w = new Worker('sand-worker.js'); this.w.onmessage = e => e.data.error ? this.inline() : this.got(e.data); this.w.onerror = () => this.inline(); } catch { this.inline(); }
+    const g = this.geo = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'rest']) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(MAXV * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(MAXV * 6), 1).setUsage(THREE.DynamicDrawUsage)); g.setDrawRange(0, 0);
   }
-  function setTool(x) { tool = x; if (BL[x]) blade.knife(BL[x], .3); blade.state = null; }
-  setTool('Knife'); reset();
+  async inline() { // workers refused: run it here
+    if (this.run || this.loading) return; this.loading = true; this.w?.terminate(); this.w = null; for (const src of ['solver/sand.wasm.js', 'sand-worker.js']) await new Promise(r => { const s = document.createElement('script'); s.src = src; s.onload = s.onerror = r; document.head.append(s); });
+    this.run = self.makeSand(); if (this.first) this.q = { ...this.first, ...this.q }; this.busy = false;
+  }
+  step(dt, tool) { this.acc = Math.min(this.acc + dt, 1 / 40); if (this.busy) return; const m = { ...this.q, tool, damp: 5, rate: 180, dt: this.acc }; this.acc = 0; if (this.w) { this.q = {}; this.busy = true; this.w.postMessage(m); } else if (this.run) { this.q = {}; this.busy = true; this.got(this.run(m)); } }
+  got(r) { this.busy = false; if (r.idle) { if (this.info) this.info.speed = 0; return; } const g = this.geo; this.info = r; for (const [k, d] of [['position', r.pos], ['normal', r.nor], ['rest', r.rest]]) { const a = g.attributes[k]; a.array.set(d); a.clearUpdateRanges(); a.addUpdateRange(0, d.length); a.needsUpdate = true; } g.index.array.set(r.idx); g.index.clearUpdateRanges(); g.index.addUpdateRange(0, r.idx.length); g.index.needsUpdate = true; g.setDrawRange(0, r.idx.length); }
+}
+export function sandToy(ui) {
+  const st = studio({ turn: 0, wall: 0x7f9fb8 }), S = st.set, cam = new THREE.PerspectiveCamera(30, 1, .1, 200), shake = new Shake(), E = new Sand(); S.rotation.y = -.42;
+  const COL = { Rainbow: ['#e8265e', '#ff8a1f', '#ffd52e', '#2fb574', '#2b7de0'], Ocean: ['#0b4f8a', '#1583c4', '#36b8d6', '#9be3e0', '#f4ead0'], Candy: ['#ff5fa2', '#ffd9ea', '#b46cf0', '#ffd9ea', '#ff5fa2'], Purple: Array(5).fill('#8a4be0'), Green: Array(5).fill('#38a83a') };
+  let col = 'Rainbow', tool = 'Knife', msg = '', gr = 0, first = true, sweep = 0, side = 1, on = false, soft = 0; const cs = [0, 1, 2, 3, 4].map(() => ({ value: new THREE.Color() })), uni = Object.fromEntries(cs.map((c, i) => ['c' + i, c]));
+  const mat = solid(new THREE.MeshPhysicalMaterial({ roughness: .95, sheen: .5, sheenRoughness: .55 }), `
+    vec3 p=v_rest*${C.toFixed(3)}; float k=clamp((p.y/${(2 * HY).toFixed(3)}+.5)*5.+.09*sin(p.x*3.1+p.z*2.)+.16*(vn(p*34.)-.5),0.,4.99); vec3 c=k<1.?c0:k<2.?c1:k<3.?c2:k<4.?c3:c4;
+    float a=h31(floor(p*88.)),b=vn(p*46.),d=vn(p*11.); c*=.60+.44*a+.24*(b-.5)+.14*(d-.5); float g=step(.984,h31(floor(p*105.)+3.)); c+=g*.33; diffuseColor.rgb=c; rough=mix(.95,.25,g);`, uni, 'ATTR vec3 rest;');
+  const base = mat.onBeforeCompile; mat.onBeforeCompile = s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    {vec3 q=v_rest*${C.toFixed(3)};vec3 e=vec3(vn(q*70.),vn(q*70.+9.),vn(q*70.+21.))-.5,f=vec3(vn(q*19.+3.),vn(q*19.+13.),vn(q*19.+31.))-.5;normal=normalize(normal+e*.62+f*.3);}`); };
+  const body = new THREE.Mesh(E.geo, mat); body.scale.setScalar(C); body.position.set(-32 * C, -14 * C, -32 * C); body.castShadow = body.receiveShadow = true; body.frustumCulled = false; S.add(body);
+  // a few loose grains that fall from the cut and lie where they land
+  const N = phone ? 700 : 1600, gm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .9 }), N), o = new THREE.Object3D(), c = new THREE.Color(); gm.frustumCulled = false; gm.castShadow = gm.receiveShadow = true; S.add(gm); const X = new Float32Array(N * 3), U = new Float32Array(N * 3), live = new Uint8Array(N); let gi = 0; for (let i = 0; i < N; i++)gm.setColorAt(i, c);
+  function grain(x, y, z, vx, vy, vz) { const i = gi++ % N; X.set([x, y, z], i * 3); U.set([vx, vy, vz], i * 3); live[i] = 1; c.copy(cs[clamp(y / TOP * 5, 0, 4.99) | 0].value).multiplyScalar(rand(.7, 1.1)); gm.setColorAt(i, c); gm.instanceColor.needsUpdate = true; }
+  function grains(dt) { let any = 0; for (let i = 0; i < N; i++)if (live[i]) { any = 1; const j = i * 3, z = .009 + i % 7 * .0014; U[j + 1] -= 12 * dt; for (let q = 0; q < 3; q++)X[j + q] += U[j + q] * dt; if (X[j + 1] < z && Math.abs(X[j]) < 2.02 && Math.abs(X[j + 2]) < 2.02 && X[j + 1] > -.4) { X[j + 1] = z; live[i] = 0; } else if (X[j + 1] < -7) live[i] = 0; o.position.set(X[j], X[j + 1], X[j + 2]); o.rotation.set(i, i * 2, 0); o.scale.setScalar(z); o.updateMatrix(); gm.setMatrixAt(i, o.matrix); } if (any) gm.instanceMatrix.needsUpdate = true; }
+  const blade = new Blade(S, 1.75), NB = { Knife: 1, Comb: 3 }, GAP = .66, add = (g, m, y, p) => { const q = new THREE.Mesh(g, m); q.position.y = y; q.castShadow = true; p.add(q); return q; }, grip = new THREE.MeshPhysicalMaterial({ color: 0x17324a, roughness: .35, clearcoat: .8 }), RS = .62, RB = .27;
+  const stamp = new THREE.Group(); add(new THREE.CylinderGeometry(RS, RS, .12, 64), steel({ roughness: .25 }), .06, stamp); add(new THREE.CylinderGeometry(.09, .13, .7, 32), grip, .45, stamp); add(new THREE.SphereGeometry(.2, 32, 24), grip, .85, stamp); S.add(stamp);
+  const ball = add(new THREE.SphereGeometry(RB, 48, 32), steel({ roughness: .07 }), 0, S); let sx = 0, sz = 0, sy = 1.9, poke = null; const pb = V(0, 2, 0), aim = V(0, 0, 0), ray = new THREE.Raycaster(), pl = new THREE.Plane(), v = V(0, 0, 0);
+  function reset() { cs.forEach((q, i) => q.value.set(COL[col][i])); const b = { material: [7500, 1800, 1e9, 30 / C, .3, .006, 6 / C, 0], creep: .4, ceil: 1.3, pack: .03, ped: Math.round(2.02 / C), clear: 1, add: [[0, 32, 14 + HY / C, 32, HX / C, HY / C, HZ / C, 0, 0]] }; E.first = b; E.q = { ...b }; live.fill(0); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < N; i++)gm.setMatrixAt(i, o.matrix); gm.instanceMatrix.needsUpdate = true; msg = ''; sweep = 0; poke = null; }
+  function setTool(x) { tool = x; if (NB[x]) blade.knife(NB[x], GAP); blade.state = null; poke = null; msg = ''; }
+  // sand on each side of x: the knife nudges the smaller part away
+  function split(x) { const p = E.info?.pos; if (!p) return [0, 0]; let l = 9, r = -9; for (let i = 0; i < p.length; i += 9) { const q = (p[i] - 32) * C; if (q < l) l = q; if (q > r) r = q; } return [x - l, r - x]; }
+  const under = (x, z, R) => { const p = E.info?.pos; let h = 0; if (p) for (let i = 0; i < p.length; i += 6) { const a = (p[i] - 32) * C - x, b = (p[i + 2] - 32) * C - z; if (a * a + b * b < R * R) h = Math.max(h, (p[i + 1] - 14) * C); } return h; };
+  setTool('Knife'); reset(); const bed = sound.loop('sand', 3000, .25);
   return {
-    name: 'Sand', scene: st.scene, cam, get title() { return 'Kinetic sand'; }, get hint() { return msg || (tool === 'Stamp' ? 'Hold to squash it flat' : 'Hold to cut'); }, dbg: { E, crumble },
-    controls: () => [{ label: 'Tool', value: tool, options: ['Knife', 'Comb', 'Stamp'].map(x => [x, x]), set: setTool }, { label: 'Colour', value: col, options: Object.keys(COL).map(x => [x, x]), set(x) { col = x; reset(); } }, { button: 'New block', run: reset }],
-    start() { first = true; }, stop() { blade.state = null; stampOn = false; },
-    pointer(type, ndc) { if (type !== 'up') { ray.setFromCamera(ndc, cam); pl.set(V(0, 1, 0), -.7); const p = ray.ray.intersectPlane(pl, V()); if (p) { S.worldToLocal(p); aim.set(clamp(p.x, -1.9, 1.9), 0, clamp(p.z, -1.4, 1.4)); } } if (type === 'down') first = false; if (type !== 'move') { if (tool === 'Stamp') stampOn = type === 'down'; else blade.press(type === 'down'); } },
-    key(d) { first = false; if (tool === 'Stamp') stampOn = d; else blade.press(d); }, nudge(x) { aim.x = clamp(aim.x + x * .12, -1.9, 1.9); },
+    name: 'Sand', scene: st.scene, cam, get title() { return 'Kinetic sand'; }, get hint() { return msg || { Knife: 'Hold to cut, then watch it lean', Comb: 'Hold to cut three at once', Stamp: 'Hold to squash it', Poke: 'Drag to push into the sand' }[tool]; }, dbg: { E, split },
+    controls: () => [{ label: 'Tool', value: tool, options: ['Knife', 'Comb', 'Stamp', 'Poke'].map(x => [x, x]), set: setTool }, { label: 'Colour', value: col, options: Object.keys(COL).map(x => [x, x]), set(x) { col = x; reset(); } }, { button: 'New block', run: reset }],
+    start() { first = true; }, stop() { blade.state = null; on = false; poke = null; bed.set(0); },
+    pointer(type, ndc) {
+      if (type === 'up') { on = false; poke = null; blade.press(false); return; } ray.setFromCamera(ndc, cam);
+      if (tool === 'Poke') { if (type === 'down') { on = true; first = false; const h = E.info && ray.intersectObject(body)[0]; const p = h ? h.point.clone() : ray.ray.intersectPlane(pl.set(V(0, 1, 0), -.3), V()); if (p) { cam.getWorldDirection(v).negate(); v.y *= .35; pl.setFromNormalAndCoplanarPoint(v.normalize(), p.addScaledVector(v, -.05)); poke = S.worldToLocal(p.clone()); pb.copy(poke).add(V(0, .5, .3)); } } else if (poke && ray.ray.intersectPlane(pl, v)) S.worldToLocal(poke.copy(v)); return; }
+      pl.set(V(0, 1, 0), -.7); const p = ray.ray.intersectPlane(pl, V()); if (p) { S.worldToLocal(p); aim.set(clamp(p.x, -1.9, 1.9), 0, clamp(p.z, -1.4, 1.4)); } if (type === 'down') { first = false; on = true; if (tool !== 'Stamp') blade.press(true); }
+    },
+    key(d) { first = false; on = d; if (NB[tool]) blade.press(d); }, nudge(x) { aim.x = clamp(aim.x + x * .12, -1.9, 1.9); },
     update(dt, t) {
-      hush -= dt; if (first) aim.x = 1.05 + Math.sin(t * .9) * .12; blade.aim = aim.x; blade.g.visible = tool !== 'Stamp'; stamp.visible = tool === 'Stamp'; let busy = 0;
-      if (tool !== 'Stamp') {
-        const hit = blade.update(dt, t, 2 * HY + .02, 1.5), n = BL[tool]; busy = blade.inside ? 1 : 0;
-        if (busy && (gr -= dt) < 0) { gr = .016; sound.play('grit', { gain: rand(.08, .2), rate: rand(.75, 1.2), room: .05 }); if (Math.random() < .3) buzz(4); for (let i = 0; i < 4; i++) { const x = blade.x + ((Math.random() * n | 0) - (n - 1) / 2) * .3, z = rand(-HZ, HZ); if (E.list.some(p => Math.abs(p.m.position.x - x) < p.size.x / 2 + .05)) grain(x + rand(-.03, .03), Math.min(blade.y + rand(0, .1), 2 * HY), Math.random() < .5 ? Math.sign(z) * (HZ + .01) : z, rand(-.3, .3), rand(0, .6), Math.sign(z) * rand(0, .8)); } }
-        if (hit) { let k = 0; for (let i = 0; i < n; i++) { const r = E.cut(blade.x + (i - (n - 1) / 2) * .3, n > 1 ? .12 : .55); k += r.k; if (n === 1 && r.thin) for (const p of E.list) if (p.cut && !p.lump && p.fuse === undefined) p.fuse = rand(.55, .75); } if (k) { cuts += k; crunch(1); sound.play('thud', { gain: .5, rate: 1.2, cut: 1800 }); buzz(16); shake.hit(.25); msg = n > 1 ? 'Seven at once' : ''; for (const p of E.list) if (p.size.x < .5 && !p.lump) { p.fuse = rand(.35, .6) + (n > 1 ? rand(0, .7) : 0); if (n > 1) p.b.setAngvel({ x: 0, y: 0, z: -Math.sign(p.m.position.x || 1) * rand(.4, 1.3) }, true); } } }
-      } else {
-        const tx = clamp(aim.x, -1.4, 1.4), tz = clamp(aim.z, -1.2, 1.2); if (sy > 1.3 || !stampOn) { sx += (tx - sx) * ease(16, dt); sz += (tz - sz) * ease(16, dt); } const was = sy; sy = stampOn ? Math.max(.06, sy - (sy < 1.2 ? 1.5 : 5) * dt) : sy + (1.75 - sy) * ease(8, dt); stamp.position.set(sx, sy, sz);
-        if (stampOn && sy > .07) for (const p of [...E.list]) { const dx = Math.max(0, Math.abs(p.m.position.x - sx) - p.size.x * .5), dz = Math.max(0, Math.abs(p.m.position.z - sz) - p.size.z * .5); if (Math.hypot(dx, dz) > .6) continue; const h = p.lump ? p.m.position.y + Math.min(p.size.x, p.size.y, p.size.z) * .4 : p.m.position.y + p.size.y / 2; if (h > sy) { busy = 1;
-          if (p.b.mass() > .5) { // punch out just the part under the stamp
-            let q = p; for (const [n, d] of [[V(1, 0, 0), sx - .62], [V(-1, 0, 0), -sx - .62], [V(0, 0, 1), sz - .62], [V(0, 0, -1), -sz - .62]]) { const r = E.halve(q, n, d, .02); if (r) q = r[1]; if (!q) break; } if (q && Math.abs(q.m.position.x - sx) < .7 && E.list.includes(q) && q !== p) crumble(q, .5); else if (q === p) crumble(p, .5); }
-          else crumble(p, .6); break; } }
-        for (let i = 0; i < GN * GN && stampOn && sy < .3; i++) { const x = (i % GN + .5) / GN * 2 * HALF - HALF, z = ((i / GN | 0) + .5) / GN * 2 * HALF - HALF; if (GH[i] > sy && Math.hypot(x - sx, z - sz) < .62) GH[i] = Math.max(sy - .02, .02); }
-        if (stampOn && was > .07 && sy <= .07) { sound.play('thud', { gain: .7, rate: .85 }); crunch(1); buzz(20); shake.hit(.35); }
-      }
-      E.step(dt, (p, v) => { if (hush < 0) { hush = .035; const m = clamp(p.b.mass() * 2, .08, 1); sound.play('soft', { gain: .75 * m, rate: 1.8 - .8 * m }); crunch(m * .5); } if (!p.lump && p.size.x < .5 && v > 1) p.fuse = Math.min(p.fuse ?? 9, .02); else if (p.lump && v > 2.6 && p.gen < 3 && E.list.length < 170) p.fuse = .01; });
-      let turn = 1; for (const p of [...E.list]) if (p.fuse !== undefined && (p.fuse -= dt) < 0 && turn-- > 0) { p.fuse = undefined; crumble(p); }
+      if (first) aim.x = .95 + Math.sin(t * .9) * .12; let T = null, work = 0; blade.g.visible = !!NB[tool]; stamp.visible = tool === 'Stamp'; ball.visible = tool === 'Poke' && !!poke;
+      if (NB[tool]) {
+        const n = NB[tool]; let hit = 0; if (sweep > 0) { sweep -= dt; const q = Math.max(0, sweep / .42), vx = side * 1.15 * Math.sin(q * Math.PI); blade.x += vx * dt; blade.g.position.set(blade.x, blade.y = .03, 0); blade.g.rotation.z = -side * .2 * Math.sin(q * Math.PI); if (sweep <= 0) { blade.aim = blade.x; blade.state = 'up'; } } else { blade.aim = aim.x; blade.g.rotation.z *= 1 - ease(12, dt); hit = blade.update(dt, t, TOP + .03, 1.35); }
+        if (blade.y < TOP + .1) T = { k: 'blade', n, x: 32 + (blade.x - (n - 1) / 2 * GAP) / C, gap: GAP / C, y: 14 + blade.y / C, w: n > 1 ? .7 : .8 };
+        work = blade.inside ? 1 : sweep > 0 ? .5 : 0; if (blade.inside && (gr -= dt) < 0) { gr = .03; if (Math.random() < .3) buzz(4); for (let i = 0; i < 3; i++) { const s = Math.random() < .8 ? 1 : -1, x = blade.x + ((Math.random() * n | 0) - (n - 1) / 2) * GAP; if (Math.abs(x) < HX && E.info && blade.y < under(x, s * HZ * .85, .16)) grain(x + rand(-.03, .03), Math.max(.03, blade.y + rand(0, .08)), s * (HZ + .02), rand(-.2, .2), rand(0, .3), s * rand(.05, .6)); } }
+        if (hit) { const [l, r] = split(blade.x); if (l > .05 && r > .05 || n > 1) { sound.play('soft', { gain: .5, rate: 1.1 }); sound.play('crunch', { gain: .3, rate: .7, cut: 3200, room: .06 }); buzz(14); shake.hit(.15); if (n === 1) { side = r < l ? 1 : -1; if (Math.min(l, r) < 1.1) sweep = .42; } } }
+      } else if (tool === 'Stamp') {
+        const tx = clamp(aim.x, -1.35, 1.35), tz = clamp(aim.z, -1.2, 1.2); if (!on || sy > 1.4) { sx += (tx - sx) * ease(16, dt); sz += (tz - sz) * ease(16, dt); } const top = under(sx, sz, RS), low = .52, was = sy; sy = on ? Math.max(low, sy - (sy < top + .04 ? .85 : 4.5) * dt) : sy + (1.75 - sy) * ease(sy < top + .1 ? 3 : 8, dt); stamp.position.set(sx, sy, sz);
+        if (sy < 1.6) T = { k: 'plate', x: sx / C, z: sz / C, y: 14 + sy / C, r: RS / C }; if (on && sy < top + .06 && sy > low) work = 1; if (on && was > low && sy <= low) { sound.play('thud', { gain: .5, rate: .9 }); buzz(18); shake.hit(.2); }
+      } else if (poke) { const q = pb.clone(); pb.lerp(poke, ease(14, dt)); pb.x = clamp(pb.x, -2, 2); pb.z = clamp(pb.z, -2, 2); pb.y = clamp(pb.y, RB * .9, 2.2); ball.position.copy(pb); T = { k: 'ball', x: pb.x / C, y: 14 + pb.y / C, z: pb.z / C, r: RB / C }; work = pb.y < TOP + RB ? clamp(q.distanceTo(pb) / dt * .7) : 0; }
+      E.step(dt, T); const mv = E.info ? clamp(E.info.speed * C / 2.2) : 0; soft += (Math.max(work, T ? 0 : mv * .35) - soft) * ease(9, dt); bed.set(.34 * soft, 1500 + 1900 * soft);
       grains(dt); const d = 9.4 * Math.max(1, 1.12 / cam.aspect * .95); cam.position.set(0, d * .52, d * .92); cam.lookAt(0, .32, 0); shake.apply(cam, dt);
     }
   };

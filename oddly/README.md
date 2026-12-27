@@ -13,8 +13,8 @@ Fifteen satisfying things to touch, based on the "oddly satisfying" videos peopl
 | **Beads** | 1,536 mixed beads fall through brass pegs and build a picture. Each bead is gently guided to its slot. Drag through them to scatter them |
 | **Press** | A hydraulic press. Burst a watermelon, fold drinks cans, flatten a toy truck, or squash layer cake, jelly, clay, honey or sand |
 | **Jelly** | Bears, cubes, rings, hearts and stars, from firm to completely soft. Drop them on a table, over steel bars or into a jar, then poke and pull them |
-| **Music** | A marble bounces down a course worked out so every landing is a note of the tune. Or draw your own bars under dripping marbles |
-| **Sand** | Cut, comb or stamp kinetic sand. Slices hold, lean over, then crumble into lumps and grains |
+| **Music** | A marble bounces down a course worked out so every landing is a note of the tune. Old favourites, plus four written for this page: two in a dark fantasy game style and two eerie empty-room ones. Load any MIDI file, or draw your own bars under dripping marbles |
+| **Sand** | Cut, comb, stamp or poke kinetic sand. Slices hold their edge, then lean, fold over and slowly melt together |
 | **Glass** | Slice glass fruit with a clean ring, or smash it |
 | **Shredder** | Drop cars and a bus between two toothed rollers and watch the scrap pile up |
 | **Wash** | Foam and scrape a muddy rug, or pressure wash the grime off a mosaic |
@@ -33,6 +33,8 @@ npx http-server oddly
 ## How it works
 
 - `solver/solver.c` moves up to 26,000 particles and builds the smooth surface around them. Goo uses an incompressible liquid solver (`flow`) with implicit viscosity, which cannot store energy, so paint never bounces. The press uses a material point solver (`step`) for things that hold a shape.
+- Kinetic sand is the same `step` solver built with `-DSAND` into `solver/sand.wasm.js`: past its limit it flows slowly instead of all at once, blades can cut it, and each grain remembers where it started so the colours move with it. It sleeps when nothing moves. `sand-worker.js` runs it.
+- `midi.js` reads a MIDI file in the page, takes the top voice for the marble and plays the rest underneath. The file is not sent anywhere.
 - `solver/toys.c` is the quilt and the grass.
 - `solver/jelly.c` fills each jelly shape with small tetrahedra. Strong inner drag and a limit on how fast a jelly can rise keep it from bouncing.
 - `melon.js` is the watermelon: a rind fitted from real pieces, cut into 46 solid chunks (tumbled by Rapier) that turn to pulp only where the plate traps them.
