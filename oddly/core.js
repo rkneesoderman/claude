@@ -16,54 +16,8 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1;
 
-// ---------- sound: everything is synthesised ----------
-let ac, out, wet, noiseBuf, on = true;
-export const sound = {
-  get on() { return on; },
-  set(v) { on = v; if (ac) out.gain.setTargetAtTime(v ? .9 : 0, ac.currentTime, .03); },
-  unlock() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
-    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { } // iPhones: play even with the ring switch off
-    ac = new C(); document.addEventListener('visibilitychange', () => document.hidden ? ac.suspend() : ac.resume()); out = ac.createGain(); out.gain.value = on ? .9 : 0;
-    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = .002;
-    out.connect(comp).connect(ac.destination);
-    noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
-    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const ir = ac.createBuffer(2, ac.sampleRate * .9, ac.sampleRate);
-    for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 4) * .35; }
-    const cv = ac.createConvolver(); cv.buffer = ir; wet = ac.createGain(); wet.gain.value = .5; wet.connect(cv).connect(out);
-  },
-  noise({ f = 1000, to = f, q = 1, dur = .1, gain = .3, type = 'bandpass', delay = 0, rate = 1, attack = .001, room = .3 } = {}) {
-    if (!ac || !on || ac.state !== 'running') return;
-    const t = ac.currentTime + delay, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
-    s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = rate; b.type = type; b.Q.value = q;
-    b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + attack + dur);
-    s.connect(b).connect(g).connect(out); if (room) { const r = ac.createGain(); r.gain.value = room; g.connect(r).connect(wet); }
-    s.start(t, Math.random() * 1.5); s.stop(t + attack + dur + .02);
-  },
-  tone({ f = 200, to = f, dur = .15, gain = .3, type = 'sine', delay = 0, attack = .002, room = .3 } = {}) {
-    if (!ac || !on || ac.state !== 'running') return;
-    const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
-    o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(18, to), t + dur);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + attack + dur);
-    o.connect(g).connect(out); if (room) { const r = ac.createGain(); r.gain.value = room; g.connect(r).connect(wet); }
-    o.start(t); o.stop(t + attack + dur + .02);
-  },
-  // a steady filtered noise whose loudness and pitch follow what is on screen
-  loop(type = 'lowpass', q = .7) {
-    let g, b, s;
-    return {
-      set(gain, f) {
-        if (!ac || ac.state !== 'running') return;
-        if (!g) { if (gain <= 0) return; s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; b = ac.createBiquadFilter(); b.type = type; b.Q.value = q; g = ac.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(out); s.start(); }
-        g.gain.setTargetAtTime(gain, ac.currentTime, .04); if (f) b.frequency.setTargetAtTime(f, ac.currentTime, .04);
-      }
-    };
-  },
-  chord() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone({ f, dur: .9, gain: .11, delay: i * .07, type: 'triangle', room: .8 })); }
-};
+import { sound } from './audio.js';
+export { sound };
 export const buzz = p => { try { if (sound.on) navigator.vibrate?.(p); } catch { } };
 
 // ---------- the set: blue wall, stone block, soft key light from the right ----------

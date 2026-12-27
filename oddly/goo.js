@@ -54,9 +54,9 @@ export function gooToy(ui) {
     if (drops >= (phone ? 4 : 6)) return; const o = drops % 2, t = tintOf(drops), v0 = visc < 1 ? 50 : visc < 5 ? 35 : 10; // thin paint is thrown down harder so it splashes
     E.send({ add: [-6, 6].map(s => [0, 32 + (o ? 0 : s), hover, 32 + (o ? s : 0), o ? 10 : 2.2, 2.2, o ? 2.2 : 10, -v0, t]) });
     const h = hover - 2.5 - topY, delay = (-v0 + Math.sqrt(v0 * v0 + 2 * G0 * Math.max(h, 1))) / G0, thick = clamp(Math.log10(visc * 2) / 2.6);
-    sound.noise({ f: 500, to: 1100, q: 2, dur: .12, gain: .05 });
-    due.push({ t: simT + delay, f() { sound.noise({ f: 2600 - 1700 * thick, to: 260, q: .8, dur: .3 - .16 * thick, gain: .5, type: 'lowpass', room: .4 });
-    sound.tone({ f: 170 - 60 * thick, to: 48, dur: .22, gain: .5 }); if (thick < .5) for (let i = 0; i < 9; i++)sound.tone({ f: rand(300, 900), to: rand(900, 1700), dur: .05, gain: .06, delay: rand(.05, .5) });
+    sound.play('valve', { gain: .1, rate: 1.4 });
+    due.push({ t: simT + delay, f() { sound.play('splat', { gain: .75, rate: 1.15 - .5 * thick, cut: 9000 - 6500 * thick });
+    sound.play('thud', { gain: .3 + .3 * thick, rate: 1 - .25 * thick }); if (thick < .5) for (let i = 0; i < 9; i++)sound.play('drip', { gain: .16, delay: rand(.05, .6), rate: rand(.6, 1.3), pan: rand(-.5, .5) });
     shake.hit(.35); buzz(14); } }); drops++; wait = .75;
   }
   const toy = {
@@ -84,7 +84,7 @@ export function gooToy(ui) {
       if (down) {
         const p0 = ballPos.clone(); ballPos.lerp(down, ease(22, dt)); drag = ballPos.distanceTo(p0) / Math.max(dt, .001);
         const l = st.set.worldToLocal(ballPos.clone()); l.y = Math.max(l.y, .3); l.x = clamp(l.x, -2.7, 2.7); l.z = clamp(l.z, -2.7, 2.7); l.y = Math.min(l.y, 3.4); ball.position.copy(l); m = [l.x / C + 32, l.y / C + 14, l.z / C + 32];
-        stringT -= dt * drag; if (stringT < 0) { stringT = rand(.25, .5); sound.noise({ f: rand(300, 700), to: rand(700, 1500), q: 5, dur: .09, gain: .14 }); sound.tone({ f: rand(110, 200), to: rand(200, 420), dur: .07, gain: .08 }); }
+        stringT -= dt * drag; if (stringT < 0) { stringT = rand(.25, .5); sound.play('blub', { gain: .22, rate: rand(.7, 1.2) }); sound.play('squish', { gain: .1, rate: rand(.6, .9) }); }
       }
       E.step(dt, { ball: m, r: 3, flow: { nu: VIS[visc] } }); frameCam(cam, cam.aspect); shake.apply(cam, dt);
     }
@@ -105,7 +105,7 @@ export async function pressToy(ui) {
     Honey: { m: mat(700, 4500, 5000), a: [cyl(7, 7.5, 0)], c: ['#e08a00', '#e08a00'], glass: 1 },
     Sand: { m: mat(1e6, 4000, 160, { fric: .75, tens: .002 }), a: [cyl(7.5, 8, 0)], c: ['#3aa6c9', '#3aa6c9'], matte: 1, sand: 1 }
   };
-  let item = 'Watermelon', hold = false, plate = 45, kg = 0, best = 0, touched = false, t0 = 0, crackle = 0, wasDown = false; const MIN = 15.4, MAX = 38, hum = sound.loop('lowpass', 6), squish = sound.loop('bandpass', 2);
+  let item = 'Watermelon', hold = false, plate = 45, kg = 0, best = 0, touched = false, t0 = 0, crackle = 0, wasDown = false; const MIN = 15.4, MAX = 38, hum = sound.loop('hum', 160, .35), squish = sound.loop('squelch', 600);
   const ram = new THREE.Group(); st.set.add(ram);
   const disc = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [1.42, 0], [1.5, .05], [1.5, .42], [1.44, .5], [.6, .5], [.52, .62], [.52, .8], [0, .8]].map(p => new THREE.Vector2(...p)), 96), steel({ color: 0xa9b1b6, roughness: .32 }));
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, 9, 48), steel({ roughness: .05 })); rod.position.y = 5.2;
@@ -115,20 +115,20 @@ export async function pressToy(ui) {
   E.onframe = r => { plate = r.plate; const T = ITEMS[item].thing, whole = item === 'Watermelon' && !fruit.open; kg += ((T && (T !== fruit || whole) ? T.press((plate - 14.15) * C, hold || !touched) : r.force * .0016 + (T === fruit ? fruit.load : 0)) - kg) * (whole ? .5 : .18);
     if (whole && fruit.ready) { // it held, it creaked, now it goes
       E.send({ clear: 1, material: PULP, add: [] }); E.flesh.value = 1; E.mat.clearcoat = .6; E.mat.roughness = .3; fruit.burst((plate - 14.15) * C); things.splash(); shake.hit(1.1); buzz([40, 20, 70]);
-      sound.noise({ f: 2600, to: 300, q: .5, dur: .09, gain: .95, type: 'lowpass' }); sound.noise({ f: 5200, to: 1500, dur: .035, gain: .7 }); sound.tone({ f: 190, to: 42, dur: .2, gain: .8 }); sound.noise({ f: 900, to: 260, q: .8, dur: .5, gain: .45, delay: .05, type: 'lowpass' }); for (let i = 0; i < 14; i++)sound.noise({ f: rand(900, 3400), to: rand(500, 1200), q: 3, dur: rand(.02, .05), gain: .22, delay: rand(.03, .6) }); }
+      sound.play('splat', { gain: 1, rate: .72 }); sound.play('crack', { gain: .9, rate: .8 }); sound.play('thud', { gain: .9, rate: .8 }); sound.play('splash', { gain: .3, rate: 1.5, delay: .03 }); for (let i = 0; i < 14; i++)sound.play(i % 2 ? 'drip' : 'squish', { gain: rand(.08, .3), delay: rand(.05, .9), rate: rand(.6, 1.2), pan: rand(-.6, .6) }); }
   };
   return {
     name: 'Press', scene: st.scene, cam, engine: E, get title() { return kg > 1.5 ? Math.round(kg) + ' tonnes' : item; }, get hint() { return 'Hold anywhere to press, let go to lift'; },
     controls: () => [{ label: 'Under the press', value: item, options: Object.keys(ITEMS).map(x => [x, x]), set(x) { item = x; reset(); } }, { button: 'Fresh one', run: reset }],
     start() { touched = false; reset(); }, stop() { hold = false; hum.set(0); squish.set(0); },
-    pointer(type) { if (type === 'down') { hold = true; touched = true; sound.noise({ f: 2400, to: 700, dur: .25, gain: .12, type: 'highpass' }); } if (type === 'up' && hold) { hold = false; sound.noise({ f: 5000, to: 1500, dur: .5, gain: .12, type: 'highpass' }); } },
+    pointer(type) { if (type === 'down') { hold = true; touched = true; sound.play('valve', { gain: .3 }); } if (type === 'up' && hold) { hold = false; sound.play('valve', { gain: .35, rate: .7 }); } },
     key(down) { this.pointer(down ? 'down' : 'up'); },
     update(dt) {
       t0 += dt; const go = hold || (!touched && t0 > .7 && t0 < 3.6); const load = clamp(kg / 160), v = go ? -(item === 'Watermelon' ? plate > 32 ? 16 : fruit.open ? 11 * (1 - .4 * load) : 1.7 : (plate > 32 ? 16 : 9) * (1 - .55 * load)) : 26, moving = go ? plate > MIN + .05 : plate < MAX - .05;
       E.step(dt, { damp: item === 'Jelly' ? 4 : 14, plate: { v, min: MIN, max: MAX, r: 15 } }); ram.position.y += ((plate - 14.15) * C - ram.position.y) * ease(40, dt);
       hum.set(moving ? .16 + .2 * load : 0, 90 + 130 * load); squish.set(go && moving && kg > 2 && (!ITEMS[item].thing || fruit.open) ? .05 + .1 * load : 0, 380 + 500 * load);
-      if (go && moving && kg > 3 && (!ITEMS[item].thing || fruit.open)) { crackle -= dt; if (crackle < 0) { crackle = rand(.03, .11); const s = item === 'Sand'; sound.noise({ f: s ? rand(3000, 7000) : rand(300, 1100), to: s ? 2500 : rand(500, 1800), q: s ? 1 : 5, dur: s ? .03 : .06, gain: .12 }); buzz(5); } }
-      if (go && plate <= MIN + .05 && !wasDown) { wasDown = true; shake.hit(.6); buzz(40); sound.tone({ f: 90, to: 36, dur: .4, gain: .7 }); sound.noise({ f: 1800, to: 200, dur: .16, gain: .3, type: 'lowpass' }); } if (!go) wasDown = false;
+      if (go && moving && kg > 3 && (!ITEMS[item].thing || fruit.open)) { crackle -= dt; if (crackle < 0) { crackle = rand(.03, .11); const s = item === 'Sand'; sound.play(s ? 'crunch' : 'squish', { gain: s ? .3 : .22, rate: rand(.75, 1.2) }); buzz(5); } }
+      if (go && plate <= MIN + .05 && !wasDown) { wasDown = true; shake.hit(.6); buzz(40); sound.play('thud', { gain: .8, rate: .7 }); sound.play('clank', { gain: .22, rate: .7 }); } if (!go) wasDown = false;
       things.update(dt); fruit.update(dt); { const add = fruit.crush(ram.position.y, dt, go); if (add) E.send({ add }); } frameCam(cam, cam.aspect, .75, 11.6, 3.4); shake.apply(cam, dt);
     }
   };

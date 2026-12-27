@@ -87,9 +87,9 @@ export async function soapToy(ui) {
   const PITCH = .27, wires = new THREE.Group(); { const m = steel(), r = 1.02, bar = (w, d, x, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, .16, d), steel({ color: 0x8b959b, roughness: .35 })); b.position.set(x, 0, z); wires.add(b); }; const X = 1.95, Z = 1.05; bar(X * 2 + .16, .14, 0, Z); bar(X * 2 + .16, .14, 0, -Z); bar(.14, Z * 2, X, 0); bar(.14, Z * 2, -X, 0); const cyl = new THREE.CylinderGeometry(.009, .009, 1, 6); for (let x = -6; x <= 6; x++) { const c = new THREE.Mesh(cyl, m); c.scale.y = Z * 2; c.rotation.x = Math.PI / 2; c.position.x = x * PITCH; wires.add(c); } for (let z = -2.5; z <= 2.5; z++) { const c = new THREE.Mesh(cyl, m); c.scale.y = X * 2; c.rotation.z = Math.PI / 2; c.position.z = z * PITCH; wires.add(c); } wires.traverse(o => o.castShadow = true); }
   const plane = new THREE.Group(); { const b = new THREE.Mesh(new THREE.BoxGeometry(.5, .03, 1.75), steel()); b.rotation.z = .5; b.position.set(.2, .13, 0); const h = new THREE.Mesh(new THREE.CapsuleGeometry(.09, 1.6, 6, 20), new THREE.MeshPhysicalMaterial({ color: 0x4a2413, roughness: .35, clearcoat: .8 })); h.rotation.x = Math.PI / 2; h.position.set(.45, .3, 0); plane.add(b, h); plane.traverse(o => o.castShadow = true); }
   S.add(knife, wires, plane);
-  const flakes = new Bits(S, new THREE.TetrahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .6 }), 260), creak = sound.loop('bandpass', 1.6), fc = new THREE.Color();
+  const flakes = new Bits(S, new THREE.TetrahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .6 }), 260), creak = sound.loop('cream', 700), fc = new THREE.Color();
   const crumbs = (p, n, spread, up = 1.2) => { for (let i = 0; i < n; i++) { fc.copy(skinC.value).offsetHSL(rand(-.02, .02), 0, rand(-.08, .05)); flakes.add({ x: p.x + rand(-1, 1) * spread.x, y: p.y + rand(-1, 1) * spread.y, z: p.z + rand(-1, 1) * spread.z }, V(rand(-1, 1), rand(.3, 1) * up, rand(-1, 1)), rand(.012, .038), fc, 1.8); } };
-  const grain = (v) => { sound.noise({ f: rand(1400, 4200), to: rand(900, 2600), q: 3, dur: rand(.012, .035), gain: .1 + .14 * v, room: .12 }); if (Math.random() < .3) sound.noise({ f: rand(300, 600), q: 4, dur: .04, gain: .16 * v, room: .1 }); };
+  const grain = (v) => { sound.play('grit', { gain: .05 + .09 * v, rate: rand(.4, .7), cut: 3500, room: .06 }); if (Math.random() < .3) sound.play('creak', { gain: .16 * v, rate: rand(.7, 1.1), room: .08 }); };
 
   let taps = 0, state = null, turn = false, aim = V(0, 0, 0), kx = 0, ky = 1.9, curl = null, gr = 0, freeze = 0, pin = V(), first = true; const queue = [];
   const ray = new THREE.Raycaster(), pl = new THREE.Plane(), tmp = V();
@@ -98,8 +98,8 @@ export async function soapToy(ui) {
   function topOf(o) { const b = new THREE.Box3().setFromObject(o.m); S.updateMatrixWorld(); const bb = { minX: 9, maxX: -9, minZ: 9, maxZ: -9, y: -9 }; for (const f of o.faces) for (const p of f.v) { const q = p.clone().sub(o.c).applyQuaternion(o.m.quaternion).add(o.m.position); bb.minX = Math.min(bb.minX, q.x); bb.maxX = Math.max(bb.maxX, q.x); bb.minZ = Math.min(bb.minZ, q.z); bb.maxZ = Math.max(bb.maxZ, q.z); bb.y = Math.max(bb.y, q.y); } return bb; }
   function finishKnife() {
     const n = turn ? V(0, 0, 1) : V(1, 0, 0), d = turn ? kx : kx, k = cut(n, d, .55), H = V(turn ? 0 : kx, .06, turn ? kx : 0);
-    sound.noise({ f: 900, to: 180, dur: .07, gain: .7, type: 'lowpass' }); sound.tone({ f: 240, to: 95, dur: .09, gain: .5 }); sound.noise({ f: 3800, to: 1800, dur: .02, gain: .25 }); buzz(18); shake.hit(.28); if (k) { cuts += k; crumbs(H, 14, turn ? V(1.4, .02, .03) : V(.03, .02, .6)); }
-    if (k && !turn) { const l = pieces.slice(-2).map(o => { const b = topOf(o); return b.maxX - b.minX; }), mm = Math.min(...l) * 25; if (last && Math.abs(mm - last) / last < .14) { streak++; sound.tone({ f: 520 * Math.pow(2, Math.min(streak, 12) * 2 / 12), dur: .35, gain: .13, type: 'triangle', delay: .05, room: .7 }); } else streak = 0; last = mm; msg = `${mm.toFixed(0)} mm slice` + (streak ? `, ${streak + 1} even in a row` : ''); } else if (k) msg = `${pieces.length} pieces`; ui.refresh();
+    sound.play('chop', { gain: .85 }); buzz(18); shake.hit(.28); if (k) { cuts += k; crumbs(H, 14, turn ? V(1.4, .02, .03) : V(.03, .02, .6)); }
+    if (k && !turn) { const l = pieces.slice(-2).map(o => { const b = topOf(o); return b.maxX - b.minX; }), mm = Math.min(...l) * 25; if (last && Math.abs(mm - last) / last < .14) { streak++; sound.note('mallet', 523.25 * Math.pow(2, [0, 2, 4, 7, 9][streak % 5] / 12 + Math.min(streak / 5 | 0, 2)), { gain: .26, delay: .06 }); } else streak = 0; last = mm; msg = `${mm.toFixed(0)} mm slice` + (streak ? `, ${streak + 1} even in a row` : ''); } else if (k) msg = `${pieces.length} pieces`; ui.refresh();
   }
   function startShave() {
     const o = biggest(); if (!o) return false; const b = topOf(o); if (b.y < .16 || b.maxX - b.minX < .3) return false; const TH = .05, n = V(0, 1, 0), q = o.m.quaternion.clone(), org = origin(o), [low, high] = split(o.faces, n.clone().applyQuaternion(q.clone().invert()), b.y - TH - org.y); if (!low || !high) return false; drop(o); addPiece(low, org, q);
@@ -118,7 +118,7 @@ export async function soapToy(ui) {
   }
   function endCurl() {
     const { m, R, cx, cy, b, layer } = curl; S.remove(layer); layer.geometry.dispose(); const p = m.geometry.attributes.position, zc = (b.minZ + b.maxZ) / 2; for (let i = 0; i < p.count; i++)p.setXYZ(i, p.getX(i) - cx, p.getY(i) - cy, p.getZ(i) - zc); p.needsUpdate = true;
-    const body = world.createRigidBody(RB(cx, cy + .02, zc)); world.createCollider(CYL((b.maxZ - b.minZ) / 2, R), body); body.setLinvel({ x: -2.4, y: 1.2, z: .5 }, true); body.setAngvel({ x: 0, y: .5, z: 7 }, true); pieces.push({ faces: [], c: V(), b: body, m, v: 0 }); curl = null; sound.noise({ f: 2500, to: 700, dur: .08, gain: .3 }); sound.tone({ f: 420, to: 180, dur: .1, gain: .2 }); buzz(14); msg = 'Clean curl'; ui.refresh();
+    const body = world.createRigidBody(RB(cx, cy + .02, zc)); world.createCollider(CYL((b.maxZ - b.minZ) / 2, R), body); body.setLinvel({ x: -2.4, y: 1.2, z: .5 }, true); body.setAngvel({ x: 0, y: .5, z: 7 }, true); pieces.push({ faces: [], c: V(), b: body, m, v: 0 }); curl = null; sound.play('chop', { gain: .45, rate: 1.4 }); sound.play('soft', { gain: .3, rate: 1.5 }); buzz(14); msg = 'Clean curl'; ui.refresh();
   }
   const RB = (x, y, z) => R.RigidBodyDesc.dynamic().setTranslation(x, y, z), CYL = (h, r) => R.ColliderDesc.cylinder(h, r).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setDensity(.35).setFriction(.5);
   reset();
@@ -144,10 +144,10 @@ export async function soapToy(ui) {
         if (curl) { const L = curl.b.maxX - curl.b.minX, want = clamp((curl.b.maxX - aim.x) / L), p0 = curl.p; curl.p = state === 'peel' ? Math.max(p0, Math.min(p0 + dt * 2.6, want)) : Math.min(1, p0 + dt * .9); speed = clamp((curl.p - p0) / dt); drawCurl(); plane.position.set(curl.b.maxX - curl.p * L, curl.b.y - curl.TH, 0); if (curl.p >= .995) { endCurl(); state = null; } }
         else { const b = biggest(), y = b ? topOf(b).y : 1; plane.position.lerp(tmp.set(clamp(aim.x, -1.7, 1.75) + .05, y + .12, 0), ease(14, dt)); }
       }
-      creak.set(speed ? .05 + .06 * speed : 0, 700 + 500 * Math.sin(t * 9) * .4); if (speed > .02) { gr -= dt * (.4 + speed); if (gr < 0) { gr = rand(.012, .04); grain(speed); if (Math.random() < .25) { buzz(4); const p = tool === 'Peeler' ? plane.position.clone().setZ(rand(-.7, .7)) : V(turn || tool === 'Wires' ? rand(-1.5, 1.5) : kx, 2 * HY, turn ? kx : rand(-.6, .6)); crumbs(p, 1, V(.02, .02, .02), .7); } } }
+      creak.set(speed ? .035 + .035 * speed : 0, 700 + 500 * Math.sin(t * 9) * .4); if (speed > .02) { gr -= dt * (.4 + speed); if (gr < 0) { gr = rand(.012, .04); grain(speed); if (Math.random() < .25) { buzz(4); const p = tool === 'Peeler' ? plane.position.clone().setZ(rand(-.7, .7)) : V(turn || tool === 'Wires' ? rand(-1.5, 1.5) : kx, 2 * HY, turn ? kx : rand(-.6, .6)); crumbs(p, 1, V(.02, .02, .02), .7); } } }
       if (queue.length) queue.shift()();
       world.timestep = clamp(dt, 1 / 240, 1 / 45); world.step(); for (const o of [...pieces]) {
-        const v0 = o.v; const lv = o.b.linvel(); o.v = Math.hypot(lv.x, lv.y, lv.z); if (v0 - o.v > .9 && taps < 5) { taps++; const s = clamp(o.b.mass() * 1.4, .05, 1); sound.tone({ f: 620 - 420 * Math.sqrt(s) + rand(-50, 50), to: 150, dur: .05 + .05 * s, gain: .07 + .3 * s * clamp(v0 / 5) }); sound.noise({ f: 1500 + rand(-400, 900), dur: .02, gain: .08 }); }
+        const v0 = o.v; const lv = o.b.linvel(); o.v = Math.hypot(lv.x, lv.y, lv.z); if (v0 - o.v > .9 && taps < 5) { taps++; const s = clamp(o.b.mass() * 1.4, .05, 1); sound.play('thud', { gain: .1 + .5 * s * clamp(v0 / 5), rate: 2.1 - 1.1 * Math.sqrt(s), cut: 3800 }); sound.play('clack', { gain: .07, rate: rand(.4, .6), cut: 2500 }); }
         sync(o); if (o.m.position.y < -7.4) drop(o);
       } taps = Math.max(0, taps - dt * 40);
       flakes.update(dt, (x, z) => Math.abs(x) < 2.05 && Math.abs(z) < 2.05 ? 0 : -8);
@@ -156,10 +156,10 @@ export async function soapToy(ui) {
   };
 
   function doWires() {
-    sound.noise({ f: 700, to: 120, dur: .12, gain: .8, type: 'lowpass' }); sound.tone({ f: 170, to: 60, dur: .16, gain: .6 }); buzz([20, 30, 20]); shake.hit(.5);
+    sound.play('chop', { gain: 1, rate: .7 }); sound.play('thud', { gain: .6, rate: .9 }); buzz([20, 30, 20]); shake.hit(.5);
     const on = o => o.m.position.y > 0 && o.faces.length; for (let y = 1; y < 4; y++) cut(V(0, 1, 0), y * PITCH + .01, 0, on);
     for (let x = -6; x <= 6; x++) cut(V(1, 0, 0), x * PITCH, .01, on); for (let z = -2.5; z <= 2.5; z++) cut(V(0, 0, 1), z * PITCH, .01, on);
     for (const o of pieces) if (o.faces.length) { const p = o.m.position; o.b.setLinvel({ x: p.x * .55 + rand(-.1, .1), y: rand(0, .5), z: p.z * 1.1 + rand(-.1, .1) }, true); }
-    for (let i = 0; i < 26; i++) sound.tone({ f: rand(420, 1100), to: 260, dur: .04, gain: .08, delay: .1 + Math.pow(rand(), 1.6) * .9 }); crumbs(V(0, .5, 0), 50, V(1.6, .5, .7), 2.4); msg = `${pieces.length} cubes`; ui.refresh();
+    for (let i = 0; i < 26; i++) sound.play('clack', { gain: rand(.06, .2), rate: rand(.38, .62), cut: 2800, delay: .1 + Math.pow(rand(), 1.6) * .9, pan: rand(-.6, .6) }); crumbs(V(0, .5, 0), 50, V(1.6, .5, .7), 2.4); msg = `${pieces.length} cubes`; ui.refresh();
   }
 }

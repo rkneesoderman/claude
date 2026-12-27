@@ -23,18 +23,18 @@ export function beadsToy(ui) {
   // state: 0 waiting, 1 among the pegs, 2 falling down its slot, 3 at rest, 4 tipped out, 5 gone
   const X = new Float32Array(N), Y = new Float32Array(N), VX = new Float32Array(N), VY = new Float32Array(N), ST = new Uint8Array(N), col = new Uint8Array(N), row = new Uint8Array(N), inn = new Uint8Array(COLS), rest = new Uint8Array(COLS);
   const GW = 52, GH = 34, head = new Int16Array(GW * GH), next = new Int16Array(N), cx = x => clamp((x + W / 2) / .096 + 1 | 0, 0, GW - 1), cy = y => clamp((y - TOP) / .096 | 0, 0, GH - 1), slotX = c => -W / 2 + (c + .5) * CELL;
-  let art = 'Rainbow', out = 0, flow = 0, sent = 0, done = 0, over = false, held = null, tickT = 0, live = []; const c = new THREE.Color(), v = new THREE.Vector3(), ray = new THREE.Raycaster(), pl = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hiss = sound.loop('bandpass', .7);
+  let art = 'Rainbow', out = 0, flow = 0, sent = 0, done = 0, over = false, held = null, tickT = 0, live = []; const c = new THREE.Color(), v = new THREE.Vector3(), ray = new THREE.Raycaster(), pl = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hiss = sound.loop('beads', 5200);
   function fill() {
     let k = 0; const order = [...Array(COLS).keys()]; for (let r = 0; r < ROWS; r++) { for (let i = COLS - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[order[i], order[j]] = [order[j], order[i]]; } for (const q of order) { col[k] = q; row[k] = r; ST[k] = 0; beads.setColorAt(k, ART[art]((q + .5) / COLS, (r + .5) / ROWS)); k++; } }
     o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < N; i++)beads.setMatrixAt(i, o.matrix); o.scale.setScalar(1); beads.instanceMatrix.needsUpdate = beads.instanceColor.needsUpdate = true; inn.fill(0); rest.fill(0); live = []; sent = done = flow = 0; over = false; out = 0;
   }
-  function pour() { if (!sent) return fill(); if (out) return; out = .001; live = []; for (let i = 0; i < N; i++)if (ST[i] && ST[i] < 4) { ST[i] = 4; VY[i] = Math.min(VY[i], 0); live.push(i); } sound.noise({ f: 900, to: 300, dur: .9, gain: .25, attack: .1 }); sound.tone({ f: 190, to: 90, dur: .09, gain: .3 }); }
+  function pour() { if (!sent) return fill(); if (out) return; out = .001; live = []; for (let i = 0; i < N; i++)if (ST[i] && ST[i] < 4) { ST[i] = 4; VY[i] = Math.min(VY[i], 0); live.push(i); } sound.spray('tick', 26, .8, { gain: .22, rate: .8 }); sound.play('clack', { gain: .5, rate: .6 }); }
   function move(dt) {
     head.fill(-1); for (const i of live)if (ST[i] === 1) { const g = cy(Y[i]) * GW + cx(X[i]); next[i] = head[g]; head[g] = i; }
     for (const i of live) {
       const s = ST[i], tx = slotX(col[i]); if (s === 3 || s === 5) continue; VY[i] -= 9 * dt;
       if (s === 4) { X[i] += VX[i] * dt; Y[i] += VY[i] * dt; if (Y[i] < -9) ST[i] = 5; continue; }
-      if (s === 2) { VY[i] = Math.max(VY[i], -6); Y[i] += VY[i] * dt; X[i] += (tx - X[i]) * ease(40, dt); const f = FLOOR + CELL / 2 + row[i] * CELL; if (rest[col[i]] === row[i] && Y[i] <= f) { Y[i] = f; X[i] = tx; ST[i] = 3; rest[col[i]]++; done++; if (tickT <= 0) { tickT = .032; const n = [0, 2, 4, 7, 9][col[i] % 5] + 12 * (col[i] * 2 / COLS | 0); sound.tone({ f: 620 * 2 ** (n / 12), dur: .07, gain: .05, type: 'triangle', room: .5 }); } } else if (rest[col[i]] < row[i]) Y[i] = Math.max(Y[i], FLOOR + CELL / 2 + (rest[col[i]] + 1) * CELL); continue; }
+      if (s === 2) { VY[i] = Math.max(VY[i], -6); Y[i] += VY[i] * dt; X[i] += (tx - X[i]) * ease(40, dt); const f = FLOOR + CELL / 2 + row[i] * CELL; if (rest[col[i]] === row[i] && Y[i] <= f) { Y[i] = f; X[i] = tx; ST[i] = 3; rest[col[i]]++; done++; if (tickT <= 0) { tickT = .032; const n = [0, 2, 4, 7, 9][col[i] % 5] + 12 * (col[i] * 2 / COLS | 0); sound.note('mallet', 622.3 * 2 ** (n / 12), { gain: .07, pan: slotX(col[i]) / W * 1.4 }); } } else if (rest[col[i]] < row[i]) Y[i] = Math.max(Y[i], FLOOR + CELL / 2 + (rest[col[i]] + 1) * CELL); continue; }
       const low = Y[i] < TOP + .2, d = tx - X[i], want = clamp(d * (low ? 14 : 3), -2.8, 2.8); VX[i] += (want - VX[i]) * ease(low ? 22 : 6, dt); VY[i] *= 1 - 2.2 * dt; X[i] += VX[i] * dt; Y[i] += VY[i] * dt;
       if (low) { if (Y[i] < TOP + R) { if (Math.abs(d) < .02) { ST[i] = 2; row[i] = inn[col[i]]++; beads.setColorAt(i, ART[art]((col[i] + .5) / COLS, (row[i] + .5) / ROWS)); beads.instanceColor.needsUpdate = true; } else { Y[i] = TOP + R; VY[i] = 0; } } }
       else {
@@ -44,7 +44,7 @@ export function beadsToy(ui) {
       if (held) hit(i, held.x, held.y, .3 + R, 1.1); const lim = W / 2 - R; if (Math.abs(X[i]) > lim) { X[i] = Math.sign(X[i]) * lim; VX[i] *= -.2; }
     }
   }
-  function hit(i, px, py, r, k) { const ex = X[i] - px, ey = Y[i] - py, l = ex * ex + ey * ey; if (l >= r * r || l < 1e-9) return; const m = Math.sqrt(l), nx = ex / m, ny = ey / m, vn = VX[i] * nx + VY[i] * ny; X[i] = px + nx * r; Y[i] = py + ny * r; if (vn < 0) { VX[i] -= k * vn * nx; VY[i] -= k * vn * ny; if (vn < -.7 && tickT <= 0) { tickT = .03; sound.noise({ f: rand(3800, 7000), q: 6, dur: .012, gain: .12, room: .2 }); } } }
+  function hit(i, px, py, r, k) { const ex = X[i] - px, ey = Y[i] - py, l = ex * ex + ey * ey; if (l >= r * r || l < 1e-9) return; const m = Math.sqrt(l), nx = ex / m, ny = ey / m, vn = VX[i] * nx + VY[i] * ny; X[i] = px + nx * r; Y[i] = py + ny * r; if (vn < 0) { VX[i] -= k * vn * nx; VY[i] -= k * vn * ny; if (vn < -.7 && tickT <= 0) { tickT = .03; sound.play('tick', { gain: .13, rate: rand(.8, 1.3), pan: X[i] / W * 1.4 }); } } }
   const toy = {
     name: 'Beads', scene: st.scene, cam, get title() { return over ? art : sent ? done + ' of ' + N : 'Beads'; }, get hint() { return over ? 'Pick another picture' : 'Drag through the falling beads'; }, dbg: { ST, get done() { return done; } },
     controls: () => [{ label: 'Picture', value: art, options: Object.keys(ART).map(x => [x, x]), set(x) { art = x; pour(); } }, { button: 'Pour again', run: pour }],

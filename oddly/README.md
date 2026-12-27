@@ -42,7 +42,8 @@ npx http-server oddly
 - `soap.js` splits solid shapes with a plane, and Rapier handles the tumbling. Rapier also runs `dominoes.js` and the watermelon chunks.
 - `main.js` has the tabs and panel. On small screens the panel folds into one row with a More button.
 - `cars.js` divides each car into columns that push back harder the more they are squashed, so what a coil does to a car comes from its weight.
-- `core.js` has the studio, lighting and sound.
+- `core.js` has the studio and lighting.
+- `audio.js` makes all the sound. Struck things are built from their ringing modes, wet things from bubbles, gritty things from showers of grains, all played in one shared room. `audio-worker.js` builds them in the background.
 
 `lib/` holds three.js (MIT) and Rapier (Apache 2.0), with their licences.
 

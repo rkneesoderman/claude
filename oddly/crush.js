@@ -29,7 +29,7 @@ export function crushables(set) {
     o.g.attributes.position.needsUpdate = true; o.g.computeVertexNormals();
   }
   const drawCans = () => list.forEach((o, i) => shapeCan(o, canH, i * 1.7));
-  const crunch = (n, low) => { for (let i = 0; i < n; i++) { sound.noise({ f: rand(1800, 5200) * low, to: rand(700, 1600) * low, q: rand(1.5, 5), dur: rand(.02, .07), gain: rand(.2, .42), delay: i * rand(.008, .02) }); if (i % 2 === 0) sound.tone({ f: rand(420, 1300) * low, to: rand(260, 600) * low, dur: .05, gain: .08, type: 'triangle', delay: i * .012 }); } buzz(9); };
+  const crunch = (n, low) => { for (let i = 0; i < n; i++) { i % 2 || sound.play(low < .8 ? 'crumple' : 'can', { gain: rand(.25, .5), rate: rand(.85, 1.2) * (low < .8 ? 1.25 : 1), delay: i * rand(.01, .03) }); if (i % 2 === 0) ;} buzz(9); };
   // ---- truck ----
   const S = .56; let car, carTop = 9, step = 0, glass = false; const garage = new THREE.Group(); garage.scale.setScalar(S); garage.rotation.y = Math.PI / 4; set.add(garage);
   cans.visible = garage.visible = false;
@@ -37,15 +37,15 @@ export function crushables(set) {
     cans: {
       show(on) { cans.visible = on; if (on) { canH = H; fold = 0; popped = false; drawCans(); } },
       press(y, on) { // y is the underside of the plate; returns the push in tonnes
-        if (y >= canH) return 0; if (y < canH - .002) { canH = y; drawCans(); const k = 1 - canH / H, f = Math.floor(k * 14); if (f > fold) { fold = f; crunch(5, 1); } if (!popped && k > .16) { popped = true; spray(70, 1.25, .8, 3.4, .1, ['#7a2f0c', '#a34a12', '#fff3df']); sound.noise({ f: 5200, to: 1800, dur: .5, gain: .4, type: 'highpass' }); sound.tone({ f: 260, to: 90, dur: .09, gain: .4 }); } }
+        if (y >= canH) return 0; if (y < canH - .002) { canH = y; drawCans(); const k = 1 - canH / H, f = Math.floor(k * 14); if (f > fold) { fold = f; crunch(5, 1); } if (!popped && k > .16) { popped = true; spray(70, 1.25, .8, 3.4, .1, ['#7a2f0c', '#a34a12', '#fff3df']); sound.play('fizz', { gain: .65 }); sound.play('can', { gain: .5, rate: .7 }); } }
         const k = 1 - canH / H; return on ? 3 + 9 * k + 150 * Math.max(0, k - .8) * 5 : 0;
       }
     },
     truck: {
       show(on) { garage.visible = on; if (car) { garage.remove(car.group); car.g.dispose(); car = null; } if (on) { car = new Car('pickup', 0xc8210f); garage.add(car.group); carTop = car.T.roof; step = 0; glass = false; } },
       press(y, on) {
-        const h = y / S; if (!car || h >= carTop) return 0; if (h < carTop - .004) { carTop = h; for (let i = 0; i < car.top.length; i++)car.top[i] = Math.min(car.top0[i], h * .97); car.rebuild(); const k = 1 - h / car.T.roof, f = Math.floor(k * 16); if (f > step) { step = f; crunch(6, .6); sound.tone({ f: rand(70, 120), to: 45, dur: .12, gain: .3 }); }
-          if (!glass && k > .12) { glass = true; spray(60, .5, .85, 3, .06, ['#bfe6ef', '#e9fbff']); for (let i = 0; i < 14; i++)sound.tone({ f: rand(2400, 6800), dur: rand(.04, .16), gain: .07, delay: rand(0, .22) }); sound.noise({ f: 6500, to: 3000, dur: .18, gain: .35, type: 'highpass' }); } }
+        const h = y / S; if (!car || h >= carTop) return 0; if (h < carTop - .004) { carTop = h; for (let i = 0; i < car.top.length; i++)car.top[i] = Math.min(car.top0[i], h * .97); car.rebuild(); const k = 1 - h / car.T.roof, f = Math.floor(k * 16); if (f > step) { step = f; crunch(6, .6); sound.play(Math.random() < .4 ? 'groan' : 'thud', { gain: .35, rate: rand(.9, 1.3) }); }
+          if (!glass && k > .12) { glass = true; spray(60, .5, .85, 3, .06, ['#bfe6ef', '#e9fbff']); for (let i = 0; i < 14; i++)i < 5 && sound.play('tink', { gain: .14, delay: rand(.05, .5), pan: rand(-.5, .5) }); sound.play('shatter', { gain: .5, rate: 1.1 }); } }
         const k = 1 - carTop / car.T.roof; return on ? 6 + 34 * k + 700 * Math.max(0, k - .75) : 0;
       }
     },

@@ -15,7 +15,7 @@ export function popToy(ui) {
   }
   function pop(i, gain = 1) {
     const b = L[i]; if (!b || b.p) return; b.p = 1; b.t = 0; popped++; combo = ct > 0 ? combo + 1 : 1; ct = .7; best = Math.max(best, combo); const r = SIZE[size], f = 620 / Math.sqrt(r) * rand(.9, 1.12) * (1 + Math.min(combo, 24) * .018);
-    sound.noise({ f: f * 3.4, to: f * 1.4, q: .8, dur: .022, gain: .75 * gain, room: .35 }); sound.tone({ f: f, to: f * .32, dur: .055 + r * .05, gain: .5 * gain, room: .3 }); if (r > .7) sound.tone({ f: 130, to: 55, dur: .12, gain: .4 * gain }); buzz(9); shake.hit(.1 + r * .16); ui.refresh();
+    sound.play('pop', { gain: .85 * gain, rate: clamp(f / 620, .4, 2.2), room: .1 }); if (r > .7) sound.play('thud', { gain: .45 * gain, rate: 1.3 }); buzz(9); shake.hit(.1 + r * .16); ui.refresh();
     if (popped === L.length) { over = true; setTimeout(() => { sound.chord(); }, 180); setTimeout(() => { if (over) reset(); }, 1500); }
   }
   function draw(dt) { L.forEach((b, i) => { b.t += dt; const r = SIZE[size], held = press && i === last && !b.p; b.k += ((b.p ? 0 : held ? .7 : 1) - b.k) * ease(b.p ? 40 : 18, dt); const wob = b.p ? 1 + Math.exp(-b.t * 16) * .22 : 1 + Math.exp(-b.t * 5) * 0; o.position.set(b.x, 0, b.z); o.rotation.y = b.a; o.scale.set(r * wob, b.k < .12 ? 0 : r * b.k, r * wob); if (b.k < .12) o.scale.setScalar(0); o.updateMatrix(); up.setMatrixAt(i, o.matrix); o.scale.setScalar(b.p ? r * wob : 0); o.position.y = .012; o.updateMatrix(); down.setMatrixAt(i, o.matrix); }); up.instanceMatrix.needsUpdate = down.instanceMatrix.needsUpdate = true; }

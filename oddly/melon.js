@@ -59,7 +59,7 @@ export async function melon(set) {
     get open() { return open; }, get ready() { return k >= 1 && !open; }, get load() { return load; }, dbg: { get L() { return L; }, chunks },
     show(on) { root.visible = on; open = false; k = creak = juice = load = 0; world?.free(); world = null; L = []; core.visible = true; puddle.visible = false; for (const c of chunks) c.m.visible = false; for (const p of parts) p.m.visible = true; whole(); },
     press(y, on) { // y: underside of the plate. Returns tonnes
-      const s = clamp((Y0 + H - y) / (H * .055)); if (s > k) { k = s; whole(); const c = Math.floor(k * 9); if (c > creak) { creak = c; sound.noise({ f: rand(1500, 3200), to: 700, q: 6, dur: .03 + .03 * k, gain: .16 + .3 * k }); sound.tone({ f: rand(120, 190) * (1 + k * .5), to: rand(80, 120), dur: .06, gain: .12 + .16 * k, type: 'triangle' }); buzz(5 + 8 * k); } }
+      const s = clamp((Y0 + H - y) / (H * .055)); if (s > k) { k = s; whole(); const c = Math.floor(k * 9); if (c > creak) { creak = c; sound.play('crack', { gain: .25 + .55 * k, rate: 1.15 - .3 * k }); sound.play('creak', { gain: .15 + .25 * k, rate: .5 + .3 * k }); buzz(5 + 8 * k); } }
       return on && s > 0 ? 1 + 23 * s * s : 0;
     },
     burst(y) {
@@ -78,7 +78,7 @@ export async function melon(set) {
           l.p.copy(l.b.translation()); l.q.copy(l.b.rotation()); if (l.p.y < -7) { l.b.setEnabled(false); l.k.m.visible = false; continue; } const under = Math.hypot(l.p.x, l.p.z) < 1.5;
           if (under && l.p.y + l.k.r * 1.5 > y) { const [a, b] = top(l); if (l.p.y + a > y + .025) { // trapped
             l.h0 = l.h = a - b; l.mid = (a + b) / 2; l.y = l.p.y + b; l.vy = 0; world.removeRigidBody(l.b); l.b = null; const r = l.k.r * .86 / C, hy = clamp((y - .02) / C * .5, .7, r); pulp.push([1, 32 + l.p.x / C, 14 + clamp(l.p.y, hy * C + .02, Math.max(y - hy * C, hy * C + .02)) / C, 32 + l.p.z / C, r, hy, r, 0, 0]);
-            sound.noise({ f: rand(500, 1500), to: rand(180, 420), q: 1.4, dur: rand(.06, .13), gain: .42, type: 'lowpass' }); sound.noise({ f: rand(1800, 4200), to: 900, q: 2, dur: .03, gain: .28 }); buzz(12); } }
+            sound.play('squish', { gain: .5, rate: rand(.6, .95) }); sound.play('crack', { gain: .3, rate: rand(1, 1.4) }); buzz(12); } }
         } else {
           const over = l.y + l.h - Math.max(y, .1); if (on && over > 0 && Math.hypot(l.p.x, l.p.z) < 1.62) { pressing++; const d = Math.min(over, Math.max(0, l.h - .05)); l.h -= Math.max(d * .6, over - l.y); l.h = Math.max(.05, l.h); l.y = Math.max(0, Math.max(y, .1) - l.h + .07); l.rest = l.y < .3 ? l.y : 0; const o = Math.hypot(l.p.x, l.p.z) + .05, g = over * .75; l.p.x += l.p.x / o * g; l.p.z += l.p.z / o * g; l.vy = 0; }
           else if (l.y > (l.rest || 0)) { l.vy -= 16 * dt; l.y = Math.max(l.rest || 0, l.y + l.vy * dt); }

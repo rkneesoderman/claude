@@ -38,7 +38,7 @@ $('spd').onclick = () => { info = !info; $('spd').setAttribute('aria-pressed', i
 async function open(n) {
   if (!make[n]) n = 'goo'; if (n === id) return; const k = ++token; id = n; cur?.stop?.(); document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + n ? (a.setAttribute('aria-current', 'page'), a.scrollIntoView({ block: 'nearest', inline: 'center' })) : a.removeAttribute('aria-current'));
   if (!toys[n]) { $('wait').hidden = false; await new Promise(r => setTimeout(r, 30)); try { toys[n] = await make[n](ui); } catch (e) { console.error(e); if (k === token) $('wait').textContent = 'This toy could not start in this browser. Try another one below.'; return; } }
-  if (k !== token) return; $('wait').hidden = true; cur = toys[n]; setMore(false); cur.cam.aspect = innerWidth / innerHeight; cur.start(); controls(); view(); dirty = true; window.toy = cur;
+  if (k !== token) return; $('wait').hidden = true; cur = toys[n]; sound.prepare(n); setMore(false); cur.cam.aspect = innerWidth / innerHeight; cur.start(); controls(); view(); dirty = true; window.toy = cur;
 }
 addEventListener('hashchange', () => open(location.hash.slice(1))); document.querySelector('nav').onclick = e => { const a = e.target.closest('a'); if (a) { e.preventDefault(); try { history.replaceState(null, '', a.getAttribute('href')); } catch { } open(a.hash.slice(1)); } };
 const c = $('c'), p = new THREE.Vector2(), at = e => p.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); let held = null; const extra = new Set;
