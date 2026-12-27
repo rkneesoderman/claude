@@ -1,0 +1,482 @@
+"""Builds the hot spring in Blender. Metres, Z up, water level at z=0. Run through render.py or bake.py."""
+import bpy,math,random,os,numpy as np
+from mathutils import Vector as V,Matrix,noise
+from mathutils.bvhtree import BVHTree
+A=os.environ.get('ASSETS','assets');R=random.Random(11);PI=math.pi
+WL=0.0;DECK=.24;ROOF_Y=(-6.6,-2.55);ROOF_X=(-3.5,3.5)
+OUT={} # name -> object, for the exporter
+
+# ---------- helpers ----------
+def pool(a): # edge of the bath as a function of angle; a lopsided gourd, never a circle
+    r=1+.10*math.sin(2*a+.6)+.07*math.sin(3*a+2.1)+.035*math.sin(5*a+.4)
+    return V((3.75*r*math.cos(a),2.75*r*math.sin(a)+.15,0))
+OUTL=[pool(i/256*2*PI) for i in range(256)]
+_O=np.array([[p.x,p.y] for p in OUTL])
+def edge(x,y): # distance to the edge, negative inside
+    d=np.hypot(_O[:,0]-x,_O[:,1]-y).min();a=math.atan2((y-.15)/2.75,x/3.75);q=pool(a)
+    return -d if math.hypot(x/3.75,(y-.15)/2.75)<math.hypot(q.x/3.75,(q.y-.15)/2.75) else d
+def sm(a,b,x):t=min(1,max(0,(x-a)/(b-a)));return t*t*(3-2*t)
+def fbm(x,y,s,o=4,seed=0):return noise.fractal(V((x*s+seed,y*s-seed,seed*.7)),1,2,o)
+
+class Mesh: # collects parts with uv and a per-part tint, then makes one object
+    def __init__(s):s.v=[];s.f=[];s.uv=[];s.t=[]
+    def add(s,vs,fs,uvs,tint=1.,m=None):
+        n=len(s.v);s.v+=[(m@V(p) if m else V(p)) for p in vs]
+        for f,u in zip(fs,uvs):s.f.append([i+n for i in f]);s.uv+=u;s.t+=[tint]*len(f)
+    def make(s,name,mat,smooth=True,bevel=0,seg=2,angle=35):
+        me=bpy.data.meshes.new(name);me.from_pydata([tuple(p) for p in s.v],[],s.f);me.update()
+        l=me.uv_layers.new(name='UVMap');l.data.foreach_set('uv',np.array(s.uv,'f').ravel())
+        c=me.attributes.new('tint','FLOAT','CORNER');c.data.foreach_set('value',np.array(s.t,'f'))
+        return put(name,me,mat,smooth,bevel,seg,angle)
+def put(name,me,mat,smooth=True,bevel=0,seg=2,angle=35):
+    o=bpy.data.objects.new(name,me);bpy.context.collection.objects.link(o)
+    if mat:me.materials.clear();me.materials.append(mat)
+    if bevel:b=o.modifiers.new('b','BEVEL');b.width=bevel;b.segments=seg;b.limit_method='ANGLE';b.harden_normals=False
+    if smooth:me.shade_smooth() if not bevel else me.shade_smooth()
+    if smooth and angle<180:
+        me.set_sharp_from_angle(angle=math.radians(angle))
+    OUT[name]=o;return o
+def box(M,c,s,m=None,tint=1.,board=True,k=None): # a board; the grain runs along its longest side
+    x,y,z=[q/2 for q in s];vs=[(sx*x,sy*y,sz*z) for sx in(-1,1) for sy in(-1,1) for sz in(-1,1)]
+    fs=[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)];ax=max(range(3),key=lambda i:s[i])
+    k=R.randrange(13) if k is None else k;off=R.random();uvs=[]
+    for f in fs:
+        nrm=[0,0,1,1,2,2][fs.index(f)];ot=[i for i in range(3) if i not in(ax,nrm)]
+        if nrm==ax:uvs.append([((vs[i][(ax+1)%3])/1.89*.4+off,(k+.5+vs[i][(ax+2)%3]/.145*.4)/13) for i in f]);continue
+        w=s[ot[0]];q=min(.9,w/.145)
+        uvs.append([(vs[i][ax]/1.89+off,(k+.5+vs[i][ot[0]]/w*q*.94)/13) for i in f])
+    T=Matrix.Translation(c);M.add(vs,fs,uvs,tint*R.uniform(.88,1.08),(T@m) if m else T)
+def tube(M,pts,rad,n=10,tint=1.,uv=(1,1),caps=True): # round thing along a path; rad may be a list
+    pts=[V(p) for p in pts];rad=rad if hasattr(rad,'__len__') else [rad]*len(pts);vs=[];fs=[];uvs=[];L=0;Ls=[]
+    up=None;off=R.random()
+    for i,p in enumerate(pts):
+        d=(pts[min(i+1,len(pts)-1)]-pts[max(i-1,0)]).normalized()
+        if up is None:up=d.orthogonal().normalized()
+        up=(up-d*up.dot(d)).normalized();s=d.cross(up)
+        if i:L+=(p-pts[i-1]).length
+        Ls.append(L);vs+=[p+(up*math.cos(j/n*2*PI)+s*math.sin(j/n*2*PI))*rad[i] for j in range(n)]
+    for i in range(len(pts)-1):
+        for j in range(n):
+            k=(j+1)%n;fs.append((i*n+j,i*n+k,(i+1)*n+k,(i+1)*n+j));u0,u1=j/n*uv[1],(j+1)/n*uv[1]
+            uvs.append([(Ls[i]*uv[0]+off,u0),(Ls[i]*uv[0]+off,u1),(Ls[i+1]*uv[0]+off,u1),(Ls[i+1]*uv[0]+off,u0)])
+    if caps:
+        for e,rev in((0,1),(len(pts)-1,0)):
+            f=[e*n+j for j in range(n)];f=f[::-1] if rev else f;fs.append(tuple(f));uvs.append([(.5+math.cos(j/n*6.283)*rad[e],.5+math.sin(j/n*6.283)*rad[e]) for j in range(n)])
+    M.add(vs,fs,uvs,tint*R.uniform(.9,1.1))
+def lathe(M,prof,n,m=None,tint=1.,uv=1.,rot=0,arc=None): # polygon-sided stone turning
+    vs=[];fs=[];uvs=[];L=[0]
+    for i in range(1,len(prof)):L.append(L[-1]+math.hypot(prof[i][0]-prof[i-1][0],prof[i][1]-prof[i-1][1]))
+    for r,z in prof:vs+=[(r*math.cos(rot+j/n*2*PI),r*math.sin(rot+j/n*2*PI),z) for j in range(n)]
+    for i in range(len(prof)-1):
+        for j in range(n):
+            k=(j+1)%n;fs.append((i*n+j,i*n+k,(i+1)*n+k,(i+1)*n+j));w=2*PI*max(prof[i][0],.05)/n
+            uvs.append([(j*w*uv,L[i]*uv),((j+1)*w*uv,L[i]*uv),((j+1)*w*uv,L[i+1]*uv),(j*w*uv,L[i+1]*uv)])
+    M.add(vs,fs,uvs,tint,m)
+
+# ---------- materials ----------
+def mat(name,tex=None,scale=1.,color=(1,1,1),rough=1.,bump=1.,sat=1.,wet=0.,base=None,r0=.6,sss=0,grime=0.,noisec=0.,vec='uv',metal=0,emit=None):
+    m=bpy.data.materials.new(name);m.use_nodes=True;t=m.node_tree;N=t.nodes;K=t.links;p=N['Principled BSDF'];p.inputs['Metallic'].default_value=metal
+    uv=N.new('ShaderNodeUVMap');uv.uv_map='UVMap';mp=N.new('ShaderNodeMapping');mp.inputs['Scale'].default_value=(scale,)*3;K.new(uv.outputs[0],mp.inputs[0])
+    def mix(a,b,f,mode='MIX'):
+        x=N.new('ShaderNodeMix');x.data_type='RGBA';x.blend_type=mode
+        for s,q in((x.inputs[6],a),(x.inputs[7],b),(x.inputs[0],f)):
+            if hasattr(q,'links') or isinstance(q,bpy.types.NodeSocket):K.new(q,s)
+            else:s.default_value=q
+        return x.outputs[2]
+    def rgb(c):return(c[0],c[1],c[2],1)
+    nor=None
+    if tex:
+        def im(f,cs):
+            e=next(e for e in('.jpg','.png','.exr') if os.path.exists(f'{A}/tex/{tex}/{f}{e}'));i=N.new('ShaderNodeTexImage');i.image=bpy.data.images.load(f'{A}/tex/{tex}/{f}{e}',check_existing=True);i.image.colorspace_settings.name=cs;K.new(mp.outputs[0],i.inputs[0]);return i.outputs[0]
+        c=im('diff','sRGB')
+        if sat!=1:h=N.new('ShaderNodeHueSaturation');h.inputs['Saturation'].default_value=sat;K.new(c,h.inputs['Color']);c=h.outputs[0]
+        c=mix(c,rgb(color),1.,'MULTIPLY');rr=im('rough','Non-Color');nn=N.new('ShaderNodeNormalMap');nn.uv_map='UVMap';nn.inputs['Strength'].default_value=bump;K.new(im('nor','Non-Color'),nn.inputs['Color']);nor=nn.outputs[0]
+    else:
+        c=mix(rgb(base),rgb(base),0.);rr=None
+    at=N.new('ShaderNodeAttribute');at.attribute_name='tint';c=mix(c,at.outputs['Color'] if tex or base else c,1.,'MULTIPLY')
+    geo=N.new('ShaderNodeNewGeometry')
+    if noisec:
+        nz=N.new('ShaderNodeTexNoise');nz.inputs['Scale'].default_value=3.;nz.inputs['Detail'].default_value=8;K.new(geo.outputs['Position'],nz.inputs['Vector'])
+        r=N.new('ShaderNodeMapRange');r.inputs[1].default_value=.3;r.inputs[2].default_value=.7;r.inputs[3].default_value=1-noisec;r.inputs[4].default_value=1+noisec*.4;K.new(nz.outputs[0],r.inputs[0]);c=mix(c,r.outputs[0],1.,'MULTIPLY')
+    ro=N.new('ShaderNodeMath');ro.operation='MULTIPLY';ro.inputs[1].default_value=rough
+    if rr is not None:K.new(rr,ro.inputs[0])
+    else:ro.inputs[0].default_value=r0;ro.inputs[1].default_value=1
+    ro=ro.outputs[0]
+    if wet: # dark and shiny close to the water
+        s=N.new('ShaderNodeSeparateXYZ');K.new(geo.outputs['Position'],s.inputs[0]);nz=N.new('ShaderNodeTexNoise');nz.inputs['Scale'].default_value=5;K.new(geo.outputs['Position'],nz.inputs['Vector'])
+        a=N.new('ShaderNodeMath');a.operation='MULTIPLY_ADD';a.inputs[1].default_value=-.3;K.new(nz.outputs[0],a.inputs[0]);K.new(s.outputs[2],a.inputs[2])
+        r=N.new('ShaderNodeMapRange');r.interpolation_type='SMOOTHSTEP';r.inputs[1].default_value=-.05;r.inputs[2].default_value=wet;r.inputs[3].default_value=1;r.inputs[4].default_value=0;K.new(a.outputs[0],r.inputs[0])
+        c=mix(c,mix(c,(.33,.33,.35,1),1.,'MULTIPLY'),r.outputs[0]);q=N.new('ShaderNodeMix');q.inputs[3].default_value=.12;K.new(ro,q.inputs[2]);K.new(r.outputs[0],q.inputs[0]);ro=q.outputs[0]
+    K.new(c,p.inputs['Base Color']);K.new(ro,p.inputs['Roughness'])
+    if nor:K.new(nor,p.inputs['Normal'])
+    if sss:p.inputs['Subsurface Weight'].default_value=sss;p.inputs['Subsurface Radius'].default_value=(.02,.026,.035);p.inputs['Subsurface Scale'].default_value=1
+    if emit:p.inputs['Emission Color'].default_value=rgb(emit[:3]);p.inputs['Emission Strength'].default_value=emit[3]
+    return m
+def snowmat():
+    m=mat('snow',base=(.86,.89,.93),r0=.55,sss=.0);t=m.node_tree;N=t.nodes;K=t.links;p=N['Principled BSDF']
+    g=N.new('ShaderNodeNewGeometry');a=N.new('ShaderNodeTexNoise');a.inputs['Scale'].default_value=22;a.inputs['Detail'].default_value=9;a.inputs['Roughness'].default_value=.72;K.new(g.outputs['Position'],a.inputs['Vector'])
+    b=N.new('ShaderNodeBump');b.inputs['Distance'].default_value=.018;b.inputs['Strength'].default_value=.55;K.new(a.outputs[0],b.inputs['Height']);K.new(b.outputs[0],p.inputs['Normal']);return m
+
+# ---------- snow that settles ----------
+def tree_of(objs):
+    dg=bpy.context.evaluated_depsgraph_get();vs=[];fs=[]
+    for o in objs:
+        e=o.evaluated_get(dg);me=e.to_mesh();n=len(vs);mw=o.matrix_world;vs+=[mw@v.co for v in me.vertices];fs+=[tuple(i+n for i in p.vertices) for p in me.polygons];e.to_mesh_clear()
+    return BVHTree.FromPolygons(vs,fs),vs
+def settle(name,objs,mt,cell=.035,deep=.12,wide=.14,flat=.52,mask=None,cover=None,lump=.25):
+    """Drop snow straight down on objs. It is thickest away from edges, rounds over at them, and slides off steep faces."""
+    from scipy import ndimage as nd
+    T,vs=tree_of(objs);a=np.array([tuple(v) for v in vs]);x0,y0=a.min(0)[:2]-.1;x1,y1=a.max(0)[:2]+.1;top=a[:,2].max()+1
+    nx=int((x1-x0)/cell)+2;ny=int((y1-y0)/cell)+2;H=np.full((nx,ny),np.nan);S=np.zeros((nx,ny),bool);up=V((0,0,1))
+    for i in range(nx):
+        for j in range(ny):
+            x=x0+i*cell;y=y0+j*cell;h=T.ray_cast(V((x,y,top)),-up)
+            if h[0] is None:continue
+            H[i,j]=h[0].z;ok=abs(h[1].z)>flat+.12*fbm(x,y,3.) and (mask is None or mask(x,y,h[0].z))
+            if ok and cover:ok=cover.ray_cast(h[0]+up*.05,up)[0] is None
+            S[i,j]=ok
+    F=np.where(np.isnan(H),-9,H);step=np.maximum(nd.maximum_filter(F,3)-F,F-nd.minimum_filter(F,3));S&=step<cell*3.2
+    S=nd.binary_opening(nd.gaussian_filter(S.astype(float),1.6)>.5,iterations=2)&(F>-8);G=nd.gaussian_filter(S.astype(float),1.5);Gx,Gy=np.gradient(G);d=nd.distance_transform_edt(S)*cell;Hs=nd.gaussian_filter(np.where(S,F,0),2)/np.maximum(nd.gaussian_filter(S.astype(float),2),1e-3)
+    t=deep*np.sqrt(1-np.clip(1-d/wide,0,1)**2);idx=-np.ones((nx,ny),int);v=[];f=[]
+    keep=nd.binary_dilation(S,np.ones((3,3),bool));
+    for i,j in np.argwhere(keep):
+        x=x0+i*cell;y=y0+j*cell
+        if S[i,j]:k=min(1,d[i,j]/wide);z=F[i,j]*(1-k*.8)+Hs[i,j]*k*.8+t[i,j]*(1+lump*fbm(x,y,2.3,3,5))+.004
+        else:
+            # slide the border onto the smooth outline, then tuck it just under the surface it lies on
+            g=V((Gx[i,j],Gy[i,j],0));l=g.length;k=max(-1.,min(1.6,(.5-G[i,j])/l)) if l>1e-4 else 0
+            if l>1e-4:x+=g.x/l*k*cell;y+=g.y/l*k*cell
+            h=T.ray_cast(V((x,y,top)),-up);near=np.mean([F[i+a_,j+b_] for a_ in(-1,0,1) for b_ in(-1,0,1) if 0<=i+a_<nx and 0<=j+b_<ny and S[i+a_,j+b_]])
+            z=max(h[0].z if h[0] else near,near-cell*1.2)-.02
+        idx[i,j]=len(v);v.append((x,y,z))
+    rim=[(i,j) for i,j in np.argwhere(keep&~S)]
+    for _ in range(5): # comb the outline smooth
+        new={}
+        for i,j in rim:
+            nb=[v[idx[i+a_,j+b_]] for a_ in(-1,0,1) for b_ in(-1,0,1) if 0<=i+a_<nx and 0<=j+b_<ny and keep[i+a_,j+b_] and not S[i+a_,j+b_]]
+            new[idx[i,j]]=tuple(np.mean(nb,0)*.6+np.array(v[idx[i,j]])*.4)
+        for k,q in new.items():v[k]=q
+    for i in range(nx-1):
+        for j in range(ny-1):
+            q=[idx[i,j],idx[i+1,j],idx[i+1,j+1],idx[i,j+1]]
+            if min(q)>=0:f.append(q)
+    if not f:return None
+    W=np.zeros((nx,ny,3));W[keep]=np.array(v)[idx[keep]] # relax the top, never the edge: pulling on the edge is what makes it ragged
+    for _ in range(7):
+        q=(np.roll(W,1,0)+np.roll(W,-1,0)+np.roll(W,1,1)+np.roll(W,-1,1))/4;W[S]=W[S]*.45+q[S]*.55
+    for i,j in np.argwhere(S):v[idx[i,j]]=tuple(W[i,j])
+    me=bpy.data.meshes.new(name);me.from_pydata(v,[],f);me.uv_layers.new(name='UVMap');c=me.attributes.new('tint','FLOAT','CORNER');c.data.foreach_set('value',np.ones(len(me.loops),'f'))
+    return put(name,me,mt,True,angle=180)
+
+# ---------- scanned things ----------
+def lib(n,want):
+    with bpy.data.libraries.load(f'{A}/{n}/{n}.blend') as(a,b):b.objects=[o for o in a.objects if want(o)]
+    for o in b.objects:
+        for x in list(o.modifiers):o.modifiers.remove(x)
+        c=o.data.attributes.new('tint','FLOAT','CORNER') if 'tint' not in o.data.attributes else o.data.attributes['tint'];c.data.foreach_set('value',np.ones(len(o.data.loops),'f'))
+        if not o.data.uv_layers and 'UVMap' in o.data.attributes: # some scans keep their uv as a plain attribute
+            q=np.empty(len(o.data.loops)*3,'f');o.data.attributes['UVMap'].data.foreach_get('vector',q);o.data.attributes.remove(o.data.attributes['UVMap']);o.data.uv_layers.new(name='UVMap').data.foreach_set('uv',q.reshape(-1,3)[:,:2].ravel())
+        if o.data.uv_layers:o.data.uv_layers[0].name='UVMap'
+    for i in bpy.data.images:
+        if i.source=='FILE' and i.filepath.startswith('//') and i.library is None:
+            q=f'{A}/{n}/textures/'+os.path.basename(i.filepath.replace('\\','/'))
+            if os.path.exists(q):i.filepath=q;i.reload()
+    return list(b.objects)
+def scanmat(n,wet=.3,tone=(1,1,1),sat=.6): # rebuild a scan's material on our own terms, so rocks can be wet
+    import glob
+    d=f'{A}/tex/_{n}';os.makedirs(d,exist_ok=True)
+    for f in glob.glob(f'{A}/{n}/textures/*'):
+        for k,o in(('_diff','diff'),('_nor','nor'),('_rough','rough')):
+            if k in f:
+                q=f'{d}/{o}{os.path.splitext(f)[1]}'
+                if not os.path.exists(q):os.symlink(os.path.abspath(f),q)
+    return mat(n+'_m','_'+n,1.,tone,1.,1.,sat,wet)
+def rock(srcs,loc,size,rot=None,sink=.3,name='rock',i=None,flat=1.):
+    s=srcs[i if i is not None else R.randrange(len(srcs))];o=bpy.data.objects.new(name,s.data.copy());bpy.context.collection.objects.link(o)
+    k=size/max(s.dimensions[:2]);o.scale=(k*R.uniform(.9,1.1),k*R.uniform(.9,1.1),k*flat);o.rotation_euler=rot or(R.uniform(-.15,.15),R.uniform(-.15,.15),R.uniform(0,6.28))
+    h=s.dimensions.z*k*flat;o.location=(loc[0],loc[1],loc[2]-h*sink);bpy.context.view_layer.update();name=f'{name}_{len(OUT):03}';o.name=name;OUT[name]=o;return o
+
+def ground(x,y):
+    e=edge(x,y);z=.16+.05*fbm(x,y,.8)
+    back=max(0,y-3.6)+max(0,abs(x)-5.6)*.55;z+=.30*back**1.1*.55*sm(-3.5,1,y)+.22*fbm(x,y,.33,4,3)*sm(1,5,e)
+    z=min(z,7+.1*z)
+    if e<.55:z=-.75+(z+.75)*sm(-.05,.55,e)
+    if y<-2.4 and abs(x)<4.2:z=min(z,.02)
+    return z
+
+def build():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sn=snowmat()
+    hino=mat('hinoki','hinoki_planks',1,(.74,.69,.62),.8,1.2,.72,wet=0,noisec=.18)
+    post=mat('post','hinoki_planks',1,(.30,.245,.20),.95,1.3,.75,noisec=.35)
+    boo=mat('bamboo','bamboo_veneer',1,(.62,.55,.38),.75,.5,.75,noisec=.35)
+    rope=mat('rope',base=(.022,.016,.012),r0=.9)
+    bark=mat('barkroof','japanese_cedar_bark',1,(.8,.75,.7),1,1.6)
+    gran=mat('granite','rock_boulder_dry',1.4,(.52,.53,.54),1,1.3,.25,noisec=.45)
+    paper=mat('paper',base=(.9,.8,.62),r0=.8,emit=(1,.52,.2,9));flame=mat('flame',base=(1,.8,.5),r0=1,emit=(1,.46,.15,75))
+    cop=mat('copper',base=(.62,.30,.17),r0=.35,metal=1);cloth=mat('towel',base=(.82,.83,.84),r0=.95)
+    peb=mat('pebbles','ganges_river_pebbles',1/2.16,(.55,.56,.58),.8,1.4,.45,wet=.35)
+
+    # ground: wet pebbles in the ring the bath keeps warm, snow beyond it
+    xs=np.concatenate([np.linspace(-26,-7,24)[:-1],np.linspace(-7,7,176),np.linspace(7,26,24)[1:]]);ys=np.concatenate([np.linspace(-9,-6.8,8)[:-1],np.linspace(-6.8,7,172),np.linspace(7,34,40)[1:]])
+    nx,ny=len(xs),len(ys);P=[(x,y,ground(x,y)) for x in xs for y in ys];F=[(i*ny+j,(i+1)*ny+j,(i+1)*ny+j+1,i*ny+j+1) for i in range(nx-1) for j in range(ny-1)]
+    M=Mesh();M.add(P,F,[[(P[k][0],P[k][1]) for k in f] for f in F]);g=M.make('ground',peb,True,angle=180)
+    def snowline(x,y):return edge(x,y)-(.72+.35*fbm(x,y,.9,3,9))
+    P2=[];ok=[]
+    for x in xs:
+        for y in ys:
+            q=snowline(x,y)
+            if y<-2.4 and abs(x)<4.0:q=min(q,max(abs(x)-3.75,-y-7.3,-.2)) # under the roof
+            t=.30*math.sqrt(1-max(0,1-max(q,0)/.45)**2);P2.append((x,y,ground(x,y)+t*(1+.3*fbm(x,y,1.1,4,2))+(.0 if q>0 else -.05)));ok.append(q>-.06)
+    F2=[f for f in F if any(ok[k] for k in f)];used=sorted({k for f in F2 for k in f});re={k:i for i,k in enumerate(used)}
+    M=Mesh();M.add([P2[k] for k in used],[[re[k] for k in f] for f in F2],[[(P2[k][0],P2[k][1]) for k in f] for f in F2]);M.make('snowground',sn,True,angle=180)
+
+    # stones around the bath: big ones set first, smaller ones wedged between, as a gardener would
+    r1=lib('rock_moss_set_01',lambda n:n.startswith('rock_moss'));r2=lib('rock_moss_set_02',lambda n:n.startswith('rock_moss'))
+    m1=scanmat('rock_moss_set_01',.28,(.95,.98,1.05),.4);m2=scanmat('rock_moss_set_02',.28,(1.0,1.0,1.02),.6)
+    for o in r1:o.data.materials.clear();o.data.materials.append(m1)
+    for o in r2:o.data.materials.clear();o.data.materials.append(m2)
+    S=r1+r2;rocks=[];a=0
+    while a<2*PI:
+        p=pool(a);front=p.y<-1.9 and abs(p.x)<2.3;far=p.y>1
+        s=R.uniform(.55,.8) if front else R.uniform(.85,1.35)*(1.35 if far and R.random()<.45 else 1);n=(p-V((0,.15,0))).normalized()
+        if front:o=rock(r2,p+n*.14+V((0,0,.02)),s*1.15,(R.uniform(-.05,.05),R.uniform(-.05,.05),R.uniform(0,6)),.72,'rim',i=[1,3,4,5][R.randrange(4)],flat=.8)
+        else:o=rock(S,p+n*s*.22,s,None,.33,'rim')
+        rocks.append(o);a+=s*.72/math.hypot(3.75*math.sin(a),2.75*math.cos(a))
+    for i in range(46):
+        a=R.uniform(0,2*PI);p=pool(a);n=(p-V((0,.15,0))).normalized()
+        if p.y<-1.6 and abs(p.x)<3.2:continue
+        s=R.uniform(.16,.45);q=p+n*R.uniform(.35,1.0);rocks.append(rock(S,(q.x,q.y,ground(q.x,q.y)+.02),s,None,.62,'wedge'))
+    big=[(-3.9,3.3,1.9,4),(-2.6,3.9,1.5,0),(.4,3.95,1.7,6),(2.0,3.8,2.2,5),(3.5,3.45,1.35,0),(4.9,1.6,1.7,1),(-5.0,1.6,1.5,9),(1.1,4.9,2.3,2),(-1.2,5.4,2.0,10),(5.4,3.6,2.2,7),(-5.2,4.6,2.4,8),(3.4,5.6,2.2,11)]
+    for x,y,s,i in big:rocks.append(rock(S,(x,y,ground(x,y)),s,None,.26,'boulder',i=i%len(S)))
+    for o in[o for o in rocks if o.name.startswith('wedge') and o.location.y>1.2]:rocks.remove(o);OUT.pop(o.name);bpy.data.objects.remove(o) # buried on the snowy bank, and odd where they poke out
+    inn=[(1.7,.9,.9),(-2.1,.55,.7)] # sitting stones just breaking the surface
+    for x,y,s in inn:rocks.append(rock(r2,(x,y,.05),s,(0,0,R.uniform(0,6)),.8,'seat',i=3))
+    steps=[(4.35,-2.2),(4.95,-1.35),(5.35,-.4),(5.6,.65)];ST=[]
+    for x,y in steps:ST.append(rock(r2,(x,y,ground(x,y)+.30),.62,(0,0,R.uniform(0,6)),.8,'step',i=[3,1][R.randrange(2)],flat=.7))
+
+    # deck of loose-laid hinoki boards on bearers
+    M=Mesh();w=.138;x=-3.45
+    while x<3.45:
+        y=-7.0
+        for cut in(R.uniform(-5.4,-4.4),-2.62):box(M,V((x+w/2,(y+cut)/2,DECK-.016+R.uniform(-.0012,.0012))),(w-.007,cut-y-.004,.032));y=cut
+        x+=w
+    M.make('deck',hino,True,.003)
+    M=Mesh()
+    for y in(-6.8,-5.6,-4.4,-3.3,-2.72):box(M,V((0,y,DECK-.09)),(6.9,.09,.11))
+    box(M,V((0,-2.6,DECK-.055)),(6.94,.035,.14)) # fascia
+    # shelter
+    zt=2.45
+    for x in(-3.3,3.3):
+        for y in(-2.85,-6.5):box(M,V((x,y,zt/2-.05)),(.135,.135,zt+.3))
+        box(M,V((x,-4.68,zt+.09)),(.12,4.7,.19))
+    for y in(-2.85,-6.5):box(M,V((0,y,zt+.27)),(7.9,.13,.20));box(M,V((0,y,1.98 if y<-6 else zt-.02)),(6.6,.05,.13))
+    box(M,V((0,-4.68,zt+1.13)),(7.9,.13,.18));
+    for x in(-3.3,0,3.3):box(M,V((x,-4.68,zt+.62)),(.11,.11,.9))
+    pit=math.atan2(.86,1.85)
+    for i in range(18):
+        x=-3.75+i*7.5/17
+        for s in(-1,1):box(M,V((x,-4.68+s*1.22,zt+1.27-.62)),(.058,2.95,.078),Matrix.Rotation(-s*pit,4,'X'))
+    for i in range(24): # sheathing boards seen from below
+        t=(i+.5)/24
+        for s in(-1,1):box(M,V((0,-4.68+s*t*2.72,zt+1.325-t*2.72*math.tan(pit))),(8.0,.135,.014),Matrix.Rotation(-s*pit,4,'X'))
+    for x in np.arange(-3.23,3.24,.146):box(M,V((x,-6.55,1.2)),(.139,.016,1.95)) # back wall boards
+    shelter=M.make('shelter',post,True,.004)
+    # cedar-bark roof in overlapping courses, each held by a split bamboo
+    M=Mesh();B=Mesh()
+    for s in(-1,1):
+        for c in range(9):
+            t=c/9*2.75+.02;l=.42;y0=t;y1=min(t+l,2.92);x=-4.1
+            while x<4.1:
+                wx=min(R.uniform(.28,.5),4.12-x);z=lambda q:zt+1.40-q*math.tan(pit)+.0;e=R.uniform(0,.03);k=R.uniform(-.004,.01)
+                vs=[(x,-4.68+s*y0,z(y0)+.012),(x+wx,-4.68+s*y0,z(y0)+.012),(x+wx,-4.68+s*(y1+e),z(y1+e)+.045+k),(x,-4.68+s*(y1+e*.6),z(y1+e)+.045)];vs+=[(a_,b_,c_-.016) for a_,b_,c_ in vs]
+                fs=[(0,1,2,3),(7,6,5,4),(3,2,6,7),(0,3,7,4),(2,1,5,6)];u=R.random()
+                if s<0:pass
+                else:fs=[f[::-1] for f in fs]
+                M.add(vs,fs,[[(u+vs[i][0],abs(vs[i][1]+4.68)/2+u) for i in f] for f in fs],R.uniform(.6,1.15));x+=wx
+            tube(B,[(-4.1,-4.68+s*(y1-.07),z(y1-.07)+.062),(4.1,-4.68+s*(y1-.07),z(y1-.07)+.062)],.013,6,.6)
+    roof=M.make('roof',bark,False)
+    tube(B,[(-4.15,-4.68,zt+1.47),(4.15,-4.68,zt+1.47)],.06,12,.55);B.make('roofbamboo',boo)
+
+    # icicles along the eave, thickest where the drips run together
+    M=Mesh();ice=mat('ice',base=(.62,.72,.80),r0=.08);x=-4.0;ye=-4.68+2.90;ze=zt+1.40-2.92*math.tan(pit)+.02
+    while x<4.0:
+        l=max(.03,(.10+.20*max(0,noise.noise(V((x*1.9,3,0)))+.35))*R.uniform(.5,1.35));rr=.006+l*.028;pts=[];rs=[];w_=R.uniform(-.01,.01)
+        for i in range(8):t=i/7;pts.append((x+w_*t,ye+R.uniform(-.001,.001),ze-l*t));rs.append(rr*(1-t)**.75*(1+.16*math.sin(t*23+x*9))+.0008)
+        tube(M,pts,rs,7);x+=R.uniform(.025,.13)
+    M.make('icicles',ice,True,angle=180)
+
+    # kenninji-gaki: closed split bamboo, five rails, palm-rope ties, a rain cap
+    B=Mesh();K=Mesh();Q=Mesh()
+    dark=Mesh() # stands inside the fences and the back wall, so no light slips between slats
+    def fence(p,q,h=1.85,base=None):
+        p=V(p);q=V(q);d=(q-p);L=d.length;d/=L;n=V((d.y,-d.x,0));k=int(L/1.8)+1
+        m_=int(L/.15)+1;pt=[p+d*L*i/m_-n*.003 for i in range(m_+1)];g_=[ground(c.x,c.y) for c in pt];dark.add([(c.x,c.y,z) for c,g in zip(pt,g_) for z in(min(g,.5)-.05,max(g,0)+h)],[(2*i,2*i+2,2*i+3,2*i+1) for i in range(m_)],[[(0,0)]*4]*m_)
+        for i in range(k+1):
+            c=p+d*L*i/k-n*.05;zb=ground(c.x,c.y);tube(Q,[(c.x,c.y,zb-.3),(c.x,c.y,zb+h+.02)],.047,10,.55,(1/1.89,.08))
+        t=0
+        while t<L:
+            w=R.uniform(.030,.038);c=p+d*(t+w/2);zb=min(ground(c.x,c.y),.5)-.05;z1=max(ground(c.x,c.y),0)+h+R.uniform(-.006,.006);node=R.uniform(0,.32);zs=[zb]
+            while node<z1-zb:
+                for e in(-.012,-.003,.003,.012):zs.append(zb+node+e)
+                node+=R.uniform(.27,.36)
+            zs=sorted(z for z in zs if zb<=z<=z1)+[z1];vs=[];fs=[];uv=[];tn=R.choice([1,1,1,.8,.65,1.15,.9]);u0=R.random()
+            for iz,z in enumerate(zs):
+                isn=iz%4 in(2,3) and iz<len(zs)-1
+                for j in range(5):a_=PI*(j/4);r=w/2*(1.0+(.09 if isn else 0));vs.append(c-d*math.cos(a_)*w/2*.985+n*(math.sin(a_)*r*.62)+V((0,0,z)))
+            for iz in range(len(zs)-1):
+                for j in range(4):fs.append((iz*5+j,iz*5+j+1,iz*5+j+6,iz*5+j+5));uv.append([(zs[iz]*1+u0,u0+j*.01),(zs[iz]+u0,u0+(j+1)*.01),(zs[iz+1]+u0,u0+(j+1)*.01),(zs[iz+1]+u0,u0+j*.01)])
+            B.add(vs,fs,uv,tn);t+=w
+        for r in range(5):
+            f=.13+r*.185*1.02;seg=[];
+            for i in range(int(L/.3)+2):
+                c=p+d*min(L,i*.3)+n*.024;seg.append((c.x,c.y,max(ground(c.x,c.y),0)+h*f+.004*math.sin(i*1.7)))
+            tube(B,seg,.021,8,.95)
+            for i in range(int(L/.45)):
+                c=p+d*(.22+i*.45)+n*.026;z=max(ground(c.x,c.y),0)+h*f
+                for q_ in(-.006,0,.006):
+                    ring=[c+d*q_+n*(math.cos(a_)*.0245)+V((0,0,z+math.sin(a_)*.0245)) for a_ in np.linspace(0,2*PI,11)];tube(K,ring,.0032,5,caps=False)
+                tube(K,[c+n*.027+V((0,0,z)),c+n*.036+d*.012+V((0,0,z-.035)),c+n*.031+d*.017+V((0,0,z-.085))],.0028,5);tube(K,[c+n*.027+V((0,0,z)),c+n*.036-d*.010+V((0,0,z-.03)),c+n*.031-d*.02+V((0,0,z-.07))],.0028,5)
+        cap=[]
+        for i in range(int(L/.3)+2):c=p+d*min(L,i*.3);cap.append((c.x,c.y,max(ground(c.x,c.y),0)+h+.02))
+        tube(B,cap,.048,12,.8)
+    fence((-6.3,-7.0,0),(-6.3,1.2,0));fence((-6.3,1.2,0),(-7.4,4.6,0));fence((6.9,-1.5,0),(6.9,-7.0,0));fence((6.9,-7.0,0),(3.4,-7.05,0));fence((-3.4,-7.05,0),(-6.3,-7.0,0))
+    dark.add([(-3.27,-6.55,.235),(3.27,-6.55,.235),(3.27,-6.55,2.165),(-3.27,-6.55,2.165)],[(0,1,2,3)],[[(0,0)]*4]);OUT['gapfill']=dark.make('gapfill',boo,True)
+    fen=[B.make('fence',boo,True,angle=60),K.make('ropes',rope,True),Q.make('fenceposts',post,True)]
+
+    # yukimi-doro: the low, wide-hatted snow-viewing lantern. Proportions from a 1.5 shaku lantern (500 wide, 630 high), scaled up
+    def lantern(x,y,z,s,rz):
+        T=Matrix.Translation((x,y,z))@Matrix.Rotation(rz,4,'Z')@Matrix.Scale(s,4);M=Mesh();H=PI/6
+        for i in range(3): # curved legs
+            a_=i*2*PI/3+H;c=V((math.cos(a_),math.sin(a_),0));t=c.cross(V((0,0,1)));vs=[];path=[(.215,0,.052),(.222,.05,.046),(.205,.12,.043),(.165,.175,.048),(.11,.20,.055)]
+            for r,h,w in path:
+                for q_,e in((-1,-.033),(1,-.033),(1,.033),(-1,.033)):vs.append(c*(r+e)+t*(q_*w)+V((0,0,h+(e*.5 if h>.1 else 0))))
+            fs=[(i_*4+j,i_*4+(j+1)%4,i_*4+4+(j+1)%4,i_*4+4+j) for i_ in range(4) for j in range(4)]+[(3,2,1,0),(16,17,18,19)];M.add(vs,fs,[[(vs[k_].x+vs[k_].y*.5,vs[k_].z+vs[k_].y*.3) for k_ in f] for f in fs],1,T)
+        lathe(M,[(0,.19),(.15,.19),(.205,.215),(.215,.245),(.205,.262),(.16,.268),(0,.268)],6,T,1,1,H)           # chudai
+        for i in range(6): # fire box: six corner posts, sill and head, real openings
+            a_=i*PI/3+H;c=V((math.cos(a_),math.sin(a_),0))*.128;b=V((math.cos(a_+PI/3),math.sin(a_+PI/3),0))*.128;m_=(c+b)/2;d=(b-c).normalized();n=m_.normalized();rot=Matrix.Rotation(math.atan2(d.y,d.x),4,'Z')
+            for ctr,sz in((c*.93+V((0,0,.335)),(.036,.036,.135)),(m_*.93+V((0,0,.281)),(.12,.028,.028)),(m_*.93+V((0,0,.389)),(.12,.028,.028))):
+                bx=Mesh();box(bx,V((0,0,0)),sz,None,1);M.add([T@(ctr+rot@v) for v in bx.v],bx.f,[[(bx.v[k_].x*1.3+a_,bx.v[k_].z*1.3+bx.v[k_].y) for k_ in f] for f in bx.f])
+        # hat: hexagonal, dished, with lifted corners
+        vs=[];fs=[];nr=9;na=36;prof=[(.0,.52),(.05,.518),(.10,.503),(.155,.478),(.205,.452),(.245,.435),(.262,.428),(.262,.402),(.13,.400)]
+        for r,h in prof:
+            for j in range(na):
+                a_=j/na*2*PI;q_=(a_-H)%(PI/3)-PI/6;hx=math.cos(PI/6)/math.cos(q_);k_=(abs(q_)/(PI/6))**3;l=r/.262;vs.append((r*(hx*l+(1-l))*math.cos(a_)*1.03,r*(hx*l+(1-l))*math.sin(a_)*1.03,h+.026*k_*l**3))
+        fs=[(i_*na+j,i_*na+(j+1)%na,(i_+1)*na+(j+1)%na,(i_+1)*na+j)[::-1] for i_ in range(nr-1) for j in range(na)];M.add(vs,fs,[[(vs[k_][0],vs[k_][1]+vs[k_][2]) for k_ in f] for f in fs],1,T)
+        lathe(M,[(0,.51),(.045,.51),(.05,.528),(.034,.538),(.045,.555),(.05,.575),(.036,.6),(.012,.622),(0,.63)][::-1],16,T,1,1)
+        o=M.make('lantern%d'%len(OUT),gran,True,.004,2,40);sb=o.modifiers.new('d','SUBSURF');sb.subdivision_type='SIMPLE';sb.levels=sb.render_levels=2
+        tx=bpy.data.textures.new('stone','CLOUDS');tx.noise_scale=.035;ds=o.modifiers.new('n','DISPLACE');ds.texture=tx;ds.strength=.006*s;ds.texture_coords='GLOBAL'
+        M=Mesh();lathe(M,[(0,.272),(.028,.272),(.030,.30),(.02,.33),(.006,.352),(0,.36)][::-1],10,T);M.make('flame%d'%len(OUT),flame)
+        q=bpy.data.lights.new('lan','POINT');q.energy=17*s*s;q.color=(1,.50,.19);q.shadow_soft_size=.035*s;l=bpy.data.objects.new('lan',q);l.location=T@V((0,0,.325));bpy.context.collection.objects.link(l);return o
+    stand=rock(r2,(-2.35,3.05,.22),1.25,(0,0,1.2),.55,'base',i=3);bpy.context.view_layer.update()
+    TT,_=tree_of([stand]);h=TT.ray_cast(V((-2.35,3.05,4)),V((0,0,-1)))[0];lans=[lantern(-2.35,3.05,h.z-.02,1.35,.35)]
+    lans.append(lantern(6.0,-2.6,ground(6.0,-2.6)+.24,1.15,.8))
+
+    # hanging paper lamps under the eave
+    M=Mesh();W=Mesh()
+    for x in(-2.2,2.2):
+        c=V((x,-3.15,1.93));box(M,c,(.17,.17,.27),None,1)
+        for sx in(-1,1):
+            for sy in(-1,1):box(W,c+V((sx*.092,sy*.092,0)),(.016,.016,.34))
+        for z in(-.15,.0,.15):
+            for s_ in(-1,1):box(W,c+V((0,s_*.092,z)),(.2,.012,.012));box(W,c+V((s_*.092,0,z)),(.012,.2,.012))
+        box(W,c+V((0,0,.18)),(.25,.25,.018));tube(W,[c+V((0,0,.18)),c+V((0,0,.56))],.006,6)
+        q=bpy.data.lights.new('andon','POINT');q.energy=20;q.color=(1,.60,.29);q.shadow_soft_size=.1;l=bpy.data.objects.new('andon',q);l.location=c-V((0,0,.17));bpy.context.collection.objects.link(l)
+    M.make('andonpaper',paper,False);W.make('andonframe',post,True,.0015)
+
+    # yuguchi: hollowed log spout resting on stones, its stream, and the crust sulphur leaves
+    sp=[V((-4.35,2.0,.98)),V((-2.62,1.28,.70))];d=(sp[1]-sp[0]).normalized();s_=d.cross(V((0,0,1))).normalized();u=s_.cross(d);M=Mesh();vs=[];n=14;L=(sp[1]-sp[0]).length
+    for i in range(9):
+        c=sp[0]+d*L*i/8
+        for j in range(n+1):a_=PI+PI*j/n;r=.115*(1+.05*noise.noise(c*3+V((j*.4,0,0))));vs.append(c+s_*math.cos(a_)*r+u*(math.sin(a_)*r))
+        for j in range(n+1):a_=2*PI-PI*j/n;vs.append(c+s_*math.cos(a_)*.082+u*(math.sin(a_)*.078))
+    k=2*(n+1);fs=[(i*k+j,i*k+(j+1)%k,(i+1)*k+(j+1)%k,(i+1)*k+j) for i in range(8) for j in range(k)]+[(e+j,e+k-1-j,e+k-2-j,e+j+1)[::g_] for e,g_ in((0,1),(8*k,-1)) for j in range(n)]
+    M.add(vs,fs,[[((q-sp[0]).dot(d)/1.89,(4.5+(q-sp[0]).dot(s_)*5)/13) for q in(vs[i] for i in f)] for f in fs]);M.make('spout',post,True,angle=40)
+    for x,y,z,s in((-4.35,2.0,.38,1.0),(-3.45,1.66,.14,.9)):rocks.append(rock(S,(x,y,z),s,None,.5,'spoutstone'))
+
+    # wash things: cooper-made tubs with copper hoops, a stool, folded towels
+    M=Mesh();C=Mesh();Tn=Mesh()
+    def oke(x,y,r,h,rz,tilt=0,yo=False):
+        T=Matrix.Translation((x,y,DECK+(r*1.02 if tilt else 0)))@Matrix.Rotation(rz,4,'Z')@Matrix.Rotation(tilt,4,'X')@Matrix.Translation((0,0,-h/2 if tilt else 0));n=18
+        for i in range(n):
+            a0=i/n*2*PI;a1=(i+.985)/n*2*PI;hh=h;vs=[]
+            for z,ro in((0,r*.93),(hh,r)):
+                for a_ in(a0,(a0+a1)/2,a1):vs.append((math.cos(a_)*ro,math.sin(a_)*ro,z))
+                for a_ in(a1,(a0+a1)/2,a0):vs.append((math.cos(a_)*(ro-.013),math.sin(a_)*(ro-.013),z))
+            fs=[(j,(j+1)%6,6+(j+1)%6,6+j) for j in range(6)]+[(5,4,3,2,1,0),(6,7,8,9,10,11)];pk=R.randrange(13);uo=R.random();M.add(vs,fs,[[(uo+vs[k_][2]/1.89,(pk+.3+.4*(k_%6)/6)/13) for k_ in f] for f in fs],R.uniform(.9,1.15),T)
+        vs=[(math.cos(j/24*6.283)*(r*.93-.012),math.sin(j/24*6.283)*(r*.93-.012),z) for z in(.012,.026) for j in range(24)];M.add(vs,[tuple(range(23,-1,-1)),tuple(range(24,48))],[[(vs[k_][0]/1.89,(6.5+vs[k_][1]*3)/13) for k_ in f] for f in(range(23,-1,-1),range(24,48))],1,T)
+        for z in(.16,.74):
+            ro=r*(.93+.07*z);lathe(C,[(ro+.0002,z*h),(ro+.0022,z*h+.001),(ro+.0022,z*h+.011),(ro+.0002,z*h+.012)],48,T)
+    oke(-1.0,-3.25,.118,.115,.3);oke(-.68,-3.45,.118,.115,1.1);oke(2.55,-3.3,.118,.115,2.0,1.45);oke(-2.75,-5.2,.19,.25,0)
+    for x,y,rz in((1.25,-4.3,.25),):
+        r_=Matrix.Rotation(rz,4,'Z');c=V((x,y,DECK));box(M,c+V((0,0,.215)),(.36,.21,.026),r_)
+        for s_ in(-1,1):box(M,c+r_@V((s_*.13,0,.1)),(.024,.18,.2),r_)
+        box(M,c+V((0,0,.09)),(.25,.022,.05),r_)
+    M.make('oke',hino,True,.0015,1);C.make('hoops',cop,True,angle=60)
+    for i,(x,y,z,rz) in enumerate(((1.25,-4.3,DECK+.228,.3),(1.255,-4.297,DECK+.252,.36),(-2.05,-3.2,DECK,1.2))):
+        for l in range(4):box(Tn,V((x,y,z+.003+l*.006)),(.25-l*.001,.15-l*.0015,.0058),Matrix.Rotation(rz,4,'Z'))
+    t=Tn.make('towels',cloth,True,.0026,2);t.modifiers.new('ss','SUBSURF').levels=1
+
+    # snow settles on everything open to the sky
+    bpy.context.view_layer.update();cov,_=tree_of([roof])
+    warm=lambda x,y,z:z>.24+.10*fbm(x,y,2.,3,4) and edge(x,y)>-.32
+    groups={}
+    for o in rocks:groups.setdefault('rim' if o.name.startswith(('rim','wedge','spout')) else 'big',[]).append(o)
+    settle('snow_rim',groups['rim'],sn,.02,.19,.17,.70,warm,cov);settle('snow_big',groups['big'],sn,.028,.36,.30,.62,warm,cov)
+    settle('snow_step',ST,sn,.02,.05,.08,.75,lambda x,y,z:fbm(x,y,3.,3,1)>.12,cov)
+    settle('snow_base',[stand],sn,.02,.055,.08,.7,None,cov)
+    for i,l in enumerate(lans):settle(f'snow_lan{i}',[l],sn,.011,.085,.085,.5)
+    settle('snow_roof',[roof],sn,.06,.44,.30,.3,lump=.2);settle('snow_fence',[fen[0]],sn,.018,.05,.036,.25)
+
+    # trees: scanned firs, snow on the upper side of every twig
+    firs=lib('fir_sapling_medium',lambda n:n in[f'fir_sapling_medium_{c}_LOD{k}' for c in'abc' for k in(1,2)]);firs.sort(key=lambda o:(o.name[-1],o.name))
+    for m in {x for o in firs for x in o.data.materials}:
+        t=m.node_tree;p=[n for n in t.nodes if n.type=='BSDF_PRINCIPLED']
+        if not p:continue
+        p=p[0];l=p.inputs['Base Color'].links;g_=t.nodes.new('ShaderNodeNewGeometry');sx=t.nodes.new('ShaderNodeSeparateXYZ');t.links.new(g_.outputs['Normal'],sx.inputs[0]);ab=t.nodes.new('ShaderNodeMath');ab.operation='ABSOLUTE';t.links.new(sx.outputs[2],ab.inputs[0])
+        nz=t.nodes.new('ShaderNodeTexNoise');nz.inputs['Scale'].default_value=3.2;nz.inputs['Detail'].default_value=6;t.links.new(g_.outputs['Position'],nz.inputs['Vector']);ad=t.nodes.new('ShaderNodeMath');ad.operation='MULTIPLY';t.links.new(ab.outputs[0],ad.inputs[0]);t.links.new(nz.outputs[0],ad.inputs[1])
+        r_=t.nodes.new('ShaderNodeMapRange');r_.inputs[1].default_value=.16;r_.inputs[2].default_value=.30;t.links.new(ad.outputs[0],r_.inputs[0]);x=t.nodes.new('ShaderNodeMix');x.data_type='RGBA';x.inputs[7].default_value=(.80,.85,.92,1);t.links.new(r_.outputs[0],x.inputs[0])
+        if l:t.links.new(l[0].from_socket,x.inputs[6])
+        t.links.new(x.outputs[2],p.inputs['Base Color'])
+    spots=[(-7.9,6.4,1.0),(-4.6,8.3,1.15),(-1.7,8.0,.8),(.9,9.6,1.25),(3.9,8.4,1.0),(6.9,6.2,1.1),(-6.2,5.9,.45),(5.9,5.0,.5),(-3.3,6.3,.4),(2.4,7.0,.5),(8.8,2.6,.9),(-9.3,2.2,1.05)]
+    for i in range(170):
+        y=R.uniform(9,33);x=R.uniform(-25,25)
+        if all((x-a_)**2+(y-b_)**2>2.2 for a_,b_,_ in spots):spots.append((x,y,R.uniform(.9,1.7)))
+    for i,(x,y,s) in enumerate(spots):
+        f=firs[i%3+(3 if y>9.4 else 0)];o=bpy.data.objects.new(f'fir_{i:02}',f.data);bpy.context.collection.objects.link(o);o.location=(x,y,ground(x,y)-.05);o.scale=(s*.8,s*.8,s*1.15);o.rotation_euler=(0,0,R.uniform(0,6.28));OUT[o.name]=o
+    # a bare maple leaning over the water, with snow lying along each limb
+    M=Mesh();Sx=Mesh()
+    def limb(p,d,r,l,depth):
+        n=max(3,int(l/.14));pts=[p];rs=[r];c=p.copy()
+        for i in range(n):
+            d=(d+V((R.uniform(-.2,.2),R.uniform(-.2,.2),R.uniform(-.10,.17)))*(.55+.12*depth)).normalized();c=c+d*(l/n);pts.append(c.copy());rs.append(r*(1-.42*(i+1)/n))
+        tube(M,pts,rs,max(5,12-depth*2),1.,(.8,.5 if depth<2 else .2))
+        for i in range(n):
+            q=pts[i+1]-pts[i]
+            if abs(q.normalized().z)<.78:
+                w=max(.006,rs[i]*.8);a_=pts[i]+V((0,0,rs[i]*.75));b=pts[i+1]+V((0,0,rs[i+1]*.75));tube(Sx,[a_-q*.02,(a_+b)/2+V((0,0,w*.35)),b+q*.02],[w*.75,w,w*.75],6)
+        if depth<5:
+            for k_ in range(2 if depth else 3) :
+                i=R.randrange(max(1,n//3),n+1) if k_ else n;ax=V((R.gauss(0,1),R.gauss(0,1),R.gauss(0,.45))).normalized();limb(pts[i],(d+ax*R.uniform(.55,1.0)+V((0,0,.12))).normalized(),rs[i]*R.uniform(.55,.78),l*R.uniform(.6,.82),depth+1)
+            if depth>1:
+                for k_ in range(2):
+                    i=R.randrange(1,n+1);ax=V((R.gauss(0,1),R.gauss(0,1),R.gauss(.2,.5))).normalized();limb(pts[i],ax,rs[i]*.4,l*.5,max(depth+1,4))
+    limb(V((3.95,4.3,ground(3.95,4.3)-.1)),V((-.42,-.34,.95)),.125,1.55,0)
+    br=mat('treebark','chinese_cedar_bark',1,(.36,.32,.31),1,1.2,.5);M.make('maple',br,True,angle=180);Sx.make('snow_maple',sn,True,angle=180)
+
+    # water: milky with fine sulphur, so light goes a hand's depth into it and comes back pale blue
+    M=Mesh();n=96;vs=[(0,.15,0)];
+    for k_ in range(1,25):
+        for j in range(n):p=pool(j/n*2*PI);q=V((0,.15,0)).lerp(p,k_/24*1.09);vs.append((q.x,q.y,0))
+    fs=[(0,1+j,1+(j+1)%n) for j in range(n)]+[(1+(k_-1)*n+j,1+k_*n+j,1+k_*n+(j+1)%n,1+(k_-1)*n+(j+1)%n) for k_ in range(1,24) for j in range(n)]
+    M.add(vs,fs,[[(vs[k_][0],vs[k_][1]) for k_ in f] for f in fs]);wm=mat('water',base=(.36,.58,.62),r0=.04);p=wm.node_tree.nodes['Principled BSDF'];p.inputs['IOR'].default_value=1.33
+    N=wm.node_tree.nodes;K=wm.node_tree.links;g_=N.new('ShaderNodeNewGeometry');z_=N.new('ShaderNodeTexNoise');z_.inputs['Scale'].default_value=5;z_.inputs['Detail'].default_value=3;K.new(g_.outputs['Position'],z_.inputs['Vector']);b=N.new('ShaderNodeBump');b.inputs['Distance'].default_value=.012;b.inputs['Strength'].default_value=.35;K.new(z_.outputs[0],b.inputs['Height']);K.new(b.outputs[0],p.inputs['Normal'])
+    M.make('water',wm,True,angle=180)
+
+    # sky: the blue minutes after sunset, a last warm band behind the ridge
+    w=bpy.data.worlds.new('w');bpy.context.scene.world=w;w.use_nodes=True;N=w.node_tree.nodes;K=w.node_tree.links;c=N.new('ShaderNodeTexCoord');s=N.new('ShaderNodeSeparateXYZ');K.new(c.outputs['Generated'],s.inputs[0]);r=N.new('ShaderNodeValToRGB');K.new(s.outputs[2],r.inputs[0])
+    e=r.color_ramp.elements;e[0].position=0;e[0].color=(.30,.27,.36,1);e[1].position=1;e[1].color=(.028,.060,.17,1)
+    for q_,cl in((.09,(.30,.31,.44,1)),(.22,(.16,.22,.40,1)),(.5,(.060,.11,.26,1))):x=e.new(q_);x.color=cl
+    K.new(r.outputs[0],N['Background'].inputs[0]);N['Background'].inputs[1].default_value=.85
+    q=bpy.data.lights.new('moon','SUN');q.energy=.22;q.color=(.62,.74,1);q.angle=.03;l=bpy.data.objects.new('moon',q);l.rotation_euler=(math.radians(48),0,math.radians(-140));bpy.context.collection.objects.link(l)
+    return OUT
