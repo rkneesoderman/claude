@@ -1,28 +1,31 @@
 // Kinetic sand: one continuous material that takes a clean cut, then leans, stretches and slowly melts onto the stone.
 import { THREE, studio, sound, buzz, clamp, rand, ease, Shake, solid, steel, phone } from './core.js';
 import { Blade } from './slices.js';
-const V = (x, y, z) => new THREE.Vector3(x, y, z), C = phone ? .115 : .1, HX = 1.2, HY = .56, HZ = .7, MAXV = 90000, TOP = 2 * HY;
+const V = (x, y, z) => new THREE.Vector3(x, y, z), C = phone ? .12 : .108, HX = 1.2, HY = .56, HZ = .7, MAXV = 90000, TOP = 2 * HY;
 class Sand {
   constructor() {
-    this.q = {}; this.acc = 0; this.busy = false; try { this.w = new Worker('sand-worker.js'); this.w.onmessage = e => e.data.error ? this.inline() : this.got(e.data); this.w.onerror = () => this.inline(); } catch { this.inline(); }
-    const g = this.geo = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'rest']) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(MAXV * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(MAXV * 6), 1).setUsage(THREE.DynamicDrawUsage)); g.setDrawRange(0, 0);
+    this.q = {}; this.acc = 0; this.mix = { value: 0 }; this.busy = false; try { this.w = new Worker('sand-worker.js'); this.w.onmessage = e => e.data.error ? this.inline() : this.got(e.data); this.w.onerror = () => this.inline(); } catch { this.inline(); }
+    const g = this.geo = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'rest', 'ta', 'tb']) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(MAXV * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(MAXV * 6), 1).setUsage(THREE.DynamicDrawUsage)); g.setDrawRange(0, 0);
   }
   async inline() { // workers refused: run it here
     if (this.run || this.loading) return; this.loading = true; this.w?.terminate(); this.w = null; for (const src of ['solver/sand.wasm.js', 'sand-worker.js']) await new Promise(r => { const s = document.createElement('script'); s.src = src; s.onload = s.onerror = r; document.head.append(s); });
     this.run = self.makeSand(); if (this.first) this.q = { ...this.first, ...this.q }; this.busy = false;
   }
-  step(dt, tool) { this.acc = Math.min(this.acc + dt, 1 / 40); if (this.busy) return; const m = { ...this.q, tool, damp: 5, rate: 180, dt: this.acc }; this.acc = 0; if (this.w) { this.q = {}; this.busy = true; this.w.postMessage(m); } else if (this.run) { this.q = {}; this.busy = true; this.got(this.run(m)); } }
-  got(r) { this.busy = false; if (r.idle) { if (this.info) this.info.speed = 0; return; } const g = this.geo; this.info = r; for (const [k, d] of [['position', r.pos], ['normal', r.nor], ['rest', r.rest]]) { const a = g.attributes[k]; a.array.set(d); a.clearUpdateRanges(); a.addUpdateRange(0, d.length); a.needsUpdate = true; } g.index.array.set(r.idx); g.index.clearUpdateRanges(); g.index.addUpdateRange(0, r.idx.length); g.index.needsUpdate = true; g.setDrawRange(0, r.idx.length); }
+  step(dt, tool) { this.acc = Math.min(this.acc + dt, 1 / 40); if (this.busy) return; const m = { ...this.q, tool, damp: 9, rate: 180, dt: this.acc }; this.acc = 0; if (this.w) { this.q = {}; this.busy = true; this.w.postMessage(m); } else if (this.run) { this.q = {}; this.busy = true; this.got(this.run(m)); } }
+  got(r) { this.busy = false; if (r.idle) { if (this.info) this.info.speed = 0; return; } const g = this.geo; this.info = r; this.mix.value = r.mix; for (const [k, d] of [['position', r.pos], ['normal', r.nor], ['rest', r.rest], ['ta', r.ta], ['tb', r.tb]]) { const a = g.attributes[k]; a.array.set(d); a.clearUpdateRanges(); a.addUpdateRange(0, d.length); a.needsUpdate = true; } g.index.array.set(r.idx); g.index.clearUpdateRanges(); g.index.addUpdateRange(0, r.idx.length); g.index.needsUpdate = true; g.setDrawRange(0, r.idx.length); }
 }
 export function sandToy(ui) {
   const st = studio({ turn: 0, wall: 0x7f9fb8 }), S = st.set, cam = new THREE.PerspectiveCamera(30, 1, .1, 200), shake = new Shake(), E = new Sand(); S.rotation.y = -.42;
   const COL = { Rainbow: ['#e8265e', '#ff8a1f', '#ffd52e', '#2fb574', '#2b7de0'], Ocean: ['#0b4f8a', '#1583c4', '#36b8d6', '#9be3e0', '#f4ead0'], Candy: ['#ff5fa2', '#ffd9ea', '#b46cf0', '#ffd9ea', '#ff5fa2'], Purple: Array(5).fill('#8a4be0'), Green: Array(5).fill('#38a83a') };
   let col = 'Rainbow', tool = 'Knife', msg = '', gr = 0, first = true, sweep = 0, side = 1, on = false, soft = 0; const cs = [0, 1, 2, 3, 4].map(() => ({ value: new THREE.Color() })), uni = Object.fromEntries(cs.map((c, i) => ['c' + i, c]));
-  const mat = solid(new THREE.MeshPhysicalMaterial({ roughness: .95, sheen: .5, sheenRoughness: .55 }), `
-    vec3 p=v_rest*${C.toFixed(3)}; float k=clamp((p.y/${(2 * HY).toFixed(3)}+.5)*5.+.09*sin(p.x*3.1+p.z*2.)+.16*(vn(p*34.)-.5),0.,4.99); vec3 c=k<1.?c0:k<2.?c1:k<3.?c2:k<4.?c3:c4;
-    float a=h31(floor(p*88.)),b=vn(p*46.),d=vn(p*11.); c*=.60+.44*a+.24*(b-.5)+.14*(d-.5); float g=step(.984,h31(floor(p*105.)+3.)); c+=g*.33; diffuseColor.rgb=c; rough=mix(.95,.25,g);`, uni, 'ATTR vec3 rest;');
+  // matte grains: every speck is one little cube of a tilted lattice, so flat faces never lie along it and flicker
+  const TURN = 'const mat3 TW=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6);', GR = `vec3 ga=TW*v_ta*${C.toFixed(4)},gb=TW*v_tb*${C.toFixed(4)};float kb=sand_mix,ka=1.-kb,kn=1./sqrt(ka*ka+kb*kb);`;
+  const mat = solid(new THREE.MeshPhysicalMaterial({ roughness: 1, specularIntensity: .25 }), `
+    ${TURN} ${GR} vec3 p=v_rest*${C.toFixed(4)}; float edge=vn(ga*52.)*ka+vn(gb*52.)*kb-.5; float k=clamp((p.y/${(2 * HY).toFixed(3)}+.5)*5.+.05*sin(p.x*3.1+p.z*2.)+.22*edge,0.,4.99); vec3 c=k<1.?c0:k<2.?c1:k<3.?c2:k<4.?c3:c4;
+    float s1=(h31(floor(ga*92.))-.5)*ka+(h31(floor(gb*92.))-.5)*kb, s2=(h31(floor(ga*47.)+7.)-.5)*ka+(h31(floor(gb*47.)+7.)-.5)*kb, s3=(vn(ga*9.)-.5)*ka+(vn(gb*9.)-.5)*kb; c*=.86+(.42*s1+.2*s2+.12*s3)*kn;
+    c+=.16*(step(.988,h31(floor(ga*100.)+3.))*ka+step(.988,h31(floor(gb*100.)+3.))*kb); diffuseColor.rgb=c; rough=1.;`, { ...uni, sand_mix: E.mix }, 'ATTR vec3 rest;ATTR vec3 ta;ATTR vec3 tb;');
   const base = mat.onBeforeCompile; mat.onBeforeCompile = s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-    {vec3 q=v_rest*${C.toFixed(3)};vec3 e=vec3(vn(q*70.),vn(q*70.+9.),vn(q*70.+21.))-.5,f=vec3(vn(q*19.+3.),vn(q*19.+13.),vn(q*19.+31.))-.5;normal=normalize(normal+e*.62+f*.3);}`); };
+    {vec3 qa=floor(ga*92.),qb=floor(gb*92.);vec3 e=(vec3(h31(qa),h31(qa+9.),h31(qa+21.))-.5)*ka+(vec3(h31(qb),h31(qb+9.),h31(qb+21.))-.5)*kb;normal=normalize(normal+e*.55*kn);}`); };
   const body = new THREE.Mesh(E.geo, mat); body.scale.setScalar(C); body.position.set(-32 * C, -14 * C, -32 * C); body.castShadow = body.receiveShadow = true; body.frustumCulled = false; S.add(body);
   // a few loose grains that fall from the cut and lie where they land
   const N = phone ? 700 : 1600, gm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: .9 }), N), o = new THREE.Object3D(), c = new THREE.Color(); gm.frustumCulled = false; gm.castShadow = gm.receiveShadow = true; S.add(gm); const X = new Float32Array(N * 3), U = new Float32Array(N * 3), live = new Uint8Array(N); let gi = 0; for (let i = 0; i < N; i++)gm.setColorAt(i, c);
@@ -31,7 +34,7 @@ export function sandToy(ui) {
   const blade = new Blade(S, 1.75), NB = { Knife: 1, Comb: 3 }, GAP = .66, add = (g, m, y, p) => { const q = new THREE.Mesh(g, m); q.position.y = y; q.castShadow = true; p.add(q); return q; }, grip = new THREE.MeshPhysicalMaterial({ color: 0x17324a, roughness: .35, clearcoat: .8 }), RS = .62, RB = .27;
   const stamp = new THREE.Group(); add(new THREE.CylinderGeometry(RS, RS, .12, 64), steel({ roughness: .25 }), .06, stamp); add(new THREE.CylinderGeometry(.09, .13, .7, 32), grip, .45, stamp); add(new THREE.SphereGeometry(.2, 32, 24), grip, .85, stamp); S.add(stamp);
   const ball = add(new THREE.SphereGeometry(RB, 48, 32), steel({ roughness: .07 }), 0, S); let sx = 0, sz = 0, sy = 1.9, poke = null; const pb = V(0, 2, 0), aim = V(0, 0, 0), ray = new THREE.Raycaster(), pl = new THREE.Plane(), v = V(0, 0, 0);
-  function reset() { cs.forEach((q, i) => q.value.set(COL[col][i])); const b = { material: [7500, 1800, 1e9, 30 / C, .3, .006, 6 / C, 0], creep: .4, ceil: 1.3, pack: .03, ped: Math.round(2.02 / C), clear: 1, add: [[0, 32, 14 + HY / C, 32, HX / C, HY / C, HZ / C, 0, 0]] }; E.first = b; E.q = { ...b }; live.fill(0); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < N; i++)gm.setMatrixAt(i, o.matrix); gm.instanceMatrix.needsUpdate = true; msg = ''; sweep = 0; poke = null; }
+  function reset() { cs.forEach((q, i) => q.value.set(COL[col][i])); const b = { material: [7500, 1800, 1e9, 42 / C, .4, .006, 6 / C, 0], creep: .4, ceil: 1.3, pack: .03, ped: Math.round(2.02 / C), clear: 1, add: [[0, 32, 14 + HY / C, 32, HX / C, HY / C, HZ / C, 0, 0]] }; E.first = b; E.q = { ...b }; live.fill(0); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < N; i++)gm.setMatrixAt(i, o.matrix); gm.instanceMatrix.needsUpdate = true; msg = ''; sweep = 0; poke = null; }
   function setTool(x) { tool = x; if (NB[x]) blade.knife(NB[x], GAP); blade.state = null; poke = null; msg = ''; }
   // sand on each side of x: the knife nudges the smaller part away
   function split(x) { const p = E.info?.pos; if (!p) return [0, 0]; let l = 9, r = -9; for (let i = 0; i < p.length; i += 9) { const q = (p[i] - 32) * C; if (q < l) l = q; if (q > r) r = q; } return [x - l, r - x]; }
@@ -48,9 +51,9 @@ export function sandToy(ui) {
     },
     key(d) { first = false; on = d; if (NB[tool]) blade.press(d); }, nudge(x) { aim.x = clamp(aim.x + x * .12, -1.9, 1.9); },
     update(dt, t) {
-      if (first) aim.x = .95 + Math.sin(t * .9) * .12; let T = null, work = 0; blade.g.visible = !!NB[tool]; stamp.visible = tool === 'Stamp'; ball.visible = tool === 'Poke' && !!poke;
+      if (first) aim.x = .7; let T = null, work = 0; blade.g.visible = !!NB[tool]; stamp.visible = tool === 'Stamp'; ball.visible = tool === 'Poke' && !!poke;
       if (NB[tool]) {
-        const n = NB[tool]; let hit = 0; if (sweep > 0) { sweep -= dt; const q = Math.max(0, sweep / .42), vx = side * 1.15 * Math.sin(q * Math.PI); blade.x += vx * dt; blade.g.position.set(blade.x, blade.y = .03, 0); blade.g.rotation.z = -side * .2 * Math.sin(q * Math.PI); if (sweep <= 0) { blade.aim = blade.x; blade.state = 'up'; } } else { blade.aim = aim.x; blade.g.rotation.z *= 1 - ease(12, dt); hit = blade.update(dt, t, TOP + .03, 1.35); }
+        const n = NB[tool]; let hit = 0; if (sweep > 0) { sweep -= dt; const q = Math.max(0, sweep / .42), vx = side * 1.15 * Math.sin(q * Math.PI); blade.x += vx * dt; blade.g.position.set(blade.x, blade.y = .03, 0); blade.g.rotation.z = -side * .2 * Math.sin(q * Math.PI); if (sweep <= 0) { blade.aim = blade.x; blade.state = 'up'; } } else { blade.aim = aim.x; blade.g.rotation.z *= 1 - ease(12, dt); hit = blade.update(dt, 0, TOP + .03, 1.35); }
         if (blade.y < TOP + .1) T = { k: 'blade', n, x: 32 + (blade.x - (n - 1) / 2 * GAP) / C, gap: GAP / C, y: 14 + blade.y / C, w: n > 1 ? .7 : .8 };
         work = blade.inside ? 1 : sweep > 0 ? .5 : 0; if (blade.inside && (gr -= dt) < 0) { gr = .03; if (Math.random() < .3) buzz(4); for (let i = 0; i < 3; i++) { const s = Math.random() < .8 ? 1 : -1, x = blade.x + ((Math.random() * n | 0) - (n - 1) / 2) * GAP; if (Math.abs(x) < HX && E.info && blade.y < under(x, s * HZ * .85, .16)) grain(x + rand(-.03, .03), Math.max(.03, blade.y + rand(0, .08)), s * (HZ + .02), rand(-.2, .2), rand(0, .3), s * rand(.05, .6)); } }
         if (hit) { const [l, r] = split(blade.x); if (l > .05 && r > .05 || n > 1) { sound.play('soft', { gain: .5, rate: 1.1 }); sound.play('crunch', { gain: .3, rate: .7, cut: 3200, room: .06 }); buzz(14); shake.hit(.15); if (n === 1) { side = r < l ? 1 : -1; if (Math.min(l, r) < 1.1) sweep = .42; } } }

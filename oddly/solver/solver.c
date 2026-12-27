@@ -21,7 +21,7 @@ typedef v128_t V;
 #define SPL wasm_f32x4_splat
 typedef struct { V x, v, c0, c1, c2; float s[6], J, t;
 #ifdef SAND
-  V r; // where this grain sat in the block, so colours and texture move with it
+  V r, a, b; // where this grain sat in the block (for its colour), and where it was at two recent moments (for the fine texture)
 #endif
 } P;   // s: xx yy zz xy xz yz
 static P ps[MAXP], tmp[MAXP];
@@ -40,6 +40,7 @@ static float plY=1e9f, plV=0, plR=0, plF=0;
 #ifdef SAND
 // Kinetic sand: stands on its own up to a limit, and past it flows slowly instead of snapping back (taup).
 // Blades are thin upright walls across z: count, first x, spacing, lower edge, half thickness, sideways and downward speed.
+static float still=0; EX void stick(float s){still=s;}
 static float relief=0; EX void loosen(float r){relief=r;}
 static float taup=.1f,plX=0,plZ=0,kx=0,kgap=1,ky=1e9f,kw=1,kvx=0,kvy=0; static int kn=0;
 static float ceil_=3,pack=0; EX void creep(float t,float c,float p){taup=t;ceil_=c;pack=p;} // c: most it can carry, times its limit. p: how fast squeezed sand settles into its new shape
@@ -86,7 +87,8 @@ EX int add(int shape,float x,float y,float z,float hx,float hy,float hz,float vy
     p->v=wasm_f32x4_make(0,vy,0,0); p->c0=p->c1=p->c2=SPL(0);
     for(int m=0;m<6;m++)p->s[m]=0; p->J=1;p->t=t; a++;
 #ifdef SAND
-    p->r=wasm_f32x4_make(i,j,k,1);
+    p->r=wasm_f32x4_make(i,j,k,0); p->a=p->b=p->x;
+    { float w=grav*(hy-j); p->J=1-w/(3*K); p->s[0]=p->s[2]=w/3; p->s[1]=-2*w/3; } // already carrying its own weight, so a new block does not sag like jelly
 #endif
   } return a;
 }
@@ -133,6 +135,9 @@ EX void step(float dt){
   for(int z=lo[2];z<hi[2];z++)for(int y=lo[1];y<hi[1];y++){ V*g=grid+(z*NY+y)*NX;
     for(int x=lo[0];x<hi[0];x++){ float m=wasm_f32x4_extract_lane(g[x],3); if(m<=0)continue;
       float v[4]; wasm_v128_store(v,MUL(g[x],SPL(1/m))); v[1]-=grav*dt; {float q=1/(1+drag*dt);v[0]*=q;v[1]*=q;v[2]*=q;}
+#ifdef SAND
+      if(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]<still*still)v[0]=v[1]=v[2]=0; // static friction: a nudge too small to matter moves nothing
+#endif
       float dx=x-cx,dz=z-cz;
       if(y<=top&&__builtin_fabsf(dx)<=ped&&__builtin_fabsf(dz)<=ped){
         if(y>top-2){ v[0]*=slip;v[2]*=slip; if(v[1]<0)v[1]=0; } else v[0]=v[1]=v[2]=0; }
@@ -338,18 +343,23 @@ EX int mesh(float iso,float floorY){
   return nv;
 }
 #ifdef SAND
-static V rg[NX*NY*NZ]; static float rest[MAXV*3]; EX float*restP(void){return rest;}
+static V rg[3][NX*NY*NZ]; static float rest[MAXV*3],texA[MAXV*3],texB[MAXV*3]; EX float*restP(void){return rest;} EX float*texAP(void){return texA;} EX float*texBP(void){return texB;}
 EX float speed(void){ V m=SPL(0); for(int i=0;i<n;i++)if(wasm_f32x4_extract_lane(ps[i].x,1)>top)m=wasm_f32x4_max(m,wasm_f32x4_abs(ps[i].v)); float a[4];wasm_v128_store(a,m);return mx(a[0],mx(a[1],a[2])); }
-// give every surface point the original position of the sand around it
+// start one of the two textures afresh from where the sand is now
+EX void anchor(int k){ for(int i=0;i<n;i++)if(k)ps[i].b=ps[i].x;else ps[i].a=ps[i].x; }
+// Give every surface point its colour and texture coordinates. What gets averaged is how far the sand has moved, not
+// where it came from: sand that has not moved then keeps a perfectly still, undistorted texture.
 EX void restOf(void){
-  __builtin_memset(rg,0,sizeof rg);
-  for(int i=0;i<n;i++){float X[4];wasm_v128_store(X,ps[i].x);int a=(int)X[0],b=(int)X[1],c=(int)X[2];float f=X[0]-a,g=X[1]-b,h=X[2]-c;
-    for(int m=0;m<8;m++){float w=((m&1)?f:1-f)*((m&2)?g:1-g)*((m&4)?h:1-h);V*q=rg+((c+(m>>2))*NY+b+(m>>1&1))*NX+a+(m&1);*q=ADD(*q,MUL(ps[i].r,SPL(w)));}}
-  for(int i=0;i<nv;i++){float*p=pos+i*3;int a=(int)p[0],b=(int)p[1],c=(int)p[2];float f=p[0]-a,g=p[1]-b,h=p[2]-c;V s=SPL(0);
-    for(int m=0;m<8;m++){float w=((m&1)?f:1-f)*((m&2)?g:1-g)*((m&4)?h:1-h)+1e-4f;s=ADD(s,MUL(rg[((c+(m>>2))*NY+b+(m>>1&1))*NX+a+(m&1)],SPL(w)));}
-    float q[4];wasm_v128_store(q,s);
-    for(int R=1;R<4&&q[3]<1e-6f;R++){ for(int z=c-R;z<=c+1+R;z++)for(int y=b-R;y<=b+1+R;y++)for(int x=a-R;x<=a+1+R;x++)if(x>=0&&y>=0&&z>=0&&x<NX&&y<NY&&z<NZ)s=ADD(s,rg[(z*NY+y)*NX+x]); wasm_v128_store(q,s); } // out on the skin: look further
-    float w=1/(q[3]+1e-9f);rest[i*3]=q[0]*w;rest[i*3+1]=q[1]*w;rest[i*3+2]=q[2]*w;}
+  if(!n)return; V a=ps[0].x,b=a; for(int i=1;i<n;i++){a=wasm_f32x4_min(a,ps[i].x);b=wasm_f32x4_max(b,ps[i].x);}
+  float A[4],B[4];wasm_v128_store(A,a);wasm_v128_store(B,b);int M[3]={NX,NY,NZ},l[3],h[3];for(int k=0;k<3;k++){l[k]=(int)A[k]-5;h[k]=(int)B[k]+6;if(l[k]<0)l[k]=0;if(h[k]>M[k])h[k]=M[k];}
+  for(int g=0;g<3;g++)for(int z=l[2];z<h[2];z++)for(int y=l[1];y<h[1];y++)__builtin_memset(rg[g]+(z*NY+y)*NX+l[0],0,(h[0]-l[0])*16);
+  for(int i=0;i<n;i++){P*p=ps+i;float X[4],w[3][3];wasm_v128_store(X,p->x);int c[3];for(int k=0;k<3;k++){c[k]=(int)(X[k]-.5f);weights(X[k]-c[k],w[k]);}
+    V one=wasm_f32x4_make(0,0,0,1),u0=ADD(SUB(p->r,p->x),one),u1=SUB(p->a,p->x),u2=SUB(p->b,p->x);
+    for(int z=0;z<3;z++)for(int y=0;y<3;y++)for(int x=0;x<3;x++){int o=((c[2]+z)*NY+c[1]+y)*NX+c[0]+x;V q=SPL(w[2][z]*w[1][y]*w[0][x]);rg[0][o]=ADD(rg[0][o],MUL(u0,q));rg[1][o]=ADD(rg[1][o],MUL(u1,q));rg[2][o]=ADD(rg[2][o],MUL(u2,q));}}
+  for(int i=0;i<nv;i++){float*p=pos+i*3,w[3][3];int c[3];for(int k=0;k<3;k++){c[k]=(int)(p[k]-.5f);if(c[k]<0)c[k]=0;if(c[k]>M[k]-3)c[k]=M[k]-3;weights(p[k]-c[k],w[k]);}
+    V s0=SPL(0),s1=s0,s2=s0;for(int z=0;z<3;z++)for(int y=0;y<3;y++)for(int x=0;x<3;x++){int o=((c[2]+z)*NY+c[1]+y)*NX+c[0]+x;V q=SPL(w[2][z]*w[1][y]*w[0][x]);s0=ADD(s0,MUL(rg[0][o],q));s1=ADD(s1,MUL(rg[1][o],q));s2=ADD(s2,MUL(rg[2][o],q));}
+    float a0[4],a1[4],a2[4];wasm_v128_store(a0,s0);wasm_v128_store(a1,s1);wasm_v128_store(a2,s2);float g=a0[3]>1e-9f?1/a0[3]:0;
+    for(int k=0;k<3;k++){rest[i*3+k]=p[k]+a0[k]*g;texA[i*3+k]=p[k]+a1[k]*g;texB[i*3+k]=p[k]+a2[k]*g;}}
 }
 #endif
 void*memset(void*d,int c,unsigned long n_){unsigned char*p=d;while(n_--)*p++=c;return d;}
