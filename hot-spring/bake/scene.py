@@ -308,8 +308,10 @@ def build():
 
     # kenninji-gaki: closed split bamboo, five rails, palm-rope ties, a rain cap
     B=Mesh();K=Mesh();Q=Mesh()
+    dark=Mesh() # stands inside the fences and the back wall, so no light slips between slats
     def fence(p,q,h=1.85,base=None):
         p=V(p);q=V(q);d=(q-p);L=d.length;d/=L;n=V((d.y,-d.x,0));k=int(L/1.8)+1
+        m_=int(L/.15)+1;pt=[p+d*L*i/m_-n*.003 for i in range(m_+1)];g_=[ground(c.x,c.y) for c in pt];dark.add([(c.x,c.y,z) for c,g in zip(pt,g_) for z in(min(g,.5)-.05,max(g,0)+h)],[(2*i,2*i+2,2*i+3,2*i+1) for i in range(m_)],[[(0,0)]*4]*m_)
         for i in range(k+1):
             c=p+d*L*i/k-n*.05;zb=ground(c.x,c.y);tube(Q,[(c.x,c.y,zb-.3),(c.x,c.y,zb+h+.02)],.047,10,.55,(1/1.89,.08))
         t=0
@@ -339,6 +341,7 @@ def build():
         for i in range(int(L/.3)+2):c=p+d*min(L,i*.3);cap.append((c.x,c.y,max(ground(c.x,c.y),0)+h+.02))
         tube(B,cap,.048,12,.8)
     fence((-6.3,-7.0,0),(-6.3,1.2,0));fence((-6.3,1.2,0),(-7.4,4.6,0));fence((6.9,-1.5,0),(6.9,-7.0,0));fence((6.9,-7.0,0),(3.4,-7.05,0));fence((-3.4,-7.05,0),(-6.3,-7.0,0))
+    dark.add([(-3.27,-6.55,.235),(3.27,-6.55,.235),(3.27,-6.55,2.165),(-3.27,-6.55,2.165)],[(0,1,2,3)],[[(0,0)]*4]);OUT['gapfill']=dark.make('gapfill',boo,True)
     fen=[B.make('fence',boo,True,angle=60),K.make('ropes',rope,True),Q.make('fenceposts',post,True)]
 
     # yukimi-doro: the low, wide-hatted snow-viewing lantern. Proportions from a 1.5 shaku lantern (500 wide, 630 high), scaled up

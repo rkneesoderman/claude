@@ -59,7 +59,7 @@ void main(){
   o=vec4(out_(mist(c*C*uR,P)),a);}`;
 const FS_GLOW=HEAD+COMMON+`
 in vec3 P,N,C;in vec2 U;flat in int K;uniform float uClip;out vec4 o;
-void main(){if(P.y<uClip)discard;vec3 c=K==21?vec3(9.,4.1,1.3)*(1.+.12*sin(uT*9.+P.x*3.)*sin(uT*5.3)):vec3(3.3,1.72,.70)*(.55+.45*exp(-pow((P.y-1.90)*9.,2.)))*(.86+.14*n2(P.xy*vec2(160.,9.)+P.z*70.));o=vec4(out_(mist(c,P)),1.);}`;
+void main(){if(P.y<uClip)discard;vec3 c=K==22?vec3(.006,.004,.003):K==21?vec3(9.,4.1,1.3)*(1.+.12*sin(uT*9.+P.x*3.)*sin(uT*5.3)):vec3(3.3,1.72,.70)*(.55+.45*exp(-pow((P.y-1.90)*9.,2.)))*(.86+.14*n2(P.xy*vec2(160.,9.)+P.z*70.));o=vec4(out_(mist(c,P)),1.);}`;
 const VS_FULL=HEAD+`uniform mat4 uCam;uniform vec4 uPr;out vec3 D;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(q,1.,1.);D=mat3(uCam)*vec3((q.x+uPr.z)/uPr.x,(q.y+uPr.w)/uPr.y,-1.);}`;
 const FS_SKY=HEAD+COMMON+`in vec3 D;uniform sampler2D uFar;uniform float uFarR,uFlip;out vec4 o;
 void main(){vec3 d=normalize(D);d.y*=uFlip;vec2 q=vec2(atan(d.x,-d.z)/6.2831853+.5,.5-asin(clamp(d.y,-1.,1.))/PI);vec3 c=textureLod(uFar,q,0.).rgb;c=c*c*c*uFarR;o=vec4(out_(mist(c,uEye+d*22.)),1.);}`;

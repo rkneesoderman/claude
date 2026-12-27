@@ -9,7 +9,7 @@ def sel(*o):
     bpy.ops.object.select_all(action='DESELECT')
     for x in o:x.select_set(True)
     vl.objects.active=o[0]
-far=[o for n,o in O.items() if n.startswith('fir') and o.location.y>NEAR];firs=[o for n,o in O.items() if n.startswith('fir') and o.location.y<=NEAR];glow=[O['andonpaper']]+[o for n,o in O.items() if n.startswith('flame')];water=O['water']
+far=[o for n,o in O.items() if n.startswith('fir') and o.location.y>NEAR];firs=[o for n,o in O.items() if n.startswith('fir') and o.location.y<=NEAR];glow=[O['andonpaper']]+[o for n,o in O.items() if n.startswith(('flame','gapfill'))];water=O['water']
 stat=[o for o in O.values() if o not in far and o not in firs and o not in glow and o is not water]
 
 # ---- lighter meshes. The scans keep their own uv, so their normal maps still carry the fine detail into the bake ----
@@ -89,12 +89,23 @@ RF=f'{OUTD}/../range.json';RNG=json.load(open(RF)) if os.environ.get('REUSE') el
 def save(a,n,q=88):
     r=float(np.percentile(a[a.max(2)>0],99.7));a=np.cbrt(np.clip(a/r,0,1));rs=np.random.default_rng(1).random(a.shape[:2])[:,:,None]-.5
     Image.fromarray(np.clip(a*255+.5+rs*.6,0,255).astype('u1')[::-1]).save(f'{OUTD}/{n}.webp',quality=q,method=5);RNG[n]=r;json.dump(RNG,open(RF,'w'));log('saved',n,round(r,3),os.path.getsize(f'{OUTD}/{n}.webp')//1024,'KB')
+def heal(l,al):
+    # snow tucked under a neighbour bakes black, and that black would bleed into the visible edge: carry the nearest lit snow in
+    from scipy import ndimage as nd
+    m=l.mean(2);snow=al.min(2)>.6;bad=snow&(m<.3*np.median(m[snow&(m>.004)]));i=nd.distance_transform_edt(~(snow&~bad),return_distances=False,return_indices=True)
+    q=l[i[0],i[1]];q=np.dstack([nd.gaussian_filter(q[:,:,k],3) for k in range(3)]);w=nd.gaussian_filter(bad.astype('f'),1.2)[:,:,None]*snow[:,:,None];log('healed %.1f%% of the snow'%(100*bad.sum()/max(snow.sum(),1)));return l*(1-w)+q*w
 for nm,o in AT:
-    if os.environ.get('REUSE'):continue
+    # REUSE=ab carries on from the light of the last bake. Packing is not repeatable, so the layout is kept beside it
+    uf_=f'{OUTD}/../{nm}_uv.npy';lay=o.data.uv_layers['bake'].data;u_=np.empty(len(lay)*2,'f')
+    if nm in os.environ.get('REUSE',''):
+        if os.path.exists(uf_):
+            q=np.load(uf_);assert len(q)==len(u_),'the model changed: run the full bake';lay.foreach_set('uv',q)
+        lit,alb=[np.load(f'{OUTD}/../{nm}_{k}.npy').astype('f') for k in('lit','alb')];save(np.maximum(heal(lit,alb),0)*alb,'atlas-'+nm);continue
+    lay.foreach_get('uv',u_);np.save(uf_,u_)
     alb=bake(o,SZ,'DIFFUSE',1,{'COLOR'});log('colour',nm);lit=bake(o,SZ,'DIFFUSE',SPP,{'DIRECT','INDIRECT'});log('light',nm)
     try:lit=dn(lit,alb.copy(),None);log('denoised')
     except Exception as e:log('no denoise',e)
-    np.save(f'{OUTD}/../{nm}_alb.npy',alb.astype('f2'));np.save(f'{OUTD}/../{nm}_lit.npy',lit.astype('f2'));save(np.maximum(lit,0)*alb,'atlas-'+nm)
+    np.save(f'{OUTD}/../{nm}_alb.npy',alb.astype('f2'));np.save(f'{OUTD}/../{nm}_lit.npy',lit.astype('f2'));save(np.maximum(heal(lit,alb),0)*alb,'atlas-'+nm)
 
 # ---- geometry out ----
 def f16(x):return np.asarray(x,'<f4').tobytes()
@@ -125,7 +136,7 @@ for o in firs:
     mi=np.empty(len(o.data.polygons),'i');o.data.polygons.foreach_get('material_index',mi);lv=np.empty(len(o.data.loops),'i');o.data.loops.foreach_get('vertex_index',lv);pi=np.repeat(np.arange(len(mi)),[p.loop_total for p in o.data.polygons]);q[lv]=[10+[j for j,s in enumerate(('twigs','dead','branches')) if s in o.data.materials[k].name][0] for k in mi[pi]];g.data.foreach_set('value',q)
 sel(*firs);bpy.ops.object.join();F=vl.objects.active;bpy.ops.object.transform_apply(location=True,rotation=True,scale=True);q=np.empty(len(F.data.vertices)*4,'f');F.data.color_attributes['lit'].data.foreach_get('color',q);pack(F,'mesh-fir','UVMap',True,np.round(np.sqrt(np.clip(q.reshape(-1,4)[:,:3]/r,0,1))*255))
 # things that shine by themselves, and the colours of the scanned firs
-for o in glow:g=o.data.attributes.new('kind','FLOAT','POINT');g.data.foreach_set('value',np.full(len(o.data.vertices),20 if 'paper' in o.name else 21,'f'))
+for o in glow:g=o.data.attributes.new('kind','FLOAT','POINT');g.data.foreach_set('value',np.full(len(o.data.vertices),20 if 'paper' in o.name else 22 if 'gap' in o.name else 21,'f'))
 sel(*glow);bpy.ops.object.join();GL_=vl.objects.active;bpy.ops.object.transform_apply(location=True,rotation=True,scale=True);pack(GL_,'mesh-glow','UVMap')
 glow=[GL_]
 def firtex():
@@ -152,6 +163,6 @@ pano('env',(0,.3,.5),1024,512,SPP*2)
 for o in [AT[0][1],F,water,GL_]:o.visible_camera=False
 gone=AT[1][1]
 # keep only the far slope and far firs in this one
-gone.visible_camera=False;M=scene.Mesh();xs=np.linspace(-26,26,90);ys=np.linspace(NEAR-3,34,50);P=[(x,y,scene.ground(x,y)+.3) for x in xs for y in ys];Fq=[(i*50+j,(i+1)*50+j,(i+1)*50+j+1,i*50+j+1) for i in range(89) for j in range(49)];M.add(P,Fq,[[(0,0)]*4 for _ in Fq]);sl=M.make('farslope',bpy.data.materials['snow'],True,angle=180)
+gone.hide_render=True;M=scene.Mesh();xs=np.linspace(-75,75,90);ys=np.linspace(-60,60,110);P=[(x,y,scene.ground(x,y)+.3) for x in xs for y in ys];Fq=[(i*110+j,(i+1)*110+j,(i+1)*110+j+1,i*110+j+1) for i in range(89) for j in range(109)];M.add(P,Fq,[[(0,0)]*4 for _ in Fq]);sl=M.make('farslope',bpy.data.materials['snow'],True,angle=180)
 pano('far',(0,-1.5,1.6),4096 if DRAFT else 6144,2048 if DRAFT else 3072,max(12,SPP//2),90)
 json.dump(dict(range=RNG,mesh=META,lights=LIGHTS),open(f'{OUTD}/scene.json','w'));log('done',sum(os.path.getsize(f'{OUTD}/{f}') for f in os.listdir(OUTD))/1e6,'MB')

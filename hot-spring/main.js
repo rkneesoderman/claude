@@ -32,9 +32,17 @@ const img=async n=>{const i=new Image();i.src='baked/'+n+'.webp';await i.decode(
 async function mesh(n){
   const q=await fetch('baked/'+n+'.bin');if(!q.ok)throw Error(n);let b=await q.arrayBuffer();const h=new Uint8Array(b,0,2);
   if(h[0]===31&&h[1]===139)b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();note();return b}
+// sort the triangles into 2.5 m tiles so that tiles out of view can be skipped
+function tiles(m,b){
+  const p=new Uint16Array(b,0,m.v*10),ix=new Uint32Array(b.slice(m.v*20,m.v*20+m.i*4)),t=m.i/3,s=m.hi.map((x,i)=>(x-m.lo[i])/65535),X=Math.ceil((m.hi[0]-m.lo[0])/2.5)||1,Y=Math.ceil((m.hi[1]-m.lo[1])/2.5)||1,c=new Uint32Array(X*Y+1),k=new Uint16Array(t);
+  for(let i=0;i<t;i++){const v=ix[i*3]*10,q=Math.min(X-1,p[v]*s[0]/2.5|0)+X*Math.min(Y-1,p[v+1]*s[1]/2.5|0);k[i]=q;c[q+1]++}
+  for(let i=0;i<X*Y;i++)c[i+1]+=c[i];const o=new Uint32Array(m.i),at=c.slice(),B=Array.from({length:X*Y},()=>[1e9,1e9,1e9,-1e9,-1e9,-1e9]);
+  for(let i=0;i<t;i++){const j=at[k[i]]++,q=B[k[i]];for(let e=0;e<3;e++){const v=ix[i*3+e];o[j*3+e]=v;for(let a=0;a<3;a++){const w=p[v*10+a];if(w<q[a])q[a]=w;if(w>q[a+3])q[a+3]=w}}}
+  m.t=B.map((q,i)=>{const a=q.map((w,j)=>w*s[j%3]+m.lo[j%3]);return{b:[a[0],a[2],-a[4],a[3],a[5],-a[1]],s:c[i]*3,n:(c[i+1]-c[i])*3}}).filter(q=>q.n);return o}
+const seen=(b,M)=>{let out=31;for(let i=0;i<8&&out;i++){const x=b[i&1?3:0]+(i&1?.1:-.1),y=b[i&2?4:1]+(i&2?.1:-.1),z=b[i&4?5:2]+(i&4?.1:-.1),X=M[0]*x+M[4]*y+M[8]*z+M[12],Y=M[1]*x+M[5]*y+M[9]*z+M[13],W=M[3]*x+M[7]*y+M[11]*z+M[15];out&=(X<-W?1:0)|(X>W?2:0)|(Y<-W?4:0)|(Y>W?8:0)|(W<0?16:0)}return!out};
 function upload(n,b){const m=D.mesh[n],a=gl.createVertexArray(),A=gl.ARRAY_BUFFER;gl.bindVertexArray(a);gl.bindBuffer(A,gl.createBuffer());gl.bufferData(A,new Uint8Array(b,0,m.v*20),gl.STATIC_DRAW);
   [[3,gl.UNSIGNED_SHORT,1,0],[2,gl.UNSIGNED_BYTE,0,6],[2,gl.UNSIGNED_SHORT,1,8],[3,gl.BYTE,1,12],[4,gl.UNSIGNED_BYTE,1,16]].forEach(([k,t,z,o],i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,k,t,!!z,20,o)});
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint8Array(b,m.v*20,m.i*4),gl.STATIC_DRAW);gl.bindVertexArray(null);Me[n]={a,...m,sz:m.hi.map((x,i)=>x-m.lo[i])}}
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,tiles(m,b),gl.STATIC_DRAW);gl.bindVertexArray(null);Me[n]={a,...m,sz:m.hi.map((x,i)=>x-m.lo[i])}}
 async function load(){
   const q=await fetch('baked/scene.json');if(!q.ok)throw Error('scene');D=await q.json();note();const names=Object.keys(D.mesh);
   const[ms,a,b,f,e,w,fi]=await Promise.all([Promise.all(names.map(mesh)),...['atlas-a','atlas-b','far','env','waterlight','fir'].map(img)]);
@@ -62,7 +70,7 @@ function step(p,x,z){if(free(x,z)){p[0]=x;p[2]=z}else if(free(x,p[2]))p[0]=x;els
 
 // ---------- state ----------
 const me={p:[.5,1.84,4.7],yaw:.12,pitch:-.12,goal:null,sit:false},keys=new Set(),rig={p:[0,DECK,4.2],yaw:0,tall:0,sit:0};
-let session=null,refSpace=null,last=0,time=0,hands=[],ptr=null,mirrorOn=Q.get('mirror')!=='0',slow=0;
+let session=null,refSpace=null,last=0,time=0,hands=[],ptr=null,mirrorOn=Q.has('mirror')?Q.get('mirror')!=='0':!/Android|Quest|iPhone|iPad/i.test(navigator.userAgent),slow=0;
 const rings=new Float32Array(48);let ringAt=0;
 function ring(x,z,a){const y=rim(x,z);if(y>1)return false;for(let i=0;i<12;i++)if(rings[i*4+3]&&rings[i*4+2]<.16&&Math.hypot(rings[i*4]-x,rings[i*4+1]-z)<.12)return false;rings.set([x,z,0,Math.min(a,.3)],ringAt*4);ringAt=(ringAt+1)%12;return true}
 
@@ -73,7 +81,7 @@ function sizeMirror(m,w,h){if(m.w===w&&m.h===h)return;m.w=w;m.h=h;const T=gl.TEX
 function bind(u,name,unit,t,T=gl.TEXTURE_2D){if(u[name]===undefined)return;gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(T,t);gl.uniform1i(u[name],unit)}
 function scene(cam,P,eye,clip,mirrored){
   const VP=mmul(P,mirrored?mmul(rigidInv(cam),MIRROR):rigidInv(cam)),use=k=>{const{p,u}=X[mirrored?k+'M':k]||X[k];gl.useProgram(p);bind(u,'uEnv',0,Tx.env);gl.uniform1f(u.uEnvR,D.range.env);gl.uniform1f(u.uT,time);gl.uniform1f(u.uExp,3.8);gl.uniform3fv(u.uEye,eye);gl.uniform4fv(u.uL,L);gl.uniform3fv(u.uLC,LC);gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uCam,false,cam);gl.uniform1f(u.uClip,clip);return u};
-  const draw=(u,n)=>{const m=Me[n];gl.uniform3fv(u.uLo,m.lo);gl.uniform3fv(u.uSz,m.sz);gl.uniform1f(u.uUs,m.us);gl.bindVertexArray(m.a);gl.drawElements(gl.TRIANGLES,m.i,gl.UNSIGNED_INT,0)};
+  const draw=(u,n)=>{const m=Me[n];gl.uniform3fv(u.uLo,m.lo);gl.uniform3fv(u.uSz,m.sz);gl.uniform1f(u.uUs,m.us);gl.bindVertexArray(m.a);let a=-1,e=-1;const go=()=>{if(a>=0)gl.drawElements(gl.TRIANGLES,e-a,gl.UNSIGNED_INT,a*4)};for(const t of m.t)if(seen(t.b,VP)){if(t.s!==e){go();a=t.s}e=t.s+t.n}go()};
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
   let u=use('stat');for(const k of['a','b']){bind(u,'uTex',1,Tx[k]);gl.uniform1f(u.uR,D.range['atlas-'+k]);draw(u,'mesh-'+k)}
   u=use('glow');draw(u,'mesh-glow');
