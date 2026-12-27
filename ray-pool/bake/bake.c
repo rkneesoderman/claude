@@ -147,25 +147,46 @@ static void lights(void){
   S[2]=(sky_t){dirOf(28,.5f),V(0,0,0),V(.010f,.018f,.055f),V(.025f,.040f,.095f),1,70,3,2.5f};}
 static float vn(float x,float y){int i=floorf(x),j=floorf(y);float a=x-i,b=y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);return(hash2(i,j)*(1-a)+hash2(i+1,j)*a)*(1-b)+(hash2(i,j+1)*(1-a)+hash2(i+1,j+1)*a)*b;}
 static float fbm(float x,float y){float s=0,a=.5f;for(int i=0;i<6;i++){s+=a*vn(x,y);x=x*2.03f+7.1f;y=y*2.03f+3.7f;a*=.5f;}return s/.984f;}
-static v3 skyc(int t,v3 d,int full){
-  sky_t*s=S+t;float cs=fmaxf(dot(d,s->sun),0);v3 c;
-  if(d.y<0){
-    float k=1/(-d.y+.012f),x=d.x*k,z=d.z*k,g=(fbm(x*2.2f,z*2.2f)-.5f)*sstep(0,-.05f,d.y);
-    float ax=clampf(powf(-d.y,.35f)*1.5f,0,1);c=lerp3(s->hor,add(had(s->zen,V(.18f,.42f,.45f)),mul(s->hor,.05f)),ax);c=mul(c,1+1.1f*g);
-    if(s->sunC.x>0){v3 a=norm(V(d.x,0,d.z)),b=norm(V(s->sun.x,0,s->sun.z));float gl=powf(fmaxf(dot(a,b),0),90);c=mad(c,s->sunC,gl*sstep(.0f,.25f,g)*.6f);}
-    else{float gl=powf(fmaxf(dot(norm(V(d.x,0,d.z)),norm(V(s->sun.x,0,s->sun.z))),0),60);c=mad(c,V(.5f,.6f,.8f),gl*sstep(0,.25f,g)*.5f);}
-    return c;}
-  c=lerp3(s->hor,s->zen,powf(fminf(d.y*1.25f,1),.55f));
-  float x=d.x/(d.y+.14f)*1.2f,z=d.z/(d.y+.14f)*1.2f,k=fbm(x+3,z+9);
-  float dens=sstep(.47f,.75f,k)*sstep(0,.1f,d.y);v3 lit=add(mul(s->hor,1.05f),mul(s->sunC,.10f));
+// ---- the sea: a wind-driven wave spectrum on a 48 m tile that loops every 8 s ----
+#define SF 64
+#define SN 256
+static uint8_t*SEA; // slope x, slope z, slope squared (so distant water knows how rough it is)
+static float SWV[72][5];
+static void seaInit(void){float tot=0;rng r=seed(2024);
+  for(int i=0;i<72;i++){int kx,kz;float k,al;
+    do{float m=1.2f*powf(22.f,(i+rnd(&r))/72.f);al=2.2f+(rnd(&r)+rnd(&r)+rnd(&r)-1.5f)*1.5f;kx=roundf(m*cosf(al));kz=roundf(m*sinf(al));k=hypotf(kx,kz);}while(k<1);
+    float w=2*PI*k/48,hz=sqrtf(9.81f*w)/(2*PI),s=powf(k,-.22f)*expf(-2.f/(k*k));
+    SWV[i][0]=kx;SWV[i][1]=kz;SWV[i][2]=fmaxf(1,roundf(hz*8));SWV[i][3]=s;SWV[i][4]=rnd(&r);tot+=s*s/2;}
+  for(int i=0;i<72;i++)SWV[i][3]*=.135f/sqrtf(tot);}
+static void seaFrame(int f){int ox=(f&7)*SN,oy=(f>>3)*SN;
+  for(int j=0;j<SN;j++)for(int i=0;i<SN;i++){float sx=0,sz=0,x=(i+.5f)/SN,z=(j+.5f)/SN;
+    for(int q=0;q<72;q++){float*w=SWV[q],k=hypotf(w[0],w[1]),p=2*PI*(w[0]*x+w[1]*z-w[2]*f/SF+w[4]),s=w[3]*(cosf(p)+.22f*cosf(2*p));sx+=s*w[0]/k;sz+=s*w[1]/k;} // the second term sharpens crests
+    uint8_t*o=SEA+((oy+j)*SN*8+ox+i)*3;o[0]=clampf(sx/1.2f+.5f,0,1)*255+.5f;o[1]=clampf(sz/1.2f+.5f,0,1)*255+.5f;o[2]=clampf((sx*sx+sz*sz)/.36f,0,1)*255+.5f;}}
+
+static v3 skyUp(int t,v3 d,int full){
+  sky_t*s=S+t;float cs=fmaxf(dot(d,s->sun),0),up=fmaxf(d.y,0);v3 c=lerp3(s->hor,s->zen,powf(fminf(up*1.25f,1),.55f));
+  float x=d.x/(up+.14f)*1.2f,z=d.z/(up+.14f)*1.2f,k=fbm(x+3,z+9);
+  float dens=sstep(.47f,.75f,k)*sstep(.02f,.16f,up);v3 lit=add(mul(s->hor,1.05f),mul(s->sunC,.10f));
   float shade=fbm(x+3+s->sun.x*.25f,z+9+s->sun.z*.25f);lit=mul(lit,1.15f-.55f*sstep(.4f,.8f,shade));
   c=lerp3(c,lit,dens*(s->night>0?.35f:.85f));
+  // haze: thickest at the waterline, uneven, and glowing towards the sun or moon
+  v3 hz=mul(s->hor,s->night>0?.95f:.80f);if(s->night>0)hz=mad(hz,V(.5f,.6f,.8f),powf(cs,10)*.10f);else hz=mad(hz,s->sunC,powf(cs,6)*.055f);
+  float bank=fbm(d.x*5+11,d.z*5+up*30+4),a=expf(-up*11)*.95f;a=fmaxf(a,sstep(.38f,.66f,bank)*expf(-powf(up/.075f,2))*.95f);
+  c=lerp3(c,hz,a);
   if(s->night>0&&full){ // stars and a moon
-    float th=atan2f(d.z,d.x)*170,ph=asinf(d.y)*170;int i=floorf(th),j=floorf(ph);float h=hash2(i+999,j);
-    if(h>.985f){float dx=th-i-.5f,dy=ph-j-.5f;c=mad(c,V(1,1,1),expf(-(dx*dx+dy*dy)*40)*(h-.985f)*90*(1-dens));}
+    float th=atan2f(d.z,d.x)*170,ph=asinf(clampf(d.y,-1,1))*170;int i=floorf(th),j=floorf(ph);float h=hash2(i+999,j);
+    if(h>.985f){float dx=th-i-.5f,dy=ph-j-.5f;c=mad(c,V(1,1,1),expf(-(dx*dx+dy*dy)*40)*(h-.985f)*90*(1-dens)*(1-a));}
     c=mad(c,V(.75f,.85f,1),sstep(.9994f,.99955f,cs)*2.2f+powf(cs,700)*.12f);}
-  c=mad(c,s->sunC,powf(cs,40)*.06f+(full?powf(cs,900)*1.0f+sstep(.99955f,.9998f,cs)*9:0));
-  return c;}
+  return mad(c,s->sunC,powf(cs,40)*.06f+(full?powf(cs,900)*1.0f+sstep(.99955f,.9998f,cs)*9:0));}
+static v3 skyc(int t,v3 d,int full){
+  if(d.y>=0)return skyUp(t,d,full);
+  // the sea as mirrors and bounced light see it: averaged waves. The windows use the moving version in shaders.js; keep them alike
+  sky_t*s=S+t;static const v3 DEEP[NT]={{.010f,.070f,.095f},{.018f,.042f,.056f},{.0012f,.0035f,.007f}};
+  float dist=10/-d.y,var=.020f,nv=fmaxf(-d.y,.05f),F=.02f+.98f*powf(1-nv,5*expf(-2.69f*.14f))/(1+22.7f*powf(.14f,1.5f));
+  v3 c=add(mul(DEEP[t],1-F),mul(skyUp(t,norm(V(d.x,-d.y+.22f,d.z)),0),F));
+  v3 h=norm(sub(s->sun,d));float px=h.x/h.y,pz=h.z/h.y,p=expf(-(px*px+pz*pz)/var)/(PI*var);v3 sc=s->night>0?V(.05f,.06f,.08f):s->sunC;
+  float vh=clampf(-dot(d,h),0,1);c=mad(c,sc,fminf(PI*(.02f+.98f*powf(1-vh,5))*p/(4*nv*powf(h.y,4)),3));
+  float fl=1-expf(-dist/430);v3 a=norm(V(d.x,.004f,d.z));return lerp3(c,skyUp(t,a,0),fl);}
 #define SW 2048
 #define SH 1024
 #define FW 4096
@@ -352,8 +373,11 @@ int main(int argc,char**argv){
   save("tile",TILE,sizeof TILE);mesh();
   for(int t=0;t<NT;t++){SKYG[t]=malloc(SW*SH*12);SKYF[t]=malloc(FW*FH*12);DL[t]=calloc(LO*LO,12);IL[t]=calloc(LO*LO,12);IN2[t]=calloc(LO*LO,12);DH[t]=calloc(LM*LM,12);FULL[t]=calloc(LM*LM,12);VIA[t]=calloc(LM*LM,4);CUBE[t]=malloc(CB*CB*18);}
   VL=calloc(LO*LO,1);VH=calloc(LM*LM,1);
-  pfor(SH,skyRow);pfor(FH,skyRowF);for(int t=0;t<NT;t++){uint8_t*o=malloc(FW*FH*3);for(int i=0;i<FW*FH;i++){o[i*3]=enc(SKYF[t][i].x,S[t].sky);o[i*3+1]=enc(SKYF[t][i].y,S[t].sky);o[i*3+2]=enc(SKYF[t][i].z,S[t].sky);}char n[16];sprintf(n,"sky%d",t);save(n,o,FW*FH*3);free(o);}
-  WNRM=malloc(WN*WN*64*3);CAUS=malloc(CN*CN*64);pfor(FR,frame);save("waves",WNRM,WN*WN*64*3);save("caustics",CAUS,CN*CN*64);
+  pfor(SH,skyRow);pfor(FH,skyRowF);for(int t=0;t<NT;t++){uint8_t*o=malloc(FW*FH*3);for(int i=0;i<FW*FH;i++){o[i*3]=enc(SKYF[t][i].x,S[t].sky);o[i*3+1]=enc(SKYF[t][i].y,S[t].sky);o[i*3+2]=enc(SKYF[t][i].z,S[t].sky);}char n[16];sprintf(n,"sky%d",t);save(n,o,FW*FH*3);
+    // small smooth copy of the sky without the sun, for reflections in the sea and the colour of the haze
+    for(int y=0;y<256;y++)for(int x=0;x<512;x++){v3 a=V(0,0,0);int yy=y<128?y:127;for(int j=0;j<4;j++)for(int i=0;i<4;i++)a=add(a,SKYG[t][(yy*4+j)*SW+x*4+i]);uint8_t*q=o+(y*512+x)*3;float R=S[t].sky/4*16;q[0]=enc(a.x,R);q[1]=enc(a.y,R);q[2]=enc(a.z,R);}
+    sprintf(n,"soft%d",t);save(n,o,512*256*3);free(o);}
+  WNRM=malloc(WN*WN*64*3);CAUS=malloc(CN*CN*64);pfor(FR,frame);SEA=malloc(SN*SN*64*3);seaInit();pfor(SF,seaFrame);save("sea",SEA,SN*SN*64*3);save("waves",WNRM,WN*WN*64*3);save("caustics",CAUS,CN*CN*64);
   fprintf(stderr,"sky and water done\n");
   pfor(LO,rowLoD);dilate(DL,VL,LO,3);
   for(int b=0;b<5;b++){JR=b;SPP=b==4?q*4:q/2;pfor(LO,rowLoG);
