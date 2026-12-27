@@ -21,6 +21,8 @@ Sixteen satisfying things to touch, based on the "oddly satisfying" videos peopl
 | **Pool** | Clean out a neglected swimming pool: scoop up the leaves, scrub off the algae and vacuum the floor |
 | **Pop** | Bubble wrap. Tap, drag, or pop the lot |
 
+The page opens on a menu with a picture of each toy (`img/`). **All toys** at the bottom brings it back, and the toy you left waits, silent, until you return.
+
 Space bar and arrow keys work too. All the sound is made live by the page, so there are no audio files. Phones that support it also buzz.
 
 ## How to run

@@ -112,6 +112,7 @@ const live = () => ac && on && ac.state === 'running';
 export const sound = {
   get on() { return on; }, names: { SHOTS, BEDS, take, bed },
   set(v) { on = v; if (ac) out.gain.setTargetAtTime(v ? trim : 0, ac.currentTime, .03); },
+  hush(v) { if (ac) out.gain.setTargetAtTime(!v && on ? trim : 0, ac.currentTime, .04); },
   prepare(toy) { trim = TRIM[toy] || 1; if (ac && on) out.gain.setTargetAtTime(trim, ac.currentTime, .05); plan((FIRST[toy] || '').split(' ').filter(Boolean)); },
   unlock() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
@@ -145,5 +146,5 @@ export const sound = {
   },
   chord() { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.note('bell', f, { gain: .24 - i * .015, delay: i * .085, pan: (i - 2) * .22, room: .6 })); this.note('bass', 130.8, { gain: .22, room: .5 }); }
 };
-for (const k of ['set', 'prepare', 'unlock', 'play']) sound[k] = safe(sound[k]);
+for (const k of ['set', 'hush', 'prepare', 'unlock', 'play']) sound[k] = safe(sound[k]);
 { const make = sound.loop; sound.loop = (...a) => { const l = make(...a); l.set = safe(l.set); return l; }; }
