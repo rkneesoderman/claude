@@ -40,6 +40,8 @@ Anything that depends on you: how the balls move, their shadows on the room, spl
 
 ## Baking it again
 
+`sound.js` makes every sound once, when sound first starts: a ring for each material, splashes and the room's echo. After that they are only played back, placed where the ball is.
+
 `bake/bake.sh` rebuilds everything in about half a minute on four processor cores. It needs a C compiler and Python with Pillow and numpy. `bake/bake.c` holds the room, colours and lights. The room's sizes also appear in `world.js` and `shaders.js`, and the sun angles in `main.js`, so change them together.
 
 The earlier version that traced rays live is in this repo's history.
