@@ -2,7 +2,7 @@
 
 A Japanese mountain hot spring at dusk in fresh snow, for VR headsets, computers and phones. Walk the cypress deck, wade in, sit down in the bath and stir the water. Open `index.html` from a web server.
 
-The light is worked out offline with Blender's path tracer and stored in `baked/`. What still happens live: the mirrored view in the water, ripples, steam, mist around the lamps, falling snow, the spout, and glints on wet stone. If a device cannot keep up, the mirrored view switches to a baked one by itself.
+The light is worked out offline with Blender's path tracer and stored in `baked/`. What still happens live: the mirrored view in the water, the water moving around your hands, steam, mist around the lamps, falling snow, the spout, and glints on wet stone. If a device cannot keep up, the mirrored view switches to a baked one by itself.
 
 See [REFERENCES.md](REFERENCES.md) for the photographs, building sources and scanned materials behind it.
 

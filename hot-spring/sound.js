@@ -13,6 +13,10 @@ function makeSpring(ac,at){
   const loop=(b,g,node)=>{const s=ac.createBufferSource(),v=ac.createGain();s.buffer=B(b);s.loop=true;v.gain.value=g;s.connect(v).connect(node);if(node!==out)node.connect(out);s.start();return v};
   loop(a,.75,place([at[0],.05,at[2]],.9));const w=loop(c,.10,out),lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=.07;lg.gain.value=.05;lfo.connect(lg).connect(w.gain);lfo.start();
   let lastDip=0;
-  return{mute(m){out.gain.setTargetAtTime(m?0:.9,ac.currentTime,.3)},
+  // water sliding round a hand: silent unless the hand moves, brighter the faster it goes
+  let sw=buf(6.35);hiss(sw,220,2600,.3);sw=loopable(sw);bubbles(sw,170,2,9,.12,true);norm(sw,.8);sw=B(sw);const hands={};
+  function swish(k,p,v){let h=hands[k];if(!h){if(!p)return;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),n=place(p,.6);s.buffer=sw;s.loop=true;s.loopEnd=sw.duration;f.type='lowpass';g.gain.value=0;s.connect(f).connect(g).connect(n).connect(out);s.start(0,Math.random()*5);h=hands[k]={g,f,n}}
+    const t=ac.currentTime;h.g.gain.setTargetAtTime(p?Math.pow(v,1.4)*.55:0,t,p?.05:.12);h.f.frequency.setTargetAtTime(500+v*3200,t,.06);if(p)['positionX','positionY','positionZ'].forEach((a,i)=>h.n[a].setTargetAtTime(p[i],t,.03))}
+  return{swish,mute(m){out.gain.setTargetAtTime(m?0:.9,ac.currentTime,.3)},
     dip(p,v){if(ac.currentTime-lastDip<.12)return;lastDip=ac.currentTime;const s=ac.createBufferSource(),g=ac.createGain(),n=place([p[0],0,p[1]],1);s.buffer=dips[Math.random()*3|0];s.playbackRate.value=.8+Math.random()*.4;g.gain.value=v*.8;s.connect(g).connect(n).connect(out);s.onended=()=>n.disconnect();s.start()},
     listen(m){const l=ac.listener,v=[m[12],m[13],m[14],-m[8],-m[9],-m[10],m[4],m[5],m[6]];if(l.positionX)['positionX','positionY','positionZ','forwardX','forwardY','forwardZ','upX','upY','upZ'].forEach((k,i)=>l[k].value=v[i]);else{l.setPosition(v[0],v[1],v[2]);l.setOrientation(...v.slice(3))}}}}

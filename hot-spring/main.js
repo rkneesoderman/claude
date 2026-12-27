@@ -2,8 +2,9 @@
 {
 const $=i=>document.getElementById(i),canvas=$('c'),fail=t=>{$('msg').textContent=t;$('msg').hidden=false};
 const gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance',xrCompatible:!!navigator.xr});
-const touchy=matchMedia('(pointer:coarse)').matches,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let TIP=$('tip').textContent;const touchy=matchMedia('(pointer:coarse)').matches,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),Q=new URLSearchParams(location.search);
+if(touchy)$('tip').textContent=TIP='Drag to look around. Tap the deck or the water to walk there. Once you are in, drag across the water near you to stir it.';
 if(!gl)fail('This page needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari.');else start();
 function start(){
 // ---------- GPU ----------
@@ -12,7 +13,7 @@ function program(vs,fs){const p=gl.createProgram(),sh=[[gl.VERTEX_SHADER,vs],[gl
   const u={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const a=gl.getActiveUniform(p,i).name.replace('[0]','');u[a]=gl.getUniformLocation(p,a)}return{p,u}}
 let X;try{X={stat:program(VS_MESH,FS_STATIC),fir:program(VS_MESH,FS_FIR),glow:program(VS_MESH,FS_GLOW),sky:program(VS_FULL,FS_SKY),
   statM:program(VS_MESH,FS_LINEAR(FS_STATIC)),firM:program(VS_MESH,FS_LINEAR(FS_FIR)),glowM:program(VS_MESH,FS_LINEAR(FS_GLOW)),skyM:program(VS_FULL,FS_LINEAR(FS_SKY)),
-  water:program(VS_MESH,FS_WATER),steam:program(VS_STEAM,FS_STEAM),flake:program(VS_FLAKE,FS_FLAKE),pour:program(VS_POUR,FS_POUR)}}catch(e){console.error(e);return fail('This graphics chip could not draw the hot spring.')}
+  water:program(VS_MESH,FS_WATER),hand:program(VS_HAND,FS_HAND),handM:program(VS_HAND,FS_LINEAR(FS_HAND)),sim:program(VS_SIM,FS_SIM),steam:program(VS_STEAM,FS_STEAM),flake:program(VS_FLAKE,FS_FLAKE),pour:program(VS_POUR,FS_POUR)}}catch(e){console.error(e);return fail('This graphics chip could not draw the hot spring.')}
 const empty=gl.createVertexArray(),aniso=gl.getExtension('EXT_texture_filter_anisotropic');
 gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
 const par=(t,k,v)=>gl.texParameteri(t,gl['TEXTURE_'+k],gl[v]);
@@ -45,8 +46,8 @@ function upload(n,b){const m=D.mesh[n],a=gl.createVertexArray(),A=gl.ARRAY_BUFFE
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,tiles(m,b),gl.STATIC_DRAW);gl.bindVertexArray(null);Me[n]={a,...m,sz:m.hi.map((x,i)=>x-m.lo[i])}}
 async function load(){
   const q=await fetch('baked/scene.json');if(!q.ok)throw Error('scene');D=await q.json();note();const names=Object.keys(D.mesh);
-  const[ms,a,b,f,e,w,fi]=await Promise.all([Promise.all(names.map(mesh)),...['atlas-a','atlas-b','far','env','waterlight','fir'].map(img)]);
-  names.forEach((n,i)=>upload(n,ms[i]));Tx.a=flat(a,{mip:1});Tx.b=flat(b,{mip:1});Tx.far=flat(f,{wrap:1});Tx.env=flat(e,{mip:1,wrap:1,env:1});Tx.wl=flat(w);
+  const[ms,hd,a,b,f,e,w,fi]=await Promise.all([Promise.all(names.map(mesh)),fetch('hands.json').then(q=>{if(!q.ok)throw Error('hands');return q.json()}),...['atlas-a','atlas-b','far','env','waterlight','fir'].map(img)]);
+  names.forEach((n,i)=>upload(n,ms[i]));setHands(hd);Tx.a=flat(a,{mip:1});Tx.b=flat(b,{mip:1});Tx.far=flat(f,{wrap:1});Tx.env=flat(e,{mip:1,wrap:1,env:1});Tx.wl=flat(w);
   Tx.fir=stack(1024,3,i=>pixels(fi,0,i*1024,1024,1024));Tx.smoke=smoke();
   const l=D.lights;L.set(l.flatMap(q=>[q.p[0],q.p[2],-q.p[1],0]).slice(0,16));LC.set(l.flatMap(q=>q.c.map(c=>c*q.e*.25)).slice(0,12));ready=true;$('msg').hidden=true}
 const L=new Float32Array(16),LC=new Float32Array(12);
@@ -72,7 +73,45 @@ function step(p,x,z){if(free(x,z)){p[0]=x;p[2]=z}else if(free(x,p[2]))p[0]=x;els
 const me={p:[.5,1.84,4.7],yaw:.12,pitch:-.12,goal:null,sit:false},keys=new Set(),rig={p:[0,DECK,4.2],yaw:0,tall:0,sit:0};
 let session=null,refSpace=null,last=0,time=0,hands=[],ptr=null,mirrorOn=Q.has('mirror')?Q.get('mirror')!=='0':!/Android|Quest|iPhone|iPad/i.test(navigator.userAgent),slow=0;
 const rings=new Float32Array(48);let ringAt=0;
-function ring(x,z,a){const y=rim(x,z);if(y>1)return false;for(let i=0;i<12;i++)if(rings[i*4+3]&&rings[i*4+2]<.16&&Math.hypot(rings[i*4]-x,rings[i*4+1]-z)<.12)return false;rings.set([x,z,0,Math.min(a,.3)],ringAt*4);ringAt=(ringAt+1)%12;return true}
+function ring(x,z,a,r=.09){if(rim(x,z)>1)return false;if(sim){if(drops.length<6)drops.push([x,z,a*.10,r]);return true}
+  for(let i=0;i<12;i++)if(rings[i*4+3]&&rings[i*4+2]<.16&&Math.hypot(rings[i*4]-x,rings[i*4+1]-z)<.12)return false;rings.set([x,z,0,Math.min(a,.3)],ringAt*4);ringAt=(ringAt+1)%12;return true}
+
+// ---------- water that moves ----------
+const SW=512,SH=384,drops=[],movers=new Map();let sim=null,owed=0;
+(()=>{if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float'))return; // without it the simpler rings stay
+  const mk=()=>{const T=gl.TEXTURE_2D,t=gl.createTexture(),f=gl.createFramebuffer();gl.bindTexture(T,t);gl.texStorage2D(T,1,gl.RGBA16F,SW,SH);for(const k of['MIN_FILTER','MAG_FILTER'])par(T,k,'LINEAR');par(T,'WRAP_S','CLAMP_TO_EDGE');par(T,'WRAP_T','CLAMP_TO_EDGE');gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,T,t,0);const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);return ok&&{t,f}};
+  const a=mk(),b=mk();gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clearColor(0,0,0,1);if(a&&b)sim=[a,b]})();
+// tell the water where something is: a ball of radius r at height y
+function move(key,x,y,z,r,depth=.03){const under=clamp((r-y)/(2*r),0,1)*Math.exp(-Math.max(0,-y-.12)*5),c=[x,z,under,Math.max(r,.042)];let m=movers.get(key);
+  if(!m||Math.hypot(m.b[0]-x,m.b[1]-z)>.4)movers.set(key,m={a:c,b:c});m.b=c;m.depth=depth;m.seen=time;return under}
+function flow(dt){
+  if(!sim)return;for(const[k,m]of movers)if(m.seen<time-.2)movers.delete(k);owed=Math.min(owed+dt*60,4);const n=owed|0;if(!n)return;owed-=n;
+  const{p,u}=X.sim,l=[...movers.values()].slice(0,10),A=new Float32Array(40),B=new Float32Array(40),D=new Float32Array(10),E=new Float32Array(24);l.forEach((m,i)=>D[i]=m.depth);
+  gl.useProgram(p);gl.bindVertexArray(empty);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.viewport(0,0,SW,SH);gl.uniform1i(u.uN,l.length);gl.uniform1fv(u.uDepth,D);
+  for(let s=0;s<n;s++){l.forEach((m,i)=>{for(let k=0;k<4;k++){A[i*4+k]=m.a[k]+(m.b[k]-m.a[k])*s/n;B[i*4+k]=m.a[k]+(m.b[k]-m.a[k])*(s+1)/n}});E.fill(0);if(!s)drops.splice(0).forEach((d,i)=>E.set(d,i*4));
+    gl.uniform4fv(u.uA,A);gl.uniform4fv(u.uB,B);gl.uniform4fv(u.uDrop,E);bind(u,'uSim',8,sim[0].t);gl.bindFramebuffer(gl.FRAMEBUFFER,sim[1].f);gl.drawArrays(gl.TRIANGLES,0,3);sim.reverse()}
+  for(const m of l)m.a=m.b;gl.enable(gl.DEPTH_TEST)}
+
+// ---------- hands ----------
+let HD=null;const shown=[],raw=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+function setHands(h){HD={names:h.names};for(const k of['left','right']){const q=h[k],a=gl.createVertexArray(),A=gl.ARRAY_BUFFER;gl.bindVertexArray(a);gl.bindBuffer(A,gl.createBuffer());gl.bufferData(A,raw(q.v),gl.STATIC_DRAW);
+    gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(1,3,gl.BYTE,true,28,12);gl.vertexAttribIPointer(2,4,gl.UNSIGNED_BYTE,28,16);gl.vertexAttribPointer(3,4,gl.UNSIGNED_BYTE,true,28,20);gl.vertexAttribPointer(4,1,gl.FLOAT,false,28,24);for(let i=0;i<5;i++)gl.enableVertexAttribArray(i);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,raw(q.i),gl.STATIC_DRAW);gl.bindVertexArray(null);
+    const inv=h.names.map((_,i)=>new Float32Array(q.bind.slice(i*16,i*16+16))),bnd=inv.map(rigidInv);
+    // a relaxed hand: every finger curls a little more than the one before it
+    const rest=[mmul(inv[0],bnd[0])];for(let i=1;i<25;i++){const f=i<5?0:(i-5)/5|0,s=i<5?i-1:(i-5)%5,up=s?i-1:0,c=i<5?(s?-.10:0):s&&s<4?-(.13+f*.045):0,x=new Float32Array([1,0,0,0,0,Math.cos(c),Math.sin(c),0,0,-Math.sin(c),Math.cos(c),0,0,0,0,1]);rest[i]=mmul(mmul(rest[up],mmul(inv[up],bnd[i])),x)}
+    HD[k]={a,n:q.t,inv,rest}}}
+// joints: 25 places in the world. Draws the hand there and lets it push the water
+function putHand(key,side,joints,dt,h){
+  const H=HD[side],J=new Float32Array(400);joints.forEach((m,i)=>J.set(mmul(m,H.inv[i]),i*16));shown.push({H,J});
+  const at=i=>pos(joints[i]),mid=V.add(V.add([0,0,0],at(10),.5),at(11),.5),pts=[[at(9),.034,.030],[at(14),.034,.030],[at(24),.032,.028],[mid,.052,.042]];let wet=0,q=null;
+  pts.forEach(([p,r,d],i)=>{const w=rim(p[0],p[2])<1.02?move(key+i,p[0],p[1],p[2],r,d):0;if(w>wet){wet=w;q=p}});
+  const c=mid,v=h.c?Math.min(V.len(V.sub(c,h.c))/Math.max(dt,.001),4):0;h.c=c;h.v=(h.v||0)+(v-(h.v||0))*Math.min(1,dt*14);
+  if(wet>.15&&!(h.wet>.15)){snd?.dip([q[0],q[2]],clamp(h.v*.6,.12,1));h.buzz?.(.3,30)}h.wet=wet;if(wet)snd?.swish(key,q,clamp(h.v*.8,0,1)*Math.min(1,wet*2));else snd?.swish(key,null,0);return wet}
+const frameOf=(x,y,z,p)=>new Float32Array([...x,0,...y,0,...z,0,...p,1]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+// a wrist from where the fingers point and where the back of the hand faces
+const wrist=(f,back,p)=>{const z=V.norm(f).map(a=>-a),x=V.norm(cross(back,z)),y=cross(z,x);return frameOf(x,y,z,p)};
+const GRIP={};for(const[k,s]of[['left',-1],['right',1]]){const f=V.norm([0,-.55,-.83]);GRIP[k]=wrist(f,[s,0,0],V.add([s*.028,0,0],f,-.085))}
 
 // ---------- drawing ----------
 const MIRROR=new Float32Array([1,0,0,0,0,-1,0,0,0,0,1,0,0,0,0,1]);
@@ -86,7 +125,9 @@ function scene(cam,P,eye,clip,mirrored){
   let u=use('stat');for(const k of['a','b']){bind(u,'uTex',1,Tx[k]);gl.uniform1f(u.uR,D.range['atlas-'+k]);draw(u,'mesh-'+k)}
   u=use('glow');draw(u,'mesh-glow');
   u=use('fir');bind(u,'uFir',2,Tx.fir,gl.TEXTURE_2D_ARRAY);gl.uniform1f(u.uR,D.range.fir);if(!mirrored)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);draw(u,'mesh-fir');gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  if(shown.length&&HD){if(!mirrored)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);paintHands(use,0);gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)}
   return{use,draw}}
+function paintHands(use,under){const u=use('hand');gl.uniform1f(u.uUnder,under);for(const{H,J}of shown){gl.uniformMatrix4fv(u.uJ,false,J);gl.bindVertexArray(H.a);gl.drawElements(gl.TRIANGLES,H.n,gl.UNSIGNED_SHORT,0)}}
 function sky(use,cam,P,flip){const u=use('sky');bind(u,'uFar',3,Tx.far);gl.uniform1f(u.uFarR,D.range.far);gl.uniform1f(u.uFlip,flip);gl.uniform4f(u.uPr,P[0],P[5],P[8],P[9]);gl.bindVertexArray(empty);gl.drawArrays(gl.TRIANGLES,0,3)}
 function drawView(cam,P,fb,x,y,w,h,slot=0){
   const eye=pos(cam),m=mirrors[slot];let has=0;
@@ -95,8 +136,8 @@ function drawView(cam,P,fb,x,y,w,h,slot=0){
     const s=scene(cam,P,[eye[0],-eye[1],eye[2]],0,true);sky(s.use,cam,P,-1)}
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(x,y,w,h);
   const{use,draw}=scene(cam,P,eye,-9,false);sky(use,cam,P,1);
-  let u=use('water');bind(u,'uLit',4,Tx.wl);bind(u,'uMir',6,m.t);gl.uniform1f(u.uHasMir,has);gl.uniform1f(u.uLitR,D.range.waterlight);gl.uniform2f(u.uRes,w,h);gl.uniform2f(u.uOrg,x,y);gl.uniform4fv(u.uRing,rings);gl.uniform3f(u.uSpout,...SPLASH);draw(u,'mesh-water');
-  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.bindVertexArray(empty);u=use('pour');gl.uniform3f(u.uA,...SPOUT);gl.uniform3f(u.uDir,...FLOW);gl.drawArrays(gl.TRIANGLES,0,14*22*6);
+  let u=use('water');bind(u,'uLit',4,Tx.wl);bind(u,'uMir',6,m.t);gl.uniform1f(u.uHasMir,has);gl.uniform1f(u.uLitR,D.range.waterlight);gl.uniform2f(u.uRes,w,h);gl.uniform2f(u.uOrg,x,y);gl.uniform4fv(u.uRing,rings);gl.uniform1f(u.uHasSim,sim?1:0);bind(u,'uSim',8,sim?sim[0].t:Tx.wl);gl.uniform3f(u.uSpout,...SPLASH);if(shown.length)gl.depthMask(false);draw(u,'mesh-water');gl.depthMask(true);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);if(shown.length&&HD)paintHands(use,1);gl.bindVertexArray(empty);u=use('pour');gl.uniform3f(u.uA,...SPOUT);gl.uniform3f(u.uDir,...FLOW);gl.drawArrays(gl.TRIANGLES,0,14*22*6);
   gl.depthMask(false);u=use('steam');bind(u,'uSmoke',7,Tx.smoke);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,session?34:54);
   if(!calm){u=use('flake');gl.uniform1f(u.uH,h*P[5]);gl.drawArrays(gl.POINTS,0,1500)}
   gl.depthMask(true);gl.disable(gl.BLEND)}
@@ -106,20 +147,26 @@ const SPOUT=[-2.63,.632,-1.285],FLOW=V.norm([1.73,0,.72]),SPLASH=[-2.63+FLOW[0]*
 const proj=()=>{const a=innerWidth/innerHeight,f=1/Math.tan((a<1?76:58)*Math.PI/360),n=.05,r=90;return new Float32Array([f/a,0,0,0,0,f,0,0,0,0,(r+n)/(n-r),-1,0,0,2*r*n/(n-r),0])};
 function ray(e){const m=pose(me.yaw,me.pitch,me.p),P=proj(),x=(e.clientX/innerWidth*2-1)/P[0],y=(1-e.clientY/innerHeight*2)/P[5];return V.norm([m[0]*x+m[4]*y-m[8],m[1]*x+m[5]*y-m[9],m[2]*x+m[6]*y-m[10]])}
 const hitY=(d,y)=>{const t=(y-me.p[1])/d[1];return t>0&&t<14?[me.p[0]+d[0]*t,me.p[2]+d[2]*t]:null};
-canvas.onpointerdown=e=>{if(ptr)return;audio();canvas.focus();canvas.setPointerCapture(e.pointerId);ptr={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0}};
-canvas.onpointermove=e=>{if(!ptr||e.pointerId!==ptr.id)return;const dx=e.clientX-ptr.x,dy=e.clientY-ptr.y;ptr.x=e.clientX;ptr.y=e.clientY;ptr.moved+=Math.abs(dx)+Math.abs(dy);if(ptr.moved>6){me.yaw+=dx*.0032;me.pitch=clamp(me.pitch+dy*.0032,-1.4,1.4)}};
-canvas.onpointerup=canvas.onpointercancel=e=>{if(!ptr||e.pointerId!==ptr.id)return;if(ptr.moved<=6&&e.type==='pointerup'){const d=ray(e),w=hitY(d,0),k=hitY(d,DECK);if(w&&rim(...w)<.97){if(ring(w[0],w[1],.2))snd?.dip(w,.5);if(!me.sit)me.goal=w}else if(k){if(me.sit)sit(false);me.goal=k}}ptr=null};
+canvas.onpointerdown=e=>{if(ptr)return;audio();canvas.focus();canvas.setPointerCapture(e.pointerId);ptr={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0};const w=hitY(ray(e),0);ptr.stir=!!w&&rim(me.p[0],me.p[2])<1&&rim(...w)<1&&reach(w)<REACH;if(ptr.stir)stir.to=w};
+const REACH=1.7,reach=w=>Math.hypot(w[0]-me.p[0],w[1]-me.p[2]),stir={to:null,p:null,up:0,yaw:0};
+canvas.onpointermove=e=>{if(!ptr||e.pointerId!==ptr.id)return;const dx=e.clientX-ptr.x,dy=e.clientY-ptr.y;ptr.x=e.clientX;ptr.y=e.clientY;ptr.moved+=Math.abs(dx)+Math.abs(dy);if(ptr.stir){let w=hitY(ray(e),0);if(!w)return;const l=reach(w);if(l>REACH){const k=REACH/l;w=[me.p[0]+(w[0]-me.p[0])*k,me.p[2]+(w[1]-me.p[2])*k]}if(rim(...w)<.97)stir.to=w}else if(ptr.moved>6){me.yaw+=dx*.0032;me.pitch=clamp(me.pitch+dy*.0032,-1.4,1.4)}};
+canvas.onpointerup=canvas.onpointercancel=e=>{if(!ptr||e.pointerId!==ptr.id)return;if(ptr.moved<=6&&e.type==='pointerup'){const d=ray(e),w=hitY(d,0),k=hitY(d,DECK);if(w&&rim(...w)<.97){if(ring(w[0],w[1],.2))snd?.dip(w,.5);if(!me.sit)me.goal=w}else if(k){if(me.sit)sit(false);me.goal=k}}ptr=null;stir.to=null};
+// on a screen, dragging across water within arm's reach puts a hand in it
+function stirWater(dt){const s=stir;s.up+=((s.to&&ptr?.moved>2?0:1)-s.up)*(1-Math.exp(-dt*(s.to?16:7)));if(s.to){if(!s.p||s.up>.97)s.p=[...s.to];const k=1-Math.exp(-dt*20),dx=(s.to[0]-s.p[0])*k,dz=(s.to[1]-s.p[1])*k;s.p[0]+=dx;s.p[1]+=dz;
+    const c=Math.cos(me.yaw),n=Math.sin(me.yaw);s.yaw+=(clamp((dx*c-dz*n)/Math.max(dt,.001)*.35,-.5,.5)-s.yaw)*(1-Math.exp(-dt*6))}
+  if(!s.p||s.up>.97){if(s.h){snd?.swish('m',null,0);s.h=null}return}
+  const y=me.yaw-s.yaw*.6,f=V.norm([-Math.sin(y),-.27,-Math.cos(y)]),W=wrist(f,[-Math.sin(y)*.4,1,-Math.cos(y)*.4],V.add([s.p[0],s.up*.16+.022,s.p[1]],f,-.135));putHand('m','right',HD.right.rest.map(m=>mmul(W,m)),dt,s.h||={})}
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;keys.add(e.code);if(e.code==='KeyB')$('sit').click()});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
-function sit(v){me.sit=v;$('sit').setAttribute('aria-pressed',v);if(v){me.goal=null;me.from=[...me.p];snd?.dip(SEAT,1)}else if(me.p)me.goal=[.6,3.6]}
+function sit(v){me.sit=v;$('tip').textContent=v?'Drag across the water near you to run your hand through it. Drag higher up to look around.':TIP;$('sit').setAttribute('aria-pressed',v);if(v){me.goal=null;me.from=[...me.p];snd?.dip(SEAT,1)}else if(me.p)me.goal=[.6,3.6]}
 $('sit').onclick=()=>{audio();sit(!me.sit)};
 function walk(dt){
   const k=(a,b)=>keys.has(a)||keys.has(b)?1:0;let f=k('KeyW','ArrowUp')-k('KeyS','ArrowDown'),s=k('KeyD','')-k('KeyA','');me.yaw+=(k('ArrowLeft','KeyQ')-k('ArrowRight','KeyE'))*dt*1.5;
   if((f||s)&&me.sit)sit(false);const wet=inBath(me.p[0],me.p[2]),sp=(wet?.8:1.5)*dt;
-  if(me.sit){const x=SEAT[0]-me.p[0],z=SEAT[1]-me.p[2],l=Math.hypot(x,z);if(l>.02){const v=Math.min(l,1.3*dt);me.p[0]+=x/l*v;me.p[2]+=z/l*v;if(wet)ring(me.p[0],me.p[2],.12)}me.p[1]+=(.50-me.p[1])*(1-Math.exp(-dt*(l<1.2?2.2:.6)));return}
+  if(me.sit){const x=SEAT[0]-me.p[0],z=SEAT[1]-me.p[2],l=Math.hypot(x,z);if(l>.02){const v=Math.min(l,1.3*dt);me.p[0]+=x/l*v;me.p[2]+=z/l*v;if(wet&&!sim)ring(me.p[0],me.p[2],.12)}if(wet)move('body',me.p[0],-.1,me.p[2],.15,.05);me.p[1]+=(.50-me.p[1])*(1-Math.exp(-dt*(l<1.2?2.2:.6)));return}
   let moved=0;if(f||s){me.goal=null;const l=Math.hypot(f,s),v=sp/l,c=Math.cos(me.yaw),n=Math.sin(me.yaw);if(step(me.p,me.p[0]+(-n*f+c*s)*v,me.p[2]+(-c*f-n*s)*v))moved=1}
   else if(me.goal){const x=me.goal[0]-me.p[0],z=me.goal[1]-me.p[2],l=Math.hypot(x,z),v=Math.min(l,sp);if(l<.06||!step(me.p,me.p[0]+x/l*v,me.p[2]+z/l*v))me.goal=null;else moved=1}
-  if(moved&&wet){me.wake=(me.wake||0)+sp;if(me.wake>.28){me.wake=0;ring(me.p[0],me.p[2],.14);snd?.dip([me.p[0],me.p[2]],.35)}}
+  if(wet)move('body',me.p[0],-.1,me.p[2],.15,.05);if(moved&&wet){me.wake=(me.wake||0)+sp;if(me.wake>.28){me.wake=0;if(!sim)ring(me.p[0],me.p[2],.14);snd?.dip([me.p[0],me.p[2]],.35)}}
   me.p[1]+=(floor(me.p[0],me.p[2])+1.6-me.p[1])*(1-Math.exp(-dt*5))}
 
 // ---------- sound ----------
@@ -131,8 +178,10 @@ $('snd').onclick=()=>{sound=!sound;$('snd').setAttribute('aria-pressed',sound);a
 const rigM=()=>pose(rig.yaw,0,[rig.p[0],rig.p[1]+rig.tall-rig.sit,rig.p[2]]);
 function readHands(frame,dt,head){
   const M=rigM();hands=[...session.inputSources].filter(s=>s.targetRayMode==='tracked-pointer').slice(0,2).map(s=>{
-    const h=hands.find(x=>x.src===s)||{src:s,p:null,b:[]},g=s.hand?s.hand.get('index-finger-tip'):s.gripSpace,q=g&&(s.hand?frame.getJointPose?.(g,refSpace):frame.getPose(g,refSpace));
-    if(q){const n=pos(mmul(M,q.transform.matrix));if(h.p){const v=V.len(V.sub(n,h.p))/Math.max(dt,.001);if((h.p[1]>0)!==(n[1]>0)||Math.abs(n[1])<.07&&v>.25)if(ring(n[0],n[2],clamp(v*.13,.05,.28))){snd?.dip([n[0],n[2]],clamp(v*.4,.1,1));try{s.gamepad?.hapticActuators?.[0]?.pulse?.(.25,25)}catch{}}}h.p=n}
+    const h=hands.find(x=>x.src===s)||{src:s,b:[],buzz:(a,t)=>{try{s.gamepad?.hapticActuators?.[0]?.pulse?.(a,t)}catch{}}},side=s.handedness==='left'?'left':'right';let J=null;
+    if(s.hand){J=HD.names.map(n=>{const q=frame.getJointPose?.(s.hand.get(n),refSpace);return q&&mmul(M,q.transform.matrix)});if(J.some(q=>!q))J=null}
+    else{const q=s.gripSpace&&frame.getPose(s.gripSpace,refSpace);if(q){const W=mmul(mmul(M,q.transform.matrix),GRIP[side]);J=HD[side].rest.map(m=>mmul(W,m))}}
+    if(J){if(putHand(side,side,J,dt,h)&&h.v>.25&&time>(h.next||0)){h.next=time+.07;h.buzz(clamp(h.v*.12,.03,.25),25)}}else snd?.swish(side,null,0);
     const b=s.gamepad?.buttons||[],a=!!(b[4]?.pressed||b[5]?.pressed||s.hand&&h.pinch);if(a&&!h.b[0])rig.down=!rig.down;h.b=[a];
     const ax=s.gamepad?.axes||[],x=ax[2]||0,y=ax[3]||0;
     if(!s.hand&&s.handedness==='left'&&Math.hypot(x,y)>.15){const f=fwd(head),l=Math.hypot(f[0],f[2])||1,fx=f[0]/l,fz=f[2]/l,p=pos(head),v=(inBath(p[0],p[2])?.8:1.5)*dt,r=[...p];step(r,p[0]+(-fx*y-fz*x)*v,p[2]+(-fz*y+fx*x)*v);rig.p[0]+=r[0]-p[0];rig.p[2]+=r[2]-p[2]}
@@ -143,24 +192,24 @@ $('vr').onclick=async()=>{audio();try{const s=await navigator.xr.requestSession(
     rig.tall=0;try{refSpace=await s.requestReferenceSpace('local-floor')}catch{refSpace=await s.requestReferenceSpace('local');rig.tall=1.6}
     session=s;rig.p=[0,DECK,4.2];rig.yaw=0;rig.sit=0;rig.down=false;hands=[];last=0;slow=0;
     s.addEventListener('selectstart',e=>{const h=hands.find(h=>h.src===e.inputSource);if(h)h.pinch=true});s.addEventListener('selectend',e=>{const h=hands.find(h=>h.src===e.inputSource);if(h)h.pinch=false});
-    s.addEventListener('end',()=>{session=null;hands=[];last=0;requestAnimationFrame(loop)});s.requestAnimationFrame(xrLoop)}catch(e){console.error(e);$('tip').textContent='VR did not start. Allow VR for this page and try again.'}};
-navigator.xr?.isSessionSupported?.('immersive-vr').then(ok=>{$('vr').hidden=!ok;if(ok)$('tip').textContent+=' In VR, the left stick walks, the right stick turns, A or X sits you down in the bath, and your hands stir the water.'}).catch(()=>{});
+    s.addEventListener('end',()=>{session=null;hands=[];shown.length=0;for(const k of['left','right'])snd?.swish(k,null,0);last=0;requestAnimationFrame(loop)});s.requestAnimationFrame(xrLoop)}catch(e){console.error(e);$('tip').textContent='VR did not start. Allow VR for this page and try again.'}};
+navigator.xr?.isSessionSupported?.('immersive-vr').then(ok=>{$('vr').hidden=!ok;if(ok){TIP+=' In VR, the left stick walks, the right stick turns, and A or X sits you down in the bath. Drag your hands through the water.';if(!me.sit)$('tip').textContent=TIP}}).catch(()=>{});
 
 // ---------- frame ----------
 function tick(now){const ms=last?now-last:16;last=now;const dt=Math.min(ms/1000,.05);time+=dt;for(let i=0;i<12;i++)if(rings[i*4+3]){rings[i*4+2]+=dt;if(rings[i*4+2]>4)rings[i*4+3]=0}
   // a machine that cannot keep up gives up the mirrored view first and keeps the baked reflection
   if(ready&&mirrorOn&&!Q.has('mirror')){slow=clamp(slow+(ms>(session?19:38)?1:-1.5),0,90);if(slow>=90)mirrorOn=false}return dt}
 function loop(now){
-  if(session)return;requestAnimationFrame(loop);if(document.hidden){last=0;return}const dt=tick(now);if(!ready)return;walk(dt);
+  if(session)return;requestAnimationFrame(loop);if(document.hidden){last=0;return}const dt=tick(now);if(!ready)return;walk(dt);shown.length=0;stirWater(dt);flow(dt);
   const cam=pose(me.yaw,me.pitch,me.p),dpr=Math.min(devicePixelRatio||1,2),w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   snd?.listen(cam);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawView(cam,proj(),null,0,0,w,h)}
 function xrLoop(now,frame){
   const s=frame.session;if(s!==session)return;s.requestAnimationFrame(xrLoop);const dt=tick(now);if(!ready)return;const vp=frame.getViewerPose(refSpace);if(!vp)return;
-  const head=mmul(rigM(),vp.transform.matrix),p=pos(head);readHands(frame,dt,head);snd?.listen(head);
+  const head=mmul(rigM(),vp.transform.matrix),p=pos(head);shown.length=0;readHands(frame,dt,head);if(rim(p[0],p[2])<.95)move('body',p[0],-.1,p[2],.15,.05);flow(dt);snd?.listen(head);
   rig.p[1]+=(floor(p[0],p[2])-rig.p[1])*(1-Math.exp(-dt*4));rig.sit+=((rig.down&&inBath(p[0],p[2])?clamp(vp.transform.matrix[13]+rig.tall+WADE-.45,0,1.3):0)-rig.sit)*(1-Math.exp(-dt*2));
   const l=s.renderState.baseLayer,M=rigM();gl.bindFramebuffer(gl.FRAMEBUFFER,l.framebuffer);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   vp.views.forEach((v,i)=>{const r=l.getViewport(v);if(r.width)drawView(mmul(M,v.transform.matrix),v.projectionMatrix,l.framebuffer,r.x,r.y,r.width,r.height,Math.min(i,1))})}
 canvas.addEventListener('webglcontextlost',()=>fail('The graphics chip reset. Reload the page to carry on.'));
-if(touchy)$('tip').textContent='Drag to look around. Tap the deck or the water to walk there.';
+
 load().catch(e=>{console.error(e);fail('The hot spring did not load. Check your connection and reload.')});requestAnimationFrame(loop)}
 }

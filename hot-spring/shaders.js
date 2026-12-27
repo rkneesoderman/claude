@@ -64,26 +64,52 @@ void main(){if(P.y<uClip)discard;vec3 c=K==22?vec3(.006,.004,.003):K==21?vec3(9.
     vec2 f=vec2(.923,.384),q=vec2(dot(P.xz,f),dot(P.xz,vec2(-f.y,f.x)));vec3 V=normalize(uEye-P),n=normalize(vec3((n2(vec2(q.x*13.-uT*6.,q.y*42.))-.5)*.8,1.,(n2(vec2(q.x*10.-uT*5.+7.,q.y*36.))-.5)*.8));
     float F=.03+.97*pow(1.-max(dot(n,V),0.),4.);c=env(reflect(-V,n),1.5)*(.10+F)+env(vec3(0,1,0),6.)*vec3(.20,.31,.33)+glints(P,n,V,.15)*1.4;}
   o=vec4(out_(mist(c,P)),1.);}`;
+// The water itself: a height field over the bath. Whatever moves through it leaves a hollow behind and piles water up ahead.
+const VS_SIM=HEAD+`out vec2 Q;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.;Q=q;gl_Position=vec4(q*2.-1.,0.,1.);}`;
+const FS_SIM=HEAD+`in vec2 Q;uniform sampler2D uSim;uniform vec4 uA[10],uB[10],uDrop[6];uniform float uDepth[10];uniform int uN;out vec4 o; // uA, uB: x, z, how far under, radius, before and after
+void main(){ivec2 i=ivec2(gl_FragCoord.xy),z=textureSize(uSim,0)-1;vec4 c=texelFetch(uSim,i,0);
+  float l=texelFetch(uSim,max(i-ivec2(1,0),ivec2(0)),0).x,r=texelFetch(uSim,min(i+ivec2(1,0),z),0).x,d=texelFetch(uSim,max(i-ivec2(0,1),ivec2(0)),0).x,u=texelFetch(uSim,min(i+ivec2(0,1),z),0).x;
+  vec2 p=(Q-.5)*vec2(8.8,6.6)-vec2(0.,.15);float y=-p.y-.15,a=atan(y/2.75,p.x/3.75),e=length(vec2(p.x/3.75,y/2.75))/(1.+.10*sin(2.*a+.6)+.07*sin(3.*a+2.1)+.035*sin(5.*a+.4));
+  float h=c.x,v=c.y+((l+r+u+d)*.25-h)*.56;v*=.991;h=(h+v)*.998;
+  for(int k=0;k<uN;k++){vec4 A=uA[k],B=uB[k];vec2 s=p-A.xy,t=p-B.xy;h+=uDepth[k]*(A.z*exp(-dot(s,s)/(A.w*A.w))-B.z*exp(-dot(t,t)/(B.w*B.w)));}
+  for(int k=0;k<6;k++){vec4 D=uDrop[k];vec2 s=p-D.xy;if(D.z>0.)h-=D.z*exp(-dot(s,s)/(D.w*D.w));}
+  float w=1.-smoothstep(.985,1.03,e);o=vec4(clamp(h,-.15,.15)*w,clamp(v,-.15,.15)*w,(r-l)*.5/.0171875,(u-d)*.5/.0171875);}`;
+const VS_HAND=HEAD+`
+layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in uvec4 aJ;layout(location=3)in vec4 aW;layout(location=4)in float aF;
+uniform mat4 uVP,uJ[25];out vec3 P,N;out float F;
+void main(){mat4 m=uJ[aJ.x]*aW.x+uJ[aJ.y]*aW.y+uJ[aJ.z]*aW.z+uJ[aJ.w]*aW.w;m/=max(aW.x+aW.y+aW.z+aW.w,.01);P=(m*vec4(aP,1.)).xyz;N=mat3(m)*aN;F=aF;gl_Position=uVP*vec4(P,1.);}`;
+const FS_HAND=HEAD+COMMON+`in vec3 P,N;in float F;uniform float uClip,uUnder;out vec4 o;
+void main(){if(P.y<uClip)discard;vec3 V=normalize(uEye-P),n=normalize(N);if(dot(n,V)<0.)n=-n;
+  float edge=clamp(1.-smoothstep(.07,.23,F)+(hash(gl_FragCoord.xy)-.5)*.24*step(.07,F),0.,1.),a=edge;if(uUnder>0.){if(P.y>0.)discard;a*=.8*exp(P.y*32./max(V.y,.25)*.6);}if(a<.02)discard; // the wrist fades out; milky water hides a hand within a few centimetres
+  vec3 skin=vec3(.46,.36,.31)*(1.+.12*(n2(P.xz*260.)-.5)),c=env(n,6.);c=mix(vec3(dot(c,vec3(.3,.5,.2))),c,.6)*1.15;
+  for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;float d=dot(l,l);l*=inversesqrt(d);float q=dot(n,l);c+=uLC[i]*(max(q,0.)*.30*vec3(.9,1.,1.15)+vec3(.022,.012,.008)*smoothstep(-.35,.25,q))/(d+.05)/PI;}
+  c*=skin;float wet=1.-smoothstep(.01,.12,P.y),f=.03+.6*pow(1.-max(dot(n,V),0.),5.);c+=env(reflect(-V,n),mix(4.5,2.5,wet))*f*mix(.45,.9,wet)+glints(P,n,V,mix(.45,.24,wet));
+  if(uUnder>0.)c*=vec3(.55,.85,.95);
+  o=vec4(out_(mist(c,P)),1.);if(uUnder>0.)o*=a;else o.a=a;}`;
 const VS_FULL=HEAD+`uniform mat4 uCam;uniform vec4 uPr;out vec3 D;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(q,1.,1.);D=mat3(uCam)*vec3((q.x+uPr.z)/uPr.x,(q.y+uPr.w)/uPr.y,-1.);}`;
 const FS_SKY=HEAD+COMMON+`in vec3 D;uniform sampler2D uFar;uniform float uFarR,uFlip;out vec4 o;
 void main(){vec3 d=normalize(D);d.y*=uFlip;vec2 q=vec2(atan(d.x,-d.z)/6.2831853+.5,.5-asin(clamp(d.y,-1.,1.))/PI);vec3 c=textureLod(uFar,q,0.).rgb;c=c*c*c*uFarR;o=vec4(out_(mist(c,uEye+d*22.)),1.);}`;
 const FS_WATER=HEAD+COMMON+`
-in vec3 P,N,C;in vec2 U;uniform sampler2D uLit,uMir;uniform float uLitR,uHasMir;uniform vec2 uRes,uOrg;uniform vec4 uRing[12];uniform vec3 uSpout;out vec4 o;
+in vec3 P,N,C;in vec2 U;uniform sampler2D uLit,uMir;uniform float uLitR,uHasMir;uniform vec2 uRes,uOrg;uniform vec4 uRing[12];uniform vec3 uSpout;uniform sampler2D uSim;uniform float uHasSim;out vec4 o;
+// slope of the moving water, smoothed over a 4 x 4 patch so its grid never shows
+vec4 smooth4(vec2 u){vec2 z=vec2(textureSize(uSim,0));u=u*z-.5;vec2 i=floor(u),f=u-i,a=(1.-f)*(1.-f)*(1.-f)/6.,b=(4.-6.*f*f+3.*f*f*f)/6.,d=f*f*f/6.,c=1.-a-b-d,g=a+b,h=c+d,q=(i-.5+b/g)/z,r=(i+1.5+d/h)/z;
+  return (texture(uSim,q)*g.x+texture(uSim,vec2(r.x,q.y))*h.x)*g.y+(texture(uSim,vec2(q.x,r.y))*g.x+texture(uSim,r)*h.x)*h.y;}
 // a sheltered bath barely moves: a dozen slow, crossing ripples whose fronts wander
 vec2 calm(vec2 p,float far){vec2 s=vec2(0),w=vec2(n2(p*.8+uT*.05),n2(p*.8+9.-uT*.04))*1.6;float a=.4,k=4.2;for(int i=0;i<12;i++){vec2 d=vec2(cos(a),sin(a));float f=1.-smoothstep(1.,3.2,k*far);s+=d*cos(dot(p+w*(3./k+.12),d)*k-uT*sqrt(9.8*k)*.42+a*7.)*.0155*f;a+=2.4;k*=1.235;}return s;}
 void main(){
   vec2 p=P.xz;float dist=length(uEye-P);vec2 s=calm(p,fwidth(p.x)+fwidth(p.y));
   float ds=length(p-uSpout.xz),near=0.;s+=normalize(p-uSpout.xz+1e-4)*sin(ds*38.-uT*11.)*.13*exp(-ds*2.1)*smoothstep(.02,.12,ds);
   for(int i=0;i<12;i++){vec4 r=uRing[i];if(r.w<=0.)continue;vec2 q=p-r.xy;float l=length(q)+1e-4,w=l-r.z*.62;s+=q/l*r.w*sin(w*34.)*exp(-w*w*30.)*exp(-r.z*1.1);}
+  float churn=0.,lift=0.,blur=0.;if(uHasSim>0.){vec4 w=smooth4(vec2(p.x/8.8+.5,(p.y+.15)/6.6+.5));vec2 g=w.zw*1.35;float l=length(g);s+=g/(1.+l*1.6);blur=smoothstep(.05,.4,l)*.9;churn=smoothstep(.30,1.1,l);lift=clamp(w.x*7.,-.25,.35);}
   vec3 n=normalize(vec3(-s.x,1.,-s.y)),V=normalize(uEye-P);float c0=max(dot(n,V),0.),F=.02+.98*pow(1.-c0,5.);
   vec3 L=texture(uLit,vec2(U.x,1.-U.y)+s*.02).rgb;L=L*L*L*uLitR;
   float cl=n2(p*1.1+uT*.03)*.6+n2(p*2.7-uT*.05)*.4; // slow clouds of sulphur
   vec3 body=L*mix(vec3(.34,.58,.62),vec3(.44,.68,.71),cl)*(1.+s.x*.6);
-  body*=1.-.25*(1.-smoothstep(0.,.9,c0));
+  body*=(1.-.25*(1.-smoothstep(0.,.9,c0)))*(1.+lift);
   vec3 R=reflect(-V,n);R.y=abs(R.y);vec3 rc=env(R,1.5);
-  if(uHasMir>0.){vec2 q=(gl_FragCoord.xy-uOrg)/uRes+s*vec2(.55,-.85)/(1.+dist*.22)*vec2(.9,1.);rc=texture(uMir,clamp(q,.002,.998)).rgb;rc=rc*rc*4.;rc=rc/max(1.-rc*.2,.2);}
+  if(uHasMir>0.){vec2 q=(gl_FragCoord.xy-uOrg)/uRes+s*vec2(.55,-.85)/(1.+dist*.22)*vec2(.9,1.);rc=texture(uMir,clamp(q,.002,.998)).rgb;rc=rc*rc*4.;rc=rc/max(1.-rc*.2,.2);rc=mix(rc,env(R,3.),clamp(churn+blur,0.,.9));}
   float foam=smoothstep(.62,.95,n2(p*46.+uT*3.)*exp(-ds*ds*22.)+exp(-ds*ds*140.));
-  vec3 c=mix(body,rc,F)+glints(P,n,V,.16)+L*foam*.7;
+  vec3 c=mix(body,rc,F)+glints(P,n,V,.16)+L*(foam*.7+churn*.13*smoothstep(.25,.9,n2(p*95.+uT*2.)*.55+n2(p.yx*230.-uT*3.)*.45));
   o=vec4(out_(mist(c,P)),1.);}`;
 // the mirrored view is stored before tone mapping, squeezed into 8 bits
 const FS_LINEAR=s=>s.replace(/=vec4\(out_\(/g,'=vec4(sq_(').replace('vec3 out_(vec3 c)','vec3 sq_(vec3 c){return sqrt(clamp(c/(1.+c*.2)*.25,0.,1.));}\nvec3 out_(vec3 c)');
