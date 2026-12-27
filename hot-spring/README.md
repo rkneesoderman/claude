@@ -1,0 +1,15 @@
+# Snow Lantern Spring
+
+A Japanese mountain hot spring at dusk in fresh snow, for VR headsets, computers and phones. Walk the cypress deck, wade in, sit down in the bath and stir the water. Open `index.html` from a web server.
+
+The light is worked out offline with Blender's path tracer and stored in `baked/`. What still happens live: the mirrored view in the water, ripples, steam, mist around the lamps, falling snow, the spout, and glints on wet stone. If a device cannot keep up, the mirrored view switches to a baked one by itself.
+
+See [REFERENCES.md](REFERENCES.md) for the photographs, building sources and scanned materials behind it.
+
+## Rebuilding
+
+```bash
+bake/bake.sh
+```
+
+It installs Blender as a Python module, downloads the scans, bakes, and writes `baked/`. That takes about an hour on four processor cores. `bake/bake.sh 1024 6` makes a rough version in a few minutes. `bake/scene.py` holds the whole model and `bake/render.py` takes test photographs of it. The outline of the bath also appears in `main.js`, so change both together.
