@@ -259,12 +259,21 @@ export class Monkey {
   }
   // held up by someone: he hangs there, upright
   carry(x, y, z, yaw) { const d = this.d; if (!this.hung) { this.stop(); this.trick = this.next = this.caught = this.holding = null; this.fell = this.pulling = false; this.walk = 0 } this.hung = [x, y, z, yaw] }
+  // put down on your hand: true if he was close enough above it
+  setOn() {
+    const P = this.palm; if (!P || !this.hung) return false; const A = axes(P.q), [x, y, z, yaw] = this.hung, [u, v, w] = this.onPalm([x, y, z]); if (A[2][2] < .5 || Math.hypot(u - MIDDLE, v) > .16 || w < -.08 || w > .26) return false;
+    P.solid = true; this.carry(...[0, 1, 2].map(i => P.p[i] + A[0][i] * MIDDLE + A[2][i] * this.k.stands), yaw); this.d.qpos.set(this.hung.slice(0, 3), 0); this.letGo(this.palmSpeed(this.d.qpos)); this.air = 0; this.riding = true; this.ready = 0; const c = Math.cos(yaw), s = Math.sin(yaw), n = A[2]; this.slope = [-(c * n[0] + s * n[1]) / n[2], -(c * n[1] - s * n[0]) / n[2]]; return true;
+  }
   letGo(v = [0, 0, 0]) { if (!this.hung) return; this.hung = null; this.d.qvel.set(v, 0); this.d.qvel.fill(0, 3, 6); this.calm = .3; this.air = this.k.land ? 1 : 0 }
   // ---------- your hand in VR: solid, and nothing holds him on it but his own balance ----------
   // at: { p: middle of the palm's skin, q: [w, x, y, z] with x along the fingers and z out of the palm, fingers: [[from, to], ...] in the hand's own frame, solid }, or null for no hand
   setPalm(at) {
     if (!at) { this.palm = null; this.riding = false; return }
-    const p = [...at.p], q = [...at.q], floor = this.floor(p[0], p[1]), n = axes(q); if (n[2][2] > .8 && p[2] - floor < .045) { p[2] = floor + LOWEST; const a = Math.atan2(n[0][1], n[0][0]) / 2; q.splice(0, 4, Math.cos(a), 0, 0, Math.sin(a)) }      // lying on the floor: flat, so he can walk onto it
+    const p = [...at.p], q = [...at.q], floor = this.floor(p[0], p[1]), n = axes(q), free = !this.riding || (this.onto && this.goal), low = p[2] - floor < (free ? .13 : .045) && n[2][2] > (free ? .6 : .8);
+    // close to the floor it lies down flat, so he can walk onto it. When you lift him it takes half a second to follow your hand exactly
+    this.lies = low ? 1 : this.riding ? Math.max(0, (this.lies || 0) - DT / .5) : 0; if (this.lies > 0) {
+      const k = this.lies, a = Math.atan2(n[0][1], n[0][0]) / 2, flat = [Math.cos(a), 0, 0, Math.sin(a)], s = flat[0] * q[0] + flat[3] * q[3] < 0 ? -1 : 1, mix = q.map((x, i) => x * (1 - k) + s * flat[i] * k), l = Math.hypot(...mix); p[2] += (floor + LOWEST - p[2]) * k; mix.forEach((x, i) => { q[i] = x / l });
+    }
     if (!this.reaches) { this.reaches = true; const b = this.m.body_bvhadr[this.id('your_palm', 'mjOBJ_BODY')]; if (b >= 0) this.m.bvh_aabb.set([0, 0, 0, .3, .3, .3], b * 6) }      // fingers can bend anywhere around the palm
     if (!this.palm) this.palm = { p: [...p], q: [...q], v: [0, 0, 0], w: [0, 0, 0] }; Object.assign(this.palm, { to: p, toQ: q, solid: at.solid !== false }); if (at.fingers) this.setFingers(at.fingers);
   }
@@ -280,13 +289,15 @@ export class Monkey {
   get palmLow() { return !!this.palm && this.palm.p[2] - this.floor(this.palm.p[0], this.palm.p[1]) < .02 }      // lying on the floor: he can walk on and off
   palmSpeed([x, y, z]) { const { p, v, w } = this.palm, d = [x - p[0], y - p[1], z - p[2]]; return [v[0] + w[1] * d[2] - w[2] * d[1], v[1] + w[2] * d[0] - w[0] * d[2], v[2] + w[0] * d[1] - w[1] * d[0]] }
   stepPalm() {
-    this.ready = clamp((this.ready || 0) + (this.balancing ? DT / .3 : -DT / .3), 0, 1); const P = this.palm, d = this.d; this.waits = P && Math.hypot(...P.v) < .05 ? (this.waits || 0) + DT : 0; if (!P) return;
-    const want = P.to.map((x, i) => (x - P.p[i]) * .4 / DT), k = Math.min(1, 6 / (Math.hypot(...want) || 1)); P.v = P.v.map((v, i) => v + (want[i] * k - v) * .6);      // it follows your hand, a few hundredths of a second behind
+    this.ready = clamp((this.ready || 0) + (this.balancing ? DT / .3 : -DT / .3), 0, 1); const P = this.palm, d = this.d; this.waits = P && Math.hypot(...P.v) < .15 ? (this.waits || 0) + DT : 0; if (!P) return;
+    const before = this.riding && !this.palmLow && P.solid ? this.palmSpeed(d.qpos) : null, want = P.to.map((x, i) => (x - P.p[i]) * .4 / DT), k = Math.min(1, 6 / (Math.hypot(...want) || 1)); P.v = P.v.map((v, i) => v + (want[i] * k - v) * .6);      // it follows your hand, a few hundredths of a second behind
     const turn = times(P.toQ, [P.q[0], -P.q[1], -P.q[2], -P.q[3]]), s = turn[0] < 0 ? -1 : 1, half = Math.hypot(turn[1], turn[2], turn[3]), rate = half < 1e-6 ? 0 : 2 * Math.atan2(half, s * turn[0]) * s / half * .4 / DT, most = Math.min(1, 25 / (rate * half || 1)); P.w = P.w.map((w, i) => w + (turn[i + 1] * rate * most - w) * .6);
+    if (before && this.k.help) this.palmSpeed(d.qpos).forEach((v, i) => { d.qvel[i] += (v - before[i]) * this.k.help });      // a little help: part of every jerk of your hand carries him along instead of pulling his hands away
     const q = Array.from(d.qpos.slice(0, 3)), [u, v, w] = this.onPalm(q), [a, b] = this.k.palm; this.offMiddle = Math.hypot(u - MIDDLE, v); { const A = axes(P.q), c = Math.cos(this.yaw), s = Math.sin(this.yaw), X = A[0][0] * (u - MIDDLE) + A[1][0] * v, Y = A[0][1] * (u - MIDDLE) + A[1][1] * v; this.offTo = [c * X + s * Y, c * Y - s * X] }      // how far he is from the middle, seen his way
     this.riding = !this.hung && axes(P.q)[2][2] > .5 && u > -a - .02 && u < a + .08 && Math.abs(v) < b + .02 && w > -.03 && w < .12;
     const on = P.solid ? 1 : 0; if (on !== this.palmSolid) { this.palmSolid = on; const g = this.id('your_palm'); for (let i = 0; i < 11; i++) this.m.geom_conaffinity[g + i] = on }
-    if (this.palmLow && this.waits > .7 && !this.riding && !this.goal && !this.drive && !this.job && !this.trick && !this.next && !this.fell && !this.hung && !this.holding && P.solid) { const f = axes(P.q)[0], to = [P.p[0] + f[0] * MIDDLE, P.p[1] + f[1] * MIDDLE], far = Math.hypot(to[0] - q[0], to[1] - q[1]); if (far < .8 && far > .06) { this.walkTo(...to); this.onto = true } }      // your hand waits on the floor near him: he walks onto it
+    if (this.onto && this.goal && this.palmLow && !this.goals.length) { const f = axes(P.q)[0]; this.goal = this.final = [P.p[0] + f[0] * MIDDLE, P.p[1] + f[1] * MIDDLE] }
+    if (this.palmLow && this.waits > .35 && !this.riding && !this.goal && !this.drive && !this.job && !this.trick && !this.next && !this.fell && !this.hung && !this.holding && P.solid) { const f = axes(P.q)[0], to = [P.p[0] + f[0] * MIDDLE, P.p[1] + f[1] * MIDDLE], far = Math.hypot(to[0] - q[0], to[1] - q[1]); if (far < 1.2 && far > .06) { this.walkTo(...to); this.onto = true } }      // your hand waits on the floor near him: he walks onto it
     if (this.riding && !this.palmLow && (this.goal || this.drive || this.job)) this.stop();
   }
   movePalm() {                                        // for each small physics step: where it is, and how fast it goes, so his hands feel it move

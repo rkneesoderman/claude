@@ -18,19 +18,20 @@ In the air he reaches out towards where he is flying, then takes quick braking s
 
 ## Balancing on your hand in VR
 
-Your hand is solid and turns the way yours does. Nothing holds him on it, he only has his own reflexes and quick steps. 32 tries of 10 seconds each, starting up to 4 cm off the middle while the hand goes up:
+Your hand is solid and turns the way yours does. He balances with his own reflexes and quick steps, with one bit of help: 60% of every jerk of your hand carries him along instead of pulling his hands away. (Without it he falls off a quickly swung hand within 2 seconds.) 32 tries of 10 seconds each, starting up to 4 cm off the middle while the hand goes up:
 
-| Your hand | Before practice | Now |
+| Your hand | Before | Now |
 |---|---|---|
-| Nearly still | 94% | 94% |
-| Carried slowly | 84% | 97% |
-| Carried at normal speed | 0% | 72% |
-| Tilting 10 degrees | 12% | 94% |
-| Tilting 20 degrees | 0% | 94% |
-| Tilting 30 degrees | 0% | 0% (3.5 s) |
-| Swung quickly | 0% | 0% (1.7 s) |
+| Nearly still | 94% | 100% |
+| Carried slowly | 97% | 100% |
+| Carried at normal speed | 72% | 100% |
+| Swung quickly | 0% | 96% |
+| Tilting 20 degrees | 94% | 100% |
+| Tilting 30 degrees | 0% | 83% |
 
-When he walks onto a hand on the floor by himself he stops about 2 cm from the middle. Then he stayed on in 32 out of 32 lifts, also while being petted. To do it he crouches low and keeps his hands close together.
+"Before" is the version without help, with a slightly smaller and less grippy palm and less practice on steep tilts.
+
+Getting on: your palm only has to be roughly level and within about 9 cm (real size) of his floor. It then lies down flat for him. With a sloppy, shaking hand he got on and stayed on while lifted in 24 out of 24 tries. You can also grab him with either hand and put him down near your palm; he is set on the middle, and stayed on in 77 out of 80 careless tries.
 
 Petting is acted, not felt: a hand near his fur makes him lean his head into it and close his eyes. It does not press on him.
 

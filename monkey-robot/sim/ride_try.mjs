@@ -10,5 +10,5 @@ export function ride({ far, fast, tilt, turn, a, face, from = [0, 0], up = 0, lo
   return { t: 1, off: off / long / 50, quiet: quiet / long / 50 };
 }
 for await (const line of readline.createInterface({ input: process.stdin })) {
-  const { ride: r, hands } = JSON.parse(line); if (r) K.ride = r; else delete K.ride; console.log(JSON.stringify(hands.map(ride)));
+  const { ride: r, hands, help } = JSON.parse(line); if (help !== undefined) K.help = help; if (r) K.ride = r; else delete K.ride; console.log(JSON.stringify(hands.map(ride)));
 }

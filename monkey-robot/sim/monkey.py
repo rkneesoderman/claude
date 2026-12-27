@@ -84,13 +84,13 @@ def _crate(at):
     return f'<body name="crate" pos="{at[0]} {at[1]} {CRATE[2]}"><freejoint name="crate"/><geom name="crate" type="box" size="{CRATE[0]} {CRATE[1]} {CRATE[2]}" mass="0.045" contype="1" conaffinity="1" friction="0.5 0.003 0.0001" rgba=".8 .55 .25 1"/></body>'
 
 
-PALM = (.068, .070, .010)     # your hand in VR: half length, half width, half thickness of the palm. Fingers: two pieces each, moved by the demo
+PALM = (.076, .078, .010)     # your hand in VR: half length, half width, half thickness of the palm. Fingers: two pieces each, moved by the demo
 
 
 def _hand(at):
     """A real-sized open hand he can stand on (he is seen 1.5 times smaller in VR). The demo moves it, nothing holds it up here."""
     if at is None: return ""
-    look = 'contype="0" conaffinity="1" friction="1 0.003 0.0001" priority="3"'; a, b, c = PALM
+    look = 'contype="0" conaffinity="1" friction="1.5 0.003 0.0001" priority="3"'; a, b, c = PALM
     fingers = "".join(f'<geom name="your_{n}{k}" type="capsule" size="0.0125 0.03" pos="{a + .03 + .05 * k} {b * (.75 - .5 * n)} {-c}" euler="0 90 0" mass="0.1" {look}/>' for n in range(5) for k in range(2))
     return f'<body name="your_palm" gravcomp="1" pos="{at[0]} {at[1]} 0"><freejoint name="your_palm"/><geom name="your_palm" type="box" size="{a} {b} {c}" mass="600" {look}/>{fingers}</body>'
 

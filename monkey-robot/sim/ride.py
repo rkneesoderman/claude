@@ -32,9 +32,9 @@ class Tester:
 def hand(r, far, fast, tilt, turn=.3, long=5): return dict(far=far, fast=fast, tilt=tilt, turn=turn, a=r.uniform(0, 6.28, 6).tolist(), face=float(r.uniform(0, 6.28)), long=long, **{"from": np.clip(r.normal(0, .017, 2), -.04, .04).tolist()}, up=float(r.uniform(0, .6)))
 
 
-def hands(r, n):      # from calm to wild: swings, and tilts up to about 30 degrees
+def hands(r, n):      # from calm to wild: swings, and tilts up to about 35 degrees
     out = []
-    for i in range(n): k = (i + r.random()) / n; out.append(hand(r, float(r.uniform(.15, .35)), float(1 + 2.4 * k), float(r.uniform(0, .5) * r.random() ** .5), float(r.uniform(0, 1))))
+    for i in range(n): k = (i + r.random()) / n; out.append(hand(r, float(r.uniform(.15, .35)), float(1 + 2.4 * k), float(r.uniform(0, .65)), float(r.uniform(0, 1))))
     return out
 
 
