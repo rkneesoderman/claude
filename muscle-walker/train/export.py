@@ -1,5 +1,5 @@
 """Writes the bodies and the saved brains into ../data. Usage: export.py saved1.npz saved2.npz ..."""
-import json, sys
+import base64, json, sys
 import numpy as np
 from env import *
 
@@ -39,7 +39,7 @@ if __name__ == "__main__":
         v = [z["mean"], np.sqrt(z["var"] + 1e-4)] + [z[f"pi{i}{c}"] for i in range(3) for c in "wb"]
         blobs.append(np.concatenate([a.ravel() for a in v]).astype("<f4"))
         meta.append(dict(minutes=round(float(z["mins"])), steps=int(z["it"]) * 24576, help=round(float(z["help"]), 3) if "help" in z else 0))
-    np.concatenate(blobs).tofile(D + "brains.bin")
+    json.dump(base64.b64encode(np.concatenate(blobs).tobytes()).decode(), open(D + "brains.json", "w"))
     json.dump(dict(brains=meta, sizes=[NOBS, 256, 256, NJ], dt=DT, sub=SUB, jumpT=JUMP_T, scan=SCAN, stand=STAND.tolist(), scale=SCALE.tolist(),
                    arms=np.round(ARMS, 4).tolist(), mirror=MIRROR.tolist(), mirrorSign=MIRROR_SIGN.tolist(), obsMirror=OBS_MIRROR.tolist(), obsSign=OBS_SIGN.tolist(),
                    joints=JOINTS, muscles=[dict(name=m[0], max=m[2]) for m in MUSCLES]), open(D + "body.json", "w"))

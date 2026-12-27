@@ -4,8 +4,8 @@ import load from './lib/mujoco.js';
 import { Walker, readBrains } from './sim.js';
 
 const D = new URL('./data/', import.meta.url), read = f => fs.readFileSync(new URL(f, D), 'utf8');
-const mj = await load(), info = JSON.parse(read('body.json')), raw = fs.readFileSync(new URL('brains.bin', D));
-const brains = readBrains(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length), info);
+const mj = await load(), info = JSON.parse(read('body.json'));
+const brains = readBrains(JSON.parse(read('brains.json')), info);
 const land = JSON.parse(read('rough.json')), { rows, cols, hx, hy, mm } = land;
 const rough = (x, y) => {
   const fx = Math.min(cols - 1.001, Math.max(0, (x + hx) / (2 * hx) * (cols - 1))), fy = Math.min(rows - 1.001, Math.max(0, (y + hy) / (2 * hy) * (rows - 1)));

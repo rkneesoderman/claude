@@ -2,9 +2,9 @@
 const wrap = a => { a = (a + Math.PI) % (2 * Math.PI); return (a < 0 ? a + 2 * Math.PI : a) - Math.PI; };
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
-// Splits the file of saved brains into one set of weights per practice stage.
-export function readBrains(buffer, info) {
-  const f = new Float32Array(buffer), s = info.sizes, out = [];
+// Splits the file of saved brains (base64 text) into one set of weights per practice stage.
+export function readBrains(text, info) {
+  const f = new Float32Array(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer), s = info.sizes, out = [];
   let k = 0;
   const take = n => f.subarray(k, k += n);
   for (const meta of info.brains) {

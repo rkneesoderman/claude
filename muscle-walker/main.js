@@ -28,7 +28,7 @@ const text = async p => new TextDecoder().decode(await get(p, count));
 
 async function main() {
   const [wasm, info, brainBytes, flat, tread, rough, land] = await Promise.all([
-    get('lib/mujoco.wasm', count), text('data/body.json').then(JSON.parse), get('data/brains.bin', count),
+    get('lib/mujoco.wasm', count), text('data/body.json').then(JSON.parse), text('data/brains.json').then(JSON.parse),
     text('data/flat.xml'), text('data/treadmill.xml'), text('data/rough.xml'), text('data/rough.json').then(JSON.parse)]);
   const mj = await loadMujoco({ wasmBinary: wasm });
   const brains = readBrains(brainBytes, info);
