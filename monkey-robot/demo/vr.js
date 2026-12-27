@@ -35,7 +35,7 @@ export async function setupVR({ gl, scene, cam, monkey, solids, isHim, act, stat
   let held = null, tricks = 0;                          // what the right hand holds: 'him', 'ball' or nothing
   const buzz = (h, k, ms) => h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(k, ms);
   const drop = () => { if (!held) return; const v = held.h.trail.reduce((a, b) => b.v.length() > a.length() ? b.v : a, V()).clone().clampLength(0, 3);      // the fastest your hand went just before you let go
-    if (held.what === 'him') { if (v.length() > .35) dropped = performance.now() + 900; monkey.letGo([v.x, v.y, v.z]) } else { monkey.ball.hand = false; monkey.ball.v = [v.x, v.y, v.z] } held = null };
+    if (held.what === 'him') { if (v.length() > .35) { dropped = performance.now() + 900; monkey.setPalm(null) } monkey.letGo([v.x, v.y, v.z]) } else { monkey.ball.hand = false; monkey.ball.v = [v.x, v.y, v.z] } held = null };
   const where = () => { cam.getWorldPosition(from); const x = monkey.d.qpos[0] - from.x, y = monkey.d.qpos[1] - from.y, r = Math.hypot(x, y) || 1, k = Math.min(.45, r / 2); return [from.x + x / r * k, from.y + y / r * k] };      // the floor in front of your feet
   const point = h => { h.aim.getWorldPosition(from); to.set(0, 0, -1).applyQuaternion(h.aim.getWorldQuaternion(q)).normalize(); ray.set(from, to); ray.far = 8; return ray.intersectObjects(solids(), false)[0] };
 
