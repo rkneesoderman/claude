@@ -15,3 +15,8 @@ project-name/
   README.md   ← what it is and how to use or run it
   ...         ← the project's files
 ```
+
+## Projects
+
+- [`the-gorillooms`](the-gorillooms): **The Gorillooms**, the Unreal Engine 5.8 game.
+- [`gorillooms-3`](gorillooms-3): **Gorillooms 3**, the separate web/VR game that runs in a browser.
