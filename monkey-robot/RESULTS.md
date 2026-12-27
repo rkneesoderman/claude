@@ -2,6 +2,24 @@
 
 26 December 2026, ninth version: he gets onto boxes up to 8 cm high, picks up a crate, and fetches a ball. Simulation only, nothing has been tested on real parts. Raw numbers are in [RESULTS.json](RESULTS.json).
 
+## Thrown through the air
+
+Dropped from 10 to 150 cm while flying sideways, in any direction, 60 tries each. How often he stays up:
+
+| Speed | Bare before | Bare now | Pads before | Pads now |
+|---|---|---|---|---|
+| 0.3 m/s | 87% | 100% | 97% | 100% |
+| 0.6 m/s | 93% | 100% | 88% | 100% |
+| 1 m/s | 73% | 100% | 67% | 97% |
+| 1.5 m/s | 35% | 87% | 18% | 93% |
+| 2 m/s | 22% | 60% | 7% | 63% |
+
+In the air he reaches out towards where he is flying, then takes quick braking steps. Low and fast is hardest: from 10 cm at 2 m/s he always falls, because there is no time to get his hands out.
+
+## Standing on your hand in VR
+
+The palm is a solid object in the physics. He stayed on it through 30 seconds of normal waving, with a hop, a wave and a dance on top. In very fast swings (over 2 m/s) he sometimes slips and gets put back. He gets help: he goes along with most of the movement, is pulled gently to the middle, and climbing on from the grip button is a cheat. A real robot on a real hand would fall much sooner.
+
 ## Tall boxes and carrying things
 
 In the demo, where he walks up to it himself and may try again:

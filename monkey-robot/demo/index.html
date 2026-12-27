@@ -97,7 +97,7 @@ try {
   const slabs = new Set(Object.values(monkey.k.things).flatMap(t => t.blocks).map((_, n) => monkey.id(`slab${n}`)));      // drawn by build() below, and not part of him
   for (let i = 0; i < m.ngeom; i++) {
     const t = m.geom_type[i], s = m.geom_size.slice(i * 3, i * 3 + 3), c = m.geom_rgba.slice(i * 4, i * 4 + 3); let g;
-    if (t === G.mjGEOM_PLANE.value || slabs.has(i) || i === monkey.id('crate')) continue;
+    if (t === G.mjGEOM_PLANE.value || slabs.has(i) || i === monkey.id('crate') || i === monkey.id('your_palm') || i === monkey.id('your_fingers')) continue;
     if (t === G.mjGEOM_CAPSULE.value) { g = new T.CapsuleGeometry(s[0], s[1] * 2, 8, 20); g.rotateX(Math.PI / 2) }
     else if (t === G.mjGEOM_BOX.value) g = new T.BoxGeometry(s[0] * 2, s[1] * 2, s[2] * 2);
     else { g = ball.clone(); t === G.mjGEOM_SPHERE.value ? g.scale(s[0], s[0], s[0]) : g.scale(...s) }
@@ -182,10 +182,10 @@ try {
   const here = () => { const a = [eye.x + .5 * Math.cos(turn), eye.y + .5 * Math.sin(turn)]; return monkey.route(...a) ? a : [d.qpos[0], d.qpos[1]] };      // on the floor, towards you
   const spare = far => { for (let i = 0; i < 40; i++) { const a = Math.random() * 6.3, p = [d.qpos[0] + far * Math.cos(a), d.qpos[1] + far * Math.sin(a)]; if (monkey.route(...p) && (far < .7 || monkey.ground(...p) < .005)) return p } return here() };
   const act = {
-    ballMesh: toy, tap: null, drive: (f, l) => { if (!monkey.fell) monkey.steer(f, l) },
-    go: (x, y) => { if (monkey.fell) return tell('Wait until he is up'); if (Math.hypot(x - d.qpos[0], y - d.qpos[1]) > 6) return tell('Tap somewhere closer'); endless = false; if (!(monkey.ball?.held ? monkey.bring([x, y]) : monkey.walkTo(x, y))) tell("He can't get there. Try another spot.") },
+    ballMesh: toy, tap: null, drive: (f, l) => { if (monkey.riding && !monkey.palmLow) { if (f || l) tell('Put your hand on the floor first') } else if (!monkey.fell) monkey.steer(f, l) },
+    go: (x, y) => { if (monkey.riding && !monkey.palmLow) return tell('Put your hand on the floor first'); if (monkey.fell) return tell('Wait until he is up'); if (Math.hypot(x - d.qpos[0], y - d.qpos[1]) > 6) return tell('Tap somewhere closer'); endless = false; if (!(monkey.ball?.held ? monkey.bring([x, y]) : monkey.walkTo(x, y))) tell("He can't get there. Try another spot.") },
     toss: () => { const [x, y] = spare(.5 + .5 * Math.random()), [a, b] = d.qpos; monkey.tossBall(a, b, .35, [(x - a) * 1.9, (y - b) * 1.9, 1.2]) },
-    fetch: to => { endless = false; if (!monkey.ball) act.toss(); if (!monkey.fetch(to || here())) tell("He can't get to the ball") }, drop: () => monkey.dropBall(),
+    fetch: to => { endless = false; if (monkey.riding && !monkey.palmLow) return tell('Put your hand on the floor first'); if (!monkey.ball) act.toss(); if (!monkey.fetch(to || here())) tell("He can't get to the ball") }, drop: () => monkey.dropBall(),
     crate: () => { const [x, y] = spare(.75); monkey.putCrate(x, y, Math.random() * 3) },
     lift: () => { endless = false; if (!monkey.crate) act.crate(); monkey.tried = 0; if (!monkey.pickUp()) tell("He can't get to the crate") }, lower: () => monkey.put('lower'), throw: () => monkey.put('throw')
   };
@@ -228,10 +228,11 @@ try {
     $('walk').disabled = $('stop').disabled = monkey.fell; tricks.forEach(b => b.disabled = monkey.fell || !!monkey.doing); if (monkey.fell && held.size) wasFell = true; else if (wasFell) { wasFell = false; steer() }
     const off = { fetch: false, drop: !monkey.ball?.held, lift: !!monkey.holding, lower: !monkey.holding, throw: !monkey.holding }; for (const k in off) ACTS[k].disabled = off[k];
     if (now < noteUntil) say(note);
-    else if (monkey.hung) say('In your hand');
+    else if (monkey.air > 1) say('Whee!');
+    else if (monkey.hung || (monkey.riding && !monkey.palmLow && !monkey.doing && !monkey.caught)) say(monkey.boarding ? 'Up he comes' : 'Standing on your hand');
     else if (monkey.pulling) say('Flipping himself up');
     else if (monkey.fell) say(monkey.rising ? (monkey.tries > 1 ? `Getting up, try ${monkey.tries}` : 'Getting up') : "He's down", true);
-    else if (monkey.caught) say('Catching himself');
+    else if (monkey.caught) say(monkey.caught.landing ? 'Landing!' : 'Catching himself');
     else if (now - shovedAt < 2500 && shovedAt) say('He kept his balance');
     else if (monkey.doing) say(monkey.trick?.down ? 'Hopping down' : DOING[monkey.doing]);
     else if (monkey.holding) say('Got the crate! Throw it or put it back.');

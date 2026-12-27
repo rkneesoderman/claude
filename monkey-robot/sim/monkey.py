@@ -84,7 +84,17 @@ def _crate(at):
     return f'<body name="crate" pos="{at[0]} {at[1]} {CRATE[2]}"><freejoint name="crate"/><geom name="crate" type="box" size="{CRATE[0]} {CRATE[1]} {CRATE[2]}" mass="0.045" contype="1" conaffinity="1" friction="0.5 0.003 0.0001" rgba=".8 .55 .25 1"/></body>'
 
 
-def xml(grip, slabs=(), crate=None):
+PALM = (.075, .082, .010, .040)     # your hand in VR: half length, half width, half thickness, half length of the fingers
+
+
+def _hand(at):
+    """A big open hand he can stand on. The demo moves it, nothing holds it up here."""
+    if at is None: return ""
+    a, b, c, f = PALM; look = 'contype="0" conaffinity="1" friction="1 0.003 0.0001" priority="3" mass="3"'
+    return f'<body name="your_palm" pos="{at[0]} {at[1]} 0"><freejoint name="your_palm"/><geom name="your_palm" type="box" size="{a} {b} {c}" {look}/><geom name="your_fingers" type="box" pos="{a + f} 0 0" size="{f} {b * .9} {c}" {look}/></body>'
+
+
+def xml(grip, slabs=(), crate=None, palm=None):
     return f"""
 <mujoco model="monkey">
   <option timestep="0.0025" integrator="implicitfast" cone="elliptic" impratio="10"/>
@@ -130,7 +140,7 @@ def xml(grip, slabs=(), crate=None):
         </body>
       </body>
     </body>
-    {_slabs(slabs)}{_crate(crate)}
+    {_slabs(slabs)}{_crate(crate)}{_hand(palm)}
   </worldbody>
   <contact>{_solid()}</contact>
   <actuator>{"".join(f'<general name="{j}" joint="{j}" biastype="affine" gainprm="{KP}" biasprm="0 {-KP} {SLOWS - KD}" forcerange="{-STALL} {STALL}"/>' for j in JOINTS)}</actuator>

@@ -2,6 +2,7 @@
 import { findPath, heightAt, squareWay } from './path.js';
 const DT = 0.02, SUB = 8, TAU = Math.PI * 2;        // 50 decisions a second
 const ASIDES = { bare: .05, pads: .11 };                                    // metres: the ball should end up this far to his right, in front of that hand (or left, if that is nearer)
+const RIDE = .1, MIDDLE = .025, LOWEST = .001;           // on your palm: how much of a move he feels as a sway (the rest he goes along with), where he stands (ahead of its middle), and its top when it lies on the floor
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 export class Monkey {
@@ -13,7 +14,7 @@ export class Monkey {
     this.hands = ['r', 'l'].flatMap(s => ['palm', 'index', 'middle', 'thumb'].map(g => this.id(`${s}_${g}`)));
     this.skull = this.id('skull');
     this.thing = null; this.goals = [];
-    this.setGrip('bare'); this.stand(); this.still = this.targets(0, 0, [0, 0, 0], 0);
+    this.setGrip('bare'); this.stand(); this.k.stands = this.d.qpos[2] - .001; this.still = this.targets(0, 0, [0, 0, 0], 0);
   }
   id(name, kind = 'mjOBJ_GEOM') { return this.mj.mj_name2id(this.m, this.mj.mjtObj[kind].value, name) }
   setGrip(name) { this.grip = name; for (const h of this.hands) this.m.geom_friction[h * 3] = this.k.grip[name] }
@@ -33,7 +34,7 @@ export class Monkey {
     }
     this.putThing(); d.qpos[2] = this.ground(x, y) + Math.max(0, -low) + 0.001;
     mj.mj_forward(m, d);
-    this.order = q;
+    this.order = q; this.boarding = null; this.riding = this.kept = false; this.hung = null; this.air = 0;
   }
   // which side is on the floor
   get landed() { const r = this.d.xmat; return Math.abs(r[15]) >= Math.abs(r[16]) ? (r[15] < 0 ? 'front' : 'back') : (r[16] < 0 ? 'left' : 'right') }
@@ -79,10 +80,11 @@ export class Monkey {
   }
   local(x, y) { const t = this.thing, c = Math.cos(t.yaw), s = Math.sin(t.yaw), u = x - t.x, v = y - t.y; return [c * u + s * v, c * v - s * u] }
   world(u, v) { const t = this.thing, c = Math.cos(t.yaw), s = Math.sin(t.yaw); return [t.x + c * u - s * v, t.y + s * u + c * v] }
-  ground(x, y) { return this.thing ? heightAt(this.thing.blocks, ...this.local(x, y)) : 0 }
+  ground(x, y) { if (this.riding && this.overPalm(x, y)) return this.palm.p[2]; return this.thing ? heightAt(this.thing.blocks, ...this.local(x, y)) : 0 }
   get onTop() { return this.ground(this.d.qpos[0], this.d.qpos[1]) > .005 }
   // how the ground rises ahead of him and to his left. Edges don't count
   feelSlope() {
+    if (this.riding) { this.slope = [0, 0]; return }
     const [x, y] = this.d.qpos, c = Math.cos(this.yaw), s = Math.sin(this.yaw), h = this.ground(x, y), g = (f, l) => (this.ground(x + f * c - l * s, y + f * s + l * c) - h) / .03, one = (a, b) => { const k = [g(...a), -g(...b)].filter(q => Math.abs(q) < .3); return k.length ? k.reduce((p, q) => p + q) / k.length : 0 };
     const to = this.thing ? [one([.03, 0], [-.03, 0]), one([0, .03], [0, -.03])] : [0, 0]; this.slope = this.slope.map((q, i) => q + (to[i] - q) * .15);
   }
@@ -255,11 +257,44 @@ export class Monkey {
   }
   // held up by someone: he hangs there, upright
   carry(x, y, z, yaw) { const d = this.d; if (!this.hung) { this.stop(); this.trick = this.next = this.caught = this.holding = null; this.fell = this.pulling = false; this.walk = 0 } this.hung = [x, y, z, yaw] }
-  letGo(v = [0, 0, 0]) { if (!this.hung) return; this.hung = null; this.d.qvel.set(v, 0); this.d.qvel.fill(0, 3, 6); this.calm = .3 }
+  letGo(v = [0, 0, 0]) { if (!this.hung) return; this.hung = null; this.d.qvel.set(v, 0); this.d.qvel.fill(0, 3, 6); this.calm = .3; this.air = this.k.land ? 1 : 0 }
+  // ---------- your palm in VR: a solid thing he stands on. at: { p: [x, y, height of the top], yaw }, or null for no hand ----------
+  setPalm(at) {
+    if (!at) { this.palm = this.boarding = null; this.riding = this.kept = false; return }
+    const p = [...at.p]; p[2] = Math.max(p[2], this.floor(p[0], p[1]) + LOWEST); if (!this.palm) this.palm = { p: [...p], yaw: at.yaw, v: [0, 0, 0], spin: 0 }; Object.assign(this.palm, { to: p, toYaw: at.yaw });
+  }
+  floor(x, y) { return this.thing ? heightAt(this.thing.blocks, ...this.local(x, y)) : 0 }
+  onPalm(x, y) { const { p, yaw } = this.palm, c = Math.cos(yaw), s = Math.sin(yaw), u = x - p[0], v = y - p[1]; return [c * u + s * v, c * v - s * u] }      // ahead and to the left of its middle
+  overPalm(x, y, more = 0) { const [u, v] = this.onPalm(x, y), [a, b, , f] = this.k.palm; return u > -a - more && u < a + 2 * f + more && Math.abs(v) < b + more }
+  get palmLow() { return this.palm && this.palm.p[2] - this.floor(this.palm.p[0], this.palm.p[1]) < .02 }      // resting on the floor: he can walk on and off
+  palmSpeed(x, y) { const { p, v, spin } = this.palm; return [v[0] - spin * (y - p[1]), v[1] + spin * (x - p[0]), v[2]] }
+  // up onto your palm, wherever he is
+  board() { if (!this.palm || this.riding || this.boarding) return false; const q = this.d.qpos; this.carry(q[0], q[1], q[2], this.yaw); this.boarding = { t: 0, from: [q[0], q[1], q[2], this.yaw] }; return true }
+  stepPalm() {
+    const P = this.palm, d = this.d; this.still4 = P && Math.hypot(...P.v) < .05 ? (this.still4 || 0) + DT : 0; if (!P) return;
+    const old = this.palmSpeed(d.qpos[0], d.qpos[1]), was = P.spin, most = 2.5, want = P.to.map((x, i) => (x - P.p[i]) * .3 / DT), k = Math.min(1, most / (Math.hypot(...want) || 1));      // it follows your hand, a few hundredths of a second behind
+    P.v = P.v.map((v, i) => v + (want[i] * k - v) * .6); const off = Math.atan2(Math.sin(P.toYaw - P.yaw), Math.cos(P.toYaw - P.yaw)); P.spin += (clamp(off * .3 / DT, -5, 5) - P.spin) * .6;
+    const [x, y, z] = d.qpos, on = !this.hung && this.overPalm(x, y, .02) && z > P.p[2] - .03 && z < P.p[2] + .25; this.riding = on;
+    if (on) {                                         // he feels most of the move coming and goes with it, and leans back to the middle. That is the help he gets
+      const now = this.palmSpeed(x, y), v = d.qvel; for (let i = 0; i < 3; i++) { const g = now[i] - old[i]; v[i] += g - (i === 2 ? 0 : clamp(RIDE * g, -.012, .012)) } v[5] += (P.spin - was) * d.xmat[17];
+      if (!this.palmLow) { const [u, w] = this.onPalm(x, y), c = Math.cos(P.yaw), s = Math.sin(P.yaw), e = u - MIDDLE; v[0] -= (c * e - s * w) * 8 * DT + (v[0] - now[0]) * .05; v[1] -= (s * e + c * w) * 8 * DT + (v[1] - now[1]) * .05; this.kept = true; if (this.fell && !this.boarding) { this.riding = false; this.board() } if (this.goal || this.drive || this.job) this.stop() }
+    }
+    if (this.palmLow || this.hung) this.kept = false; else if (this.kept && !on) this.board();      // slipped off up there: back on
+    if (this.boarding) {
+      const b = this.boarding; b.t = Math.min(1, b.t + DT / .7); const ease = (a, z) => { const q = clamp((b.t - a) / (z - a), 0, 1); return q * q * (3 - 2 * q) }, up = ease(0, .5), k = ease(.3, .8), c = Math.cos(P.yaw), s = Math.sin(P.yaw), to = [P.p[0] + c * MIDDLE, P.p[1] + s * MIDDLE], top = P.p[2] + this.k.stands, a = P.yaw + Math.PI - b.from[3];      // up beside it, over it, down onto it, facing you
+      this.hung = [b.from[0] + k * (to[0] - b.from[0]), b.from[1] + k * (to[1] - b.from[1]), b.from[2] + up * (top + .05 - b.from[2]) - .046 * ease(.75, 1), b.from[3] + k * Math.atan2(Math.sin(a), Math.cos(a))]; if (b.t >= 1) { this.boarding = null; this.letGo(this.palmSpeed(to[0], to[1])) }
+    } else if (this.palmLow && this.still4 > .7 && !this.riding && !this.goal && !this.drive && !this.job && !this.trick && !this.next && !this.fell && !this.hung && !this.holding) {      // your hand waits on the floor near him: he walks onto it
+      const to = [P.p[0] + Math.cos(P.yaw) * MIDDLE, P.p[1] + Math.sin(P.yaw) * MIDDLE], far = Math.hypot(to[0] - x, to[1] - y); if (far < .8 && far > .1) this.walkTo(...to);
+    }
+  }
+  movePalm() {                                        // for each small physics step: where it is, and how fast it goes, so his hands feel it move
+    const P = this.palm, j = this.id('your_palm', 'mjOBJ_JOINT'), i = this.m.jnt_qposadr[j], v = this.m.jnt_dofadr[j]; if (!P) { this.d.qpos.set([980, 50, 0, 1, 0, 0, 0], i); this.d.qvel.fill(0, v, v + 6); return }
+    const h = DT / SUB; for (let n = 0; n < 3; n++) P.p[n] += P.v[n] * h; P.yaw += P.spin * h; this.d.qpos.set([P.p[0], P.p[1], P.p[2] - this.k.palm[2], Math.cos(P.yaw / 2), 0, 0, Math.sin(P.yaw / 2)], i); this.d.qvel.set([...P.v, 0, 0, P.spin], v);
+  }
   // steer him: forward is true or false, left goes from -1 to 1. steer() lets go.
   steer(forward, left = 0) { if (this.holding && (forward || left)) this.put('lower'); if (forward || left) { this.job = null; this.again = false } this.drive = forward || left ? { forward, left, straight: this.yaw } : null; if (this.drive) { this.goal = this.next = this.final = this.face = null; this.goals = []; this.arrived = false } }
   // stop walking, then do a trick: hop, leap, wave or dance
-  perform(name) { if (this.fell || this.hung) return; if (this.holding) this.put('lower'); this.stop(); this.arrived = false; this.next = name }
+  perform(name) { if (this.fell || this.hung) return; if (this.riding && !this.palmLow && name === 'leap') name = 'dance'; if (this.holding) this.put('lower'); this.stop(); this.arrived = false; this.next = name }
   get doing() { return this.trick?.name || this.next }
   get mode() { return this.goal || this.drive ? 'go' : 'hold' }
 
@@ -286,10 +321,19 @@ export class Monkey {
   // shoved counts down for a second after a jolt; without one, his own walking and turning must not set this off
   // catching himself, same as ../sim/catch.py: quick steps the way he is pushed until he is still. Null when he doesn't need to
   save(roll, pitch, [wx, wy]) {
-    const k = this.k.catch, v = k.v[this.grip], [X, Y] = this.d.qvel, c = Math.cos(this.yaw), s = Math.sin(this.yaw), vx = c * X + s * Y, vy = c * Y - s * X, busy = this.walk > 0, tilt = Math.abs(roll) + Math.abs(pitch); this.shoved = Math.max(0, this.shoved - DT);
+    const k = this.k.catch, L = this.k.land?.[this.grip], v = this.caught?.landing ? L : k.v[this.grip], [px, py] = this.riding ? this.palmSpeed(this.d.qpos[0], this.d.qpos[1]) : [0, 0], X = this.d.qvel[0] - px, Y = this.d.qvel[1] - py, c = Math.cos(this.yaw), s = Math.sin(this.yaw), vx = c * X + s * Y, vy = c * Y - s * X, busy = this.walk > 0, tilt = Math.abs(roll) + Math.abs(pitch); this.shoved = Math.max(0, this.shoved - DT);
     const hard = Math.hypot(busy && vx > 0 ? Math.max(0, vx - .5) : vx, vy) * (busy ? (this.shoved > 0 ? 1 : .3) : 1), trick = this.trick && (this.shoved < .9 || ['hop', 'leap', 'bound', 'sit', 'pull', 'lift', 'lower', 'throw', 'missed'].includes(this.trick.name)) || this.holding || this.hung;
     if (!this.caught && !trick && (this.shoved > 0 || !(this.calm > 0 || this.brake)) && (hard > k.start || (!busy && !this.trick && tilt > .25))) {
       this.caught = { size: 1, still: 0, at: [[0, 0], [0, 0]], phase: v.hold, first: vy < 0 ? 0 : 1 }; this.trick = this.next = null; this.brake = false; this.face = null;
+    }
+    // let go in the air: hands out towards where he is flying, and when they touch, quick braking steps. Learned by ../sim/land.py
+    if (this.hung) this.air = this.air ? 1 : 0; else if (this.air) {
+      const low = Math.min(...['r_palm', 'l_palm'].map(n => this.d.geom_xpos[this.id(n) * 3 + 2])) - this.ground(this.d.qpos[0], this.d.qpos[1]), at = [clamp(L.air_x * vx + L.air_pitch * pitch, -L.reach, L.reach), clamp(L.air_y * vy, -L.reach, L.reach)];
+      if (low > .02 && this.air < 100) {
+        this.air++; const out = []; for (const s of [-1, 1]) { const [swing, spread, elbow] = this.arm(L.air_ahead + at[0], Math.max(.022, L.air_width + s * at[1]) - this.k.shoulderY, -L.air_height); out.push(swing, spread, elbow, -(swing + elbow) - pitch + L.air_tip * vx) }
+        return [...out, 0, v.nod].map((x, i) => clamp(x, this.k.low[i], this.k.high[i]));
+      }
+      const soft = this.air < 5 || Math.hypot(vx, vy) < .12; this.air = 0; if (!soft && !this.caught) { this.caught = { landing: true, size: 1, still: 0, at: [[...at], [...at]], phase: L.first, first: vy < 0 ? 0 : 1 }; this.calm = 0; return this.save(roll, pitch, [wx, wy]) }
     }
     const C = this.caught; if (!C) return null;
     C.still = Math.hypot(vx, vy) < k.calm * 1.5 && tilt < .12 ? C.still + DT : 0; C.size = C.still > .1 ? Math.max(0, C.size - DT / .3) : 1; if (!C.size) { this.caught = null; this.calm = .15; return null }
@@ -301,7 +345,7 @@ export class Monkey {
         const q = (u - v.hold) / (1 - v.hold), g = Math.min(1, DT * v.pace / Math.max(1e-3, (1 - v.hold) * (1 - q)) * 1.6); up = v.lift * Math.sin(Math.PI * q);
         at[0] += (v.far_x * vx + v.pitch_x * pitch + v.spin_x * wy - at[0]) * g; at[1] += (v.far_y * vy - v.tilt_y * roll - v.spin_y * wx - at[1]) * g;
       }
-      at[0] = clamp(at[0], -k.reach, k.reach); at[1] = clamp(at[1], -k.reach, k.reach); if (s * at[1] < .022 - v.width) at[1] = s * (.022 - v.width);
+      const far = C.landing ? L.reach : k.reach; at[0] = clamp(at[0], -far, far); at[1] = clamp(at[1], -far, far); if (s * at[1] < .022 - v.width) at[1] = s * (.022 - v.width);
       const x = H.ahead + a * (v.ahead - H.ahead + at[0]), y = H.width + a * (v.width - H.width + s * at[1]), z = H.height + a * (v.height - H.height);
       const [swing, spread, elbow] = this.arm(x, y - this.k.shoulderY, -z + a * up + a * s * (v.push_tilt * roll + v.push_spin * wx) + this.slope[0] * x + this.slope[1] * s * y); out.push(swing, spread, elbow, -(swing + elbow) - a * (v.wrist_tilt * pitch + v.wrist_spin * wy) + Math.atan(this.slope[0]));
     }
@@ -342,7 +386,7 @@ export class Monkey {
   step() {
     const { mj, m, d } = this, R = d.xmat.slice(9, 18), roll = Math.atan2(R[7], R[8]), pitch = Math.atan2(-R[6], Math.hypot(R[7], R[8]));
     this.yaw = Math.atan2(R[3], R[0]);
-    this.stepBall(); this.work();
+    this.stepBall(); this.stepPalm(); this.work();
     this.feelSlope(); if (!this.fell && !this.caught) this.cross();
     let heading = 0;
     if (this.goal && !this.fell) {
@@ -385,6 +429,6 @@ export class Monkey {
     }
     d.ctrl.set(this.order); this.order = q;
     if (this.hung) { const [x, y, z, yaw] = this.hung; d.qpos.set([x, y, z, Math.cos(yaw / 2), 0, 0, Math.sin(yaw / 2)]); d.qvel.fill(0, 0, 6) }
-    for (let i = 0; i < SUB; i++) mj.mj_step(m, d);
+    for (let i = 0; i < SUB; i++) { this.movePalm(); mj.mj_step(m, d) }
   }
 }
