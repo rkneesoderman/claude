@@ -18,7 +18,7 @@ for(let i=0;i<4;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl
 const tex=(f)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,f],[gl.TEXTURE_MAG_FILTER,f],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t};
 
 // ---------- baked files ----------
-const aniso=gl.getExtension('EXT_texture_filter_anisotropic');let got=0,want=10;
+const aniso=gl.getExtension('EXT_texture_filter_anisotropic');let got=0,want=12;
 const note=()=>{got++;if(!ready)$('msg').textContent='Filling the pool… '+Math.min(99,Math.round(got/want*100))+'%'};
 const img=async n=>{const i=new Image();i.src='baked/'+n;await i.decode();note();return i},json=async n=>{const q=await fetch('baked/'+n);if(!q.ok)throw Error(n);const d=await q.json();note();return d};
 const pixels=(i,x,y,w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(i,-x,-y);return g.getImageData(0,0,w,h)};
@@ -28,20 +28,20 @@ function flat(i,mip,wrap){const t=tex(gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,g
 function loopTex(i,n){const t=gl.createTexture(),T=gl.TEXTURE_2D_ARRAY;gl.bindTexture(T,t);gl.texStorage3D(T,Math.log2(n)+1,gl.RGBA8,n,n,64);for(let f=0;f<64;f++)gl.texSubImage3D(T,0,0,0,f,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels(i,(f&7)*n,(f>>3)*n,n,n));gl.generateMipmap(T);par(T,'MIN_FILTER','LINEAR_MIPMAP_LINEAR');par(T,'MAG_FILTER','LINEAR');par(T,'WRAP_S','REPEAT');par(T,'WRAP_T','REPEAT');return t}
 function cubeTex(i){const t=gl.createTexture(),T=gl.TEXTURE_CUBE_MAP;gl.bindTexture(T,t);for(let f=0;f<6;f++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+f,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,pixels(i,(f%3)*1024,(f/3|0)*1024,1024,1024));gl.generateMipmap(T);par(T,'MIN_FILTER','LINEAR_MIPMAP_LINEAR');par(T,'MAG_FILTER','LINEAR');return t}
 const TIMES=[ // must match lights() in bake/bake.c
-  {n:'day',el:37,az:.72,range:8,sky8:8,exp:1.15,pool:.45,lamp:.35,fog:[.012,.09,.114]},
-  {n:'sunset',el:9,az:.72,range:6,sky8:8,exp:1.28,pool:.3,lamp:.5,fog:[.01,.05,.052]},
-  {n:'night',el:28,az:.5,range:3,sky8:2.5,exp:1.9,pool:3,lamp:.55,fog:[.01,.12,.15]}];
+  {n:'day',el:37,az:.72,range:8,sky8:8,exp:1.15,pool:.45,lamp:.35,glit:[5.4,4.64,3.67],deep:[.010,.070,.095],haze:520,fog:[.012,.09,.114]},
+  {n:'sunset',el:9,az:.72,range:6,sky8:8,exp:1.28,pool:.3,lamp:.5,glit:[3,1.83,1.2],deep:[.018,.042,.056],haze:340,fog:[.01,.05,.052]},
+  {n:'night',el:28,az:.5,range:3,sky8:2.5,exp:1.9,pool:3,lamp:.55,glit:[.05,.06,.08],deep:[.0012,.0035,.007],haze:380,fog:[.01,.12,.15]}];
 for(const t of TIMES){const e=t.el*Math.PI/180;t.sun=[Math.sin(t.az)*Math.cos(e),Math.sin(e),-Math.cos(t.az)*Math.cos(e)]}
-const loadTime=t=>t.load||(t.load=Promise.all(['light','share','mirror','sky'].map(k=>img(k+'-'+t.n+'.webp'))).then(([l,s,m,k])=>{t.light=flat(l);t.share=flat(s);t.cube=cubeTex(m);t.sky=flat(k,false,true)}).catch(e=>{t.load=null;throw e}));
-let ready=false,probes,roomN=0,wavesT,causT,tileT;const roomVAO=gl.createVertexArray(),ballVAO=gl.createVertexArray();let ballN=0;
+const loadTime=t=>t.load||(t.load=Promise.all(['light','share','mirror','sky','soft'].map(k=>img(k+'-'+t.n+'.webp'))).then(([l,s,m,k,q])=>{t.light=flat(l);t.share=flat(s);t.cube=cubeTex(m);t.soft=flat(q,false,true);t.sky=flat(k,false,true)}).catch(e=>{t.load=null;throw e}));
+let ready=false,probes,roomN=0,wavesT,causT,seaT,tileT;const roomVAO=gl.createVertexArray(),ballVAO=gl.createVertexArray();let ballN=0;
 {const v=[],ix=[],a=48,b=28;for(let j=0;j<=b;j++)for(let i=0;i<=a;i++){const t=j/b*Math.PI,f=i/a*2*Math.PI;v.push(Math.sin(t)*Math.cos(f),Math.cos(t),Math.sin(t)*Math.sin(f))}
   for(let j=0;j<b;j++)for(let i=0;i<a;i++){const o=j*(a+1)+i;ix.push(o,o+1,o+a+1,o+1,o+a+2,o+a+1)}ballN=ix.length;
   gl.bindVertexArray(ballVAO);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),gl.STATIC_DRAW)}
 async function load(){
-  const[room,pr,tile,wa,ca]=await Promise.all([json('room.json'),json('probes.json'),img('tile.png'),img('waves.webp'),img('caustics.webp'),loadTime(TIMES[0])]);
+  const[room,pr,tile,wa,ca,se]=await Promise.all([json('room.json'),json('probes.json'),img('tile.png'),img('waves.webp'),img('caustics.webp'),img('sea.webp'),loadTime(TIMES[0])]);
   gl.bindVertexArray(roomVAO);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(room),gl.STATIC_DRAW);roomN=room.length/16;
   [[3,0],[3,3],[4,6],[3,10],[3,13]].forEach(([n,o],i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,64,o*4)});
-  probes=pr;tileT=flat(tile,true,true);wavesT=loopTex(wa,128);causT=loopTex(ca,256);ready=true;$('msg').hidden=true;
+  probes=pr;tileT=flat(tile,true,true);wavesT=loopTex(wa,128);causT=loopTex(ca,256);seaT=loopTex(se,256);if(aniso)gl.texParameterf(gl.TEXTURE_2D_ARRAY,aniso.TEXTURE_MAX_ANISOTROPY_EXT,8);ready=true;$('msg').hidden=true;
   loadTime(TIMES[1]).then(()=>loadTime(TIMES[2])).catch(e=>console.warn(e))}
 
 // ---------- matrices ----------
@@ -96,7 +96,7 @@ function drawView(cam,P,out,vx,vy,vw,vh){
   const some=f=>{u=use(K);gl.uniformMatrix3fv(u.uBeach,false,beach);gl.bindVertexArray(ballVAO);gl.enable(gl.CULL_FACE);list.forEach((b,i)=>f(b)&&ball(b,i));gl.disable(gl.CULL_FACE)};
   const dry=b=>b.c[3]===2&&b.p[1]-b.r>ROOM.w; // glass clear of the water is drawn last so beams show inside it
   some(b=>!dry(b));
-  gl.bindVertexArray(empty);u=use(Y);gl.uniformMatrix4fv(u.uCam,false,cam);gl.uniform4f(u.uProj,P[0],P[5],P[8],P[9]);gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.bindVertexArray(empty);u=use(Y);bind(u,'uSoft',9,gl.TEXTURE_2D,t.soft);bind(u,'uSea',8,gl.TEXTURE_2D_ARRAY,seaT);gl.uniform1f(u.uSeaF,time/8*64%64);gl.uniform1f(u.uT,time);gl.uniform1f(u.uHaze,t.haze);gl.uniform3fv(u.uGlit,t.glit);gl.uniform3fv(u.uDeep,t.deep);gl.uniformMatrix4fv(u.uCam,false,cam);gl.uniform4f(u.uProj,P[0],P[5],P[8],P[9]);gl.drawArrays(gl.TRIANGLES,0,3);
   if(session&&sign.show){gl.useProgram(G.p);bind(G.u,'uTex',7,gl.TEXTURE_2D,sign.tex);gl.uniformMatrix4fv(G.u.uVP,false,VP);gl.uniformMatrix4fv(G.u.uM,false,sign.m);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
   gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   u=use(A);gl.uniform4fv(u.uRing,ringU);gl.bindVertexArray(empty);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);

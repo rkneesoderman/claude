@@ -94,7 +94,35 @@ void main(){vec2 s=slope(vP.xz)*1.35;
 const VS_SKY=COMMON+`
 uniform mat4 uCam;uniform vec4 uProj;out vec3 vD;void main(){vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;vD=mat3(uCam)*vec3((q+uProj.zw)/uProj.xy,-1.);gl_Position=vec4(q,1.,1.);}`;
 const FS_SKY=FRAG+`
-in vec3 vD;uniform sampler2D uSky;void main(){vec3 d=normalize(vD);vec3 c=textureLod(uSky,vec2(atan(d.z,d.x)/6.2831853,.5-asin(clamp(d.y,-1.,1.))/3.14159265),0.).rgb;o=vec4(tone(c*c*uSkyR),1.);}`;
+in vec3 vD;uniform sampler2D uSky,uSoft;uniform sampler2DArray uSea;uniform float uSeaF,uT,uHaze;uniform vec3 uGlit,uDeep;
+vec2 at(vec3 d){return vec2(atan(d.z,d.x)/6.2831853,.5-asin(clamp(d.y,-1.,1.))/3.14159265);}
+vec3 up(vec3 d){vec3 c=textureLod(uSoft,at(normalize(d)),0.).rgb;return c*c*uSkyR*.25;}
+// mean slope and roughness of the water under this pixel, from the baked loop
+vec3 sea(vec2 p,vec2 gx,vec2 gy){float a=floor(uSeaF);vec3 s=mix(textureGrad(uSea,vec3(p,a),gx,gy).rgb,textureGrad(uSea,vec3(p,mod(a+1.,64.)),gx,gy).rgb,uSeaF-a);
+  vec2 m=(s.rg-.502)*1.2;return vec3(m,max(s.b*.36-dot(m,m),0.));}
+void main(){
+  vec3 d=normalize(vD);
+  if(d.y>0.){vec3 c=textureLod(uSky,at(d),0.).rgb;o=vec4(tone(c*c*uSkyR),1.);return;}
+  float h=uEye.y+9.,e=max(-d.y,2e-4),t=h/e;vec2 p=uEye.xz+d.xz*t;
+  // size of this pixel on the water, long and thin towards the horizon
+  float a=length(fwidth(vD))/length(vD)*.6;vec2 f=normalize(d.xz),gx=f*a*t/e,gy=vec2(-f.y,f.x)*a*t;
+  mat2 R=mat2(.83,.56,-.56,.83);
+  vec3 s=sea(p/48.,gx/48.,gy/48.),q=sea(R*p/139.,R*gx/139.,R*gy/139.);q.xy=q.xy*R;
+  float gust=texture(uWaves,vec3(p/900.+uT*.002,0.),2.).r+texture(uWaves,vec3(p.yx/370.-uT*.003,9.),2.).g-1.; // wind patches
+  float calm=clamp(.85+gust*1.1,.45,1.3);
+  vec2 m=(s.xy+q.xy*.7)*calm;float v=(s.z+q.z*.49)*calm*calm;
+  float near=smoothstep(140.,10.,t);if(near>0.){m+=slope(p*.55)*1.1*near;}v+=.0025+.004*(1.-near);
+  vec3 n=normalize(vec3(-m.x,1.,-m.y));
+  float c=max(dot(n,-d),.02),sg=sqrt(v),F=.02+.98*pow(1.-c,5.*exp(-2.69*sg))/(1.+22.7*pow(sg,1.5));
+  vec3 r=reflect(d,n);r.y=abs(r.y)+sg*.9;
+  vec3 col=uDeep*(1.+2.2*max(dot(m,-f),0.))*(1.-F)+up(r)*F;
+  // sun or moon glitter: the share of tiny wave facets tilted just right
+  vec3 k=normalize(uSun-d);vec2 z=k.xz/k.y+m;float g=exp(-dot(z,z)/(2.*v+.001))/(3.1416*(2.*v+.001));
+  float l=.3*3.1416*(.02+.98*pow(1.-clamp(-dot(d,k),0.,1.),5.))*g/(4.*max(e,.12)*pow(k.y,4.));col+=uGlit*l/(1.+l*.7);
+  // haze thickens with distance, with mist drifting over the water
+  float mist=texture(uWaves,vec3(p/2600.+uT*vec2(.0012,.0007),20.),1.).r+texture(uWaves,vec3(p/1100.-uT*.0011,40.),1.).g-1.;
+  float fog=1.-exp(-t/uHaze*clamp(1.+mist*4.5,.3,3.5));
+  o=vec4(tone(mix(col,up(vec3(d.x,.004,d.z)),fog)),1.);}`;
 
 // Beams: ribbons that turn to face the eye
 const VS_BEAM=COMMON+`
