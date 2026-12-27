@@ -22,6 +22,20 @@ Photographs were studied for shape, colour and construction. None of them is use
 - [Izumo stone yukimi lantern, 1.5 shaku](https://www.cainz.com/g/5000000202292.html): a real lantern, 500 × 500 × 630 mm. The model keeps these proportions.
 - [Milky spring water](https://samurai-sauna-magazine.com/en/guides/milky-white-onsen): fine sulphur scatters light, blue when the grains are small and white as they clump.
 
+## The wooden bath and the snow monkey
+
+These were built from published measurements and one photograph.
+
+- [Head study of a Japanese macaque](https://commons.wikimedia.org/wiki/File:Kopfstudie_eines_Japanmakaken_(Macaca_fuscata)_im_Jigokudani_Yaen_K%C5%8Den,_Japan.jpg), Frank Schulenburg, CC BY-SA 4.0: a short blunt muzzle, close-set amber eyes under heavy lids, a rosy face in a pale ruff.
+- [Shimizu Mokuzai, cask-shaped cypress tubs](https://shimizumokuzai.jp/goods/7980.html): free-standing tubs are made from 900 mm to 2,000 mm across and up to 600 mm deep.
+- [Kanzakiya, wooden baths](https://www.kanzakiya.com/product/hinoki_cypress/): boards about 30 to 42 mm thick. The staves here are 38 mm.
+- [Primate Info Net, Japanese macaque](https://primate.wisc.edu/primate-info-net/pin-factsheets/pin-factsheet-japanese-macaque/): head and body 57 cm, tail 9 cm in males, grey-brown coat, bare pink to red face.
+- [Dimensions, Japanese macaque](https://dimensions.com/element/japanese-macaque-macaca-fuscata): 40 to 45 cm high on all fours.
+- [Higurashi and Kumakura 2021](https://link.springer.com/article/10.1007/s10329-021-00937-3): lower hips on a branch than on the ground.
+- [Gait on broken ground, 2023](https://pesquisa.bvsalud.org/bvsvs/resource/es/mdl-37209057): the diagonal walk, a hind foot followed by the opposite hand.
+- [Positional behaviour of free-ranging Japanese macaques](https://pubmed.ncbi.nlm.nih.gov/12548331/): walks both on the ground and in trees, and leaps far.
+- [Kyoto University, 2018](https://www.kyoto-u.ac.jp/en/research-news/2018-04-04): why they bathe in winter.
+
 ## Hands
 
 The hands are the generic hands from [webxr-input-profiles](https://github.com/immersive-web/webxr-input-profiles) (MIT licence, Copyright (c) 2019 Amazon), with a forearm added by `bake/hands.py`.

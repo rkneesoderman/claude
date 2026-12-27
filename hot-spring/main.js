@@ -12,10 +12,10 @@ function program(vs,fs){const p=gl.createProgram(),sh=[[gl.VERTEX_SHADER,vs],[gl
   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(sh.map(h=>gl.getShaderInfoLog(h)).join('\n')||gl.getProgramInfoLog(p));
   const u={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const a=gl.getActiveUniform(p,i).name.replace('[0]','');u[a]=gl.getUniformLocation(p,a)}return{p,u}}
 const small=touchy||/Quest|OculusBrowser|Pico|Wolvic|Mobile VR|Android/i.test(navigator.userAgent)||Q.has('lite'); // headsets and phones only ever load the light version
-let X;try{X={statL:program(VS_LITE,FS_LSTAT),firL:program(VS_LITE,FS_LFIR),skyL:program(VS_LSKY,FS_LSKY),waterL:program(VS_LWATER,FS_LWATER),steamL:program(VS_LSTEAM,FS_LSTEAM),glow:program(VS_MESH,FS_GLOW),flake:program(VS_FLAKE,FS_FLAKE),pour:program(VS_POUR,FS_POUR),hand:program(VS_HAND,FS_HAND),sim:program(VS_SIM,FS_SIM)};
+let X;try{X={statL:program(VS_LITE,FS_LSTAT),firL:program(VS_LITE,FS_LFIR),skyL:program(VS_LSKY,FS_LSKY),waterL:program(VS_LWATER,FS_LWATER),steamL:program(VS_LSTEAM,FS_LSTEAM),glow:program(VS_MESH,FS_GLOW),flake:program(VS_FLAKE,FS_FLAKE),monkey:program(VS_MONKEY,FS_MONKEY),shade:program(VS_SHADE,FS_SHADE),pour:program(VS_POUR,FS_POUR),hand:program(VS_HAND,FS_HAND),sim:program(VS_SIM,FS_SIM)};
   if(!small)Object.assign(X,{stat:program(VS_MESH,FS_STATIC),fir:program(VS_MESH,FS_FIR),sky:program(VS_FULL,FS_SKY),
   statM:program(VS_MESH,FS_LINEAR(FS_STATIC)),firM:program(VS_MESH,FS_LINEAR(FS_FIR)),glowM:program(VS_MESH,FS_LINEAR(FS_GLOW)),skyM:program(VS_FULL,FS_LINEAR(FS_SKY)),
-  water:program(VS_MESH,FS_WATER),handM:program(VS_HAND,FS_LINEAR(FS_HAND)),steam:program(VS_STEAM,FS_STEAM)})}catch(e){console.error(e);return fail('This graphics chip could not draw the hot spring.')}
+  water:program(VS_MESH,FS_WATER),handM:program(VS_HAND,FS_LINEAR(FS_HAND)),monkeyM:program(VS_MONKEY,FS_LINEAR(FS_MONKEY)),steam:program(VS_STEAM,FS_STEAM)})}catch(e){console.error(e);return fail('This graphics chip could not draw the hot spring.')}
 const empty=gl.createVertexArray(),aniso=gl.getExtension('EXT_texture_filter_anisotropic');
 gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
 const par=(t,k,v)=>gl.texParameteri(t,gl['TEXTURE_'+k],gl[v]);
@@ -50,8 +50,8 @@ const LITE=['lite-a','lite-b','lite-fir'];let liteReady=null;
 const loadLite=()=>liteReady||=(async()=>{const m=await(await fetch('baked/lite.json')).json(),b=await Promise.all(LITE.map(mesh));Object.assign(D.mesh,m);LITE.forEach((n,i)=>upload(n,b[i]))})();
 async function load(){
   const q=await fetch('baked/scene.json');if(!q.ok)throw Error('scene');D=await q.json();note();const names=small?['mesh-glow','mesh-water']:Object.keys(D.mesh),k=small?'lite-':'';
-  const[ms,hd,a,b,f,e,w,fi]=await Promise.all([Promise.all(names.map(mesh)),fetch('hands.json').then(q=>{if(!q.ok)throw Error('hands');return q.json()}),...[k+'atlas-a',k+'atlas-b',k+'far','env','waterlight',k+'fir'].map(img),small&&loadLite()]);
-  names.forEach((n,i)=>upload(n,ms[i]));setHands(hd);Tx.a=flat(a,{mip:1});Tx.b=flat(b,{mip:1});Tx.far=flat(f,{wrap:1});Tx.env=flat(e,{mip:1,wrap:1,env:1});Tx.wl=flat(w);
+  const[ms,hd,md,la,a,b,f,e,w,fi]=await Promise.all([Promise.all(names.map(mesh)),fetch('hands.json').then(q=>{if(!q.ok)throw Error('hands');return q.json()}),...['monkey.json','baked/land.json'].map(f=>fetch(f).then(q=>q.ok?q.json():null)),...[k+'atlas-a',k+'atlas-b',k+'far','env','waterlight',k+'fir'].map(img),small&&loadLite()]);
+  names.forEach((n,i)=>upload(n,ms[i]));setHands(hd);if(md&&la)setMonkey(md,la);Tx.a=flat(a,{mip:1});Tx.b=flat(b,{mip:1});Tx.far=flat(f,{wrap:1});Tx.env=flat(e,{mip:1,wrap:1,env:1});Tx.wl=flat(w);
   const n=fi.width;Tx.fir=stack(n,3,i=>pixels(fi,0,i*n,n,n));Tx.smoke=smoke();
   const l=D.lights;L.set(l.flatMap(q=>[q.p[0],q.p[2],-q.p[1],0]).slice(0,16));LC.set(l.flatMap(q=>q.c.map(c=>c*q.e*.25)).slice(0,12));ready=true;$('msg').hidden=true}
 const L=new Float32Array(16),LC=new Float32Array(12);
@@ -64,11 +64,11 @@ const pose=(yaw,pitch,p)=>{const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitc
 const pos=m=>[m[12],m[13],m[14]],fwd=m=>V.norm([-m[8],-m[9],-m[10]]);
 
 // ---------- where feet can go. Same outline of the bath as bake/scene.py ----------
-const DECK=.24,WADE=-.62;
+const DECK=.24,WADE=-.62,TUB=[5.25,4.35],TUBY=.83,inTub=(x,z)=>Math.hypot(x-TUB[0],z-TUB[1])<.5;
 function rim(x,z){const y=-z,a=Math.atan2((y-.15)/2.75,x/3.75),r=1+.10*Math.sin(2*a+.6)+.07*Math.sin(3*a+2.1)+.035*Math.sin(5*a+.4);return Math.hypot(x/3.75,(y-.15)/2.75)/r} // under 1 is in the bath
 const PATH=[[3.2,3.9],[4.1,3.1],[4.35,2.2],[4.95,1.35],[5.35,.4],[5.6,-.65]],SEAT=[1.35,1.05];
 function onPath(x,z){for(let i=1;i<PATH.length;i++){const[a,b]=PATH[i-1],[c,d]=PATH[i],t=clamp(((x-a)*(c-a)+(z-b)*(d-b))/((c-a)**2+(d-b)**2),0,1);if(Math.hypot(x-a-t*(c-a),z-b-t*(d-b))<.5)return true}return false}
-const onDeck=(x,z)=>Math.abs(x)<3.3&&z>2.55&&z<6.35,inBath=(x,z)=>rim(x,z)<.86,entry=(x,z)=>Math.abs(x)<2.1&&z>1.2&&z<2.8;
+const onDeck=(x,z)=>Math.abs(x)<3.3&&z>2.55&&z<6.35||x>3.2&&x<4.2&&z>3.85&&z<4.85||inTub(x,z)||x>4.1&&x<5.2&&Math.abs(z-TUB[1])<.2,inBath=(x,z)=>rim(x,z)<.86,entry=(x,z)=>Math.abs(x)<2.1&&z>1.2&&z<2.8;
 const free=(x,z)=>onDeck(x,z)||inBath(x,z)||entry(x,z)||onPath(x,z);
 const floor=(x,z)=>onDeck(x,z)?DECK:onPath(x,z)?.36:rim(x,z)<.97?WADE:.12;
 function step(p,x,z){if(free(x,z)){p[0]=x;p[2]=z}else if(free(x,p[2]))p[0]=x;else if(free(p[0],z))p[2]=z;else return false;return true}
@@ -117,6 +117,20 @@ const frameOf=(x,y,z,p)=>new Float32Array([...x,0,...y,0,...z,0,...p,1]),cross=(
 const wrist=(f,back,p)=>{const z=V.norm(f).map(a=>-a),x=V.norm(cross(back,z)),y=cross(z,x);return frameOf(x,y,z,p)};
 const GRIP={};for(const[k,s]of[['left',-1],['right',1]]){const f=V.norm([0,-.55,-.83]);GRIP[k]=wrist(f,[s,0,0],V.add([s*.028,0,0],f,-.085))}
 
+// ---------- the monkey ----------
+let ape=null,apeMesh=null;const pad=new Float32Array(49*4);
+function skinned(q){const a=gl.createVertexArray(),A=gl.ARRAY_BUFFER;gl.bindVertexArray(a);gl.bindBuffer(A,gl.createBuffer());gl.bufferData(A,raw(q.v),gl.STATIC_DRAW);
+  gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(1,3,gl.BYTE,true,28,12);gl.vertexAttribIPointer(2,4,gl.UNSIGNED_BYTE,28,16);gl.vertexAttribPointer(3,4,gl.UNSIGNED_BYTE,true,28,20);gl.vertexAttribPointer(4,1,gl.FLOAT,false,28,24);for(let i=0;i<5;i++)gl.enableVertexAttribArray(i);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,raw(q.i),gl.STATIC_DRAW);gl.bindVertexArray(null);return a}
+function setMonkey(q,land){ape=makeMonkey(q,land);const a=gl.createVertexArray(),b=gl.createBuffer(),I=[];for(let y=0;y<6;y++)for(let x=0;x<6;x++){const k=y*7+x;I.push(k,k+1,k+8,k,k+8,k+7)}
+  gl.bindVertexArray(a);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,pad,gl.DYNAMIC_DRAW);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(I),gl.STATIC_DRAW);gl.bindVertexArray(null);apeMesh={a:skinned(q),n:q.t,pad:a,buf:b}}
+function monkey(dt,eye){if(!ape)return;const o=ape.update(dt,eye);if(!o.on)return;
+  if(o.inWater){const c=o.chest,h=o.hip;move('ape0',h[0],-.06,h[2],.12,.035);move('ape1',c[0],Math.min(c[1],.02)-.03,c[2],.10,.035);if(!ape.was){snd?.dip([c[0],c[2]],.7);if(!sim)ring(c[0],c[2],.2)}}ape.was=o.inWater;
+  if(o.snow&&!o.inWater){const p=o.p,f=V.norm([o.chest[0]-o.hip[0],0,o.chest[2]-o.hip[2]]),l=Math.hypot(o.chest[0]-o.hip[0],o.chest[2]-o.hip[2])+.16;for(let y=0;y<7;y++)for(let x=0;x<7;x++){const u=x/3-1,v=y/3-1,k=(y*7+x)*4,X=p[0]+(-f[2]*u*.24+f[0]*v*l),Z=p[2]+(f[0]*u*.24+f[2]*v*l);pad[k]=X;pad[k+1]=ape.ground(X,Z)+.012;pad[k+2]=Z;pad[k+3]=Math.max(0,1-Math.hypot(u,v))}
+    gl.bindBuffer(gl.ARRAY_BUFFER,apeMesh.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,pad)}}
+function paintMonkey(use,mirrored){const o=ape.out;if(!mirrored&&o.snow&&!o.inWater){const u=use('shade');gl.uniform1f(u.uA,.62*o.fade);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.bindVertexArray(apeMesh.pad);gl.drawElements(gl.TRIANGLES,216,gl.UNSIGNED_SHORT,0);gl.depthMask(true);gl.disable(gl.BLEND)}
+  const u=use('monkey'),n=mirrored?2:light()?(session&&level>0?1:4):9;gl.uniformMatrix4fv(u.uJ,false,o.J);gl.uniform1f(u.uCoat,n-1);gl.uniform1f(u.uWet,o.wet);gl.uniform1f(u.uBlink,o.blink);gl.uniform1f(u.uFade,o.fade);gl.bindVertexArray(apeMesh.a);gl.drawElementsInstanced(gl.TRIANGLES,apeMesh.n,gl.UNSIGNED_SHORT,0,n)}
+
 // ---------- drawing ----------
 const light=()=>small||!!session;let level=0; // level: how much has been given up to keep a headset smooth
 const MIRROR=new Float32Array([1,0,0,0,0,-1,0,0,0,0,1,0,0,0,0,1]);
@@ -130,6 +144,7 @@ function scene(cam,P,eye,clip,mirrored){
   let u=use('stat');for(const k of['a','b']){bind(u,'uTex',1,Tx[k]);gl.uniform1f(u.uR,D.range['atlas-'+k]);draw(u,'mesh-'+k)}
   u=use('glow');draw(u,'mesh-glow');
   u=use('fir');bind(u,'uFir',2,Tx.fir,gl.TEXTURE_2D_ARRAY);gl.uniform1f(u.uR,D.range.fir);if(!mirrored&&!light())gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);if(level<2||!session)draw(u,'mesh-fir');gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  if(ape?.out.on)paintMonkey(use,mirrored);
   if(shown.length&&HD){if(!mirrored)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);paintHands(use,0);gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)}
   return{use,draw}}
 function paintHands(use,under){const u=use('hand');gl.uniform1f(u.uUnder,under);for(const{H,J}of shown){gl.uniformMatrix4fv(u.uJ,false,J);gl.bindVertexArray(H.a);gl.drawElements(gl.TRIANGLES,H.n,gl.UNSIGNED_SHORT,0)}}
@@ -142,8 +157,8 @@ function drawView(cam,P,fb,x,y,w,h,slot=0){
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(x,y,w,h);
   const{use,draw}=scene(cam,P,eye,-9,false);sky(use,cam,P,1);
   let u=use('water');bind(u,'uLit',4,Tx.wl);bind(u,'uMir',6,m.t);gl.uniform1f(u.uHasMir,has);gl.uniform1f(u.uLitR,D.range.waterlight);gl.uniform2f(u.uRes,w,h);gl.uniform2f(u.uOrg,x,y);gl.uniform4fv(u.uRing,rings);gl.uniform1f(u.uHasSim,sim?1:0);bind(u,'uSim',8,sim?sim[0].t:Tx.wl);gl.uniform3f(u.uSpout,...SPLASH);if(shown.length)gl.depthMask(false);draw(u,'mesh-water');gl.depthMask(true);
-  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);if(shown.length&&HD)paintHands(use,1);gl.bindVertexArray(empty);u=use('pour');gl.uniform3f(u.uA,...SPOUT);gl.uniform3f(u.uDir,...FLOW);gl.drawArrays(gl.TRIANGLES,0,14*22*6);
-  gl.depthMask(false);if(!session||level<1){u=use('steam');bind(u,'uSmoke',7,Tx.smoke);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,light()?14:54)}
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);if(shown.length&&HD)paintHands(use,1);gl.bindVertexArray(empty);u=use('pour');gl.uniform3f(u.uA,...SPOUT);gl.uniform3f(u.uDir,...FLOW);gl.uniform2f(u.uS,.40,1);gl.drawArrays(gl.TRIANGLES,0,14*22*6);gl.uniform3f(u.uA,5.70,1.158,4.66);gl.uniform3f(u.uDir,-.856,0,-.517);gl.uniform2f(u.uS,.248,.42);gl.drawArrays(gl.TRIANGLES,0,14*22*6);
+  gl.depthMask(false);if(!session||level<1){u=use('steam');bind(u,'uSmoke',7,Tx.smoke);const n=light()?26:110;gl.uniform1f(u.uCount,n);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n)}
   if(!calm&&(!session||level<1)){u=use('flake');gl.uniform1f(u.uH,h*P[5]);gl.drawArrays(gl.POINTS,0,light()?320:1500)}
   gl.depthMask(true);gl.disable(gl.BLEND)}
 const SPOUT=[-2.63,.632,-1.285],FLOW=V.norm([1.73,0,.72]),SPLASH=[-2.63+FLOW[0]*.205,0,-1.285+FLOW[2]*.205];
@@ -155,7 +170,7 @@ const hitY=(d,y)=>{const t=(y-me.p[1])/d[1];return t>0&&t<14?[me.p[0]+d[0]*t,me.
 canvas.onpointerdown=e=>{if(ptr)return;audio();canvas.focus();canvas.setPointerCapture(e.pointerId);ptr={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0};const w=hitY(ray(e),0);ptr.stir=!!w&&rim(me.p[0],me.p[2])<1&&rim(...w)<1&&reach(w)<REACH;if(ptr.stir)stir.to=w};
 const REACH=1.7,reach=w=>Math.hypot(w[0]-me.p[0],w[1]-me.p[2]),stir={to:null,p:null,up:0,yaw:0};
 canvas.onpointermove=e=>{if(!ptr||e.pointerId!==ptr.id)return;const dx=e.clientX-ptr.x,dy=e.clientY-ptr.y;ptr.x=e.clientX;ptr.y=e.clientY;ptr.moved+=Math.abs(dx)+Math.abs(dy);if(ptr.stir){let w=hitY(ray(e),0);if(!w)return;const l=reach(w);if(l>REACH){const k=REACH/l;w=[me.p[0]+(w[0]-me.p[0])*k,me.p[2]+(w[1]-me.p[2])*k]}if(rim(...w)<.97)stir.to=w}else if(ptr.moved>6){me.yaw+=dx*.0032;me.pitch=clamp(me.pitch+dy*.0032,-1.4,1.4)}};
-canvas.onpointerup=canvas.onpointercancel=e=>{if(!ptr||e.pointerId!==ptr.id)return;if(ptr.moved<=6&&e.type==='pointerup'){const d=ray(e),w=hitY(d,0),k=hitY(d,DECK);if(w&&rim(...w)<.97){if(ring(w[0],w[1],.2))snd?.dip(w,.5);if(!me.sit)me.goal=w}else if(k){if(me.sit)sit(false);me.goal=k}}ptr=null;stir.to=null};
+canvas.onpointerup=canvas.onpointercancel=e=>{if(!ptr||e.pointerId!==ptr.id)return;if(ptr.moved<=6&&e.type==='pointerup'){const d=ray(e),w=hitY(d,0),k=hitY(d,DECK),b=hitY(d,TUBY);if(b&&Math.hypot(b[0]-TUB[0],b[1]-TUB[1])<.72){sit(me.sit==='tub'?false:'tub')}else if(w&&rim(...w)<.97){if(ring(w[0],w[1],.2))snd?.dip(w,.5);if(!me.sit)me.goal=w}else if(k){if(me.sit)sit(false);me.goal=k}}ptr=null;stir.to=null};
 // on a screen, dragging across water within arm's reach puts a hand in it
 function stirWater(dt){const s=stir;s.up+=((s.to&&ptr?.moved>2?0:1)-s.up)*(1-Math.exp(-dt*(s.to?16:7)));if(s.to){if(!s.p||s.up>.97)s.p=[...s.to];const k=1-Math.exp(-dt*20),dx=(s.to[0]-s.p[0])*k,dz=(s.to[1]-s.p[1])*k;s.p[0]+=dx;s.p[1]+=dz;
     const c=Math.cos(me.yaw),n=Math.sin(me.yaw);s.yaw+=(clamp((dx*c-dz*n)/Math.max(dt,.001)*.35,-.5,.5)-s.yaw)*(1-Math.exp(-dt*6))}
@@ -163,11 +178,12 @@ function stirWater(dt){const s=stir;s.up+=((s.to&&ptr?.moved>2?0:1)-s.up)*(1-Mat
   const y=me.yaw-s.yaw*.6,f=V.norm([-Math.sin(y),-.27,-Math.cos(y)]),W=wrist(f,[-Math.sin(y)*.4,1,-Math.cos(y)*.4],V.add([s.p[0],s.up*.16+.022,s.p[1]],f,-.135));putHand('m','right',HD.right.rest.map(m=>mmul(W,m)),dt,s.h||={})}
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;keys.add(e.code);if(e.code==='KeyB')$('sit').click()});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
-function sit(v){me.sit=v;$('tip').textContent=v?'Drag across the water near you to run your hand through it. Drag higher up to look around.':TIP;$('sit').setAttribute('aria-pressed',v);if(v){me.goal=null;me.from=[...me.p];snd?.dip(SEAT,1)}else if(me.p)me.goal=[.6,3.6]}
-$('sit').onclick=()=>{audio();sit(!me.sit)};
+function sit(v){const was=me.sit;me.sit=v;$('tip').textContent=v==='tub'?'The wooden bath. Drag to look around.':v?'Drag across the water near you to run your hand through it. Drag higher up to look around.':TIP;$('sit').setAttribute('aria-pressed',v===true);$('tub').setAttribute('aria-pressed',v==='tub');if(v){me.goal=null;snd?.dip(v==='tub'?TUB:SEAT,v==='tub'?.5:1)}else me.goal=was==='tub'?[2.7,TUB[1]]:[.6,3.6]}
+$('sit').onclick=()=>{audio();sit(me.sit!==true)};$('tub').onclick=()=>{audio();sit(me.sit==='tub'?false:'tub')};
 function walk(dt){
   const k=(a,b)=>keys.has(a)||keys.has(b)?1:0;let f=k('KeyW','ArrowUp')-k('KeyS','ArrowDown'),s=k('KeyD','')-k('KeyA','');me.yaw+=(k('ArrowLeft','KeyQ')-k('ArrowRight','KeyE'))*dt*1.5;
   if((f||s)&&me.sit)sit(false);const wet=inBath(me.p[0],me.p[2]),sp=(wet?.8:1.5)*dt;
+  if(me.sit==='tub'){const p=me.p,q=p[0]<3&&(Math.abs(p[2]-TUB[1])>.25)?[2.9,TUB[1]]:TUB,x=q[0]-p[0],z=q[1]-p[2],l=Math.hypot(x,z),d=Math.hypot(p[0]-TUB[0],p[2]-TUB[1]);if(l>.02){const v=Math.min(l,1.3*dt);p[0]+=x/l*v;p[2]+=z/l*v}p[1]+=((d>1.25?floor(p[0],p[2])+1.6:d>.35?2.02:TUBY+.40)-p[1])*(1-Math.exp(-dt*(d<.35?2.2:4)));return}
   if(me.sit){const x=SEAT[0]-me.p[0],z=SEAT[1]-me.p[2],l=Math.hypot(x,z);if(l>.02){const v=Math.min(l,1.3*dt);me.p[0]+=x/l*v;me.p[2]+=z/l*v;if(wet&&!sim)ring(me.p[0],me.p[2],.12)}if(wet)move('body',me.p[0],-.1,me.p[2],.15,.05);me.p[1]+=(.50-me.p[1])*(1-Math.exp(-dt*(l<1.2?2.2:.6)));return}
   let moved=0;if(f||s){me.goal=null;const l=Math.hypot(f,s),v=sp/l,c=Math.cos(me.yaw),n=Math.sin(me.yaw);if(step(me.p,me.p[0]+(-n*f+c*s)*v,me.p[2]+(-c*f-n*s)*v))moved=1}
   else if(me.goal){const x=me.goal[0]-me.p[0],z=me.goal[1]-me.p[2],l=Math.hypot(x,z),v=Math.min(l,sp);if(l<.06||!step(me.p,me.p[0]+x/l*v,me.p[2]+z/l*v))me.goal=null;else moved=1}
@@ -202,7 +218,7 @@ $('vr').onclick=async()=>{audio();try{const s=await navigator.xr.requestSession(
 navigator.xr?.isSessionSupported?.('immersive-vr').then(async ok=>{if(ok){while(!ready)await new Promise(r=>setTimeout(r,200));await loadLite();$('vr').hidden=false;TIP+=' In VR, the left stick walks, the right stick turns, and A or X sits you down in the bath. Hold B or Y to leave. Drag your hands through the water.';if(!me.sit)$('tip').textContent=TIP}}).catch(()=>{});
 
 // ---------- keep a headset smooth, or let go of it ----------
-const SHARP=/Quest 2/.test(navigator.userAgent)?[.7,.6,,.45]:[small?.8:.9,.7,,.5]; // picture size at each level; a Quest 2 starts lower
+const headset=/Quest|OculusBrowser|Pico|Wolvic|Mobile VR/i.test(navigator.userAgent),SHARP=/Quest 2/.test(navigator.userAgent)?[.7,.6,,.45]:[small?.8:.9,.7,,.5]; // picture size at each level; a Quest 2 starts lower
 const watch={t:0,n:0,skip:0};
 function guard(s,ms){
   if(watch.skip>0){watch.skip-=Math.min(ms,400);return}watch.t+=ms;watch.n++;if(watch.t<1000)return;const f=watch.n*1000/watch.t;watch.t=watch.n=0;
@@ -216,13 +232,13 @@ function tick(now){const ms=last?now-last:16;last=now;const dt=Math.min(ms/1000,
 let awake=0;
 function loop(now){
   if(session)return;requestAnimationFrame(loop);if(document.hidden){last=0;return}if(small){ // on a phone or headset the flat page rests when nobody touches it
-    if(ptr||keys.size||me.goal||me.sit&&me.p[1]>.52)awake=now;if(now-(loop.at||0)<(now-awake<4000?30:240))return;loop.at=now}const dt=tick(now);if(!ready)return;walk(dt);shown.length=0;stirWater(dt);flow(dt);
+    if(ptr||keys.size||me.goal||me.sit===true&&me.p[1]>.52||me.sit==='tub'&&me.p[1]>TUBY+.42)awake=now;if(now-(loop.at||0)<(now-awake<4000?30:ape?.out.on&&!headset?60:240))return;loop.at=now}const dt=tick(now);if(!ready)return;walk(dt);monkey(dt,me.p);shown.length=0;stirWater(dt);flow(dt);
   const cam=pose(me.yaw,me.pitch,me.p),dpr=Math.min(devicePixelRatio||1,small?1.25:2),w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   snd?.listen(cam);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawView(cam,proj(),null,0,0,w,h)}
 function xrLoop(now,frame){
   const s=frame.session;if(s!==session)return;s.requestAnimationFrame(xrLoop);const ms=last?now-last:16,dt=tick(now);if(s.visibilityState==='hidden'){last=0;return}guard(s,ms);if(!ready||s!==session)return;const vp=frame.getViewerPose(refSpace);if(!vp)return;
-  const head=mmul(rigM(),vp.transform.matrix),p=pos(head);shown.length=0;readHands(frame,dt,head);if(rim(p[0],p[2])<.95)move('body',p[0],-.1,p[2],.15,.05);flow(dt);snd?.listen(head);
-  rig.p[1]+=(floor(p[0],p[2])-rig.p[1])*(1-Math.exp(-dt*4));rig.sit+=((rig.down&&inBath(p[0],p[2])?clamp(vp.transform.matrix[13]+rig.tall+WADE-.45,0,1.3):0)-rig.sit)*(1-Math.exp(-dt*2));
+  const head=mmul(rigM(),vp.transform.matrix),p=pos(head);shown.length=0;readHands(frame,dt,head);if(rim(p[0],p[2])<.95)move('body',p[0],-.1,p[2],.15,.05);monkey(dt,p);flow(dt);snd?.listen(head);
+  rig.p[1]+=(floor(p[0],p[2])-rig.p[1])*(1-Math.exp(-dt*4));rig.sit+=((rig.down&&(inBath(p[0],p[2])||inTub(p[0],p[2]))?clamp(vp.transform.matrix[13]+rig.tall+(inTub(p[0],p[2])?DECK-TUBY-.40:WADE-.45),0,1.3):0)-rig.sit)*(1-Math.exp(-dt*2));
   const l=s.renderState.baseLayer,M=rigM();gl.bindFramebuffer(gl.FRAMEBUFFER,l.framebuffer);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   vp.views.forEach((v,i)=>{const r=l.getViewport(v);if(r.width)drawView(mmul(M,v.transform.matrix),v.projectionMatrix,l.framebuffer,r.x,r.y,r.width,r.height,Math.min(i,1))})}
 canvas.addEventListener('webglcontextlost',()=>fail('The graphics chip reset. Reload the page to carry on.'));
