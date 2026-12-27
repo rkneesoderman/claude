@@ -1,6 +1,6 @@
 # Oddly
 
-Fifteen satisfying things to touch, based on the "oddly satisfying" videos people watch on loop. It runs in a browser on a phone or computer.
+Sixteen satisfying things to touch, based on the "oddly satisfying" videos people watch on loop. It runs in a browser on a phone or computer.
 
 | Toy | What you do |
 |---|---|
@@ -14,10 +14,11 @@ Fifteen satisfying things to touch, based on the "oddly satisfying" videos peopl
 | **Press** | A hydraulic press. Burst a watermelon, fold drinks cans, flatten a toy truck, or squash layer cake, jelly, clay, honey or sand |
 | **Jelly** | Bears, cubes, rings, hearts and stars, from firm to completely soft. Drop them on a table, over steel bars or into a jar, then poke and pull them |
 | **Music** | A marble bounces down a course worked out so every landing is a note of the tune. Old favourites, plus four written for this page: two in a dark fantasy game style and two eerie empty-room ones. Load any MIDI file, or draw your own bars under dripping marbles |
-| **Sand** | Cut, comb, stamp or poke kinetic sand. Slices hold their edge, then lean, fold over and slowly melt together |
+| **Sand** | Cut, comb, stamp or poke kinetic sand. Slices crack off and crumble. Keep holding the knife and drag to push the slice off the edge |
 | **Glass** | Slice glass fruit with a clean ring, or smash it |
 | **Shredder** | Drop cars and a bus between two toothed rollers and watch the scrap pile up |
 | **Wash** | Foam and scrape a muddy rug, or pressure wash the grime off a mosaic |
+| **Pool** | Clean out a neglected swimming pool: scoop up the leaves, scrub off the algae and vacuum the floor |
 | **Pop** | Bubble wrap. Tap, drag, or pop the lot |
 
 Space bar and arrow keys work too. All the sound is made live by the page, so there are no audio files. Phones that support it also buzz.
@@ -33,7 +34,7 @@ npx http-server oddly
 ## How it works
 
 - `solver/solver.c` moves up to 26,000 particles and builds the smooth surface around them. Goo uses an incompressible liquid solver (`flow`) with implicit viscosity, which cannot store energy, so paint never bounces. The press uses a material point solver (`step`) for things that hold a shape.
-- Kinetic sand is the same `step` solver built with `-DSAND` into `solver/sand.wasm.js`: past its limit it flows slowly instead of all at once, blades can cut it, and each grain remembers where it started so the colours move with it. It sleeps when nothing moves. `sand-worker.js` runs it.
+- Kinetic sand is the same `step` solver built with `-DSAND` into `solver/sand.wasm.js`: grains cling until they are sheared too far, then let go so only friction is left and they pour and pile up (squeezing packs them again), blades can cut it, and each grain remembers where it started so the colours move with it. It sleeps when nothing moves. `sand-worker.js` runs it.
 - `midi.js` reads a MIDI file in the page, takes the top voice for the marble and plays the rest underneath. The file is not sent anywhere.
 - `solver/toys.c` is the quilt and the grass.
 - `solver/jelly.c` fills each jelly shape with small tetrahedra. Strong inner drag and a limit on how fast a jelly can rise keep it from bouncing.

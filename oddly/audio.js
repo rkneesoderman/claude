@@ -89,7 +89,7 @@ const BEDS = {
   sing: () => { const o = buf(3), n = o.length; for (const [f, a] of [[880, 1], [882, .7], [2042, .3], [3740, .1]]) for (let i = 0; i < n; i++) { const t = i / SR; o[i] += Math.sin(TAU * Math.round(f * 3) / 3 * t + .8 * Math.sin(TAU * 5 * t)) * a * (1 + .3 * Math.sin(TAU * 11 * t)); } return mix(o, loop(pinkish(3.35, 2500, 7500)), .5); }
 };
 // which sounds to have ready first for each toy
-const FIRST = { goo: 'splat blub drip squish valve thud', soap: 'chop creak thud @cream', coil: 'slam crumple scrap shatter clank @rumble @grind', cloth: 'soft @air', grass: '@leaves grit', dominoes: 'clack mal1 mal2 bell', beads: 'tick mal2 mal3 @beads', press: 'thud splat squish crack crunch valve drip blub splash clank can creak @hum @squelch', jelly: 'splat blub squish @squelch', music: 'mal0 mal1 mal2 mal3 bass0 bass1 chip0 chip1 chip2 tri0 tri1 box0 box1 pad0 pad1 @lights @vinyl', sand: 'soft crunch thud @sand', glass: 'ring tink shatter @sing', shredder: 'slam crumple scrap clank groan tink tyre @grind @tear @motor', wash: '@water @foam @scrape bell', pop: 'pop thud bell' };
+const FIRST = { goo: 'splat blub drip squish valve thud', soap: 'chop creak thud @cream', coil: 'slam crumple scrap shatter clank @rumble @grind', cloth: 'soft @air', grass: '@leaves grit', dominoes: 'clack mal1 mal2 bell', beads: 'tick mal2 mal3 @beads', press: 'thud splat squish crack crunch valve drip blub splash clank can creak @hum @squelch', jelly: 'splat blub squish @squelch', music: 'mal0 mal1 mal2 mal3 bass0 bass1 chip0 chip1 chip2 tri0 tri1 box0 box1 pad0 pad1 @lights @vinyl', sand: 'soft crunch thud @sand', glass: 'ring tink shatter @sing', shredder: 'slam crumple scrap clank groan tink tyre @grind @tear @motor', wash: '@water @foam @scrape bell', pool: '@water @foam @scrape drip blub soft bell', pop: 'pop thud bell' };
 const bank = {}, beds = {}, last = {}; let ac, out, wet, on = true, busy = 0, ends = [];
 const level = (o, want, len) => { // same loudness for every take, measured where it is loudest
   let m = 0, pk = 0, s = 0; const w = len * SR | 0; for (let i = 0; i < o.length; i++) { s += o[i] * o[i]; if (i >= w) s -= o[i - w] ** 2; m = Math.max(m, s); pk = Math.max(pk, Math.abs(o[i])); } const g = Math.min(want / Math.sqrt(m / w + 1e-12), 1.6 / pk); for (let i = 0; i < o.length; i++) { const x = o[i] * g; o[i] = Math.abs(x) > .7 ? Math.sign(x) * (.7 + .3 * Math.tanh((Math.abs(x) - .7) / .3)) : x; } return o; };
@@ -105,7 +105,7 @@ function plan(list) {
 }
 const idle = () => { const f = d => { const t = performance.now(); do { const q = jobs.shift(); if (q) q[0] ? bed(q[1]) : take(q[1], q[2]); } while (jobs.length && performance.now() - t < 5 && (!d || d.timeRemaining() > 6)); jobs.length ? setTimeout(idle, 12) : busy = 0; }; window.requestIdleCallback ? requestIdleCallback(f, { timeout: 120 }) : setTimeout(f, 20); };
 // evens the toys out, so switching between them never makes you reach for the volume
-const TRIM = { shredder: .6, wash: .78, cloth: 2.3, beads: 2, glass: 1.4, jelly: 1.45, pop: 1.35, coil: .95, soap: .72, dominoes: .85 }; let trim = 1;
+const TRIM = { shredder: .6, wash: .78, pool: 1.6, cloth: 2.3, beads: 2, glass: 1.4, jelly: 1.45, pop: 1.35, coil: .95, soap: .72, dominoes: .85 }; let trim = 1;
 // a sound that fails must never take a toy down with it
 let told = false; const safe = f => function (...a) { try { return f.apply(this, a); } catch (e) { if (!told) { told = true; console.warn('Sound problem:', e); } } };
 const live = () => ac && on && ac.state === 'running';

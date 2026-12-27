@@ -3,6 +3,7 @@ import { gooToy, pressToy } from './goo.js';
 import { soapToy } from './soap.js';
 import { coilToy } from './coil.js';
 import { washToy } from './wash.js';
+import { poolToy } from './pool.js';
 import { popToy } from './pop.js';
 import { clothToy } from './cloth.js';
 import { grassToy } from './grass.js';
@@ -13,7 +14,7 @@ import { musicToy } from './music.js';
 import { sandToy } from './sand.js';
 import { glassToy } from './glass.js';
 import { shredderToy } from './shredder.js';
-const $ = id => document.getElementById(id), make = { goo: gooToy, soap: soapToy, coil: coilToy, cloth: clothToy, grass: grassToy, dominoes: dominoToy, beads: beadsToy, press: pressToy, jelly: jellyToy, music: musicToy, sand: sandToy, glass: glassToy, shredder: shredderToy, wash: washToy, pop: popToy }, toys = {}, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = id => document.getElementById(id), make = { goo: gooToy, soap: soapToy, coil: coilToy, cloth: clothToy, grass: grassToy, dominoes: dominoToy, beads: beadsToy, press: pressToy, jelly: jellyToy, music: musicToy, sand: sandToy, glass: glassToy, shredder: shredderToy, wash: washToy, pool: poolToy, pop: popToy }, toys = {}, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let cur = null, id = '', token = 0, dirty = true;
 const ui = { room: .7, refresh() { dirty = true; }, redraw() { if (cur) controls(); } };
 // on small screens the panel is one row: the main choice, More, and the main button
@@ -53,7 +54,7 @@ let t0 = performance.now(), T = 0, slow = 0, lt = null, lh = null;
 function frame(t) {
   requestAnimationFrame(frame); const raw = (t - t0) / 1000; t0 = t; if (!cur || document.hidden) return; const dt = clamp(raw, .001, 1 / 20); T += dt; cur.update(dt, T); cur.cam.updateProjectionMatrix(); renderer.render(cur.scene, cur.cam);
   // drop the resolution a little if this device can't keep up
-  avg += (Math.min(raw, .25) - avg) * .04; if (raw > 1 / 45) slow++; else slow = Math.max(0, slow - 1); if (slow > 45 && scale > .75) { scale = Math.min(scale, devicePixelRatio) > 1.5 ? 1.5 : Math.min(scale, devicePixelRatio) > 1 ? 1 : .75; slow = 0; size(); }
+  avg += (Math.min(raw, .25) - avg) * .04; if (raw > 1 / 45) slow++; else slow = Math.max(0, slow - 1); if (slow > 45 && scale > .75) { scale = Math.min(scale, devicePixelRatio) > 1.5 ? 1.5 : Math.min(scale, devicePixelRatio) > 1 ? 1 : .75; slow = 0; size(); cur.cam.updateProjectionMatrix(); renderer.render(cur.scene, cur.cam); }
   if ((tick = (tick + 1) % 30) === 0) speed();
   const a = cur.title, h = cur.hint; if (a !== lt) { $('title').textContent = lt = a; } if (h !== lh) $('hint').textContent = lh = h; if (dirty) dirty = false;
   const k = cur.callout?.(), o = $('call'); o.toggleAttribute('hidden', !k); if (k) { const x = (k.x * .5 + .5) * innerWidth, y = (.5 - k.y * .5) * innerHeight, w = o.offsetWidth || 170, X = clamp(x + Math.min(120, innerWidth * .14), 12, innerWidth - w - 12), Y = clamp(y + 40, 90, innerHeight - $('dock').offsetHeight - 80); o.style.transform = `translate(${X}px,${Y}px)`; $('ca').textContent = k.a; $('cb').textContent = k.b; $('cl').setAttribute('x1', x); $('cl').setAttribute('y1', y); $('cl').setAttribute('x2', X); $('cl').setAttribute('y2', Y + 34); $('cd').setAttribute('cx', x); $('cd').setAttribute('cy', y); } $('line').toggleAttribute('hidden', !k);

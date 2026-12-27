@@ -3,7 +3,7 @@ import { THREE, studio, sound, buzz, clamp, rand, ease, canvasTex, steel, solid,
 import { RugWork, drawRug, rugMaterial } from './rug.js';
 // upright phones get an upright mosaic
 const tall = innerWidth < innerHeight, [W, H, MW, MH] = tall ? [5, 8, 320, 512] : [8, 5, 512, 320];
-const ART = {
+export const ART = {
   Koi(x, w, h) {
     x.fillStyle = '#0f5f78'; x.fillRect(0, 0, w, h); x.lineWidth = 9; for (let i = 0; i < 26; i++) { x.strokeStyle = i % 2 ? '#1d8196' : '#0b4a63'; x.beginPath(); x.arc(w * .5, h * .5, 40 + i * 42, 0, 7); x.stroke(); }
     const pad = (a, b, r) => { x.fillStyle = '#2f8a4e'; x.beginPath(); x.moveTo(a, b); x.arc(a, b, r, .5, 6.1); x.fill(); x.strokeStyle = '#8bcf6b'; x.lineWidth = 6; for (let k = 1; k < 9; k++) { x.beginPath(); x.moveTo(a, b); x.lineTo(a + Math.cos(.5 + k * .62) * r * .85, b + Math.sin(.5 + k * .62) * r * .85); x.stroke(); } }; pad(150, 140, 110); pad(1120, 660, 135); pad(1170, 120, 80); pad(110, 700, 80);
