@@ -10,18 +10,28 @@ const NEAR = .7, FAR = 1.2, LOST = 6, STEP = .32;       // metres: he stops this
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = V(0, 1, 0), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const file = name => new URL(name, import.meta.url).href;
 
-// g: what he needs from the game: scene, world(), level(), sweep, overlap, ground, water, held(i), haptic, chime, beep, shift, people()
+// g: what he needs from the game: scene, world(), level(), sweep, overlap, ground, water, held(i), haptic, chime, beep, people(), hat(i) (a hat to wear, or null), takeHat(i, hand) (puts it in your hand), hats (how many there are)
 export async function create(g) {
   const [data, wasm] = await Promise.all([fetch(file('monkey.json')).then(r => r.json()), fetch(file('mujoco.wasm')).then(r => r.arrayBuffer())]);
   const mj = await load({ wasmBinary: wasm }), him = new Monkey(mj, data[0]), k = him.k, H = k.stands;
   const PERCH = k.sit.at(-1).q, WAVE = [2.6, .5, .5, 0, null, null, null, null, -.3, 0];      // how he sits, and his right arm up
 
+  const pop = t => { const c = 1.9, u = clamp(t, 0, 1) - 1; return 1 + (c + 1) * u ** 3 + c * u * u };      // a little too big, then right
+  // his fur is green in the picture on the model: the green part of every point is swapped for another color, so his face and hands stay grey
+  const COLORS = [['Green', 0, 1, 0], ['Blue', .06, .4, 1.5], ['Red', 1.35, .04, .04], ['Orange', 1.6, .48, .02], ['Yellow', 1.5, 1.05, .03], ['Purple', .62, .1, 1.35], ['Pink', 1.7, .35, .85], ['White', 2, 2, 2.05], ['Black', .03, .03, .035]];
+  const dye = mesh => { const u = { value: V(0, 1, 0) }; mesh.traverse(o => { if (!o.isSkinnedMesh) return; for (const m of [o.material].flat()) { m.onBeforeCompile = s => { s.uniforms.fur = u; s.fragmentShader = 'uniform vec3 fur;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{float k=max(0.0,diffuseColor.g-max(diffuseColor.r,diffuseColor.b));if(fur!=vec3(0.0,1.0,0.0)){vec3 c=max(vec3(0.012),vec3(min(diffuseColor.r,diffuseColor.b))+fur*k);diffuseColor.rgb=mix(diffuseColor.rgb+(fur-vec3(0.0,1.0,0.0))*k,c,smoothstep(0.02,0.12,k));}}') }; m.customProgramCacheKey = () => 'monkey-fur'; m.needsUpdate = true } }); return u };
+  const HAT = .41, ONHEAD = new T.Matrix4().makeBasis(V(0, -1, 0), V(0, 0, 1), V(-1, 0, 0)).setPosition(-.008, 0, .0755).multiply(new T.Matrix4().makeRotationX(.13));      // how big the hats are on him, and where
   // ---------- one drawn monkey: yours, or one for another player ----------
   async function body(who) {
     const G = new T.Group(), turn = new T.Group(); turn.rotation.x = -Math.PI / 2; turn.scale.setScalar(S); G.add(turn); G.visible = false;      // the simulation has z up
     const wear = await dress(turn, who, file('monke.glb')); g.scene.add(G);
     const shade = new T.Mesh(new T.CircleGeometry(.085, 24).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: .28, depthWrite: false })); shade.visible = false; g.scene.add(shade);
-    return { G, who, wear, shade, size: 0 };
+    // a tiny hat, on the head
+    const b = { G, who, shade, size: 0, hat: null, kind: -1, pop: 0, tone: 0 }, fur = dye(turn), h = who.id('head', 'mjOBJ_BODY');
+    b.cap = i => { i = Number.isInteger(i) && i >= 0 ? i : -1; if (i === b.kind) return; if (b.hat) { turn.remove(b.hat); b.hat.traverse(m => m.geometry?.dispose()) } b.kind = i; b.hat = g.hat(i); b.pop = 0; if (b.hat) { b.hat.matrixAutoUpdate = false; turn.add(b.hat) } };
+    b.dye = i => { b.tone = COLORS[i] ? i : 0; fur.value.set(...COLORS[b.tone].slice(1)) };
+    b.wear = () => { wear(); if (!b.hat) return; b.pop = Math.min(1, b.pop + .06); const p = who.d.xpos, r = who.d.xmat, n = h * 3, q = h * 9; b.hat.matrix.set(r[q], r[q + 1], r[q + 2], p[n], r[q + 3], r[q + 4], r[q + 5], p[n + 1], r[q + 6], r[q + 7], r[q + 8], p[n + 2], 0, 0, 0, 1).multiply(ONHEAD).scale(V(1, 1, 1).multiplyScalar(HAT * Math.max(.01, pop(b.pop)))); b.hat.matrixWorldNeedsUpdate = true };
+    return b;
   }
   const setPose = (d, root, quat, joints) => { d.qpos.set([...root, ...quat, ...joints]); mj.mj_kinematics(him.m, d) };
 
@@ -43,6 +53,8 @@ export async function create(g) {
   const where = () => { const q = him.d.qpos; return at.set(O.x + S * q[0], O.y + S * q[2], O.z - S * q[1]) };
   const toSim = p => [(p.x - O.x) / S, -(p.z - O.z) / S, (p.y - O.y) / S];
   const chest = () => mode === 'shoulder' || mode === 'leap' ? V(0, S * H * .8, 0).applyQuaternion(me.G.quaternion).add(me.G.position) : where().clone();
+  const hatAt = () => skull().add(V(0, .03, 0)), store = 'g3-monkey-hat'; try { me.cap(parseInt(localStorage.getItem(store) ?? -1)); me.dye(parseInt(localStorage.getItem('g3-monkey-color') ?? 0)) } catch (e) { }
+  const putOn = i => { me.cap(i >= 0 && i < g.hats ? i : -1); try { localStorage.setItem(store, me.kind) } catch (e) { } g.beep(me.kind < 0 ? 420 : 880, .07, 'sine', .05) };
   const skull = () => { const i = him.skull * 3, p = him.d.geom_xpos; return me.G.localToWorld(V(p[i] * S, p[i + 2] * S, -p[i + 1] * S)) };
 
   // where your shoulder is. In VR your body only turns once you look far round, so you can look at him. On a computer he sits a little further forward, in the corner of the view
@@ -114,25 +126,32 @@ export async function create(g) {
     for (const { id, mk, head, yaw, suit } of g.people()) {
       here.add(id); let o = others.get(id); if (!o) { if (others.size + making > 5) continue; o = { size: 0 }; others.set(id, o); making++; const who = { id: (a, b) => him.id(a, b), d: new mj.MjData(him.m), love: 0, fell: false }; setPose(who.d, [0, 0, H], [1, 0, 0, 0], sit); body(who).then(b => Object.assign(o, b)).catch(() => {}).finally(() => making--); continue } if (!o.G) continue;
       const n = Array.isArray(mk) ? mk.map(Number) : []; if (n.some(x => !isFinite(x))) continue;
-      if (n[0] === 1 && head) { if (o.kind !== 1) { o.size = 0; setPose(o.who.d, [0, 0, H], [1, 0, 0, 0], sit) } o.G.position.set(...(suit ? [.21, -.19, .02] : [.17, -.235, .015])).applyAxisAngle(UP, yaw).add(head); o.G.quaternion.setFromAxisAngle(UP, yaw + Math.PI / 2); o.shade.visible = false }
-      else if (n[0] === 2 && n.length >= 18) { const to = V(n[1], n[2], n[3]), f = 1 - Math.exp(-14 * dt); if (o.kind !== 2 || o.G.position.distanceTo(to) > 2) { o.G.position.copy(to); o.pose = n.slice(4, 18) } else { o.G.position.lerp(to, f); let s = 0; for (let i = 0; i < 4; i++) s += o.pose[i] * n[4 + i]; s = s < 0 ? -1 : 1; o.pose = o.pose.map((x, i) => x + ((i < 4 ? s : 1) * n[4 + i] - x) * f) } const l = Math.hypot(...o.pose.slice(0, 4)) || 1; o.G.quaternion.identity(); setPose(o.who.d, [0, 0, 0], o.pose.slice(0, 4).map(x => x / l), o.pose.slice(4)) }
-      else { o.G.visible = false; o.kind = 0; continue }
-      if (o.kind !== n[0] && o.size === 0) sparkle(o.G.position.clone()); o.kind = n[0]; o.size = Math.min(1, o.size + dt / .6); o.G.scale.setScalar(Math.max(.001, pop(o.size))); o.G.visible = true; o.wear();
+      if (n[0] === 1 && head) { if (o.at !== 1) { o.size = 0; setPose(o.who.d, [0, 0, H], [1, 0, 0, 0], sit) } o.G.position.set(...(suit ? [.21, -.19, .02] : [.17, -.235, .015])).applyAxisAngle(UP, yaw).add(head); o.G.quaternion.setFromAxisAngle(UP, yaw + Math.PI / 2); o.shade.visible = false }
+      else if (n[0] === 2 && n.length >= 18) { const to = V(n[1], n[2], n[3]), f = 1 - Math.exp(-14 * dt); if (o.at !== 2 || o.G.position.distanceTo(to) > 2) { o.G.position.copy(to); o.pose = n.slice(4, 18) } else { o.G.position.lerp(to, f); let s = 0; for (let i = 0; i < 4; i++) s += o.pose[i] * n[4 + i]; s = s < 0 ? -1 : 1; o.pose = o.pose.map((x, i) => x + ((i < 4 ? s : 1) * n[4 + i] - x) * f) } const l = Math.hypot(...o.pose.slice(0, 4)) || 1; o.G.quaternion.identity(); setPose(o.who.d, [0, 0, 0], o.pose.slice(0, 4).map(x => x / l), o.pose.slice(4)) }
+      else { o.G.visible = false; o.at = 0; continue }
+      o.cap(n[0] === 1 ? n[1] : n[18]); o.dye(n[0] === 1 ? n[2] : n[19]);
+      if (o.at !== n[0] && o.size === 0) sparkle(o.G.position.clone()); o.at = n[0]; o.size = Math.min(1, o.size + dt / .6); o.G.scale.setScalar(Math.max(.001, pop(o.size))); o.G.visible = true; o.wear();
     }
-    for (const [id, o] of others) if (!here.has(id)) { if (!o.G) continue; if (o.G.visible) { o.G.visible = false; o.kind = 0; o.size = 0 } o.gone = (o.gone || 0) + dt; if (o.gone > 20) { others.delete(id); g.scene.remove(o.G, o.shade); o.G.traverse(m => { m.geometry?.dispose(); m.skeleton?.dispose() }); o.who.d.delete?.() } } else o.gone = 0;
+    for (const [id, o] of others) if (!here.has(id)) { if (!o.G) continue; if (o.G.visible) { o.G.visible = false; o.at = 0; o.size = 0 } o.gone = (o.gone || 0) + dt; if (o.gone > 20) { others.delete(id); g.scene.remove(o.G, o.shade); o.G.traverse(m => { m.geometry?.dispose(); m.skeleton?.dispose() }); o.who.d.delete?.() } } else o.gone = 0;
   }
-  const pop = t => { const c = 1.9, u = clamp(t, 0, 1) - 1; return 1 + (c + 1) * u ** 3 + c * u * u };      // a little too big, then right
 
   const api = {
     him, me, get mode() { return mode }, get on() { return on }, get going() { return going },
     set(v) { if (v === on) return; on = v; if (!v && mode !== 'off') { sparkle(chest()); g.beep(420, .1, 'sine', .05) } },
     // B on the computer: down from your shoulder, or back up
     key() { if (!on || !last || mode === 'leap' || grow < 1) return; if (mode === 'shoulder') jumpDown(last); else if (mode === 'down') { if (where().distanceTo(last.head) < 3.5) { him.stop(); jumpUp(last) } else vanish(last) } },
+    // a hat you let go of close to his head (closer to his than to yours): he wears it. true: he took it
+    give(i, at, mine, hand) { if (!on || mode === 'leap' || mode === 'off' || grow < 1) return false; const h = last.hands[hand].pos, far = p => Math.min(at.distanceTo(p), h.distanceTo(p)), d = far(hatAt()); if (d > .17 || d > far(mine)) return false; if (me.kind >= 0) g.takeHat(me.kind, -1, hatAt()); putOn(i); sparkle(hatAt()); return true },
+    // J on the computer: the next hat, and after the last one none
+    nextHat() { if (on && mode !== 'off') putOn(me.kind + 1 < g.hats ? me.kind + 1 : -1) },
+    hatSpot: () => hatAt(),
+    get color() { return COLORS[me.tone][0] },
+    nextColor() { me.dye((me.tone + 1) % COLORS.length); try { localStorage.setItem('g3-monkey-color', me.tone) } catch (e) { } if (on && mode !== 'off') { sparkle(chest()); g.beep(660, .07, 'sine', .05) } },
     // a click on the computer: stroke him if you look at him, or if he is on your shoulder
     click() { if (!on || !last || grow < 1) return false; if (mode === 'down') { const to = chest().sub(last.look), d = to.length(); if (d > 2.6 || to.normalize().angleTo(V(0, 0, -1).applyQuaternion(last.lookQ)) > .2) return false } else if (mode !== 'shoulder') return false; patting = 1.3; return true },
     presence() {
-      if (!on || !me.G.visible) return null; if (mode === 'shoulder') return [1]; const q = him.d.qpos, r = x => Math.round(x * 1000) / 1000, air = mode === 'leap', p = air ? chest() : where(), a = me.G.quaternion;
-      return [2, p.x, p.y, p.z, ...(air ? [a.w, 0, 0, a.y] : q.slice(3, 7)), ...q.slice(7, 17)].map(r);
+      if (!on || !me.G.visible) return null; if (mode === 'shoulder') return [1, me.kind, me.tone]; const q = him.d.qpos, r = x => Math.round(x * 1000) / 1000, air = mode === 'leap', p = air ? chest() : where(), a = me.G.quaternion;
+      return [2, p.x, p.y, p.z, ...(air ? [a.w, 0, 0, a.y] : q.slice(3, 7)), ...q.slice(7, 17), me.kind, me.tone].map(r);
     },
     hide() { me.G.visible = me.shade.visible = false; for (const o of [...others.values(), ...bits.map(G => ({ G }))]) if (o.G) o.G.visible = false },
 
@@ -151,6 +170,7 @@ export async function create(g) {
       let stroke = null;
       for (let i = 0; i < 2 && !p.walk; i++) {
         const tight = p.grip[i] > (grips[i] ? .35 : .6), fresh = tight && !grips[i]; grips[i] = tight; const hand = p.hands[i].pos;
+        if (fresh && hold !== i && me.kind >= 0 && mode !== 'leap' && grow >= 1 && !g.held(i) && hand.distanceTo(hatAt()) < .085 && hand.distanceTo(hatAt()) < hand.distanceTo(chest())) { const h = me.kind; putOn(-1); g.takeHat(h, i); g.haptic(i, .4, 40); continue }      // his hat, back in your hand
         if (fresh && hold === null && mode !== 'leap' && grow >= 1 && !g.held(i) && hand.distanceTo(chest()) < .15) { if (mode === 'shoulder') O.copy(G.position).setY(floorUnder(G.position.x, G.position.y, G.position.z, 4) ?? G.position.y - 1); him.fell = false; hold = i; mode = 'held'; him.carry(...toSim(hand), p.yaw - Math.PI / 2); g.haptic(i, .5, 40); g.beep(760, .06, 'sine', .05); him.d.qpos.set(him.hung.slice(0, 3)) }
         if (hold === i && (!tight || g.held(i))) { hold = null; g.haptic(i, .3, 30); if (hand.distanceTo(onShoulder(p).add(V(0, .06, 0))) < .24) { bow(q => onShoulder(q), () => torso, .18, .02, () => { mode = 'shoulder' }) } else { mode = 'down'; going = false; best = 1e9; const v = speed[i].clone().multiplyScalar(1 / S).clampLength(0, 5); him.letGo([v.x, -v.z, v.y]) } }
         if (hold !== i && mode !== 'leap') { const s = skull(), d = V().subVectors(hand, s); if (d.length() < .115) { const v = speed[i].clone().sub(mode === 'down' ? V() : seen).length(); stroke = { out: d, fast: v }; if (v > .05 && Math.random() < dt * 9) g.haptic(i, .15, 30) } }
