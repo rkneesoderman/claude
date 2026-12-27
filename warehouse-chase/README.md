@@ -1,5 +1,7 @@
 # Warehouse chase
 
+**Watch it:** [`warehouse-chase.mp4`](warehouse-chase.mp4)
+
 A 16-second chase: a rubber Claude logo and four Deep Monkeys run from the Stoker, a furnace robot, through a
 warehouse. Unofficial, not made or endorsed by Anthropic.
 
