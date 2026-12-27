@@ -4272,8 +4272,8 @@ function pfStep(dt,now){if(!LV||LV.id!=='plane'||!PF.door)return;const P=PF;
   if(rocketGain&&(P.phase==='roll'||P.phase==='climb'))rocketGain.gain.value=Math.max(rocketGain.gain.value,P.phase==='roll'?0.04+P.v*0.0022:Math.max(0.03,0.2-P.t*0.004))}
 
 // ---------- walk-mode players: a little hazmat-suit explorer (Backrooms style) that walks, for everyone else to see ----------
-function makeHazmat(){const R=new THREE.Group(),L=o=>new THREE.MeshLambertMaterial(o),suit=L({color:0xe8b923}),fold=L({color:0xc99a12}),dark=L({color:0x24282d}),
-    visor=new THREE.MeshLambertMaterial({color:0x0e1a22,emissive:0x0a1620}),boot=L({color:0x1b1d20}),glove=L({color:0x2c3036}),tank=L({color:0xd5dbe1});
+function makeHazmat(wrap=m=>m){const R=new THREE.Group(),L=o=>wrap(new THREE.MeshLambertMaterial(o)),suit=L({color:0xe8b923}),fold=L({color:0xc99a12}),dark=L({color:0x24282d}),
+    visor=L({color:0x0e1a22,emissive:0x0a1620}),boot=L({color:0x1b1d20}),glove=L({color:0x2c3036}),tank=L({color:0xd5dbe1});
   const m=(g,mat,p,par=R)=>{const o=new THREE.Mesh(g,mat);if(p)o.position.set(...p);o.castShadow=true;par.add(o);return o};
   const body=new THREE.Group();body.position.y=0.62;R.add(body);
   m(new THREE.CapsuleGeometry(0.2,0.26,4,12),suit,[0,0.3,0],body);m(new THREE.CylinderGeometry(0.205,0.205,0.06,14),fold,[0,0.22,0],body);m(new THREE.CylinderGeometry(0.19,0.19,0.07,14),dark,[0,0.05,0],body);   // torso, a crease, the belt
@@ -4283,14 +4283,38 @@ function makeHazmat(){const R=new THREE.Group(),L=o=>new THREE.MeshLambertMateri
   const vz=new THREE.Mesh(new THREE.SphereGeometry(0.135,16,10,-Math.PI*0.92,Math.PI*0.84,Math.PI*0.28,Math.PI*0.36),visor);vz.position.set(0,0.03,-0.045);head.add(vz);   // visor across the face
   m(new THREE.CylinderGeometry(0.055,0.065,0.08,12).rotateX(Math.PI/2),dark,[0,-0.07,-0.15],head);for(const sd of [-1,1])m(new THREE.CylinderGeometry(0.04,0.04,0.06,10).rotateZ(Math.PI/2),dark,[sd*0.1,-0.09,-0.11],head);   // mask filters
   const limb=(x,y,len,r,mat,par)=>{const g=new THREE.Group();g.position.set(x,y,0);par.add(g);m(new THREE.CapsuleGeometry(r,len-2*r,3,8).translate(0,-len/2,0),mat,null,g);return g};
-  const legs=[-1,1].map(sd=>{const th=limb(sd*0.1,0.02,0.32,0.085,suit,body),sh=limb(0,-0.3,0.3,0.075,suit,th);m(new THREE.BoxGeometry(0.13,0.09,0.22),boot,[0,-0.31,-0.03],sh);return {th,sh}});
+  const legs=[-1,1].map(sd=>{const th=limb(sd*0.1,0.02,0.32,0.085,suit,body),sh=limb(0,-0.3,0.3,0.075,suit,th);m(new THREE.BoxGeometry(0.13,0.09,0.22),boot,[0,-0.31,-0.03],sh);th.rotation.order='YXZ';return {th,sh}});
   const arms=[-1,1].map(sd=>{const up=limb(sd*0.25,0.52,0.28,0.065,suit,body),lo=limb(0,-0.27,0.26,0.058,suit,up);m(new THREE.SphereGeometry(0.06,10,8),glove,[0,-0.28,0],lo);up.rotation.z=sd*0.15;return {up,lo,sd}});
   return {root:R,body,head,legs,arms,phase:0,last:null}}
-function poseHazmat(H,feet,yaw,pitch,dt){const R=H.root;let sp=0;if(H.last){sp=Math.hypot(feet.x-H.last.x,feet.z-H.last.z)/Math.max(dt,1e-3);if(sp>12)sp=0}H.last=feet.clone();
-  H.sp=(H.sp||0)+(sp-(H.sp||0))*Math.min(1,dt*8);const k=Math.min(1,H.sp/2.2);H.phase+=H.sp*dt*Math.PI/0.62;
-  R.position.copy(feet);R.position.y+=Math.abs(Math.sin(H.phase))*0.035*k;R.rotation.y=yaw;H.head.rotation.x=Math.max(-0.6,Math.min(0.6,pitch*0.7));H.body.rotation.x=-0.06*k;
-  H.legs.forEach((l,i)=>{const s=Math.sin(H.phase+i*Math.PI);l.th.rotation.x=s*0.65*k;l.sh.rotation.x=Math.max(0,-Math.cos(H.phase+i*Math.PI))*0.9*k});
-  H.arms.forEach((a,i)=>{const s=Math.sin(H.phase+i*Math.PI);a.up.rotation.x=-s*0.55*k;a.lo.rotation.x=-0.25-0.3*k})}
+// st: 0 on the ground, 1 in the air, 2 swimming, 3 sitting. own = your own body, seen from inside: it sits a little behind your eyes, with a flatter chest, so you can look down and see your legs
+function poseHazmat(H,feet,yaw,pitch,dt,st=0,own=false){const R=H.root,sn=Math.sin(yaw),cs=Math.cos(yaw);let vx=0,vz=0;if(H.last&&dt>0){vx=(feet.x-H.last.x)/Math.max(dt,1e-3);vz=(feet.z-H.last.z)/Math.max(dt,1e-3);if(Math.hypot(vx,vz)>12)vx=vz=0}H.last=feet.clone();
+  // how fast you go forward and sideways, smoothed; the feet step the way you really move, backwards and sideways too
+  const e=Math.min(1,dt*10);H.vf=(H.vf||0)+(-sn*vx-cs*vz-(H.vf||0))*e;H.vs=(H.vs||0)+(cs*vx-sn*vz-(H.vs||0))*e;const sp=Math.hypot(H.vf,H.vs),bk=H.vf<-0.25*sp?-1:1;
+  const W=H.w||(H.w=[1,0,0,0]);for(let i=0;i<4;i++)W[i]+=((i===st?1:0)-W[i])*Math.min(1,dt*(i===1&&st!==1?14:9));
+  if(H.st===1&&st===0)H.land=1;H.st=st;H.land=Math.max(0,(H.land||0)-dt*4);H.t=(H.t||0)+dt;
+  const k=Math.min(1,sp/1.8)*W[0],run=Math.max(0,Math.min(1,(sp-3)/2.2));H.phase+=sp*bk*dt*Math.PI/(0.55+0.13*sp);
+  const A=(0.24+0.13*Math.min(sp,2.6))*k+0.22*run*k,tw=Math.max(-1.1,Math.min(1.1,-Math.atan2(H.vs*bk,Math.abs(H.vf)+0.05)))*0.8*k,crouch=Math.sin(H.land*Math.PI)*0.42*W[0],swim=H.t*7,br=Math.sin(H.t*1.7);
+  H.legs.forEach((l,i)=>{const p=H.phase+i*Math.PI,s=Math.sin(p),c=Math.max(0,Math.cos(p));   // c: this foot is off the ground, coming forward
+    l.th.rotation.y=tw;l.th.rotation.x=s*A+(0.08+0.22*run)*k*c+crouch+(i?0.55:0.05)*W[1]+Math.sin(swim+i*Math.PI)*0.38*W[2]+1.42*W[3];
+    l.sh.rotation.x=-(0.06*W[0]+(0.10+c*(0.75+0.75*run))*k+crouch*2+(i?1.0:0.55)*W[1]+(0.3+0.25*Math.sin(swim+i*Math.PI+1))*W[2]+1.36*W[3])});
+  H.arms.forEach((a,i)=>{const s=Math.sin(H.phase+i*Math.PI),q=Math.sin(H.t*3.2);
+    a.up.rotation.x=-s*(0.42+0.30*run)*k+0.03*br*W[0]+0.35*W[1]+(1.5+0.5*q)*W[2]+0.55*W[3];
+    a.lo.rotation.x=(0.16+(0.22+0.95*run)*k)*W[0]+0.6*W[1]+(0.7-0.5*q)*W[2]+0.75*W[3];
+    a.up.rotation.z=a.sd*(0.13+0.75*W[1]+(0.35-0.3*q)*W[2])});
+  // the hips drop as the legs spread and rise as they pass, so the feet stay on the floor; a run has a little hop in it
+  const drop=0.62*(1-Math.cos(A*Math.sin(H.phase)))+0.6*(1-Math.cos(crouch))*2,hop=Math.abs(Math.cos(H.phase))*0.05*run*k;H.body.position.y=0.62-drop+hop+0.006*br*W[0];
+  H.body.rotation.x=own?0:-(0.05+0.13*run)*k*bk-crouch*0.5-0.75*W[2];H.body.rotation.y=own?0:Math.sin(H.phase)*0.07*k;H.head.rotation.x=Math.max(-0.7,Math.min(0.7,pitch*0.7))-H.body.rotation.x*0.8;
+  R.position.copy(feet);R.rotation.y=yaw;if(own){R.position.x+=sn*0.10;R.position.z+=cs*0.10}}
+// your own suit in computer mode, and its reflection in the mirrors
+const SUIT={me:null,tw:null,desk:false};
+function suitSt(){return WALK.sit||FORK.ride==='walk'||BUS.ride==='walk'||RIDE.on||SLIDING?3:WALK.inW?2:WALK.airT>0.12||WALK.vy>1.5?1:0}
+function suitStep(dt,frame,hw){const S=SUIT,desk=WALK.on&&!frame;
+  if(desk){if(!S.me){S.me=makeHazmat();S.me.root.traverse(o=>{o.castShadow=false});S.me.head.visible=false;S.me.body.children.slice(0,5).forEach(o=>{o.scale.z*=0.5;o.position.z=o.position.z*0.5+0.11;o.position.y-=0.07});for(const a of S.me.arms)a.up.position.set(a.up.position.x,0.46,0.07);scene.add(S.me.root);S.tw=makeHazmat(m=>stencilize(m));S.tw.root.traverse(o=>{if(o.isMesh){o.castShadow=false;o.renderOrder=-2}})}
+    if(S.tw.root.parent!==LV.MR)LV.MR.add(S.tw.root);WALK.airT=WALK.ground?0:(WALK.airT||0)+dt;
+    const f=new THREE.Vector3(hw[0],hw[1]-WALK.EYE,hw[2]),st=suitSt();poseHazmat(S.me,f,WALK.yaw,WALK.pitch,dt,st,true);poseHazmat(S.tw,f,WALK.yaw,WALK.pitch,dt,st)}
+  if(S.me)S.me.root.visible=S.tw.root.visible=desk;
+  // no camera round your neck and no selfie stick on a computer: there are no hands to use them with
+  if(desk||S.desk){twin.root.visible=!desk;for(const c of [PC.cam,PC.stick])if(c)c.G.visible=!desk;for(const s of straps)s.visible=!desk}S.desk=desk}
 function dropWalker(peer){const w=MP.walkers&&MP.walkers.get(peer);if(w){scene.remove(w.H.root);scene.remove(w.tag);scene.remove(w.sh);if(w.bub)scene.remove(w.bub);MP.walkers.delete(peer)}}
 const loopShiftX=x=>LV&&LV.id==='l10'?Math.round((wkMe()[0]-x)/240)*240:0;
 const loopShift=z=>{if(LV&&LV.id==='l10')return Math.round((wkMe()[2]-z)/240)*240;if(!LV||LV.id!=='thehub'&&LV.id!=='l9')return 0;const me=WALK.on?WALK.p[2]:headWorld(player)[2];return Math.round((me-z)/HUBP)*HUBP};
@@ -4300,7 +4324,7 @@ function updateWalker(p,pr,dt){if(!MP.walkers)MP.walkers=new Map();let w=MP.walk
   if(performance.now()-(w.labT||0)>700){w.labT=performance.now();setTag(w,peerName(p)+' (computer)')}
   w.H.root.visible=w.tag.visible=w.sh.visible=true;const tgt=new THREE.Vector3(n[0]+loopShiftX(n[0]),n[1]+loopY(pr),n[2]+loopShift(n[2]));
   if(!w.cur||w.cur.distanceTo(tgt)>6){w.cur=tgt.clone();w.yaw=n[3]}else{w.cur.lerp(tgt,1-Math.exp(-12*dt));let d=n[3]-w.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));w.yaw+=d*Math.min(1,dt*12)}
-  poseHazmat(w.H,w.cur,w.yaw,n[4],dt);w.tag.position.set(w.cur.x,w.cur.y+1.62,w.cur.z);
+  poseHazmat(w.H,w.cur,w.yaw,n[4],dt,[0,1,2,3].includes(n[5])?n[5]:0);w.tag.position.set(w.cur.x,w.cur.y+1.62,w.cur.z);
   const gy=groundBelow(w.cur.x,w.cur.y+0.3,w.cur.z);w.sh.position.set(w.cur.x,gy+0.004,w.cur.z);w.sh.scale.setScalar(0.7);
   const say=pr.say;if(say&&typeof say.t==='string'&&say.at!==w.sayAt){w.sayAt=say.at;if(w.bub)scene.remove(w.bub);w.bub=bubble(say.t);w.bubUntil=performance.now()+6000;scene.add(w.bub)}
   if(w.bub){w.bub.position.set(w.cur.x,w.cur.y+1.95,w.cur.z);if(performance.now()>w.bubUntil){scene.remove(w.bub);w.bub=null}}}
@@ -8502,8 +8526,8 @@ function reflShader(){return {uniforms:{color:{value:null},tDiffuse:{value:null}
   }`}}
 function reflectorHooks(rf){const ob=rf.onBeforeRender.bind(rf);
   rf.onBeforeRender=(r,s,c,...rest)=>{if(!LV)return;const vis=[LV.MR.visible,fade.visible,self.head.visible,self.body.visible];
-    LV.MR.visible=false;fade.visible=false;self.head.visible=true;self.body.visible=true;setSelfArms(true);LV.mirrorParts.forEach(o=>o.visible=false);
-    ob(r,s,c,...rest);
+    LV.MR.visible=false;fade.visible=false;self.head.visible=true;self.body.visible=true;setSelfArms(true);LV.mirrorParts.forEach(o=>o.visible=false);const sh=SUIT.me&&SUIT.me.head;if(sh)sh.visible=true;
+    ob(r,s,c,...rest);if(sh)sh.visible=false;
     LV.MR.visible=vis[0];fade.visible=vis[1];self.head.visible=vis[2];self.body.visible=vis[3];setSelfArms(vis[2]);LV.mirrorParts.forEach(o=>o.visible=true)};}
 
 // ---------- power-ups ----------
@@ -9705,6 +9729,7 @@ function frameStep(t,frame){
   if(LV&&LV.bakeJob)runBake(LV.bakeJob);else if(PREB&&!PREB.done)runBake(PREB,6);   // the plane's lighting is worked out while you walk to the gate
   U.time.value=now/1000;if(LV&&LV.reflector){LV.reflector.material.uniforms.t.value=now/1000;if(LV.L.light.sun)LV.reflector.material.uniforms.sun.value.set(...LV.L.light.sun.d)}
   let inp={turnX:0};if(frame)inp=xrInput(frame);else if(WALK.on)walkInput();else desktopInput(now/1000);
+  if(LEM.on&&SUIT.me)SUIT.me.root.visible=SUIT.tw.root.visible=false;
   if(LEM.on&&!travel&&lemFrame(dt,now,frame))return;
   // powers: X cycles the left hand's power, A the right hand's
   for(let i=0;i<2;i++){if(i===0&&!WALK.on){if(aBtn[0])VM.xT+=dt;if(VM.xT>0.45)VM.btn=true}if(i===0?(!aBtn[0]&&prevA[0]&&VM.xT<=0.45):(aBtn[i]&&!prevA[i])){givePower(i,POW_ORDER[(POW_ORDER.indexOf(POW.hand[i])+1)%POW_ORDER.length],now);chime()}prevA[i]=aBtn[i];if(i===0&&!aBtn[0])VM.xT=0}
@@ -9760,7 +9785,7 @@ function frameStep(t,frame){
   updatePhotoCam(dt,now,[0,1].map(i=>new THREE.Vector3(...player.hands[i].last)),pose.hands.map(h=>h.q),pose.head,pose.yaw);
   try{gunStep(dt,now,[0,1].map(i=>new THREE.Vector3(...player.hands[i].last)),pose.hands.map(h=>h.q))}catch(e){if(!GUN.err){GUN.err=1;console.warn('guns',e)}}
   const gy=groundBelow(hw[0],hw[1],hw[2]);blob.position.set(hw[0],gy+0.004,hw[2]);blob.material.opacity=Math.max(0,1-(hw[1]-gy-0.6)/1.5);blob.visible=!waterAt(hw[0],hw[2]);
-  fade.position.set(...hw);
+  fade.position.set(...hw);suitStep(dt,frame,hw);
   if(LV.bakeJob){fade.material.opacity=1;BUI.m.visible=true;const fq=new THREE.Vector3(0,0,-0.9).applyQuaternion(headQ);BUI.m.position.set(hw[0]+fq.x,hw[1]+fq.y,hw[2]+fq.z);BUI.m.quaternion.copy(headQ);drawBakeUI(LV.bakeJob.progress||0,LV.L.name)}
   else if(BUI.m.visible){BUI.m.visible=false;BUI.last=-1}
   if(!frame)placeDesktopCam(dt);
@@ -9781,7 +9806,8 @@ const shotRT=mkRT(640,480);
 const lensCam=new THREE.PerspectiveCamera(62,4/3,0.03,800);
 const _ls=new THREE.Vector3();
 function withSelfShown(fn){const a=self.head.visible,b=self.body.visible,c=self.arms[0].sh.visible;self.head.visible=self.body.visible=true;setSelfArms(true);
-  try{fn()}finally{self.head.visible=a;self.body.visible=b;setSelfArms(c)}}
+  const sh=SUIT.me&&SUIT.me.head;if(sh)sh.visible=true;
+  try{fn()}finally{if(sh)sh.visible=false;self.head.visible=a;self.body.visible=b;setSelfArms(c)}}
 const SCREENS=[],LENS_Q=[],LIVE_Q=new Map();
 // photos run right away; live screens (viewfinders, booth) get at most one render per frame
 function flushLens(){while(LENS_Q.length){const f=LENS_Q.shift();try{f()}catch(e){console.warn(e)}}
@@ -10208,7 +10234,7 @@ function updateLobby(now){const b=LV&&LV.lobby;if(!b||now-b.t<800)return;b.t=now
 function dropRig(peer){const r=MP.rigs.get(peer);if(r){scene.remove(r.R.root);scene.remove(r.tag);if(r.sh)scene.remove(r.sh);if(r.bub)scene.remove(r.bub);MP.rigs.delete(peer)}}
 const r3=v=>Math.round(v*1000)/1000;
 function sendPose(pose,now){if(!MP.room||now-MP.last<50)return;
-  if(!renderer.xr.isPresenting){if(WALK.on){if(now-MP.last<80)return;MP.last=now;MP.room.presence({lv:LV.id,gk:LV.id==='level1'&&GAR.k||null,c:MP.color,spec:null,s:null,w:[WALK.p[0],WALK.p[1]-0.3,WALK.p[2],WALK.yaw,WALK.pitch].map(r3),say:lastSay,mk:buddyPresence()}).catch(()=>{});return}   // walking round on a computer: everyone sees you
+  if(!renderer.xr.isPresenting){if(WALK.on){if(now-MP.last<80)return;MP.last=now;MP.room.presence({lv:LV.id,gk:LV.id==='level1'&&GAR.k||null,c:MP.color,spec:null,s:null,w:[WALK.p[0],WALK.p[1]-0.3,WALK.p[2],WALK.yaw,WALK.pitch,suitSt()].map(r3),say:lastSay,mk:buddyPresence()}).catch(()=>{});return}   // walking round on a computer: everyone sees you
     if(now-MP.last<1000)return;MP.last=now;MP.room.presence({lv:LV.id,c:MP.color,spec:true,s:null,w:null,mk:null}).catch(()=>{});return} // just watching: no avatar
   MP.last=now;
   const s=[...pose.head.toArray(),...pose.headQ.toArray()];for(const h of pose.hands)s.push(...h.pos.toArray(),...h.q.toArray());
@@ -10353,13 +10379,13 @@ addEventListener('keydown',e=>{if(e.code==='KeyB'&&WALK.on&&!e.repeat&&!renderer
 // 1-7 jump straight to a level. Doors work as usual. No powers or hands here: it is for looking round and testing.
 const WALK={on:false,yaw:0,pitch:0,vy:0,keys:{},EYE:1.25,ground:false,p:[0,0.3,0]};
 const walkShape=[{o:[0,0,0],r:0.28},{o:[0,0.55,0],r:0.28},{o:[0,1.02,0],r:0.16}];   // body spheres; WALK.p is 0.3 m above the feet
-const WALK_LEVELS=['test','hub','backrooms','level1','train','plane','moon','airport','school','slides','night','l892','l33','l37','rotunda','aero','thehub','spa','palm','grass','l2','l3','l4','l5','l6','l7','l8','l9','l10','p372','p699','p375','p252','p3305','p298','p3301','p3773','p989','p71','p30','p851','p524','p9893','p588','p330','p137','p88','pdorf','pwest','pvapor','py2k','pbowl'];function walkReset(){const sp=LV.L.spawns[spawnKey]||LV.L.spawns.start;WALK.yaw=sp.yaw;WALK.pitch=0;WALK.vy=0;
+const WALK_LEVELS=['test','hub','backrooms','level1','train','plane','moon','airport','school','slides','night','l892','l33','l37','rotunda','aero','thehub','spa','palm','grass','l2','l3','l4','l5','l6','l7','l8','l9','l10','p372','p699','p375','p252','p3305','p298','p3301','p3773','p989','p71','p30','p851','p524','p9893','p588','p330','p137','p88','pdorf','pwest','pvapor','py2k','pbowl'];function walkReset(){if(WALK.sit){WALK.sit=false;SEAT.on=false}const sp=LV.L.spawns[spawnKey]||LV.L.spawns.start;WALK.yaw=sp.yaw;WALK.pitch=0;WALK.vy=0;
   let p=[sp.p[0],(sp.p[1]<-0.5?sp.p[1]-0.3:Math.max(sp.p[1],0.35))+0.4,sp.p[2]];p=depen(LV.world,p,walkShape).p;const h=sweep(LV.world,p,[0,-8,0],walkShape,0.08);if(h)p=h.pos;WALK.p=p}
 function walkInput(){headLocal=[0,WALK.EYE,0];headQL.setFromEuler(new THREE.Euler(WALK.pitch,0,0,'YXZ'));
   handsLocal[0]=[-0.2,WALK.EYE-0.55,-0.12];handsLocal[1]=[0.2,WALK.EYE-0.55,-0.12];handQ[0].identity();handQ[1].identity();for(const f of fingers){f.i=0;f.g=0.3;f.t=0}}
 function walkStep(dt){const w=LV.world,k=WALK.keys;if(WALK.sit){if(!SEAT.on||!LV.L.seats||k.KeyW||k.KeyS||k.ArrowUp||k.ArrowDown)walkSitToggle(true);else return walkSeated()}if(FORK.ride==='walk'&&LV.L.custom==='garage')return forkWalk(dt);if(slideRide(dt)||pwRide(null,dt))return;if(FORK.ride==='walk')FORK.ride=null;if(BUS.ride==='walk'&&LV&&LV.id==='school')return busWalk(dt);if(BUS.ride==='walk')BUS.ride=null;
   const fw=(k.KeyW||k.ArrowUp?1:0)-(k.KeyS||k.ArrowDown?1:0),st=(k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0);
-  const wv=waterAt(WALK.p[0],WALK.p[2]),inW=!!wv&&WALK.p[1]+0.6<wv.y,sp=(k.ShiftLeft||k.ShiftRight?5.5:2.6)*(inW?0.55:1);
+  const wv=waterAt(WALK.p[0],WALK.p[2]),inW=WALK.inW=!!wv&&WALK.p[1]+0.6<wv.y,sp=(k.ShiftLeft||k.ShiftRight?5.5:2.6)*(inW?0.55:1);
   const cy=Math.cos(WALK.yaw),sy=Math.sin(WALK.yaw);let mx=-sy*fw+cy*st,mz=-cy*fw-sy*st;const ml=Math.hypot(mx,mz);if(ml>0){mx*=sp/ml;mz*=sp/ml}if(WALK.gb&&WALK.gb.belt){mx+=WALK.gb.belt[0];mz+=WALK.gb.belt[2]}
   if(inW){WALK.vy=WALK.vy*Math.exp(-3*dt)+((k.Space?5:0)+Math.max(-3,Math.min(3,(wv.y-0.72-WALK.p[1])*6)))*dt}else{WALK.vy-=9.81*dt;if(k.Space&&WALK.ground&&!LV.L.seats)WALK.vy=4.2}
   let p=depen(w,WALK.p,walkShape).p;
