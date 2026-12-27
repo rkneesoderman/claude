@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tiny Racer</title>
+<style>
+body{margin:0;height:100vh;display:grid;place-items:center;background:#2c5a3c;overflow:hidden}
+canvas{width:min(100vw,160vh);touch-action:none}
+</style>
+<canvas id="c" width="960" height="600"></canvas>
+<script>
+const g = c.getContext('2d'), W = 38, LAPS = 3, keys = {};
+const P = [[480,520],[180,520],[80,420],[110,300],[250,290],[270,190],[150,130],[260,60],[480,80],[560,200],[680,210],[740,80],[870,110],[880,300],[720,350],[740,440],[860,480],[780,530]];
+
+// Smooth the control points, then resample them at even spacing
+let raw = [], T = [], acc = 0;
+P.forEach((p, i) => {
+  const q = P[(i+1)%P.length], r = P[(i+2)%P.length];
+  for (let t = 0; t < 1; t += .005) raw.push([0,1].map(k =>
+    (1-t)**2*(p[k]+q[k])/2 + 2*t*(1-t)*q[k] + t*t*(q[k]+r[k])/2));
+});
+raw.forEach((p, i) => {
+  const q = raw[(i+1)%raw.length];
+  if ((acc += Math.hypot(q[0]-p[0], q[1]-p[1])) >= 5) { acc -= 5; T.push(q); }
+});
+const N = T.length, at = i => T[((Math.floor(i)%N)+N)%N];
+const dir = i => Math.atan2(at(i+2)[1]-at(i)[1], at(i+2)[0]-at(i)[0]);
+
+let me, cars, time, lapStart, best = 0, over;
+function reset() {
+  const car = (col, i, off, top) => {
+    const a = dir(i), [x, y] = at(i);
+    return {col, off, top, prog: i, a, v: 0, vx: 0, vy: 0, x: x-Math.sin(a)*off, y: y+Math.cos(a)*off};
+  };
+  me = car('#ffd23f', -8, 14, 0);
+  cars = [car('#ef476f', -2, -14, 3.0), car('#4cc9f0', -2, 14, 2.8), me];
+  time = -3; lapStart = 0; over = '';
+}
+
+function step() {
+  time += 1/60;
+  if (time < 0) return;
+  for (const o of cars) if (o !== me) {             // rivals brake for corners
+    let bend = Math.abs(Math.sin(dir(o.prog+14) - dir(o.prog)));
+    o.v += (o.top*(1-bend*.35) - o.v)*.03;
+    o.prog += o.v/5;
+    const f = o.prog%1, p = at(o.prog), q = at(o.prog+1);
+    o.a = dir(o.prog);
+    o.x = p[0]+(q[0]-p[0])*f - Math.sin(o.a)*o.off;
+    o.y = p[1]+(q[1]-p[1])*f + Math.cos(o.a)*o.off;
+  }
+  const on = (...k) => !over && k.some(k => keys[k]);
+  const gas = on('ArrowUp','w') - on('ArrowDown','s')*.8, turn = on('ArrowRight','d') - on('ArrowLeft','a');
+  let cs = Math.cos(me.a), sn = Math.sin(me.a);
+  let fwd = me.vx*cs + me.vy*sn, side = me.vy*cs - me.vx*sn;
+  me.a += turn*.055*Math.max(-1, Math.min(1, fwd/1.5));
+  fwd = (fwd + gas*.06)*.984; side *= .9;           // side < 1 lets the car slide
+  me.vx = fwd*cs - side*sn; me.vy = fwd*sn + side*cs;
+  me.x += me.vx; me.y += me.vy;
+
+  for (const o of cars) if (o !== me) {             // bump
+    const dx = me.x-o.x, dy = me.y-o.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 17) { me.x += dx/d*(17-d); me.y += dy/d*(17-d); me.vx *= .97; me.vy *= .97; }
+  }
+  let bd = 1e9, bi = 0;                             // nearest nearby track point
+  for (let k = -12; k <= 12; k++) {
+    const p = at(me.prog+k), d = Math.hypot(me.x-p[0], me.y-p[1]);
+    if (d < bd) { bd = d; bi = k; }
+  }
+  const lap = Math.floor(me.prog/N);
+  me.prog += bi;
+  if (bd > W-8) {                                   // wall
+    const p = at(me.prog), nx = (me.x-p[0])/bd, ny = (me.y-p[1])/bd, out = me.vx*nx + me.vy*ny;
+    me.x = p[0]+nx*(W-8); me.y = p[1]+ny*(W-8);
+    if (out > 0) { me.vx = (me.vx-1.3*out*nx)*.97; me.vy = (me.vy-1.3*out*ny)*.97; }
+  }
+  me.done = Math.max(me.done||0, 0);
+  if (!over && lap >= me.done && Math.floor(me.prog/N) > lap) {
+    if (lap >= 0) { const t = time-lapStart; best = best ? Math.min(best, t) : t; me.done = lap+1; }
+    lapStart = time;
+    if (me.done >= LAPS) over = 'You finished ' + ['1st!','2nd','3rd'][place()-1];
+  }
+}
+const place = () => 1 + cars.filter(o => o.prog > me.prog).length;
+
+function line(w, col, dash = []) {
+  g.lineWidth = w; g.strokeStyle = col; g.setLineDash(dash);
+  g.beginPath(); T.forEach(p => g.lineTo(...p)); g.closePath(); g.stroke();
+}
+function text(s, x, y, size, align = 'left') {
+  g.font = `bold ${size}px system-ui,sans-serif`; g.textAlign = align;
+  g.fillStyle = '#fff'; g.fillText(s, x, y);
+}
+function draw() {
+  g.fillStyle = '#2c5a3c'; g.fillRect(0, 0, 960, 600);
+  g.lineJoin = 'round';
+  line(W*2+10, '#fff'); line(W*2+10, '#d62839', [16,16]); line(W*2, '#3b3f46'); line(2, '#ffffff40', [14,18]);
+  g.save(); g.translate(...at(0)); g.rotate(dir(0));
+  for (let i = 0; i < 20; i++) { g.fillStyle = (i+(i>>1))%2 ? '#fff' : '#111'; g.fillRect(i%2*7, (i>>1)*7.6-W, 7, 7.6); }
+  g.restore();
+  for (const o of cars) {
+    g.save(); g.translate(o.x, o.y); g.rotate(o.a);
+    g.fillStyle = '#111'; for (const x of [-9,4]) g.fillRect(x, -8, 6, 16);
+    g.fillStyle = o.col; g.beginPath(); g.roundRect(-12, -6, 24, 12, 4); g.fill();
+    g.fillStyle = '#1b2430'; g.fillRect(0, -4, 5, 8);
+    g.restore();
+  }
+  text(`Lap ${Math.min(LAPS, (me.done||0)+1)}/${LAPS}   P${place()}   ${Math.max(0, over ? 0 : time-lapStart).toFixed(1)}s` + (best ? `   Best ${best.toFixed(2)}s` : ''), 16, 588, 18);
+  text('Arrows / WASD to drive, R to restart', 944, 588, 14, 'right');
+  if (time < 1 && !over) text(time < 0 ? Math.ceil(-time) : 'GO!', 480, 330, 90, 'center');
+  if (over) { g.fillStyle = '#000a'; g.fillRect(0, 230, 960, 130); text(over, 480, 295, 48, 'center'); text('Press R or tap to race again', 480, 335, 20, 'center'); }
+}
+
+const key = e => e.key.length > 1 ? e.key : e.key.toLowerCase();
+onkeydown = e => { keys[key(e)] = 1; if (key(e) === 'r') reset(); if (e.key.startsWith('Arrow')) e.preventDefault(); };
+onkeyup = e => keys[key(e)] = 0;
+onblur = () => { for (const k in keys) keys[k] = 0; };
+// Touch: hold left or right half to steer; gas is automatic
+c.onpointerdown = c.onpointermove = e => {
+  if (e.pointerType === 'mouse' && !over) return;
+  if (over) { if (e.type === 'pointerdown') reset(); return; }
+  const right = e.clientX > innerWidth/2;
+  keys.ArrowUp = 1; keys.ArrowRight = +right; keys.ArrowLeft = +!right;
+};
+c.onpointerup = c.onpointercancel = e => { if (e.pointerType !== 'mouse') keys.ArrowLeft = keys.ArrowRight = 0; };
+
+let last = 0, lag = 0;
+function loop(t) {
+  lag = Math.min(lag + t - last, 100); last = t;
+  for (; lag >= 1000/60; lag -= 1000/60) step();
+  draw(); requestAnimationFrame(loop);
+}
+reset(); requestAnimationFrame(loop);
+</script>
+</html>
