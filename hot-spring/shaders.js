@@ -59,7 +59,11 @@ void main(){
   o=vec4(out_(mist(c*C*uR,P)),a);}`;
 const FS_GLOW=HEAD+COMMON+`
 in vec3 P,N,C;in vec2 U;flat in int K;uniform float uClip;out vec4 o;
-void main(){if(P.y<uClip)discard;vec3 c=K==22?vec3(.006,.004,.003):K==21?vec3(9.,4.1,1.3)*(1.+.12*sin(uT*9.+P.x*3.)*sin(uT*5.3)):vec3(3.3,1.72,.70)*(.55+.45*exp(-pow((P.y-1.90)*9.,2.)))*(.86+.14*n2(P.xy*vec2(160.,9.)+P.z*70.));o=vec4(out_(mist(c,P)),1.);}`;
+void main(){if(P.y<uClip)discard;vec3 c=K==22?vec3(.006,.004,.003):K==21?vec3(9.,4.1,1.3)*(1.+.12*sin(uT*9.+P.x*3.)*sin(uT*5.3)):vec3(3.3,1.72,.70)*(.55+.45*exp(-pow((P.y-1.90)*9.,2.)))*(.86+.14*n2(P.xy*vec2(160.,9.)+P.z*70.));
+  if(K==23){ // hot water sliding down the log
+    vec2 f=vec2(.923,.384),q=vec2(dot(P.xz,f),dot(P.xz,vec2(-f.y,f.x)));vec3 V=normalize(uEye-P),n=normalize(vec3((n2(vec2(q.x*13.-uT*6.,q.y*42.))-.5)*.8,1.,(n2(vec2(q.x*10.-uT*5.+7.,q.y*36.))-.5)*.8));
+    float F=.03+.97*pow(1.-max(dot(n,V),0.),4.);c=env(reflect(-V,n),1.5)*(.10+F)+env(vec3(0,1,0),6.)*vec3(.20,.31,.33)+glints(P,n,V,.15)*1.4;}
+  o=vec4(out_(mist(c,P)),1.);}`;
 const VS_FULL=HEAD+`uniform mat4 uCam;uniform vec4 uPr;out vec3 D;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(q,1.,1.);D=mat3(uCam)*vec3((q.x+uPr.z)/uPr.x,(q.y+uPr.w)/uPr.y,-1.);}`;
 const FS_SKY=HEAD+COMMON+`in vec3 D;uniform sampler2D uFar;uniform float uFarR,uFlip;out vec4 o;
 void main(){vec3 d=normalize(D);d.y*=uFlip;vec2 q=vec2(atan(d.x,-d.z)/6.2831853+.5,.5-asin(clamp(d.y,-1.,1.))/PI);vec3 c=textureLod(uFar,q,0.).rgb;c=c*c*c*uFarR;o=vec4(out_(mist(c,uEye+d*22.)),1.);}`;
@@ -88,6 +92,7 @@ float h(float n){return fract(sin(n*91.7)*4731.3);}
 void main(){float i=float(gl_InstanceID),life=9.+h(i)*7.,t=fract(uT/life+h(i+.3)),a=h(i+.6)*6.2832,r=sqrt(h(i+.9));float k=floor(uT/life+h(i+.3));a+=k*2.4;
   vec3 c=vec3(cos(a)*3.5*r,.10+t*t*1.4+t*.6,-(sin(a)*2.5*r+.15));c.x+=(t*1.1+sin(uT*.13+i)*.35)*(.4+h(i+k));c.z+=sin(t*3.+i)*.4;
   float z=mix(.55,1.9,sqrt(t))*(.7+.6*h(i+.2));vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;Q=q;S=vec4(h(i+.1),h(i+.7),smoothstep(0.,.2,t)*(1.-smoothstep(.35,1.,t)),uT*.03);
+  if(i<4.){c=vec3(-4.45+(h(i+k)-.5)*.3+t*.35,1.10+t*.75,-2.06+(h(i+k+.4)-.5)*.3);z*=.34;} // and a little from the source box
   vec3 f=uCam[3].xyz-c;f.y=0.;f=normalize(f+1e-4);vec3 rt=normalize(cross(vec3(0,1,0),f));P=c+rt*q.x*z*1.25+vec3(0,1,0)*(q.y+.75)*z*.62;gl_Position=uVP*vec4(P,1.);}`;
 const FS_STEAM=HEAD+COMMON+`in vec2 Q;in vec4 S;in vec3 P;uniform sampler2D uSmoke;out vec4 o;
 void main(){float e=1.-dot(Q,Q);if(e<=0.)discard;vec2 q=Q*.23+S.xy*7.;float a=texture(uSmoke,q+vec2(0.,-S.w)).r,b=texture(uSmoke,q*1.9+vec2(S.w*.7,-S.w*1.7)+a*.12).r;float d=smoothstep(.36,.95,a*.62+b*.55)*smoothstep(0.,.75,e)*S.z;

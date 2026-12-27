@@ -9,7 +9,7 @@ def sel(*o):
     bpy.ops.object.select_all(action='DESELECT')
     for x in o:x.select_set(True)
     vl.objects.active=o[0]
-far=[o for n,o in O.items() if n.startswith('fir') and o.location.y>NEAR];firs=[o for n,o in O.items() if n.startswith('fir') and o.location.y<=NEAR];glow=[O['andonpaper']]+[o for n,o in O.items() if n.startswith(('flame','gapfill'))];water=O['water']
+far=[o for n,o in O.items() if n.startswith('fir') and o.location.y>NEAR];firs=[o for n,o in O.items() if n.startswith('fir') and o.location.y<=NEAR];glow=[O['andonpaper']]+[o for n,o in O.items() if n.startswith(('flame','gapfill','flow'))];water=O['water']
 stat=[o for o in O.values() if o not in far and o not in firs and o not in glow and o is not water]
 
 # ---- lighter meshes. The scans keep their own uv, so their normal maps still carry the fine detail into the bake ----
@@ -41,7 +41,7 @@ def dens(o): # detail per metre
     for k,d in (('ground',.55),('snowground',.32),('snow_big',.45),('snow_roof',.18),('roof',.32),('snow_maple',.35),('maple',.45),('ropes',.6),('fenceposts',.5),('fence',.62),('icicles',.5),('shelter',.55),('snow_fence',.35),('snow',.7),('boulder',.75),('lantern',1.8),('oke',2.2),('towels',1.4),('hoops',1.2),('andon',1.4),('spout',1.2),('wedge',.9),('rim',1.),('deck',1.),('step',1.),('seat',1.),('base',1.)):
         if n.startswith(k):return d
     return 1.
-A=[o for o in stat if o.name.startswith(('rim','wedge','spout','step','seat','base','lantern','oke','hoops','towels','andon','snow_rim','snow_step','snow_lan','boulder','snow_big'))];B=[o for o in stat if o not in A]
+A=[o for o in stat if o.name.startswith(('rim','wedge','spout','step','seat','base','lantern','oke','hoops','towels','andon','snow_spout','snow_rim','snow_step','snow_lan','boulder','snow_big'))];B=[o for o in stat if o not in A]
 def area(me,uvn):
     n=len(me.loops);u=np.empty(n*2,'f');me.uv_layers[uvn].data.foreach_get('uv',u);u=u.reshape(-1,2);me.calc_loop_triangles();lt=np.empty(len(me.loop_triangles)*3,'i');me.loop_triangles.foreach_get('loops',lt);q=u[lt.reshape(-1,3)];d1=q[:,1]-q[:,0];d2=q[:,2]-q[:,0];return np.abs(d1[:,0]*d2[:,1]-d1[:,1]*d2[:,0]).sum()/2
 def unwrap(o):
@@ -136,7 +136,7 @@ for o in firs:
     mi=np.empty(len(o.data.polygons),'i');o.data.polygons.foreach_get('material_index',mi);lv=np.empty(len(o.data.loops),'i');o.data.loops.foreach_get('vertex_index',lv);pi=np.repeat(np.arange(len(mi)),[p.loop_total for p in o.data.polygons]);q[lv]=[10+[j for j,s in enumerate(('twigs','dead','branches')) if s in o.data.materials[k].name][0] for k in mi[pi]];g.data.foreach_set('value',q)
 sel(*firs);bpy.ops.object.join();F=vl.objects.active;bpy.ops.object.transform_apply(location=True,rotation=True,scale=True);q=np.empty(len(F.data.vertices)*4,'f');F.data.color_attributes['lit'].data.foreach_get('color',q);pack(F,'mesh-fir','UVMap',True,np.round(np.sqrt(np.clip(q.reshape(-1,4)[:,:3]/r,0,1))*255))
 # things that shine by themselves, and the colours of the scanned firs
-for o in glow:g=o.data.attributes.new('kind','FLOAT','POINT');g.data.foreach_set('value',np.full(len(o.data.vertices),20 if 'paper' in o.name else 22 if 'gap' in o.name else 21,'f'))
+for o in glow:g=o.data.attributes.new('kind','FLOAT','POINT');g.data.foreach_set('value',np.full(len(o.data.vertices),20 if 'paper' in o.name else 22 if 'gap' in o.name else 23 if 'flow' in o.name else 21,'f'))
 sel(*glow);bpy.ops.object.join();GL_=vl.objects.active;bpy.ops.object.transform_apply(location=True,rotation=True,scale=True);pack(GL_,'mesh-glow','UVMap')
 glow=[GL_]
 def firtex():
