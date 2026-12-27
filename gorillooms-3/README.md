@@ -57,3 +57,7 @@ The full version runs as a Claude artifact. Multiplayer, saved photos, voice typ
 ## Making changes
 
 Everything is in `index.html`: levels, models, sounds and textures are all built in code. Made with Claude.
+
+## The monkey companion
+
+`monkey/` holds the green monkey who sits on your shoulder and walks after you. `companion.js` is written for this game; the other files are copies from `monkey-robot/demo`. `index.html` has only small hooks (search for `BUD`), and loads the folder when someone switches him on in the spawn menu.

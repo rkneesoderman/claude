@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gorillooms 3</title>
-<meta name="claude:search" content="A WebXR VR game for Meta Quest: you are a snow monkey who moves only with your arms, Gorilla Tag style. The hub is a sunlit Poolrooms hall of white tiles, turquoise water you can swim in, columns and skylights, with named doors leading to other levels such as a yellow Backrooms office. Also called a gorilla locomotion poolrooms game, dream pools VR or liminal space VR hub.">
+<meta name="claude:search" content="A WebXR VR game for Meta Quest: you are a snow monkey who moves only with your arms, Gorilla Tag style. The hub is a sunlit Poolrooms hall of white tiles, turquoise water you can swim in, columns and skylights, with named doors leading to other levels such as a yellow Backrooms office. A small green monkey can ride on your shoulder or walk after you on his hands. Also called a gorilla locomotion poolrooms game, dream pools VR or liminal space VR hub.">
 <style>
 :root{color-scheme:light dark;--bg:#eef6f6;--ink:#0d3a40;--acc:#0f8f99}
 :root[data-theme=dark]{--bg:#0c2226;--ink:#e3f4f4;--acc:#3cc6cf}
@@ -29,7 +29,7 @@ small{display:block;opacity:.75;font-size:13px}
 </style>
 </head>
 <body>
-<div id="walkDot" style="display:none;position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #0008;pointer-events:none;z-index:9"></div><div id="elvHint" style="display:none;position:fixed;left:50%;top:58%;transform:translateX(-50%);padding:6px 12px;border-radius:8px;background:#000a;color:#fff;font:600 14px system-ui;pointer-events:none;z-index:9"></div><div id="walkHelp" style="display:none"><b>Walk mode</b> · click the view to look with the mouse · WASD walk · the lift takes you to any level (click a picture button) · Shift run · Space jump / swim up · 1–9 levels (Test, Poolrooms, Backrooms, Level 1, Shinkansen, Airplane, Moon, Airport, School), 0 Sunny Slides, - Night Slides, = Level 892, [ Level 33, ] Level -37, \ Rotunda, ' Aero, ; The Hub, comma Night Spa, period Palm River, / Grassrooms · E sit in a seat / open the cockpit door / get in the forklift or school bus / use the garage lift (W/S drive, A/D steer, R/F forks, H horn) · click taps, vending buttons and computer screens · M opens the spawn menu (food, toys and guns) · with a gun: click to shoot, R reload, X drop, click one on the floor to pick it up · click food to eat it · Esc frees the mouse <button id="walkBack">Back to menu</button></div>
+<div id="walkDot" style="display:none;position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #0008;pointer-events:none;z-index:9"></div><div id="elvHint" style="display:none;position:fixed;left:50%;top:58%;transform:translateX(-50%);padding:6px 12px;border-radius:8px;background:#000a;color:#fff;font:600 14px system-ui;pointer-events:none;z-index:9"></div><div id="walkHelp" style="display:none"><b>Walk mode</b> · click the view to look with the mouse · WASD walk · the lift takes you to any level (click a picture button) · Shift run · Space jump / swim up · 1–9 levels (Test, Poolrooms, Backrooms, Level 1, Shinkansen, Airplane, Moon, Airport, School), 0 Sunny Slides, - Night Slides, = Level 892, [ Level 33, ] Level -37, \ Rotunda, ' Aero, ; The Hub, comma Night Spa, period Palm River, / Grassrooms · E sit in a seat / open the cockpit door / get in the forklift or school bus / use the garage lift (W/S drive, A/D steer, R/F forks, H horn) · click taps, vending buttons and computer screens · M opens the spawn menu (food, toys and guns) · B puts your monkey down or picks him up, click strokes him · with a gun: click to shoot, R reload, X drop, click one on the floor to pick it up · click food to eat it · Esc frees the mouse <button id="walkBack">Back to menu</button></div>
 <button id="showUi" aria-label="Show the menu">Show menu</button>
 <div id="ui"><div id="card">
 <h1>Gorillooms 3</h1>
@@ -47,12 +47,13 @@ small{display:block;opacity:.75;font-size:13px}
 <li><b>Spawn menu:</b> the menu button, or hold X.</li>
 <li><b>Your stuff:</b> B or Y brings your photo book, selfie stick and console.</li>
 <li><b>Camera:</b> it hangs on your neck. Grip to hold it, trigger to snap. Photos show up here.</li>
+<li><b>Monkey:</b> spawn menu, Toys tab. He sits on your right shoulder. Grip him to pick him up, let go anywhere to put him down, and he walks after you. Let go near your shoulder to put him back. Stroke his head.</li>
 <li><b>Guns:</b> spawn menu, Guns tab. Trigger shoots; pull it again when empty to reload. Hold the front of a long gun with your other hand to steady it.</li>
 <li><b>Food:</b> pay, then hold it to your mouth.</li>
 <li><b>Let people watch:</b> open this page on a computer while you play.</li>
 </ul></details>
 </div></div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {Reflector} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/objects/Reflector.js';
@@ -7987,7 +7988,7 @@ function pudStep(dt){for(const p of PUD.L.slice()){p.t+=dt;const u=p.m.material.
 function pudClear(){for(const p of PUD.L){scene.remove(p.m);p.m.material.dispose();PUD.cubes.push(p.cam)}PUD.L=[]}
 // ---------- spawn menu: the left controller's menu button (or hold X), M on the computer. Point and pull the trigger, or poke it. ----------
 const VM={open:false,m:null,on:[false,false],tr:[0,0],prev:[0,0],hov:-1,cur:[null,null],touch:[false,false],btn:false,xT:0,n:0,flash:-1,flT:0,list:[],tab:0,pic:0};
-const VM_W=0.60,VM_H=0.5214,VM_TABS=['Food & drinks',SMOKING?'Vapes & smokes':'Toys & hats','Guns'],VM_ITEMS=()=>[
+const VM_W=0.60,VM_H=0.5214,VM_TABS=['Food & drinks',SMOKING?'Vapes & smokes':'Toys & hats','Guns'],VM_ITEMS=()=>[{a:'MONKEY',get b(){return BUD.bad?'Could not load, try again':!BUD.on?'Sits on your shoulder':BUD.m?'On: pick to take off':'On his way...'},tab:!SMOKING&&HATT.length<9?1:0,pic:'./monkey/face.png',pal:true,go:buddyToggle},
   {a:'BURGER',b:'Cry Burger',tab:0,go:()=>makeBurgerItem(true)},{a:'FRIES',b:'Cry Fries',tab:0,go:()=>makeFriesItem(true)},{a:'COLA',b:'Cry Cola, with a straw',tab:0,go:()=>makeSodaItem(true)},{a:'COOKIE',b:'Chocolate chip',tab:0,go:()=>makeCookieItem(true)},
   {a:'LEMONADE',b:'Tears of Lemon',tab:0,go:()=>makeCanItem(true)},{a:'6-PACK',b:'Tears of Lemon',tab:0,go:()=>makePackItem(true)},{a:'WATER',b:'Crystal Tears',tab:0,go:()=>makeWaterItem(true)},{a:"C&M'S",b:'Candy',tab:0,go:()=>makeCmsItem(true)},
   ...(SMOKING?VAPE_TYPES:[]).map(T=>({a:T.brand,b:T.flav,c:T.c,k:{bar:'Disposable',screen:'Disposable, screen',pod:'Pod',pen:'Pen',box:'Box mod'}[T.k],tab:1,go:()=>makeVapeItem(T)})),{a:'GLOOM PACK',b:'20 cigarettes',k:'Cigarettes',c:['#2747a8','#f4f2ec'],tab:1,go:()=>makePack([0,0,0],0)},{a:'BIG PUFF',b:'Holds 23 at once',k:'Holder',c:['#17181b','#d9a441'],tab:1,go:ph=>makePuffer(ph)},{a:'LIGHTER',b:'Works every time',k:'Lighter',c:['#e03131','#ffd43b'],tab:1,go:()=>makeLighter([0,0,0],0,[0xe03131,0x2f9e44,0x1c7ed6,0xf08c00,0x9c36b5][Math.floor(Math.random()*5)])},{a:'RING CANNON',b:'Pull it back, let go',tab:1,go:()=>makeRingCannon()},{a:'VR HEADSET',b:'Smash cans in it',tab:1,go:()=>makeVrset()},{a:'FLASHLIGHT',b:'For Levels 6 and 8',tab:1,go:()=>makeTorch()},...HATT.map((T,i)=>({a:T.n,b:T.b,tab:1,go:()=>makeHat(i)})),...GUNS.map((T,i)=>({a:T.n,b:T.b,tab:2,go:()=>makeGun(i)}))];
@@ -7996,7 +7997,7 @@ const VM_R=k=>k<12?{x:22+(k%4)*201,y:96+Math.floor(k/4)*184,w:193,h:176}:k<14?{x
 const vmShown=()=>VM.items.filter(t=>t.tab===VM.tab);
 const vmAllowed=L=>SMOKING?L:L.filter(t=>!['GLOOM PACK','BIG PUFF','LIGHTER'].includes(t.a));
 // a real picture of each thing: build one, photograph it on its own little stage, take it away again
-function vmPhoto(t){const N=256;if(!VM.st){const S=VM.st=new THREE.Scene();S.add(new THREE.HemisphereLight(0xffffff,0x8f96a8,2.0));const d=new THREE.DirectionalLight(0xffffff,2.6);d.position.set(1.2,2,2.4);S.add(d);const e=new THREE.DirectionalLight(0xbfd4ff,1.0);e.position.set(-2,0.6,-1);S.add(e);
+function vmPhoto(t){if(t.pic){const c=document.createElement('canvas'),i=new Image();c.width=c.height=256;t.img=c;t.url=t.pic;i.onload=()=>{c.getContext('2d').drawImage(i,0,0,256,256);if(VM.open)vmDraw()};i.src=t.pic;return}const N=256;if(!VM.st){const S=VM.st=new THREE.Scene();S.add(new THREE.HemisphereLight(0xffffff,0x8f96a8,2.0));const d=new THREE.DirectionalLight(0xffffff,2.6);d.position.set(1.2,2,2.4);S.add(d);const e=new THREE.DirectionalLight(0xbfd4ff,1.0);e.position.set(-2,0.6,-1);S.add(e);
     VM.pc=new THREE.PerspectiveCamera(22,1,0.01,10);VM.rt=new THREE.WebGLRenderTarget(N,N,{colorSpace:THREE.SRGBColorSpace})}
   const it=t.go(true),G=it.G;G.position.set(0,0,0);G.rotation.set(it.kind==='cookie'?1.15:0.10,it.kind==='cookie'?0:it.kind==='fries'?-0.79:it.kind==='cms'?0:-0.5,0,'XYZ');VM.st.add(G);G.updateMatrixWorld(true);
   const B=new THREE.Box3();G.traverse(o=>{if(o.isMesh&&o.visible)B.expandByObject(o)});const c=B.getCenter(new THREE.Vector3()),z=B.getSize(new THREE.Vector3()),R=Math.max(z.x,z.y)*0.5+0.002;VM.pc.position.set(c.x,c.y+R*0.9,c.z+R*5.9+z.z/2);VM.pc.lookAt(c);
@@ -8014,7 +8015,7 @@ function vmBuild(){const c=document.createElement('canvas');c.width=840;c.height
   VM.dots=[0,1].map(()=>{const d=new THREE.Mesh(new THREE.CircleGeometry(0.006,16),new THREE.MeshBasicMaterial({color:0xffd166,fog:false,depthTest:false,transparent:true}));d.renderOrder=9001;d.visible=false;G.add(d);return d});
   VM.rays=[0,1].map(()=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(0.0012,0.0012,1,6).translate(0,0.5,0).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.6,fog:false,depthTest:false}));l.renderOrder=9001;l.visible=false;scene.add(l);return l})}
 function vmToggle(on,head,headQ){VM.open=on??!VM.open;if(!VM.m)vmBuild();if(VM.open){const f=new THREE.Vector3(0,0,-1).applyQuaternion(headQ);f.y=0;f.normalize();VM.m.position.copy(head).addScaledVector(f,0.62);VM.m.position.y-=0.1;VM.m.lookAt(head.x,head.y-0.02,head.z);scene.add(VM.m);VM.hov=-1;VM.n=0;vmDraw();beep(620,0.06,'sine',0.05)}else{scene.remove(VM.m);VM.on=[false,false];for(const r of VM.rays)r.visible=false;beep(420,0.06,'sine',0.05)}}
-function vmSpawn(k,pos,yaw){smokeInit();const it=(typeof k==='number'?VM.items[k]:k).go();it.G.position.copy(pos);it.G.rotation.set(0,yaw,0);if(it.kind==='cookie')it.G.rotateX(1.2);it.home=pos.clone();it.rest=true;it.spawned=true;VM.list=VM.list.filter(x=>PC.items.includes(x));VM.list.push(it);if(VM.list.length>24){const o=VM.list.find(x=>!PC.held.includes(x)&&x!==it);if(o)vmRemove(o)}beep(880,0.07,'sine',0.05);if(it.kind==='gun'&&WALK.on&&!renderer.xr.isPresenting){if(GUN.desk){GUN.desk.rest=false}GUN.desk=it;it.cd=performance.now()+300}return it}
+function vmSpawn(k,pos,yaw){{const t=typeof k==='number'?VM.items[k]:k;if(t.pal)return t.go()}smokeInit();const it=(typeof k==='number'?VM.items[k]:k).go();it.G.position.copy(pos);it.G.rotation.set(0,yaw,0);if(it.kind==='cookie')it.G.rotateX(1.2);it.home=pos.clone();it.rest=true;it.spawned=true;VM.list=VM.list.filter(x=>PC.items.includes(x));VM.list.push(it);if(VM.list.length>24){const o=VM.list.find(x=>!PC.held.includes(x)&&x!==it);if(o)vmRemove(o)}beep(880,0.07,'sine',0.05);if(it.kind==='gun'&&WALK.on&&!renderer.xr.isPresenting){if(GUN.desk){GUN.desk.rest=false}GUN.desk=it;it.cd=performance.now()+300}return it}
 function vmRemove(it){if(CIG.mouth===it)CIG.mouth=null;for(let i=0;i<2;i++)if(PC.held[i]===it)PC.held[i]=null;for(const L of [PC.items,VAPE.items,CIG.packs,CIG.lighters,CIG.puffers,TOY.items,GUN.items,FLASH.items,HATS.items,LEM.items,STORE.items,VM.list]){const k=L.indexOf(it);if(k>=0)L.splice(k,1)}scene.remove(it.G);freeGPU(it.G)}
 function vmClear(){for(const it of VM.list.slice())vmRemove(it);for(const c of CIG.list.slice())cigGone(c);beep(300,0.1,'sine',0.05)}
 function vmPick(k,i){haptic(i,0.5,35);if(k===12)return vmClear();if(k===13)return vmToggle(false);if(k>=14){VM.tab=k-14;beep(700,0.04,'sine',0.04);return}const T=vmShown()[k];if(!T)return;VM.flash=k;VM.flT=0.25;
@@ -9707,7 +9708,7 @@ function frameStep(t,frame){
   const headQ=dq.clone().multiply(headQL),e=new THREE.Euler().setFromQuaternion(headQ,'YXZ');
   const pose={mouth:mouthNow(now),head:new THREE.Vector3(...hw),headQ,yaw:e.y,fingers,hands:[0,1].map(i=>{const q=dq.clone().multiply(handQ[i]);return {pos:new THREE.Vector3(...player.hands[i].last).sub(tv.copy(off).applyQuaternion(q)),q}})};
   if(frame&&!self.root.visible){self.root.visible=true;straps.forEach(s=>s.visible=true)}
-  poseAvatar(self,pose,dt);poseAvatar(twin,pose,dt);sendPose(pose,now);updateRemotes(dt);try{netStep(dt,now)}catch(e){if(!NET.err){NET.err=1;console.warn('shared things',e)}}updateLobby(now);if(!LV.lobby&&now-(MP.pc||0)>2000){MP.pc=now;showCount()}
+  poseAvatar(self,pose,dt);poseAvatar(twin,pose,dt);sendPose(pose,now);updateRemotes(dt);buddyStep(dt,pose,frame);try{netStep(dt,now)}catch(e){if(!NET.err){NET.err=1;console.warn('shared things',e)}}updateLobby(now);if(!LV.lobby&&now-(MP.pc||0)>2000){MP.pc=now;showCount()}
   {const hp=[0,1].map(i=>new THREE.Vector3(...player.hands[i].last));storeStep(dt,now,hp,pose.hands.map(h=>h.q),pose.head,headQ)}
   updatePhotoCam(dt,now,[0,1].map(i=>new THREE.Vector3(...player.hands[i].last)),pose.hands.map(h=>h.q),pose.head,pose.yaw);
   try{gunStep(dt,now,[0,1].map(i=>new THREE.Vector3(...player.hands[i].last)),pose.hands.map(h=>h.q))}catch(e){if(!GUN.err){GUN.err=1;console.warn('guns',e)}}
@@ -10160,12 +10161,12 @@ function updateLobby(now){const b=LV&&LV.lobby;if(!b||now-b.t<800)return;b.t=now
 function dropRig(peer){const r=MP.rigs.get(peer);if(r){scene.remove(r.R.root);scene.remove(r.tag);if(r.sh)scene.remove(r.sh);if(r.bub)scene.remove(r.bub);MP.rigs.delete(peer)}}
 const r3=v=>Math.round(v*1000)/1000;
 function sendPose(pose,now){if(!MP.room||now-MP.last<50)return;
-  if(!renderer.xr.isPresenting){if(WALK.on){if(now-MP.last<80)return;MP.last=now;MP.room.presence({lv:LV.id,gk:LV.id==='level1'&&GAR.k||null,c:MP.color,spec:null,s:null,w:[WALK.p[0],WALK.p[1]-0.3,WALK.p[2],WALK.yaw,WALK.pitch].map(r3),say:lastSay}).catch(()=>{});return}   // walking round on a computer: everyone sees you
-    if(now-MP.last<1000)return;MP.last=now;MP.room.presence({lv:LV.id,c:MP.color,spec:true,s:null,w:null}).catch(()=>{});return} // just watching: no avatar
+  if(!renderer.xr.isPresenting){if(WALK.on){if(now-MP.last<80)return;MP.last=now;MP.room.presence({lv:LV.id,gk:LV.id==='level1'&&GAR.k||null,c:MP.color,spec:null,s:null,w:[WALK.p[0],WALK.p[1]-0.3,WALK.p[2],WALK.yaw,WALK.pitch].map(r3),say:lastSay,mk:buddyPresence()}).catch(()=>{});return}   // walking round on a computer: everyone sees you
+    if(now-MP.last<1000)return;MP.last=now;MP.room.presence({lv:LV.id,c:MP.color,spec:true,s:null,w:null,mk:null}).catch(()=>{});return} // just watching: no avatar
   MP.last=now;
   const s=[...pose.head.toArray(),...pose.headQ.toArray()];for(const h of pose.hands)s.push(...h.pos.toArray(),...h.q.toArray());
   for(const f of fingers)s.push(f.i,f.g,f.t);s.push(POW_ORDER.indexOf(POW.hand[0]),mouthNow(now),POW_ORDER.indexOf(POW.hand[1]));
-  MP.room.presence({lv:LV.id,gk:LV.id==='level1'&&GAR.k||null,c:MP.color,spec:null,w:null,s:s.map(r3),say:lastSay}).catch(()=>{})}
+  MP.room.presence({lv:LV.id,gk:LV.id==='level1'&&GAR.k||null,c:MP.color,spec:null,w:null,s:s.map(r3),say:lastSay,mk:buddyPresence()}).catch(()=>{})}
 function nameTag(text){const c=document.createElement('canvas');c.width=256;c.height=64;const g2=c.getContext('2d');g2.fillStyle='rgba(20,18,12,.6)';g2.beginPath();g2.roundRect(0,8,256,48,24);g2.fill();
   g2.fillStyle='#fff';g2.font='bold 30px system-ui';g2.textAlign='center';g2.fillText(text.slice(0,18),128,42);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:true}));sp.scale.set(0.5,0.125,1);return sp}
@@ -10281,6 +10282,21 @@ function placeDesktopCam(dt){
 }
 window.__lab={mp:MP,ext:EXT,player,setView:v=>{view=v;camSpec=null;self.head.visible=self.body.visible=v!=='first';setSelfArms(v!=='first')},cam:(p,look)=>{camSpec={p,look};self.head.visible=self.body.visible=true;setSelfArms(true)},go:(id,k)=>loadLevel(id,k),gr:GR,gal:GAL,slen:l=>setStickLen(PC.stick,l),jump:(i,o)=>extJump(i,o),sw:SW,grab:i=>{PC.held[i]=PC.cam},shoot:()=>LENS_Q.push(()=>takePhoto(PC.held.find(x=>x&&x.shooter)||PC.cam,performance.now())),pc:PC,tray:(i,d)=>setTray(i,d),power:(i,k)=>givePower(i,k,performance.now()),pow:POW};
 
+// ---------- the monkey companion: sits on your shoulder, walks after you when you put him down. Everything he does is in monkey/companion.js, loaded only when someone has him on ----------
+// On or off in the spawn menu (first or second tab). VR: grip picks him up, let go near your shoulder to put him back. Computer: B puts him down or picks him up, a click strokes him.
+const BUD={on:false,m:null,load:null,bad:0,n:0,mk:false};try{BUD.on=localStorage.getItem('g3-monkey')==='1'}catch(e){}
+function buddyLoad(){return BUD.load=BUD.load||import('./monkey/companion.js').then(m=>m.create({scene,world:()=>LV.world,level:()=>LV,sweep,overlap,ground:(x,y,z)=>groundBelow(x,y,z,true),water:waterAt,held:i=>!!PC.held[i],haptic,chime,beep,people:buddyPeople})).then(m=>{BUD.m=m;if(VM.open)vmDraw()}).catch(e=>{BUD.load=null;BUD.bad=1;console.warn('monkey',e);if(VM.open)vmDraw()})}
+function buddyToggle(){if(!(BUD.bad&&BUD.on))BUD.on=!BUD.on;BUD.bad=0;try{localStorage.setItem('g3-monkey',BUD.on?'1':'0')}catch(e){}if(BUD.on)buddyLoad();else beep(420,0.06,'sine',0.05)}
+// other players who have theirs with them: where their head is, which way they look and what theirs is doing
+function buddyPeople(){const L=[];if(MP.room)for(const p of MP.room.peers()){if(p.sameTab||p.kind!=='viewer')continue;const pr=p.presence||{};let mk=pr.mk;if(!Array.isArray(mk)||pr.lv!==LV.id)continue;const w=MP.walkers&&MP.walkers.get(p.peer),r=MP.rigs.get(p.peer);let head=null,yaw=0;
+    if(pr.w&&w&&w.cur&&w.H.root.visible){head=new THREE.Vector3(w.cur.x,w.cur.y+WALK.EYE,w.cur.z);yaw=w.yaw}else if(r&&r.cur&&!r.away){head=r.cur.head;yaw=new THREE.Euler().setFromQuaternion(r.cur.hq,'YXZ').y}
+    if(mk[0]===2)mk=[2,mk[1]+loopShiftX(+mk[1]),mk[2]+loopY(pr),mk[3]+loopShift(+mk[3]),...mk.slice(4,18)];L.push({id:p.peer,mk,head,yaw,suit:!!pr.w})}return L}
+function buddyStep(dt,pose,frame){const here=!!frame||WALK.on;if(!BUD.m){if(BUD.load||BUD.bad)return;if(BUD.on&&here||++BUD.n%60===0&&buddyPeople().length)buddyLoad();return}
+  if(BUD.bad)return;try{BUD.m.set(BUD.on);BUD.m.step(dt,{head:pose.head,yaw:pose.yaw,turn:player.yaw,hands:pose.hands,grip:[fingers[0].g,fingers[1].g],walk:!frame,here,look:pose.head,lookQ:pose.headQ})}catch(e){BUD.bad=1;console.warn('monkey',e);try{BUD.m.hide()}catch(x){}}}
+const buddyPresence=()=>BUD.m&&BUD.on&&!BUD.bad?BUD.m.presence():null;
+const buddyClick=()=>!!BUD.m&&BUD.on&&!BUD.bad&&!GUN.desk&&BUD.m.click();
+addEventListener('keydown',e=>{if(e.code==='KeyB'&&WALK.on&&!e.repeat&&!renderer.xr.isPresenting&&BUD.m&&BUD.on&&!BUD.bad&&!(document.activeElement&&document.activeElement.tagName==='INPUT'))BUD.m.key()});
+
 // ---------- computer walk mode: look round the levels without a headset ----------
 // WASD or arrows walk, the mouse looks (click the view to capture it, Esc frees it), Shift runs, Space jumps (or swims up in water),
 // 1-7 jump straight to a level. Doors work as usual. No powers or hands here: it is for looking round and testing.
@@ -10317,7 +10333,7 @@ function walkMode(on){uiWatch(false);WALK.on=on;document.getElementById('ui').st
 addEventListener('keydown',e=>{if(!WALK.on||renderer.xr.isPresenting)return;WALK.keys[e.code]=true;if(e.code==='KeyE'&&!e.repeat){if(LV.L.custom==='garage'){if(!elvKeyE())forkToggleWalk()}else if(LV.id==='school'&&busToggleWalk()){}else if(slideKeyE()){}else if(WALK.sit||WALK.p[0]>14.4||!cockpitDoorToggle())walkSitToggle()}if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
   const n=/^Digit([0-9])$/.exec(e.code);if(n)loadLevel(WALK_LEVELS[(+n[1]+9)%10],'start');{const x={Minus:'night',Equal:'l892',BracketLeft:'l33',BracketRight:'l37',Backslash:'rotunda',Quote:'aero',Semicolon:'thehub',Comma:'spa',Period:'palm',Slash:'grass'}[e.code];if(x)loadLevel(x,'start')}});
 addEventListener('keyup',e=>{WALK.keys[e.code]=false});addEventListener('blur',()=>{WALK.keys={}});
-renderer.domElement.addEventListener('click',()=>{if(WALK.on&&!renderer.xr.isPresenting){if(document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();else liftClick()||elvClick()||vendClick()||foodClick()||cigClick()||bathClick()||newsClick()||tabClick()}});
+renderer.domElement.addEventListener('click',()=>{if(WALK.on&&!renderer.xr.isPresenting){if(document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();else liftClick()||elvClick()||vendClick()||foodClick()||cigClick()||bathClick()||newsClick()||tabClick()||buddyClick()}});
 addEventListener('mousemove',e=>{if(!WALK.on||document.pointerLockElement!==renderer.domElement)return;WALK.yaw-=e.movementX*0.0025;WALK.pitch=Math.max(-1.45,Math.min(1.45,WALK.pitch-e.movementY*0.0025))});
 document.getElementById('walk').onclick=()=>walkMode(true);document.getElementById('walkBack').onclick=()=>walkMode(false);
 
