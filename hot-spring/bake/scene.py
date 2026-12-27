@@ -247,7 +247,7 @@ def build():
         a=R.uniform(0,2*PI);p=pool(a);n=(p-V((0,.15,0))).normalized()
         if p.y<-1.6 and abs(p.x)<3.2:continue
         s=R.uniform(.16,.45);q=p+n*R.uniform(.35,1.0);rocks.append(rock(S,(q.x,q.y,ground(q.x,q.y)+.02),s,None,.62,'wedge'))
-    big=[(-3.9,3.3,1.9,4),(-2.6,3.9,1.5,0),(.4,3.95,1.7,6),(2.0,3.8,2.2,5),(3.5,3.45,1.35,0),(4.9,1.6,1.7,1),(-5.0,1.6,1.5,9),(1.1,4.9,2.3,2),(-1.2,5.4,2.0,10),(5.4,3.6,2.2,7),(-5.2,4.6,2.4,8),(3.4,5.6,2.2,11)]
+    big=[(-3.9,3.3,1.9,4),(-2.6,3.9,1.5,0),(.4,3.95,1.7,6),(2.0,3.8,2.2,5),(3.5,3.45,1.35,0),(4.9,1.6,1.7,1),(-5.65,1.0,1.25,9),(1.1,4.9,2.3,2),(-1.2,5.4,2.0,10),(5.4,3.6,2.2,7),(-5.2,4.6,2.4,8),(3.4,5.6,2.2,11)]
     for x,y,s,i in big:rocks.append(rock(S,(x,y,ground(x,y)),s,None,.26,'boulder',i=i%len(S)))
     for o in[o for o in rocks if o.name.startswith('wedge') and o.location.y>1.2]:rocks.remove(o);OUT.pop(o.name);bpy.data.objects.remove(o) # buried on the snowy bank, and odd where they poke out
     inn=[(1.7,.9,.9),(-2.1,.55,.7)] # sitting stones just breaking the surface
@@ -384,15 +384,46 @@ def build():
         q=bpy.data.lights.new('andon','POINT');q.energy=20;q.color=(1,.60,.29);q.shadow_soft_size=.1;l=bpy.data.objects.new('andon',q);l.location=c-V((0,0,.17));bpy.context.collection.objects.link(l)
     M.make('andonpaper',paper,False);W.make('andonframe',post,True,.0015)
 
-    # yuguchi: hollowed log spout resting on stones, its stream, and the crust sulphur leaves
+    # yuguchi: the spring leaves the rocks through a bamboo pipe, fills a wooden box and runs down a hollowed log into the bath
+    flume=mat('flume','hinoki_planks',1,(.56,.46,.36),.8,1.3,.8,noisec=.35)
     sp=[V((-4.35,2.0,.98)),V((-2.62,1.28,.70))];d=(sp[1]-sp[0]).normalized();s_=d.cross(V((0,0,1))).normalized();u=s_.cross(d);M=Mesh();vs=[];n=14;L=(sp[1]-sp[0]).length
     for i in range(9):
         c=sp[0]+d*L*i/8
         for j in range(n+1):a_=PI+PI*j/n;r=.115*(1+.05*noise.noise(c*3+V((j*.4,0,0))));vs.append(c+s_*math.cos(a_)*r+u*(math.sin(a_)*r))
         for j in range(n+1):a_=2*PI-PI*j/n;vs.append(c+s_*math.cos(a_)*.082+u*(math.sin(a_)*.078))
     k=2*(n+1);fs=[(i*k+j,i*k+(j+1)%k,(i+1)*k+(j+1)%k,(i+1)*k+j) for i in range(8) for j in range(k)]+[(e+j,e+k-1-j,e+k-2-j,e+j+1)[::g_] for e,g_ in((0,1),(8*k,-1)) for j in range(n)]
-    M.add(vs,fs,[[((q-sp[0]).dot(d)/1.89,(4.5+(q-sp[0]).dot(s_)*5)/13) for q in(vs[i] for i in f)] for f in fs]);M.make('spout',post,True,angle=40)
+    M.add(vs,fs,[[((q-sp[0]).dot(d)/1.89,(4.5+(q-sp[0]).dot(s_)*5)/13) for q in(vs[i] for i in f)] for f in fs]);o=M.make('spout',flume,True,angle=40)
+    import bmesh;b=bmesh.new();b.from_mesh(o.data);bmesh.ops.recalc_face_normals(b,faces=b.faces);print('spout flipped',sum(1 for f,g in zip(b.faces,o.data.polygons) if f.normal.dot(g.normal)<0),'of',len(b.faces));b.to_mesh(o.data);b.free() # wrong side out, it would bake black
     for x,y,z,s in((-4.35,2.0,.38,1.0),(-3.45,1.66,.14,.9)):rocks.append(rock(S,(x,y,z),s,None,.5,'spoutstone'))
+    o=rocks.pop(-2);OUT.pop(o.name);bpy.data.objects.remove(o);keep_=R.getstate() # the box stands where that stone was; everything after it stays as it was
+    h=V((d.x,d.y,0)).normalized();c0=V((sp[0].x,sp[0].y,0))-h*.20;T=Matrix.Translation(c0)@Matrix.Rotation(math.atan2(h.y,h.x),4,'Z');X=Mesh();Y=Mesh();Z=Mesh();W=Mesh()
+    ro=T.to_3x3().to_4x4();bx=lambda c,z_,a_=0:box(X,T@V(c),z_,ro@Matrix.Rotation(a_,4,'Z'))
+    for i in range(6):
+        z=.235+i*.158
+        for y in(-.31,.31):bx((0,y,z),(.60,.03,.152))
+        bx((-.285,0,z),(.03,.60,.152))
+        if z<.80:bx((.285,0,z),(.03,.60,.152))
+    bx((.285,0,.825),(.03,.60,.05))
+    for y in(-1,1):bx((.285,y*.217,.94),(.03,.166,.175))
+    for x in(-.318,.318):
+        for y in(-.30,.30):bx((x,y,.62),(.045,.065,1.02))
+    for x in(-.27,-.09,.075):bx((x,R.uniform(-.012,.012),1.125+R.uniform(0,.004)),(.165,.76,.026),R.uniform(-.02,.02))
+    X.make('spoutbox',flume,True,.003)
+    a=T@V((-.24,.10,1.01));b=V((-5.35,4.15,1.24));m_=26;tube(Y,[a+(b-a)*i/m_ for i in range(m_+1)],[.037 if i%6==3 else .032 for i in range(m_+1)],14,1.);Y.make('spoutpipe',boo,True)
+    def stake(p0,p1,r):tube(Z,[p0+(p1-p0)*i/4 for i in range(5)],[r*1.08,r,r*1.03,r*.97,r*.92],9,.9)
+    def lash(c,ax,r):
+        e=ax.orthogonal().normalized();g=ax.cross(e)
+        for q in(-.014,-.005,.004,.013):tube(W,[c+ax*q+(e*math.cos(t)+g*math.sin(t))*r for t in np.linspace(0,2*PI,13)],.0048,6,caps=False)
+    for t,wd in((.40,.17),): # crossed stakes that cradle the log
+        c=sp[0]+(sp[1]-sp[0])*t;k_=c+V((0,0,-.155))
+        for q in(-1,1):e=(s_*q*wd+V((0,0,.25))).normalized();stake(k_-e*.75+h*q*.02,k_+e*.30+h*q*.02,.023)
+        lash(k_,s_,.040);lash(k_,(s_+V((0,0,1))).normalized(),.044)
+    c=a+(b-a)*.5;k_=c-V((0,0,.055))
+    for q in(-1,1):e=(h*q*.5+V((0,0,1))).normalized();f_=(b-a).normalized()*q*.015;stake(k_-e*.95+f_,k_+e*.16+f_,.017)
+    lash(k_,h,.030)
+    Z.make('spouttrestle',post,True);W.make('spoutrope',rope,True)
+    F_=Mesh();pt=[sp[0]-d*.10+d*(L+.10)*i/20 for i in range(21)];F_.add([q+s_*e*.066-u*.047 for q in pt for e in(-1,1)],[(2*i,2*i+2,2*i+3,2*i+1) for i in range(20)],[[(0,0)]*4]*20)
+    F_.add([T@V(q) for q in((-.27,-.295,.955),(.27,-.295,.955),(.27,.295,.955),(-.27,.295,.955))],[(0,1,2,3)],[[(0,0)]*4]);F_.make('flow',flume,True);R.setstate(keep_)
 
     # wash things: cooper-made tubs with copper hoops, a stool, folded towels
     M=Mesh();C=Mesh();Tn=Mesh()
@@ -424,7 +455,7 @@ def build():
     for o in rocks:groups.setdefault('rim' if o.name.startswith(('rim','wedge','spout')) else 'big',[]).append(o)
     settle('snow_rim',groups['rim'],sn,.02,.19,.17,.70,warm,cov);settle('snow_big',groups['big'],sn,.028,.36,.30,.62,warm,cov)
     settle('snow_step',ST,sn,.02,.05,.08,.75,lambda x,y,z:fbm(x,y,3.,3,1)>.12,cov)
-    settle('snow_base',[stand],sn,.02,.055,.08,.7,None,cov)
+    settle('snow_spout',[OUT['spoutbox'],OUT['spoutpipe']],sn,.014,.085,.075,.6,lambda x,y,z:z>1.0);settle('snow_base',[stand],sn,.02,.055,.08,.7,None,cov)
     for i,l in enumerate(lans):settle(f'snow_lan{i}',[l],sn,.011,.085,.085,.5)
     settle('snow_roof',[roof],sn,.06,.44,.30,.3,lump=.2);settle('snow_fence',[fen[0]],sn,.018,.05,.036,.25)
 

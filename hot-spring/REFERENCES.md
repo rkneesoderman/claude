@@ -22,6 +22,10 @@ Photographs were studied for shape, colour and construction. None of them is use
 - [Izumo stone yukimi lantern, 1.5 shaku](https://www.cainz.com/g/5000000202292.html): a real lantern, 500 × 500 × 630 mm. The model keeps these proportions.
 - [Milky spring water](https://samurai-sauna-magazine.com/en/guides/milky-white-onsen): fine sulphur scatters light, blue when the grains are small and white as they clump.
 
+## Hands
+
+The hands are the generic hands from [webxr-input-profiles](https://github.com/immersive-web/webxr-input-profiles) (MIT licence, Copyright (c) 2019 Amazon), with a forearm added by `bake/hands.py`.
+
 ## Scanned materials
 
 All from [Poly Haven](https://polyhaven.com), CC0: hinoki_planks, japanese_cedar_bark, chinese_cedar_bark, bamboo_veneer, ganges_river_pebbles, rock_boulder_dry, rock_moss_set_01, rock_moss_set_02, fir_sapling_medium. The bathhouse, fence, lanterns, tubs, spout, maple, icicles and snow are modelled in `bake/scene.py`.
