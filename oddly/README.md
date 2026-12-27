@@ -1,6 +1,6 @@
 # Oddly
 
-Eleven satisfying things to touch, based on the "oddly satisfying" videos people watch on loop. It runs in a browser on a phone or computer.
+Fifteen satisfying things to touch, based on the "oddly satisfying" videos people watch on loop. It runs in a browser on a phone or computer.
 
 | Toy | What you do |
 |---|---|
@@ -13,7 +13,11 @@ Eleven satisfying things to touch, based on the "oddly satisfying" videos people
 | **Beads** | 1,536 mixed beads fall through brass pegs and build a picture. Each bead is gently guided to its slot. Drag through them to scatter them |
 | **Press** | A hydraulic press. Burst a watermelon, fold drinks cans, flatten a toy truck, or squash layer cake, jelly, clay, honey or sand |
 | **Jelly** | Bears, cubes, rings, hearts and stars, from firm to completely soft. Drop them on a table, over steel bars or into a jar, then poke and pull them |
-| **Wash** | Pressure wash the grime off a mosaic |
+| **Music** | A marble bounces down a course worked out so every landing is a note of the tune. Or draw your own bars under dripping marbles |
+| **Sand** | Cut, comb or stamp kinetic sand. Slices hold, lean over, then crumble into lumps and grains |
+| **Glass** | Slice glass fruit with a clean ring, or smash it |
+| **Shredder** | Drop cars and a bus between two toothed rollers and watch the scrap pile up |
+| **Wash** | Foam and scrape a muddy rug, or pressure wash the grime off a mosaic |
 | **Pop** | Bubble wrap. Tap, drag, or pop the lot |
 
 Space bar and arrow keys work too. All the sound is made live by the page, so there are no audio files. Phones that support it also buzz.

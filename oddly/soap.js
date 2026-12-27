@@ -4,14 +4,14 @@ import { rapier } from './physics.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), EPS = 1e-4;
 
 // a piece = list of faces {v:[Vector3], skin} in soap space
-function chamferBox(hx, hy, hz, b) {
+export function chamferBox(hx, hy, hz, b) {
   // start from the box and shave its edges and corners with planes, the same way the knife does
   const c = (x, y, z) => V(x * hx, y * hy, z * hz), F = [[c(1, -1, -1), c(1, 1, -1), c(1, 1, 1), c(1, -1, 1)], [c(-1, -1, 1), c(-1, 1, 1), c(-1, 1, -1), c(-1, -1, -1)], [c(-1, 1, -1), c(-1, 1, 1), c(1, 1, 1), c(1, 1, -1)], [c(-1, -1, 1), c(-1, -1, -1), c(1, -1, -1), c(1, -1, 1)], [c(-1, -1, 1), c(1, -1, 1), c(1, 1, 1), c(-1, 1, 1)], [c(1, -1, -1), c(-1, -1, -1), c(-1, 1, -1), c(1, 1, -1)]];
   let faces = F.map(v => ({ v, skin: 1 })); const h = [hx, hy, hz];
   for (let x = -1; x <= 1; x++)for (let y = -1; y <= 1; y++)for (let z = -1; z <= 1; z++) { const k = Math.abs(x) + Math.abs(y) + Math.abs(z); if (k < 2) continue; const n = V(x, y, z).normalize(), d = (Math.abs(x) * h[0] + Math.abs(y) * h[1] + Math.abs(z) * h[2]) / Math.sqrt(k) - b * (k === 2 ? .72 : 1.02); faces = split(faces, n, d, 1)[0] || faces; }
   return faces;
 }
-function split(faces, n, d, capSkin = 0) { // returns [below, above]
+export function split(faces, n, d, capSkin = 0) { // returns [below, above]
   const A = [], B = [], cut = []; let a = 0, b = 0;
   for (const f of faces) for (const p of f.v) { const s = n.dot(p) - d; if (s < -EPS) a++; else if (s > EPS) b++; }
   if (!a) return [null, faces]; if (!b) return [faces, null];

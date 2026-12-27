@@ -9,7 +9,11 @@ import { grassToy } from './grass.js';
 import { dominoToy } from './dominoes.js';
 import { beadsToy } from './beads.js';
 import { jellyToy } from './jelly.js';
-const $ = id => document.getElementById(id), make = { goo: gooToy, soap: soapToy, coil: coilToy, cloth: clothToy, grass: grassToy, dominoes: dominoToy, beads: beadsToy, press: pressToy, jelly: jellyToy, wash: washToy, pop: popToy }, toys = {}, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+import { musicToy } from './music.js';
+import { sandToy } from './sand.js';
+import { glassToy } from './glass.js';
+import { shredderToy } from './shredder.js';
+const $ = id => document.getElementById(id), make = { goo: gooToy, soap: soapToy, coil: coilToy, cloth: clothToy, grass: grassToy, dominoes: dominoToy, beads: beadsToy, press: pressToy, jelly: jellyToy, music: musicToy, sand: sandToy, glass: glassToy, shredder: shredderToy, wash: washToy, pop: popToy }, toys = {}, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let cur = null, id = '', token = 0, dirty = true;
 const ui = { room: .7, refresh() { dirty = true; }, redraw() { if (cur) controls(); } };
 // on small screens the panel is one row: the main choice, More, and the main button
