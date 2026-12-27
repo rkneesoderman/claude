@@ -45,9 +45,7 @@ EX int count(void){return n;}
 EX void clear(void){n=0;}
 EX int full(void){return n>MAXP-3600;}
 
-static float stripe(float v,float w){ // smooth wave in -1..1 without a maths library: two folded parabolas
-  float a=v*3.1f+w*1.3f,b=w*3.1f-v*.6f,q; a-=__builtin_floorf(a);b-=__builtin_floorf(b+a*.18f); q=a<.5f?a*(.5f-a)*16:-(a-.5f)*(1-a)*16; float r=b-__builtin_floorf(b); r=r<.5f?r*(.5f-r)*16:-(r-.5f)*(1-r)*16; return .55f*q+.45f*r; }
-// shape 0: box, 1: ellipsoid, 2: upright cylinder, 3: ring, 4: watermelon (flesh 0, pale .5, stripes .75 and 1). Half sizes hx,hy,hz.
+// shape 0: box, 1: ellipsoid, 2: upright cylinder, 3: ring. Half sizes hx,hy,hz.
 EX int add(int shape,float x,float y,float z,float hx,float hy,float hz,float vy,float t){
   float d=.585f; // rho0^(-1/3)
   int a=0;
@@ -55,7 +53,6 @@ EX int add(int shape,float x,float y,float z,float hx,float hy,float hz,float vy
     if(n>=MAXP)return a;
     float u=i/hx,v=j/hy,w=k/hz;
     if(shape==1&&u*u+v*v+w*w>1)continue;
-    float mt=t; if(shape==4){ float q=fsqrt(u*u+v*v+w*w); if(q>1)continue; mt=q<.74f?0:q<.8f?.5f:stripe(v/fsqrt(v*v+w*w+1e-4f),w/fsqrt(v*v+w*w+1e-4f)+.05f*stripe(u*1.5f,v))>.15f?1:.75f; }
     if(shape==2&&u*u+w*w>1)continue;
     if(shape==3&&(u*u+w*w>1||u*u+w*w<.3f))continue;
     if(shape==0){ // rounded edges
@@ -64,18 +61,9 @@ EX int add(int shape,float x,float y,float z,float hx,float hy,float hz,float vy
     P*p=ps+n++; float q=d*.35f;
     p->x=wasm_f32x4_make(x+i+(rnd()-.5f)*q,y+j+(rnd()-.5f)*q,z+k+(rnd()-.5f)*q,0);
     p->v=wasm_f32x4_make(0,vy,0,0); p->c0=p->c1=p->c2=SPL(0);
-    for(int m=0;m<6;m++)p->s[m]=0; p->J=1;p->t=mt; a++;
+    for(int m=0;m<6;m++)p->s[m]=0; p->J=1;p->t=t; a++;
   } return a;
 }
-
-// split the rind along jagged lines and let the inside push out
-EX void crack(void){
-  float m[3]={0,0,0}; for(int i=0;i<n;i++){float X[4];wasm_v128_store(X,ps[i].x);for(int k=0;k<3;k++)m[k]+=X[k]/n;}
-  for(int i=0;i<n;i++){P*p=ps+i;float X[4];wasm_v128_store(X,p->x);float x=X[0]-m[0],y=X[1]-m[1],z=X[2]-m[2],r=fsqrt(x*x+z*z)+.01f;
-    float c=x/r,s=z/r,j=.16f*(stripe(y*.35f,x*.12f)),w=.24f+j*.7f; // seven rays, bent by height
-    float best=9; for(int k=0;k<7;k++){static const float A[7][2]={{1,.1f},{.55f,.83f},{-.2f,.98f},{-.88f,.47f},{-.85f,-.52f},{-.1f,-.99f},{.68f,-.73f}};float d=c*A[k][0]+s*A[k][1],e=c*A[k][1]-s*A[k][0]+j;if(d>0&&__builtin_fabsf(e)<best)best=__builtin_fabsf(e);}
-    if(p->t>.3f&&best<w)p->t=0; if(p->t<.3f&&best<w*1.6f){float q=44*r/9;p->v=ADD(p->v,wasm_f32x4_make(c*q,3,s*q,0));} }
-  }
 
 static inline void weights(float f,float*w){ w[0]=.5f*(1.5f-f)*(1.5f-f); w[1]=.75f-(f-1)*(f-1); w[2]=.5f*(f-.5f)*(f-.5f); }
 

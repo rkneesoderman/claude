@@ -31,10 +31,11 @@ npx http-server oddly
 - `solver/solver.c` moves up to 26,000 particles and builds the smooth surface around them. Goo uses an incompressible liquid solver (`flow`) with implicit viscosity, which cannot store energy, so paint never bounces. The press uses a material point solver (`step`) for things that hold a shape.
 - `solver/toys.c` is the quilt and the grass.
 - `solver/jelly.c` fills each jelly shape with small tetrahedra. Strong inner drag and a limit on how fast a jelly can rise keep it from bouncing.
+- `melon.js` is the watermelon: a rind fitted from real pieces, cut into 46 solid chunks (tumbled by Rapier) that turn to pulp only where the plate traps them.
 - `crush.js` has the cans and the toy truck for the press.
 - `solver/build.sh` compiles them to WebAssembly (needs clang and wasm-ld).
 - `goo-worker.js` runs the goo off the main thread. It always simulates the time that really passed, so it keeps the right speed on any screen.
-- `soap.js` splits solid shapes with a plane, and Rapier handles the tumbling. Rapier also runs `dominoes.js`.
+- `soap.js` splits solid shapes with a plane, and Rapier handles the tumbling. Rapier also runs `dominoes.js` and the watermelon chunks.
 - `main.js` has the tabs and panel. On small screens the panel folds into one row with a More button.
 - `cars.js` divides each car into columns that push back harder the more they are squashed, so what a coil does to a car comes from its weight.
 - `core.js` has the studio, lighting and sound.
