@@ -30,8 +30,8 @@ function smoke(){ // seamless curls of vapour, made once
 let ready=false,D,far=0;const Tx={},Me={};let got=0;const want=12,note=()=>{got++;if(!ready)$('msg').textContent='Heating the water… '+Math.min(99,Math.round(got/want*100))+'%'};
 const img=async n=>{const i=new Image();i.src='baked/'+n+'.webp';await i.decode();note();return i};
 async function mesh(n){
-  const q=await fetch('baked/'+n+'.bin');if(!q.ok)throw Error(n);let b=await q.arrayBuffer();const h=new Uint8Array(b,0,2);
-  if(h[0]===31&&h[1]===139)b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();note();return b}
+  const q=await fetch('baked/'+n+'.json');if(!q.ok)throw Error(n);const t=atob(await q.json()),z=new Uint8Array(t.length);for(let i=0;i<t.length;i++)z[i]=t.charCodeAt(i);
+  const b=await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();note();return b}
 // sort the triangles into 2.5 m tiles so that tiles out of view can be skipped
 function tiles(m,b){
   const p=new Uint16Array(b,0,m.v*10),ix=new Uint32Array(b.slice(m.v*20,m.v*20+m.i*4)),t=m.i/3,s=m.hi.map((x,i)=>(x-m.lo[i])/65535),X=Math.ceil((m.hi[0]-m.lo[0])/2.5)||1,Y=Math.ceil((m.hi[1]-m.lo[1])/2.5)||1,c=new Uint32Array(X*Y+1),k=new Uint16Array(t);

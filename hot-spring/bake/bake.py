@@ -118,7 +118,7 @@ def pack(o,name,uvn='bake',kinds=True,light=None):
     lo=P.min(0);hi=P.max(0);p=np.round((P-lo)/np.maximum(hi-lo,1e-6)*65535).astype('<u2');uf=u-np.floor(u.min(0)) if uvn!='bake' else u;us=max(1.,uf.max())
     d=np.zeros(n,dtype=[('p','<u2',3),('k','u1'),('x','u1'),('u','<u2',2),('n','i1',3),('z','i1'),('c','u1',4)]);d['p']=p;d['k']=np.round(k);d['u']=np.round(np.clip(uf/us,0,1)*65535);d['n']=np.round(N*127)
     if light is not None:d['c'][:,:3]=light[vi]
-    v,inv=np.unique(d,return_inverse=True);ix=inv.ravel()[lt].astype('<u4');open(f'{OUTD}/{name}.bin','wb').write(gzip.compress(v.tobytes()+ix.tobytes(),9));META[name]=dict(v=len(v),i=len(ix),lo=lo.tolist(),hi=hi.tolist(),us=float(us));log('mesh',name,len(v),'verts',len(ix)//3,'tris',os.path.getsize(f'{OUTD}/{name}.bin')//1024,'KB')
+    v,inv=np.unique(d,return_inverse=True);ix=inv.ravel()[lt].astype('<u4');import base64;open(f'{OUTD}/{name}.json','w').write(json.dumps(base64.b64encode(gzip.compress(v.tobytes()+ix.tobytes(),9)).decode()));META[name]=dict(v=len(v),i=len(ix),lo=lo.tolist(),hi=hi.tolist(),us=float(us));log('mesh',name,len(v),'verts',len(ix)//3,'tris',os.path.getsize(f'{OUTD}/{name}.json')//1024,'KB')
 META={}
 for nm,o in AT:pack(o,'mesh-'+nm)
 # near firs: light per vertex, colour from the scan
