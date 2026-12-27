@@ -4,6 +4,8 @@ from mathutils import Vector as V,Matrix,noise
 from mathutils.bvhtree import BVHTree
 A=os.environ.get('ASSETS','assets');R=random.Random(11);PI=math.pi
 WL=0.0;DECK=.24;ROOF_Y=(-6.6,-2.55);ROOF_X=(-3.5,3.5)
+TUB=(5.25,-4.35,.22,.70,.68) # the wooden bath: x, y, foot, outer radius at the rim, height
+PERCH={} # limbs the monkey may use: name -> points along the top of the wood
 OUT={} # name -> object, for the exporter
 
 # ---------- helpers ----------
@@ -227,6 +229,8 @@ def build():
         for y in ys:
             q=snowline(x,y)
             if y<-2.4 and abs(x)<4.0:q=min(q,max(abs(x)-3.75,-y-7.3,-.2)) # under the roof
+            # overflow from the wooden bath keeps the stones round it and along its boards bare
+            q=min(q,math.hypot(x-TUB[0],y-TUB[1])-1.02-.14*fbm(x,y,1.3,3,2),max(abs(x-4.0)-.72,abs(y-TUB[1])-.72)-.05*fbm(x,y,2.,3,6))
             t=.30*math.sqrt(1-max(0,1-max(q,0)/.45)**2);P2.append((x,y,ground(x,y)+t*(1+.3*fbm(x,y,1.1,4,2))+(.0 if q>0 else -.05)));ok.append(q>-.06)
     F2=[f for f in F if any(ok[k] for k in f)];used=sorted({k for f in F2 for k in f});re={k:i for i,k in enumerate(used)}
     M=Mesh();M.add([P2[k] for k in used],[[re[k] for k in f] for f in F2],[[(P2[k][0],P2[k][1]) for k in f] for f in F2]);M.make('snowground',sn,True,angle=180)
@@ -425,6 +429,36 @@ def build():
     F_=Mesh();pt=[sp[0]-d*.10+d*(L+.10)*i/20 for i in range(21)];F_.add([q+s_*e*.066-u*.047 for q in pt for e in(-1,1)],[(2*i,2*i+2,2*i+3,2*i+1) for i in range(20)],[[(0,0)]*4]*20)
     F_.add([T@V(q) for q in((-.27,-.295,.955),(.27,-.295,.955),(.27,.295,.955),(-.27,.295,.955))],[(0,1,2,3)],[[(0,0)]*4]);F_.make('flow',flume,True);R.setstate(keep_)
 
+    # an above-ground bath: 1.4 m of straight-grained staves 38 mm thick, drawn tight by copper hoops, standing on bearers
+    tx,ty,tz,tr,th=TUB;M=Mesh();C=Mesh();n=42;hr=lambda z:tr*(.945+.055*z/th)
+    for i in range(n):
+        a0=i/n*2*PI;a1=(i+.988)/n*2*PI;e=R.uniform(-.0016,.0016);T=Matrix.Translation((tx,ty,tz));am=(a0+a1)/2;vs=[]
+        for z in(0,th*.33,th*.66,th):
+            for a_ in(a0,am,a1):vs.append((math.cos(a_)*(hr(z)+e),math.sin(a_)*(hr(z)+e),z))
+            for a_ in(a1,am,a0):vs.append((math.cos(a_)*(hr(z)-.038),math.sin(a_)*(hr(z)-.038),z))
+        fs=[(k_*6+j,k_*6+(j+1)%6,k_*6+6+(j+1)%6,k_*6+6+j) for k_ in range(3) for j in range(6)]+[(5,4,3,2,1,0),(18,19,20,21,22,23)];pk=R.randrange(13);uo=R.random()
+        M.add(vs,fs,[[(uo+vs[k_][2]/1.89,(pk+.08+.84*[0,.5,1,1,.5,0][k_%6])/13) for k_ in f] for f in fs],R.choice([.8,.9,1,1,1.08,1.16]),T)
+    for z in(.075,.135,.47):
+        for q in range(2 if z<.1 else 1):r=hr(z);lathe(C,[(r+.0004,z),(r+.0032,z+.002),(r+.0036,z+.011),(r+.0032,z+.020),(r+.0004,z+.022)],96,Matrix.Translation((tx,ty,tz)))
+    for y in(-.42,0,.42):box(M,V((tx,ty+y,tz-.045)),(1.25,.10,.09))
+    # boards from the deck, and a step up to the rim
+    for i in range(8):box(M,V((3.47+.072+i*.142,ty,DECK-.018+R.uniform(-.002,.002))),(.132,1.16,.034),Matrix.Rotation(R.uniform(-.006,.006),4,'Z'))
+    for y in(-.42,.42):box(M,V((3.95,ty+y,DECK-.085)),(1.02,.085,.10))
+    for x in(4.245,4.385):box(M,V((x,ty,DECK+.222)),(.132,.74,.032))
+    for y in(-.30,.30):box(M,V((4.315,ty+y,DECK+.105)),(.24,.032,.205))
+    M.make('taru',hino,True,.0025,1)
+    C.make('hoopstaru',cop,True,angle=60)
+    # its water comes along a bamboo pipe carried by a forked post
+    B=Mesh();Z=Mesh();W=Mesh();a=V((6.86,-5.36,1.32));b=V((5.70,-4.66,1.17));m_=16
+    tube(B,[a+(b-a)*i/m_ for i in range(m_+1)],[.036 if i%6==4 else .031 for i in range(m_+1)],14,1.);e=(b-a).normalized();dk=Mesh();sd=e.orthogonal().normalized();s2=e.cross(sd)
+    dk.add([b+e*.0015+(sd*math.cos(j/12*6.2832)+s2*math.sin(j/12*6.2832))*.024 for j in range(12)],[tuple(range(12))],[[(0,0)]*12]);dk.make('gapfillpipe',boo,False)
+    c=a+(b-a)*.52;gz=ground(c.x,c.y);sd=V((-e.y,e.x,0)).normalized();tube(Z,[(c.x,c.y,gz-.2),(c.x+.006,c.y,gz+.5),(c.x,c.y,c.z-.05)],[.036,.033,.031],10,.9)
+    for q in(-1,1):tube(Z,[c+V((0,0,-.13)),c+sd*q*.055+V((0,0,-.03)),c+sd*q*.075+V((0,0,.085))],[.019,.018,.013],8,.9)
+    for q in(-.012,-.004,.004,.012):tube(W,[c+e*q+(sd*math.cos(t)*1.25+V((0,0,math.sin(t))))*.037 for t in np.linspace(0,2*PI,13)],.0045,6,caps=False)
+    B.make('spoutpipetaru',boo,True);Z.make('spouttrestletaru',post,True);W.make('spoutropetaru',rope,True)
+    F_=Mesh();rw=hr(th-.07)-.040
+    F_.add([(tx,ty,tz+th-.07)]+[(tx+math.cos(j/48*6.2832)*rw*k_/4,ty+math.sin(j/48*6.2832)*rw*k_/4,tz+th-.07) for k_ in range(1,5) for j in range(48)],[(0,1+j,1+(j+1)%48) for j in range(48)]+[(1+k_*48+j,49+k_*48+j,49+k_*48+(j+1)%48,1+k_*48+(j+1)%48) for k_ in range(3) for j in range(48)],[[(0,0)]*3]*48+[[(0,0)]*4]*144);F_.make('flowtub',mat('tubwater',base=(.42,.40,.30),r0=.1),True,angle=180);R.setstate(keep_)
+
     # wash things: cooper-made tubs with copper hoops, a stool, folded towels
     M=Mesh();C=Mesh();Tn=Mesh()
     def oke(x,y,r,h,rz,tilt=0,yo=False):
@@ -438,7 +472,7 @@ def build():
         vs=[(math.cos(j/24*6.283)*(r*.93-.012),math.sin(j/24*6.283)*(r*.93-.012),z) for z in(.012,.026) for j in range(24)];M.add(vs,[tuple(range(23,-1,-1)),tuple(range(24,48))],[[(vs[k_][0]/1.89,(6.5+vs[k_][1]*3)/13) for k_ in f] for f in(range(23,-1,-1),range(24,48))],1,T)
         for z in(.16,.74):
             ro=r*(.93+.07*z);lathe(C,[(ro+.0002,z*h),(ro+.0022,z*h+.001),(ro+.0022,z*h+.011),(ro+.0002,z*h+.012)],48,T)
-    oke(-1.0,-3.25,.118,.115,.3);oke(-.68,-3.45,.118,.115,1.1);oke(2.55,-3.3,.118,.115,2.0,1.45);oke(-2.75,-5.2,.19,.25,0)
+    oke(-1.0,-3.25,.118,.115,.3);oke(-.68,-3.45,.118,.115,1.1);oke(2.55,-3.3,.118,.115,2.0,1.45);oke(-2.75,-5.2,.19,.25,0);keep_=R.getstate();oke(3.72,-4.80,.125,.12,.7);R.setstate(keep_)
     for x,y,rz in((1.25,-4.3,.25),):
         r_=Matrix.Rotation(rz,4,'Z');c=V((x,y,DECK));box(M,c+V((0,0,.215)),(.36,.21,.026),r_)
         for s_ in(-1,1):box(M,c+r_@V((s_*.13,0,.1)),(.024,.18,.2),r_)
@@ -455,7 +489,7 @@ def build():
     for o in rocks:groups.setdefault('rim' if o.name.startswith(('rim','wedge','spout')) else 'big',[]).append(o)
     settle('snow_rim',groups['rim'],sn,.02,.19,.17,.70,warm,cov);settle('snow_big',groups['big'],sn,.028,.36,.30,.62,warm,cov)
     settle('snow_step',ST,sn,.02,.05,.08,.75,lambda x,y,z:fbm(x,y,3.,3,1)>.12,cov)
-    settle('snow_spout',[OUT['spoutbox'],OUT['spoutpipe']],sn,.014,.085,.075,.6,lambda x,y,z:z>1.0);settle('snow_base',[stand],sn,.02,.055,.08,.7,None,cov)
+    settle('snow_spout',[OUT['spoutbox'],OUT['spoutpipe']],sn,.014,.085,.075,.6,lambda x,y,z:z>1.0);settle('snow_spout2',[OUT['spoutpipetaru']],sn,.01,.04,.04,.45,lambda x,y,z:x>5.86);settle('snow_base',[stand],sn,.02,.055,.08,.7,None,cov)
     for i,l in enumerate(lans):settle(f'snow_lan{i}',[l],sn,.011,.085,.085,.5)
     settle('snow_roof',[roof],sn,.06,.44,.30,.3,lump=.2);settle('snow_fence',[fen[0]],sn,.018,.05,.036,.25)
 
@@ -482,6 +516,7 @@ def build():
         for i in range(n):
             d=(d+V((R.uniform(-.2,.2),R.uniform(-.2,.2),R.uniform(-.10,.17)))*(.55+.12*depth)).normalized();c=c+d*(l/n);pts.append(c.copy());rs.append(r*(1-.42*(i+1)/n))
         tube(M,pts,rs,max(5,12-depth*2),1.,(.8,.5 if depth<2 else .2))
+        if depth<2 and 'low' not in PERCH:PERCH[f'maple{sum(k_.startswith("maple") for k_ in PERCH)}']=[[q.x,q.y,q.z+r_] for q,r_ in zip(pts,rs)]
         for i in range(n):
             q=pts[i+1]-pts[i]
             if abs(q.normalized().z)<.78:
@@ -494,6 +529,25 @@ def build():
                     i=R.randrange(1,n+1);ax=V((R.gauss(0,1),R.gauss(0,1),R.gauss(.2,.5))).normalized();limb(pts[i],ax,rs[i]*.4,l*.5,max(depth+1,4))
     limb(V((3.95,4.3,ground(3.95,4.3)-.1)),V((-.42,-.34,.95)),.125,1.55,0)
     br=mat('treebark','chinese_cedar_bark',1,(.36,.32,.31),1,1.2,.5);M.make('maple',br,True,angle=180);Sx.make('snow_maple',sn,True,angle=180)
+    # an old beech behind the boulders, with limbs stout enough to carry a monkey
+    keep_=R.getstate();R.seed(5);M=Mesh();Sx=Mesh();g0=ground(.35,6.6)
+    def bough(pts,r0,r1,key=None,twigs=3):
+        p=[V(q) for q in pts];s=[];n=7
+        for i in range(len(p)-1): # a smooth curve through the points
+            a,b,c,d=p[max(i-1,0)],p[i],p[i+1],p[min(i+2,len(p)-1)]
+            for k_ in range(n):t=k_/n;s.append(((b*2)+(c-a)*t+(a*2-b*5+c*4-d)*t*t+(b*3-a-c*3+d)*t**3)*.5+V((R.uniform(-.008,.008),R.uniform(-.008,.008),R.uniform(-.006,.006))))
+        s.append(p[-1]);N_=len(s)-1;rs=[r0+(r1-r0)*(i/N_)**.8 for i in range(N_+1)];tube(M,s,rs,12,1.,(.8,.4))
+        if key:PERCH[key]=[[q.x,q.y,q.z+r] for q,r in zip(s,rs)]
+        for i in range(N_):
+            q=s[i+1]-s[i]
+            if abs(q.normalized().z)<.7 and key is None:tube(Sx,[s[i]+V((0,0,rs[i]*.75))-q*.02,(s[i]+s[i+1])/2+V((0,0,rs[i]*1.0)),s[i+1]+V((0,0,rs[i+1]*.75))+q*.02],[rs[i]*.6,rs[i]*.8,rs[i+1]*.6],6)
+        for k_ in range(twigs):i=int(N_*(.45+.5*(k_+1)/twigs));dr=(s[i]-s[i-1]).normalized();limb(s[i],(dr+V((R.uniform(-.7,.7),R.uniform(-.7,.7),R.uniform(.1,.8)))).normalized(),rs[i]*.55,R.uniform(.55,.95),2)
+        return s
+    bough([(.35,6.6,g0-.15),(.31,6.58,g0+.5),(.38,6.55,g0+1.25),(.30,6.62,g0+2.1),(.42,6.75,g0+3.0),(.36,6.8,g0+4.1)],.20,.085,None,3);PERCH['trunk']=[[.33,6.38,g0+.05],[.32,6.385,g0+.5],[.38,6.37,g0+1.05]]
+    bough([(.37,6.56,g0+1.18),(.75,6.30,g0+1.42),(1.30,6.02,g0+1.52),(1.95,5.66,g0+1.60)],.085,.043,'low',3)
+    bough([(.32,6.60,g0+1.85),(-.15,6.28,g0+2.12),(-.70,5.98,g0+2.16),(-1.25,5.80,g0+2.28)],.080,.036,'left',4)
+    bough([(.36,6.68,g0+2.45),(.85,6.62,g0+2.86),(1.5,6.45,g0+3.06),(2.2,6.38,g0+3.30)],.070,.028,None,4)
+    M.make('maplebeech',br,True,angle=180);Sx.make('snow_maple2',sn,True,angle=180);R.setstate(keep_)
 
     # water: milky with fine sulphur, so light goes a hand's depth into it and comes back pale blue
     M=Mesh();n=96;vs=[(0,.15,0)];
@@ -511,3 +565,9 @@ def build():
     K.new(r.outputs[0],N['Background'].inputs[0]);N['Background'].inputs[1].default_value=.85
     q=bpy.data.lights.new('moon','SUN');q.energy=.22;q.color=(.62,.74,1);q.angle=.03;l=bpy.data.objects.new('moon',q);l.rotation_euler=(math.radians(48),0,math.radians(-140));bpy.context.collection.objects.link(l)
     return OUT
+
+def land(): # how high the snow and stone of the far bank stand, for the monkey's feet
+    names=[n for n in OUT if n.startswith(('ground','snowground','rim','wedge','boulder','base','seat','snow_rim','snow_big','snow_base'))];T,_=tree_of([OUT[n] for n in names]);x0,y0,st,nx,ny=-7.,.6,.08,176,150;H=np.zeros((ny,nx))
+    for j in range(ny):
+        for i in range(nx):h=T.ray_cast(V((x0+i*st,y0+j*st,9)),V((0,0,-1)));H[j,i]=h[0].z if h[0] else ground(x0+i*st,y0+j*st)
+    import base64;return dict(x0=x0,y0=y0,step=st,nx=nx,ny=ny,h=base64.b64encode(np.round((H+1)*4000).clip(0,65535).astype('<u2').tobytes()).decode(),limbs={k:[[round(c,3) for c in p] for p in v] for k,v in PERCH.items()})

@@ -15,3 +15,7 @@ bake/bake.sh
 ```
 
 It installs Blender as a Python module, downloads the scans, bakes, and writes `baked/`. That takes about an hour on four processor cores. `bake/bake.sh 1024 6` makes a rough version in a few minutes. `bake/scene.py` holds the whole model and `bake/render.py` takes test photographs of it. The outline of the bath also appears in `main.js`, so change both together.
+
+## The snow monkey
+
+`monkey.js` plays it: a list of things to do (`PLAY`), and a body worked out each frame from where its hands and feet stand. `bake/monkey.py` makes its mesh (`monkey.json`, 2,300 triangles). `baked/land.json` holds the height of the far bank and the limbs it may climb, written by `bake.py`.

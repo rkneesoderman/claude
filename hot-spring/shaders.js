@@ -63,6 +63,12 @@ void main(){if(P.y<uClip)discard;vec3 c=K==22?vec3(.006,.004,.003):K==21?vec3(9.
   if(K==23){ // hot water sliding down the log
     vec2 f=vec2(.923,.384),q=vec2(dot(P.xz,f),dot(P.xz,vec2(-f.y,f.x)));vec3 V=normalize(uEye-P),n=normalize(vec3((n2(vec2(q.x*13.-uT*6.,q.y*42.))-.5)*.8,1.,(n2(vec2(q.x*10.-uT*5.+7.,q.y*36.))-.5)*.8));
     float F=.03+.97*pow(1.-max(dot(n,V),0.),4.);c=env(reflect(-V,n),1.5)*(.10+F)+env(vec3(0,1,0),6.)*vec3(.20,.31,.33)+glints(P,n,V,.15)*1.4;}
+  if(K==24){ // clear hot water in the wooden bath, stirred by its own small stream
+    vec2 p=P.xz-vec2(5.25,4.35),s=vec2(0);float a=.7,k=7.;for(int i=0;i<4;i++){vec2 d=vec2(cos(a),sin(a));s+=d*cos(dot(p,d)*k-uT*sqrt(9.8*k)*.4+a*5.)*.020;a+=2.4;k*=1.7;}
+  vec2 w=P.xz-vec2(5.57,4.58);float ds=length(w)+1e-4,rr=length(p)/.66;s+=w/ds*sin(ds*44.-uT*12.)*.11*exp(-ds*3.);vec3 n=normalize(vec3(-s.x,1.,-s.y)),V=normalize(uEye-P);float F=1.-max(dot(n,V),0.);F=.02+.98*F*F*F*F*F;
+  vec3 L=env(vec3(0,1,0),6.)*.75;for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;float d=dot(l,l);L+=uLC[i]*max(l.y*inversesqrt(d)+.25,0.)*.25/(d+.05)/PI;}
+  vec2 q=p-V.xz/max(V.y,.3)*.16+s*.25;float wall=smoothstep(.72,1.02,length(q)/.66),b=.86+.14*step(.05,fract((q.x+.02)/.12));c=L*mix(vec3(.115,.125,.095)*b,vec3(.24,.17,.10),wall);c=mix(c,c*.55,smoothstep(.93,1.,rr));
+  c=mix(c,env(reflect(-V,n),1.5),F)+glints(P,n,V,.13)+L*.45*exp(-ds*ds*260.);}
   o=vec4(out_(mist(c,P)),1.);}`;
 // The water itself: a height field over the bath. Whatever moves through it leaves a hollow behind and piles water up ahead.
 const VS_SIM=HEAD+`out vec2 Q;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.;Q=q;gl_Position=vec4(q*2.-1.,0.,1.);}`;
@@ -113,13 +119,17 @@ void main(){
   o=vec4(out_(mist(c,P)),1.);}`;
 // the mirrored view is stored before tone mapping, squeezed into 8 bits
 const FS_LINEAR=s=>s.replace(/=vec4\(out_\(/g,'=vec4(sq_(').replace('vec3 out_(vec3 c)','vec3 sq_(vec3 c){return sqrt(clamp(c/(1.+c*.2)*.25,0.,1.));}\nvec3 out_(vec3 c)');
-const VS_STEAM=HEAD+`uniform mat4 uVP,uCam;uniform float uT;out vec2 Q;out vec4 S;out vec3 P;
+// Steam: thickest where the hottest water lands, some from the trough, its box and the wooden bath, and thin wisps drifting over the rest
+const VS_STEAM=HEAD+`uniform mat4 uVP,uCam;uniform float uT;uniform float uCount;out vec2 Q;out vec4 S;out vec3 P;
 float h(float n){return fract(sin(n*91.7)*4731.3);}
-void main(){float i=float(gl_InstanceID),life=9.+h(i)*7.,t=fract(uT/life+h(i+.3)),a=h(i+.6)*6.2832,r=sqrt(h(i+.9));float k=floor(uT/life+h(i+.3));a+=k*2.4;
-  vec3 c=vec3(cos(a)*3.5*r,.10+t*t*1.4+t*.6,-(sin(a)*2.5*r+.15));c.x+=(t*1.1+sin(uT*.13+i)*.35)*(.4+h(i+k));c.z+=sin(t*3.+i)*.4;
-  float z=mix(.55,1.9,sqrt(t))*(.7+.6*h(i+.2));vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;Q=q;S=vec4(h(i+.1),h(i+.7),smoothstep(0.,.2,t)*(1.-smoothstep(.35,1.,t)),uT*.03);
-  if(i<4.){c=vec3(-4.45+(h(i+k)-.5)*.3+t*.35,1.10+t*.75,-2.06+(h(i+k+.4)-.5)*.3);z*=.34;} // and a little from the source box
-  vec3 f=uCam[3].xyz-c;f.y=0.;f=normalize(f+1e-4);vec3 rt=normalize(cross(vec3(0,1,0),f));P=c+rt*q.x*z*1.25+vec3(0,1,0)*(q.y+.75)*z*.62;gl_Position=uVP*vec4(P,1.);}`;
+void main(){float i=float(gl_InstanceID),g=(i+.5)/uCount,life=(g<.60?5.5:9.)+h(i)*(g<.60?4.:7.),n=uT/life+h(i+.3),t=fract(n),k=floor(n),a=h(i+.6)*6.2832+k*2.4,r=sqrt(h(i+.9));
+  vec3 c,hot=vec3(-2.44,.05,-1.21);float z,den;
+  if(g<.36){float w=.12+.42*t;c=hot+vec3(cos(a)*r*w+t*(.55+.35*h(i+k)),t*(.75+.75*h(i+.4)),sin(a)*r*w+t*.12);z=mix(.30,1.05,sqrt(t))*(.75+.5*h(i+.2));den=1.12;}
+  else if(g<.50){float q=h(i+k+.2);c=mix(vec3(-4.45,1.10,-2.06),vec3(-2.72,.70,-1.32),q*q*1.0)+vec3((h(i+k)-.5)*.2+t*.35,t*.75,(h(i+k+.4)-.5)*.2);z=mix(.18,.62,sqrt(t));den=1.05;}
+  else if(g<.60){c=vec3(5.25+cos(a)*r*.45+t*.25,.86+t*.75,4.35+sin(a)*r*.45);z=mix(.22,.72,sqrt(t));den=.85;}
+  else{vec3 e=vec3(cos(a)*3.5*r,.10,-(sin(a)*2.5*r+.15));c=mix(hot,e,.30+.70*h(i+k+.8));c.y=.10+t*t*1.3+t*.55;c.x+=(t*1.1+sin(uT*.13+i)*.35)*(.4+h(i+k));c.z+=sin(t*3.+i)*.4;z=mix(.55,1.8,sqrt(t))*(.7+.6*h(i+.2));den=.92;}
+  vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;Q=q;S=vec4(h(i+.1),h(i+.7),den*smoothstep(0.,.16,t)*(1.-smoothstep(.35,1.,t)),uT*(g<.60?.055:.03));
+  vec3 f=uCam[3].xyz-c;f.y=0.;f=normalize(f+1e-4);vec3 rt=normalize(cross(vec3(0,1,0),f));P=c+rt*q.x*z*1.05+vec3(0,1,0)*(q.y+.75)*z*.70;gl_Position=uVP*vec4(P,1.);}`;
 const FS_STEAM=HEAD+COMMON+`in vec2 Q;in vec4 S;in vec3 P;uniform sampler2D uSmoke;out vec4 o;
 void main(){float e=1.-dot(Q,Q);if(e<=0.)discard;vec2 q=Q*.23+S.xy*7.;float a=texture(uSmoke,q+vec2(0.,-S.w)).r,b=texture(uSmoke,q*1.9+vec2(S.w*.7,-S.w*1.7)+a*.12).r;float d=smoothstep(.36,.95,a*.62+b*.55)*smoothstep(0.,.75,e)*S.z;
   float dist=length(P-uEye);d*=.27*smoothstep(.3,1.8,dist)*smoothstep(-.02,.22,P.y);if(d<.003)discard;
@@ -131,10 +141,10 @@ void main(){float i=float(gl_VertexID);vec3 b=vec3(11,6,11),s=vec3(h(i),h(i+.37)
   vec3 o=uEye-b*.5;vec3 p=o+mod(s-o,b);A=1.;if(abs(p.x)<4.15&&p.z>1.7&&p.z<7.7&&p.y<4.)A=0.;if(p.y<.02)A=0.;gl_Position=uVP*vec4(p,1.);float d=max(gl_Position.w,.1);gl_PointSize=clamp(uH*(.004+.005*h(i+.9))/d,1.,14.);A*=min(1.,uH*.007/d)*smoothstep(.15,.7,d);}`;
 const FS_FLAKE=HEAD+COMMON+`in float A;out vec4 o;void main(){vec2 q=gl_PointCoord*2.-1.;float a=A*(1.-smoothstep(.2,1.,dot(q,q)))*.8;if(a<.01)discard;o=vec4(out_(env(vec3(0,1,0),6.)*1.6+env(vec3(0,.1,-1),6.)*.6)*a,a);}`;
 // the hot water leaving the spout: a smooth sheet that draws together as it falls
-const VS_POUR=HEAD+`uniform mat4 uVP;uniform vec3 uA,uDir;uniform float uT;out vec3 P,N;out vec2 U;
-void main(){int s=gl_VertexID/24,k=gl_VertexID%24;int seg=s/16,j=s%16;ivec2 c[6]=ivec2[6](ivec2(0,0),ivec2(1,0),ivec2(1,1),ivec2(0,0),ivec2(1,1),ivec2(0,1));int v=gl_VertexID%6;ivec2 e=c[v];int q=gl_VertexID/6;float a=float((q%14)+e.x)/14.*6.2831853,t=float(q/14+e.y)/22.;
-  float T=t*.40;vec3 p=uA+uDir*(.62*T)+vec3(0,-4.9*T*T-.12*T,0),up=normalize(vec3(uDir.x*.62,-9.8*T-.12,uDir.z*.62)),sd=normalize(cross(vec3(0,1,0),uDir)),f=normalize(cross(sd,up));
-  float w=mix(.062,.021,smoothstep(0.,.75,t))*(1.+.12*sin(t*21.-uT*17.)*t),h=mix(.012,.019,t)*(1.+.2*sin(t*33.-uT*23.+a)*t);P=p+sd*cos(a)*w+f*sin(a)*h;N=normalize(sd*cos(a)*h+f*sin(a)*w);U=vec2(a/6.28,t);gl_Position=uVP*vec4(P,1.);}`;
+const VS_POUR=HEAD+`uniform mat4 uVP;uniform vec3 uA,uDir;uniform vec2 uS;uniform float uT;out vec3 P,N;out vec2 U;
+void main(){ivec2 c[6]=ivec2[6](ivec2(0,0),ivec2(1,0),ivec2(1,1),ivec2(0,0),ivec2(1,1),ivec2(0,1));int v=gl_VertexID%6;ivec2 e=c[v];int q=gl_VertexID/6;float a=float((q%14)+e.x)/14.*6.2831853,t=float(q/14+e.y)/22.;
+  float T=t*uS.x;vec3 p=uA+uDir*(.62*T)+vec3(0,-4.9*T*T-.12*T,0),up=normalize(vec3(uDir.x*.62,-9.8*T-.12,uDir.z*.62)),sd=normalize(cross(vec3(0,1,0),uDir)),f=normalize(cross(sd,up));
+  float w=mix(.062,.021,smoothstep(0.,.75,t))*uS.y*(1.+.12*sin(t*21.-uT*17.)*t),h=mix(.012,.019,t)*uS.y*(1.+.2*sin(t*33.-uT*23.+a)*t);P=p+sd*cos(a)*w+f*sin(a)*h;N=normalize(sd*cos(a)*h+f*sin(a)*w);U=vec2(a/6.28,t);gl_Position=uVP*vec4(P,1.);}`;
 const FS_POUR=HEAD+COMMON+`in vec3 P,N;in vec2 U;uniform float uClip;out vec4 o;void main(){if(P.y<-.01)discard;vec3 V=normalize(uEye-P),n=normalize(N+.35*vec3(n2(vec2(U.x*24.,U.y*5.-uT*6.))-.5,0.,n2(vec2(U.x*19.+7.,U.y*7.-uT*7.))-.5));if(dot(n,V)<0.)n=-n;float F=.03+.97*pow(1.-max(dot(n,V),0.),4.);vec3 r=reflect(-V,n);
   vec3 c=env(r,1.)*(.12+F)+glints(P,n,V,.13)*1.6+env(refract(-V,n,.75),3.)*.35+env(vec3(0,1,0),6.)*.10;float a=clamp(.42+F+.35*n2(vec2(U.x*30.,U.y*4.-uT*7.)),0.,.95);o=vec4(out_(mist(c,P))*a,a);}`;
 
@@ -165,5 +175,36 @@ void main(){vec2 p=Q.xz,s=vec2(0);float far=fwidth(p.x)+fwidth(p.y),a=.4,k=4.2;
 const VS_LWATER=HEAD+VCOMMON+`layout(location=0)in vec3 aP;layout(location=2)in vec2 aU;uniform mat4 uVP;uniform vec3 uLo,uSz;uniform float uUs;out vec4 A;out vec3 G,Q;out vec2 U;
 void main(){vec3 p=uLo+aP*uSz,P=vec3(p.x,p.z,-p.y);Q=P;U=vec2(aU.x*uUs,1.-aU.y*uUs);${AIR}vec2 q=P.xz;G=vec3(vec2(n2(q*.8+uT*.05),n2(q*.8+9.-uT*.04))*1.6,n2(q*1.1+uT*.03)*.6+n2(q*2.7-uT*.05)*.4);gl_Position=uVP*vec4(P,1.);}`;
 // steam that never fills the view: puffs close to the face are dropped, and their light is worked out once per corner
-const VS_LSTEAM=VS_STEAM.replace('uniform mat4 uVP,uCam;uniform float uT;',VCOMMON.replace('uniform float uEnvR,uT,uExp;','uniform float uEnvR,uExp;').replace('uniform sampler2D uEnv;','uniform float uT;uniform sampler2D uEnv;')+'uniform mat4 uVP,uCam;out vec3 G;').replace(/gl_Position=uVP\*vec4\(P,1\.\);\}$/,`float D=length(c-uEye);S.z*=smoothstep(1.7,2.8,D)*.27;G=env(vec3(0,1,0),6.)*.55+env(vec3(0,.12,-1),6.)*.5;for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;G+=uLC[i]*.028/(dot(l,l)+.2);}gl_Position=D<1.7?vec4(2,2,2,1):uVP*vec4(P,1.);}`);
+const VS_LSTEAM=VS_STEAM.replace('uniform mat4 uVP,uCam;uniform float uT;',VCOMMON.replace('uniform float uEnvR,uT,uExp;','uniform float uEnvR,uExp;').replace('uniform sampler2D uEnv;','uniform float uT;uniform sampler2D uEnv;')+'uniform mat4 uVP,uCam;out vec3 G;').replace(/gl_Position=uVP\*vec4\(P,1\.\);\}$/,`float D=length(c-uEye);S.z*=smoothstep(1.7,2.8,D)*.44;G=env(vec3(0,1,0),6.)*.55+env(vec3(0,.12,-1),6.)*.5;for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;G+=uLC[i]*.028/(dot(l,l)+.2);}gl_Position=D<1.7?vec4(2,2,2,1):uVP*vec4(P,1.);}`);
 const FS_LSTEAM=HEAD+COMMON+`in vec2 Q;in vec4 S;in vec3 P,G;uniform sampler2D uSmoke;out vec4 o;void main(){float e=1.-dot(Q,Q);if(e<=0.)discard;float a=texture(uSmoke,Q*.3+S.xy*7.+vec2(0.,-S.w)).r,d=smoothstep(.36,.9,a*1.1)*smoothstep(0.,.75,e)*S.z*smoothstep(-.02,.22,P.y);o=vec4(out_(G)*d,d);}`;
+
+// ---------- the snow monkey: skinned, with its coat built up in thin layers and its face painted from where a point lies on the head ----------
+const VS_MONKEY=HEAD+`layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in uvec4 aJ;layout(location=3)in vec4 aW;layout(location=4)in float aF;
+uniform mat4 uVP,uJ[17];uniform float uCoat,uWet;out vec3 P,N,B;out float F,S;
+void main(){mat4 m=uJ[aJ.x]*aW.x+uJ[aJ.y]*aW.y+uJ[aJ.z]*aW.z+uJ[aJ.w]*aW.w;m/=max(aW.x+aW.y+aW.z+aW.w,.01);S=uCoat>0.?float(gl_InstanceID)/uCoat:0.;F=aF;B=aP;N=normalize(mat3(m)*aN);
+  float l=aF*S*.82*(1.-.55*uWet);P=(m*vec4(aP,1.)).xyz+(N+vec3(0,-.45*S,0)+mat3(m)*vec3(0,0,.35*S))*l;gl_Position=uVP*vec4(P,1.);}`;
+const FS_MONKEY=HEAD+COMMON+`in vec3 P,N,B;in float F,S;uniform float uClip,uWet,uBlink,uFade;out vec4 o;
+void main(){if(P.y<uClip||hash(gl_FragCoord.xy)>uFade)discard;if(S>0.&&F<.003)discard;
+  vec2 q=vec2(atan(B.x,B.y-.30)*.12+B.y*.25,B.z);q+=(vec2(n2(B.zy*45.),n2(B.xz*45.+5.))-.5)*.018;float a=n2(q*vec2(620.,240.))*.60+n2(q*vec2(270.,110.)+9.)*.40;if(S>0.&&a<mix(.26,.70,S))discard;
+  vec3 V=normalize(uEye-P),n=normalize(N);if(dot(n,V)<0.)n=-n;
+  float belly=1.-smoothstep(.24,.36,B.y),big=n2(B.zy*17.+B.x*9.);vec3 fur=mix(vec3(.275,.245,.205),vec3(.42,.40,.365),belly*.8)*(.72+.5*big);fur=mix(fur,vec3(.47,.44,.395),smoothstep(.055,.085,abs(B.x))*step(B.z,-.25)*.55);
+  fur*=mix(.50,1.22,S)*(.8+.4*a);fur*=mix(1.,.50,uWet*(1.-smoothstep(.34,.50,B.y)));vec3 c0=fur;float spec=.03,skin=0.;
+  if(F<.0045){c0=vec3(.115,.075,.062);skin=1.;}
+  if(B.z<-.315&&B.y>.36){ // bare, red winter face
+    float d=length(vec2(B.x/mix(.031,.044,smoothstep(.395,.45,B.y)),(B.y-.434)/.049));skin=1.-smoothstep(.84,1.02,d+(a-.5)*.22);float y=B.y,x=abs(B.x);
+    c0=mix(c0,vec3(.56,.54,.50)*(.7+.5*a)*mix(.7,1.1,S),(1.-smoothstep(1.0,1.75,d))*.75);vec3 f=vec3(.44,.165,.165);f=mix(f,vec3(.30,.145,.13),smoothstep(.030,.0,x)*smoothstep(.435,.41,y)*.5);f*=.88+.24*n2(B.xy*420.);
+    f=mix(f,vec3(.27,.10,.08),smoothstep(.011,.004,abs(y-.4655))*.55);                          // under the brow
+    vec2 e=(vec2(x-.0170,y-.4545+(x-.017)*-.12))/vec2(.0098,.0076);float r=length(e),lid=mix(-.42,1.05,uBlink);
+    f=mix(f,vec3(.09,.04,.03),smoothstep(1.42,1.02,r));
+    if(r<1.&&-e.y>lid-0.){f=mix(vec3(.34,.175,.045),vec3(.008),smoothstep(.56,.46,r));f*=smoothstep(1.02,.86,r);spec=.9;}
+    f=mix(f,vec3(.07,.025,.02),smoothstep(.0036,.0018,length(vec2(x-.0050-(y-.418)*.5,(y-.418)*.62))));     // nostrils
+    f=mix(f,vec3(.12,.04,.035),smoothstep(.0026,.0010,abs(y-.3985+x*x*2.))*smoothstep(.029,.024,x)); // mouth
+    c0=mix(c0,f,skin);}
+  if(B.z>.235&&abs(B.x)<.034&&B.y>.262&&B.y<.325&&S<.4)c0=mix(c0,vec3(.45,.19,.15),.8);
+  float ao=mix(.5,1.,smoothstep(-.7,.6,n.y))*mix(.75,1.,S+skin*.4);vec3 c=env(n,6.)*ao;
+  for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;float d=dot(l,l);l*=inversesqrt(d);c+=mix(vec3(dot(uLC[i],vec3(.4,.5,.1))),uLC[i],.42)*max((dot(n,l)+.35)/1.35,0.)*.24/(d+.05)/PI;}
+  c*=c0;float rim=pow(1.-max(dot(n,V),0.),3.);c+=env(-V,5.)*c0*rim*.9*(1.-skin);if(spec>.5)c+=env(reflect(-V,n),3.)*.035+glints(P,n,V,.10)*.6;else c+=env(reflect(-V,n),4.)*(.02+.12*uWet)*rim;
+  o=vec4(out_(mist(c,P)),1.);}`;
+// the soft shade it throws on the snow
+const VS_SHADE=HEAD+`layout(location=0)in vec4 aP;uniform mat4 uVP;out float D;void main(){D=aP.w;gl_Position=uVP*vec4(aP.xyz,1.);gl_Position.z-=.0004*gl_Position.w;}`;
+const FS_SHADE=HEAD+`in float D;uniform float uA;out vec4 o;void main(){o=vec4(0,0,0,uA*D*D*(3.-2.*D));}`;
