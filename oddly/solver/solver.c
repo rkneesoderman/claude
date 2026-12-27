@@ -38,12 +38,12 @@ static float ped=20, top=14, slip=0;
 // press plate: disc
 static float plY=1e9f, plV=0, plR=0, plF=0;
 #ifdef SAND
-// Kinetic sand: stands on its own up to a limit, and past it flows slowly instead of snapping back (taup).
+// Kinetic sand: grains cling together until they are sheared too far, then let go (t goes from 0, packed, to 1, loose) and
+// only friction is left, so it breaks, pours and piles up. Squeezing packs it again.
 // Blades are thin upright walls across z: count, first x, spacing, lower edge, half thickness, sideways and downward speed.
-static float still=0; EX void stick(float s){still=s;}
-static float relief=0; EX void loosen(float r){relief=r;}
-static float taup=.1f,plX=0,plZ=0,kx=0,kgap=1,ky=1e9f,kw=1,kvx=0,kvy=0; static int kn=0;
-static float ceil_=3,pack=0; EX void creep(float t,float c,float p){taup=t;ceil_=c;pack=p;} // c: most it can carry, times its limit. p: how fast squeezed sand settles into its new shape
+static float still=0,relief=0,brit=8,resid=.1f,packP=1500,packT=.15f;
+EX void grains(float b,float re,float pp,float pt,float rl,float st){brit=b;resid=re;packP=pp;packT=pt;relief=rl;still=st;}
+static float plX=0,plZ=0,kx=0,kgap=1,ky=1e9f,kw=1,kvx=0,kvy=0; static int kn=0;
 EX void plateAt(float x,float z){plX=x;plZ=z;}
 EX void blades(int c,float x,float gap,float y,float w,float vx,float vy){kn=c;kx=x;kgap=gap;ky=y;kw=w;kvx=vx;kvy=vy;}
 static inline float bladeD(float x){ float d=1e9f; for(int i=0;i<kn;i++){float e=x-kx-i*kgap;if(__builtin_fabsf(e)<__builtin_fabsf(d))d=e;} return d; }
@@ -177,9 +177,13 @@ EX void step(float dt){
     if(rho>rho0)J+=(rho0/rho-J)*.03f;
 #ifdef SAND
     else if(J<1&&rho<rho0*.85f)J+=(1-J)*relief;
-    if(J<.97f)J+=(.97f-J)*pack;
+
 #endif
-    J=J<.55f?.55f:J>1+tens?1+tens:J; p->J=J;
+    J=J<.55f?.55f:J>1+tens?1+tens:J;
+#ifdef SAND
+    if(J>1+tens*(1-p->t))J=1+tens*(1-p->t); // loose sand cannot be pulled
+#endif
+    p->J=J;
     float *s=p->s, g2=2*G*dt, t3=tr/3;
     float dxy=.5f*(a[1]+b[0]),dxz=.5f*(a[2]+c[0]),dyz=.5f*(b[2]+c[1]);
     float wxy=.5f*(b[0]-a[1])*dt,wxz=.5f*(c[0]-a[2])*dt,wyz=.5f*(c[1]-b[2])*dt; // spin
@@ -193,7 +197,7 @@ EX void step(float dt){
     float len=fsqrt(n0*n0+n1*n1+n2*n2+2*(n3*n3+n4*n4+n5*n5))+1e-9f;
     float cap=yield0+fric*mx(K*(1-J),0), k=damp*(len>cap?cap/len:1);
 #ifdef SAND
-    if(len>cap){ k=1-(1-cap/len)*dt/(taup+dt); if(len*k>cap*ceil_)k=cap*ceil_/len; } // the ceiling matters: a loose spinning grain could wind itself up forever
+    { float P=mx(K*(1-J),0),d=p->t; cap=yield0*(1-(1-resid)*d)+fric*P; k=1; if(len>cap){k=cap/len; d+=(len-cap)/(2*G)*brit;} if(P>packP)d-=dt/packT; p->t=d<0?0:d>1?1:d; p->r=wasm_f32x4_replace_lane(p->r,3,rho); }
 #endif
     s[0]=n0*k;s[1]=n1*k;s[2]=n2*k;s[3]=n3*k;s[4]=n4*k;s[5]=n5*k;
     V x=ADD(p->x,MUL(v,SPL(dt)));
@@ -345,6 +349,9 @@ EX int mesh(float iso,float floorY){
 #ifdef SAND
 static V rg[3][NX*NY*NZ]; static float rest[MAXV*3],texA[MAXV*3],texB[MAXV*3]; EX float*restP(void){return rest;} EX float*texAP(void){return texA;} EX float*texBP(void){return texB;}
 EX float speed(void){ V m=SPL(0); for(int i=0;i<n;i++)if(wasm_f32x4_extract_lane(ps[i].x,1)>top)m=wasm_f32x4_max(m,wasm_f32x4_abs(ps[i].v)); float a[4];wasm_v128_store(a,m);return mx(a[0],mx(a[1],a[2])); }
+// loose grains near the surface, to be drawn one by one: position, home position, size
+static float lg[MAXP*7]; EX float*looseP(void){return lg;}
+EX int loose(int most){ static float lim=4.2f; int m=0,all=0; for(int i=0;i<n;i++){ float d=ps[i].t,rho=wasm_f32x4_extract_lane(ps[i].r,3),q=mn(1,(lim-rho)*.8f)*mn(1,(d-.2f)*2.5f); if(q<.12f)continue; all++; if(m>=most)continue; float X[4],H[4];wasm_v128_store(X,ps[i].x);wasm_v128_store(H,ps[i].r);float*o=lg+7*m++;for(int k=0;k<3;k++){o[k]=X[k];o[3+k]=H[k];}o[6]=q; } lim=all>most*.95f?mx(1.5f,lim-.08f):mn(4.2f,lim+.02f); return m; }
 // start one of the two textures afresh from where the sand is now
 EX void anchor(int k){ for(int i=0;i<n;i++)if(k)ps[i].b=ps[i].x;else ps[i].a=ps[i].x; }
 // Give every surface point its colour and texture coordinates. What gets averaged is how far the sand has moved, not
@@ -354,7 +361,7 @@ EX void restOf(void){
   float A[4],B[4];wasm_v128_store(A,a);wasm_v128_store(B,b);int M[3]={NX,NY,NZ},l[3],h[3];for(int k=0;k<3;k++){l[k]=(int)A[k]-5;h[k]=(int)B[k]+6;if(l[k]<0)l[k]=0;if(h[k]>M[k])h[k]=M[k];}
   for(int g=0;g<3;g++)for(int z=l[2];z<h[2];z++)for(int y=l[1];y<h[1];y++)__builtin_memset(rg[g]+(z*NY+y)*NX+l[0],0,(h[0]-l[0])*16);
   for(int i=0;i<n;i++){P*p=ps+i;float X[4],w[3][3];wasm_v128_store(X,p->x);int c[3];for(int k=0;k<3;k++){c[k]=(int)(X[k]-.5f);weights(X[k]-c[k],w[k]);}
-    V one=wasm_f32x4_make(0,0,0,1),u0=ADD(SUB(p->r,p->x),one),u1=SUB(p->a,p->x),u2=SUB(p->b,p->x);
+    V one=wasm_f32x4_make(0,0,0,1),u0=wasm_f32x4_replace_lane(SUB(p->r,p->x),3,1),u1=SUB(p->a,p->x),u2=SUB(p->b,p->x);
     for(int z=0;z<3;z++)for(int y=0;y<3;y++)for(int x=0;x<3;x++){int o=((c[2]+z)*NY+c[1]+y)*NX+c[0]+x;V q=SPL(w[2][z]*w[1][y]*w[0][x]);rg[0][o]=ADD(rg[0][o],MUL(u0,q));rg[1][o]=ADD(rg[1][o],MUL(u1,q));rg[2][o]=ADD(rg[2][o],MUL(u2,q));}}
   for(int i=0;i<nv;i++){float*p=pos+i*3,w[3][3];int c[3];for(int k=0;k<3;k++){c[k]=(int)(p[k]-.5f);if(c[k]<0)c[k]=0;if(c[k]>M[k]-3)c[k]=M[k]-3;weights(p[k]-c[k],w[k]);}
     V s0=SPL(0),s1=s0,s2=s0;for(int z=0;z<3;z++)for(int y=0;y<3;y++)for(int x=0;x<3;x++){int o=((c[2]+z)*NY+c[1]+y)*NX+c[0]+x;V q=SPL(w[2][z]*w[1][y]*w[0][x]);s0=ADD(s0,MUL(rg[0][o],q));s1=ADD(s1,MUL(rg[1][o],q));s2=ADD(s2,MUL(rg[2][o],q));}
