@@ -392,7 +392,8 @@ def build():
         for j in range(n+1):a_=PI+PI*j/n;r=.115*(1+.05*noise.noise(c*3+V((j*.4,0,0))));vs.append(c+s_*math.cos(a_)*r+u*(math.sin(a_)*r))
         for j in range(n+1):a_=2*PI-PI*j/n;vs.append(c+s_*math.cos(a_)*.082+u*(math.sin(a_)*.078))
     k=2*(n+1);fs=[(i*k+j,i*k+(j+1)%k,(i+1)*k+(j+1)%k,(i+1)*k+j) for i in range(8) for j in range(k)]+[(e+j,e+k-1-j,e+k-2-j,e+j+1)[::g_] for e,g_ in((0,1),(8*k,-1)) for j in range(n)]
-    M.add(vs,fs,[[((q-sp[0]).dot(d)/1.89,(4.5+(q-sp[0]).dot(s_)*5)/13) for q in(vs[i] for i in f)] for f in fs]);M.make('spout',flume,True,angle=40)
+    M.add(vs,fs,[[((q-sp[0]).dot(d)/1.89,(4.5+(q-sp[0]).dot(s_)*5)/13) for q in(vs[i] for i in f)] for f in fs]);o=M.make('spout',flume,True,angle=40)
+    import bmesh;b=bmesh.new();b.from_mesh(o.data);bmesh.ops.recalc_face_normals(b,faces=b.faces);print('spout flipped',sum(1 for f,g in zip(b.faces,o.data.polygons) if f.normal.dot(g.normal)<0),'of',len(b.faces));b.to_mesh(o.data);b.free() # wrong side out, it would bake black
     for x,y,z,s in((-4.35,2.0,.38,1.0),(-3.45,1.66,.14,.9)):rocks.append(rock(S,(x,y,z),s,None,.5,'spoutstone'))
     o=rocks.pop(-2);OUT.pop(o.name);bpy.data.objects.remove(o);keep_=R.getstate() # the box stands where that stone was; everything after it stays as it was
     h=V((d.x,d.y,0)).normalized();c0=V((sp[0].x,sp[0].y,0))-h*.20;T=Matrix.Translation(c0)@Matrix.Rotation(math.atan2(h.y,h.x),4,'Z');X=Mesh();Y=Mesh();Z=Mesh();W=Mesh()

@@ -157,6 +157,7 @@ pack(water,'mesh-water','UVMap',False)
 # ---- the distance, and the surroundings as the water and wet stone see them ----
 cam=bpy.data.cameras.new('p');co=bpy.data.objects.new('p',cam);bpy.context.collection.objects.link(co);sc.camera=co;cam.type='PANO';cam.panorama_type='EQUIRECTANGULAR';co.rotation_euler=(math.pi/2,0,0);C.use_denoising=True;C.use_adaptive_sampling=True;C.adaptive_threshold=.06;C.denoiser='OPENIMAGEDENOISE'
 def pano(n,p,w,h,spp,q=88):
+    if os.environ.get('REUSE') and os.path.exists(f'{OUTD}/{n}.webp') and n in RNG:return # kept from the last bake
     co.location=p;sc.render.resolution_x=w;sc.render.resolution_y=h;C.samples=spp;sc.render.image_settings.file_format='OPEN_EXR';sc.render.image_settings.color_depth='16';sc.render.filepath=f'{OUTD}/../{n}.exr';bpy.ops.render.render(write_still=True)
     im=bpy.data.images.load(sc.render.filepath);im.colorspace_settings.name='Non-Color';a=np.empty(w*h*4,'f');im.pixels.foreach_get(a);save(a.reshape(h,w,4)[:,:,:3],n,q)
 pano('env',(0,.3,.5),1024,512,SPP*2)

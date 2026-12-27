@@ -66,14 +66,14 @@ void main(){if(P.y<uClip)discard;vec3 c=K==22?vec3(.006,.004,.003):K==21?vec3(9.
   o=vec4(out_(mist(c,P)),1.);}`;
 // The water itself: a height field over the bath. Whatever moves through it leaves a hollow behind and piles water up ahead.
 const VS_SIM=HEAD+`out vec2 Q;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.;Q=q;gl_Position=vec4(q*2.-1.,0.,1.);}`;
-const FS_SIM=HEAD+`in vec2 Q;uniform sampler2D uSim;uniform vec4 uA[10],uB[10],uDrop[6];uniform float uDepth[10];uniform int uN;out vec4 o; // uA, uB: x, z, how far under, radius, before and after
+const FS_SIM=HEAD+`in vec2 Q;uniform sampler2D uSim;uniform vec4 uA[10],uB[10],uDrop[6];uniform float uDepth[10];uniform int uN;uniform float uK;out vec4 o; // uA, uB: x, z, how far under, radius, before and after
 void main(){ivec2 i=ivec2(gl_FragCoord.xy),z=textureSize(uSim,0)-1;vec4 c=texelFetch(uSim,i,0);
   float l=texelFetch(uSim,max(i-ivec2(1,0),ivec2(0)),0).x,r=texelFetch(uSim,min(i+ivec2(1,0),z),0).x,d=texelFetch(uSim,max(i-ivec2(0,1),ivec2(0)),0).x,u=texelFetch(uSim,min(i+ivec2(0,1),z),0).x;
   vec2 p=(Q-.5)*vec2(8.8,6.6)-vec2(0.,.15);float y=-p.y-.15,a=atan(y/2.75,p.x/3.75),e=length(vec2(p.x/3.75,y/2.75))/(1.+.10*sin(2.*a+.6)+.07*sin(3.*a+2.1)+.035*sin(5.*a+.4));
-  float h=c.x,v=c.y+((l+r+u+d)*.25-h)*.56;v*=.991;h=(h+v)*.998;
+  float h=c.x,v=c.y+((l+r+u+d)*.25-h)*uK;v*=.991;h=(h+v)*.998;
   for(int k=0;k<uN;k++){vec4 A=uA[k],B=uB[k];vec2 s=p-A.xy,t=p-B.xy;h+=uDepth[k]*(A.z*exp(-dot(s,s)/(A.w*A.w))-B.z*exp(-dot(t,t)/(B.w*B.w)));}
   for(int k=0;k<6;k++){vec4 D=uDrop[k];vec2 s=p-D.xy;if(D.z>0.)h-=D.z*exp(-dot(s,s)/(D.w*D.w));}
-  float w=1.-smoothstep(.985,1.03,e);o=vec4(clamp(h,-.15,.15)*w,clamp(v,-.15,.15)*w,(r-l)*.5/.0171875,(u-d)*.5/.0171875);}`;
+  float w=1.-smoothstep(.985,1.03,e);o=vec4(clamp(h,-.15,.15)*w,clamp(v,-.15,.15)*w,vec2(r-l,u-d)*.5*float(textureSize(uSim,0).x)/8.8);}`;
 const VS_HAND=HEAD+`
 layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in uvec4 aJ;layout(location=3)in vec4 aW;layout(location=4)in float aF;
 uniform mat4 uVP,uJ[25];out vec3 P,N;out float F;
@@ -137,3 +137,33 @@ void main(){int s=gl_VertexID/24,k=gl_VertexID%24;int seg=s/16,j=s%16;ivec2 c[6]
   float w=mix(.062,.021,smoothstep(0.,.75,t))*(1.+.12*sin(t*21.-uT*17.)*t),h=mix(.012,.019,t)*(1.+.2*sin(t*33.-uT*23.+a)*t);P=p+sd*cos(a)*w+f*sin(a)*h;N=normalize(sd*cos(a)*h+f*sin(a)*w);U=vec2(a/6.28,t);gl_Position=uVP*vec4(P,1.);}`;
 const FS_POUR=HEAD+COMMON+`in vec3 P,N;in vec2 U;uniform float uClip;out vec4 o;void main(){if(P.y<-.01)discard;vec3 V=normalize(uEye-P),n=normalize(N+.35*vec3(n2(vec2(U.x*24.,U.y*5.-uT*6.))-.5,0.,n2(vec2(U.x*19.+7.,U.y*7.-uT*7.))-.5));if(dot(n,V)<0.)n=-n;float F=.03+.97*pow(1.-max(dot(n,V),0.),4.);vec3 r=reflect(-V,n);
   vec3 c=env(r,1.)*(.12+F)+glints(P,n,V,.13)*1.6+env(refract(-V,n,.75),3.)*.35+env(vec3(0,1,0),6.)*.10;float a=clamp(.42+F+.35*n2(vec2(U.x*30.,U.y*4.-uT*7.)),0.,.95);o=vec4(out_(mist(c,P))*a,a);}`;
+
+// ---------- light versions for headsets and phones: mist and lamps per corner, one or two lookups per pixel ----------
+const VCOMMON=COMMON.replace(/vec3 out_\(vec3 c\)\{[^\n]*\n/,'');
+const AIR=`vec3 a_=mist(vec3(0),P);A=vec4(a_,mist(vec3(1),P).r-a_.r);`;
+const VS_LITE=HEAD+VCOMMON+`
+layout(location=0)in vec3 aP;layout(location=1)in vec2 aK;layout(location=2)in vec2 aU;layout(location=3)in vec3 aN;layout(location=4)in vec4 aC;
+uniform mat4 uVP;uniform vec3 uLo,uSz;uniform float uUs;out vec4 A,C;out vec3 G;out vec2 U;flat out int K;
+void main(){vec3 p=uLo+aP*uSz,P=vec3(p.x,p.z,-p.y),n=normalize(vec3(aN.x,aN.z,-aN.y)+1e-5),V=normalize(uEye-P);U=vec2(aU.x*uUs,1.-aU.y*uUs);K=int(aK.x+.5);${AIR}
+  if(dot(n,V)<0.)n=-n;float s=n2(P.xz*2.3+P.y)*.5+n2(P.xz*7.+P.y*3.)*.5;C=vec4(aC.rgb*aC.rgb,smoothstep(.09,.21,abs(n.y)*s));G=vec3(0);
+  if(K>=2&&K<10){float wet=K==2?1.-smoothstep(.05,.34,P.y):.3,f=pow(1.-max(dot(n,V),0.),5.);vec3 r=reflect(-V,n);G=env(vec3(r.x,max(r.y,-.3),r.z),K==5?1.5:3.5)*(K==5?.08+.7*f:(.03+.5*f)*wet)*A.w;}
+  gl_Position=uVP*vec4(P,1.);}`;
+const FS_LSTAT=HEAD+COMMON+`in vec4 A,C;in vec3 G;in vec2 U;uniform sampler2D uTex;uniform float uR;out vec4 o;void main(){vec3 c=texture(uTex,U).rgb;o=vec4(out_(c*c*c*(uR*A.w)+G+A.rgb),1.);}`;
+const FS_LFIR=HEAD+COMMON+`in vec4 A,C;in vec2 U;flat in int K;uniform sampler2DArray uFir;uniform float uR;out vec4 o;
+void main(){vec4 t=texture(uFir,vec3(U,float(K-10)),-.5);if(t.a<.47)discard;o=vec4(out_(mix(t.rgb*t.rgb,vec3(.80,.85,.92),C.w)*C.rgb*(uR*A.w)+A.rgb),1.);}`;
+const VS_LSKY=HEAD+VCOMMON+`uniform mat4 uVP;out vec4 A;out vec3 D;void main(){int q=gl_VertexID/6,v=gl_VertexID%6;ivec2 c[6]=ivec2[6](ivec2(0,0),ivec2(1,0),ivec2(1,1),ivec2(0,0),ivec2(1,1),ivec2(0,1));vec2 g=vec2(ivec2(q%32,q/32)+c[v])/vec2(32.,18.);
+  float a=g.x*6.2831853,b=(g.y-.5)*PI;D=vec3(sin(a)*cos(b),sin(b),-cos(a)*cos(b));vec3 P=uEye+D*22.;${AIR}gl_Position=uVP*vec4(uEye+D*70.,1.);}`;
+const FS_LSKY=HEAD+COMMON+`in vec4 A;in vec3 D;uniform sampler2D uFar;uniform float uFarR;out vec4 o;void main(){vec3 d=normalize(D);vec3 c=textureLod(uFar,vec2(atan(d.x,-d.z)/6.2831853+.5,.5-asin(clamp(d.y,-1.,1.))/PI),0.).rgb;o=vec4(out_(c*c*c*(uFarR*A.w)+A.rgb),1.);}`;
+const FS_LWATER=HEAD+COMMON+`in vec4 A;in vec3 G,Q;in vec2 U;uniform sampler2D uLit,uSim;uniform float uLitR,uHasSim;uniform vec3 uSpout;out vec4 o;
+void main(){vec2 p=Q.xz,s=vec2(0);float far=fwidth(p.x)+fwidth(p.y),a=.4,k=4.2;
+  for(int i=0;i<5;i++){vec2 d=vec2(cos(a),sin(a));s+=d*cos(dot(p+G.xy*(3./k+.12),d)*k-uT*sqrt(9.8*k)*.42+a*7.)*.024*(1.-smoothstep(1.,3.2,k*far));a+=2.4;k*=1.62;}
+  vec2 w=p-uSpout.xz;float ds=length(w)+1e-4;s+=w/ds*sin(ds*38.-uT*11.)*.13*exp(-ds*2.1);float lift=0.,churn=0.;
+  if(uHasSim>0.){vec4 h=texture(uSim,vec2(p.x/8.8+.5,(p.y+.15)/6.6+.5));vec2 g=h.zw*1.35;float l=length(g);s+=g/(1.+l*1.6);lift=clamp(h.x*7.,-.25,.35);churn=smoothstep(.3,1.1,l);}
+  vec3 n=normalize(vec3(-s.x,1.,-s.y)),V=normalize(uEye-Q);float c0=max(dot(n,V),0.),F=1.-c0;F=.02+.98*F*F*F*F*F;vec3 L=texture(uLit,U+s*.02).rgb;L=L*L*L*uLitR;
+  vec3 c=L*mix(vec3(.34,.58,.62),vec3(.44,.68,.71),G.z)*(1.+s.x*.6)*(1.-.25*(1.-smoothstep(0.,.9,c0)))*(1.+lift)+L*(churn*.07+.5*exp(-ds*ds*140.));
+  vec3 R=reflect(-V,n);R.y=abs(R.y);c=mix(c,env(R,1.5+churn*2.),F)+glints(Q,n,V,.18);o=vec4(out_(c*A.w+A.rgb),1.);}`;
+const VS_LWATER=HEAD+VCOMMON+`layout(location=0)in vec3 aP;layout(location=2)in vec2 aU;uniform mat4 uVP;uniform vec3 uLo,uSz;uniform float uUs;out vec4 A;out vec3 G,Q;out vec2 U;
+void main(){vec3 p=uLo+aP*uSz,P=vec3(p.x,p.z,-p.y);Q=P;U=vec2(aU.x*uUs,1.-aU.y*uUs);${AIR}vec2 q=P.xz;G=vec3(vec2(n2(q*.8+uT*.05),n2(q*.8+9.-uT*.04))*1.6,n2(q*1.1+uT*.03)*.6+n2(q*2.7-uT*.05)*.4);gl_Position=uVP*vec4(P,1.);}`;
+// steam that never fills the view: puffs close to the face are dropped, and their light is worked out once per corner
+const VS_LSTEAM=VS_STEAM.replace('uniform mat4 uVP,uCam;uniform float uT;',VCOMMON.replace('uniform float uEnvR,uT,uExp;','uniform float uEnvR,uExp;').replace('uniform sampler2D uEnv;','uniform float uT;uniform sampler2D uEnv;')+'uniform mat4 uVP,uCam;out vec3 G;').replace(/gl_Position=uVP\*vec4\(P,1\.\);\}$/,`float D=length(c-uEye);S.z*=smoothstep(1.7,2.8,D)*.27;G=env(vec3(0,1,0),6.)*.55+env(vec3(0,.12,-1),6.)*.5;for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;G+=uLC[i]*.028/(dot(l,l)+.2);}gl_Position=D<1.7?vec4(2,2,2,1):uVP*vec4(P,1.);}`);
+const FS_LSTEAM=HEAD+COMMON+`in vec2 Q;in vec4 S;in vec3 P,G;uniform sampler2D uSmoke;out vec4 o;void main(){float e=1.-dot(Q,Q);if(e<=0.)discard;float a=texture(uSmoke,Q*.3+S.xy*7.+vec2(0.,-S.w)).r,d=smoothstep(.36,.9,a*1.1)*smoothstep(0.,.75,e)*S.z*smoothstep(-.02,.22,P.y);o=vec4(out_(G)*d,d);}`;

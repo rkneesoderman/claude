@@ -11,13 +11,15 @@ function start(){
 function program(vs,fs){const p=gl.createProgram(),sh=[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]].map(([t,s])=>{const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);gl.attachShader(p,h);return h});
   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(sh.map(h=>gl.getShaderInfoLog(h)).join('\n')||gl.getProgramInfoLog(p));
   const u={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const a=gl.getActiveUniform(p,i).name.replace('[0]','');u[a]=gl.getUniformLocation(p,a)}return{p,u}}
-let X;try{X={stat:program(VS_MESH,FS_STATIC),fir:program(VS_MESH,FS_FIR),glow:program(VS_MESH,FS_GLOW),sky:program(VS_FULL,FS_SKY),
+const small=touchy||/Quest|OculusBrowser|Pico|Wolvic|Mobile VR|Android/i.test(navigator.userAgent)||Q.has('lite'); // headsets and phones only ever load the light version
+let X;try{X={statL:program(VS_LITE,FS_LSTAT),firL:program(VS_LITE,FS_LFIR),skyL:program(VS_LSKY,FS_LSKY),waterL:program(VS_LWATER,FS_LWATER),steamL:program(VS_LSTEAM,FS_LSTEAM),glow:program(VS_MESH,FS_GLOW),flake:program(VS_FLAKE,FS_FLAKE),pour:program(VS_POUR,FS_POUR),hand:program(VS_HAND,FS_HAND),sim:program(VS_SIM,FS_SIM)};
+  if(!small)Object.assign(X,{stat:program(VS_MESH,FS_STATIC),fir:program(VS_MESH,FS_FIR),sky:program(VS_FULL,FS_SKY),
   statM:program(VS_MESH,FS_LINEAR(FS_STATIC)),firM:program(VS_MESH,FS_LINEAR(FS_FIR)),glowM:program(VS_MESH,FS_LINEAR(FS_GLOW)),skyM:program(VS_FULL,FS_LINEAR(FS_SKY)),
-  water:program(VS_MESH,FS_WATER),hand:program(VS_HAND,FS_HAND),handM:program(VS_HAND,FS_LINEAR(FS_HAND)),sim:program(VS_SIM,FS_SIM),steam:program(VS_STEAM,FS_STEAM),flake:program(VS_FLAKE,FS_FLAKE),pour:program(VS_POUR,FS_POUR)}}catch(e){console.error(e);return fail('This graphics chip could not draw the hot spring.')}
+  water:program(VS_MESH,FS_WATER),handM:program(VS_HAND,FS_LINEAR(FS_HAND)),steam:program(VS_STEAM,FS_STEAM)})}catch(e){console.error(e);return fail('This graphics chip could not draw the hot spring.')}
 const empty=gl.createVertexArray(),aniso=gl.getExtension('EXT_texture_filter_anisotropic');
 gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
 const par=(t,k,v)=>gl.texParameteri(t,gl['TEXTURE_'+k],gl[v]);
-function flat(i,o={}){const T=gl.TEXTURE_2D,t=gl.createTexture();gl.bindTexture(T,t);gl.texImage2D(T,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,i);par(T,'WRAP_S',o.wrap?'REPEAT':'CLAMP_TO_EDGE');par(T,'WRAP_T',o.tile?'REPEAT':'CLAMP_TO_EDGE');par(T,'MAG_FILTER','LINEAR');if(o.mip){gl.generateMipmap(T);par(T,'MIN_FILTER','LINEAR_MIPMAP_LINEAR');if(aniso&&!o.env)gl.texParameterf(T,aniso.TEXTURE_MAX_ANISOTROPY_EXT,8)}else par(T,'MIN_FILTER','LINEAR');return t}
+function flat(i,o={}){const T=gl.TEXTURE_2D,t=gl.createTexture();gl.bindTexture(T,t);gl.texImage2D(T,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,i);par(T,'WRAP_S',o.wrap?'REPEAT':'CLAMP_TO_EDGE');par(T,'WRAP_T',o.tile?'REPEAT':'CLAMP_TO_EDGE');par(T,'MAG_FILTER','LINEAR');if(o.mip){gl.generateMipmap(T);par(T,'MIN_FILTER','LINEAR_MIPMAP_LINEAR');if(aniso&&!o.env)gl.texParameterf(T,aniso.TEXTURE_MAX_ANISOTROPY_EXT,small?2:8)}else par(T,'MIN_FILTER','LINEAR');return t}
 const pixels=(i,x,y,w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(i,-x,-y);return g.getImageData(0,0,w,h)};
 function stack(n,l,f){const T=gl.TEXTURE_2D_ARRAY,t=gl.createTexture();gl.bindTexture(T,t);gl.texStorage3D(T,Math.log2(n)+1,gl.RGBA8,n,n,l);for(let i=0;i<l;i++)gl.texSubImage3D(T,0,0,0,i,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,f(i));gl.generateMipmap(T);par(T,'MIN_FILTER','LINEAR_MIPMAP_LINEAR');par(T,'MAG_FILTER','LINEAR');par(T,'WRAP_S','REPEAT');par(T,'WRAP_T','REPEAT');return t}
 function smoke(){ // seamless curls of vapour, made once
@@ -44,11 +46,13 @@ const seen=(b,M)=>{let out=31;for(let i=0;i<8&&out;i++){const x=b[i&1?3:0]+(i&1?
 function upload(n,b){const m=D.mesh[n],a=gl.createVertexArray(),A=gl.ARRAY_BUFFER;gl.bindVertexArray(a);gl.bindBuffer(A,gl.createBuffer());gl.bufferData(A,new Uint8Array(b,0,m.v*20),gl.STATIC_DRAW);
   [[3,gl.UNSIGNED_SHORT,1,0],[2,gl.UNSIGNED_BYTE,0,6],[2,gl.UNSIGNED_SHORT,1,8],[3,gl.BYTE,1,12],[4,gl.UNSIGNED_BYTE,1,16]].forEach(([k,t,z,o],i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,k,t,!!z,20,o)});
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,tiles(m,b),gl.STATIC_DRAW);gl.bindVertexArray(null);Me[n]={a,...m,sz:m.hi.map((x,i)=>x-m.lo[i])}}
+const LITE=['lite-a','lite-b','lite-fir'];let liteReady=null;
+const loadLite=()=>liteReady||=(async()=>{const m=await(await fetch('baked/lite.json')).json(),b=await Promise.all(LITE.map(mesh));Object.assign(D.mesh,m);LITE.forEach((n,i)=>upload(n,b[i]))})();
 async function load(){
-  const q=await fetch('baked/scene.json');if(!q.ok)throw Error('scene');D=await q.json();note();const names=Object.keys(D.mesh);
-  const[ms,hd,a,b,f,e,w,fi]=await Promise.all([Promise.all(names.map(mesh)),fetch('hands.json').then(q=>{if(!q.ok)throw Error('hands');return q.json()}),...['atlas-a','atlas-b','far','env','waterlight','fir'].map(img)]);
+  const q=await fetch('baked/scene.json');if(!q.ok)throw Error('scene');D=await q.json();note();const names=small?['mesh-glow','mesh-water']:Object.keys(D.mesh),k=small?'lite-':'';
+  const[ms,hd,a,b,f,e,w,fi]=await Promise.all([Promise.all(names.map(mesh)),fetch('hands.json').then(q=>{if(!q.ok)throw Error('hands');return q.json()}),...[k+'atlas-a',k+'atlas-b',k+'far','env','waterlight',k+'fir'].map(img),small&&loadLite()]);
   names.forEach((n,i)=>upload(n,ms[i]));setHands(hd);Tx.a=flat(a,{mip:1});Tx.b=flat(b,{mip:1});Tx.far=flat(f,{wrap:1});Tx.env=flat(e,{mip:1,wrap:1,env:1});Tx.wl=flat(w);
-  Tx.fir=stack(1024,3,i=>pixels(fi,0,i*1024,1024,1024));Tx.smoke=smoke();
+  const n=fi.width;Tx.fir=stack(n,3,i=>pixels(fi,0,i*n,n,n));Tx.smoke=smoke();
   const l=D.lights;L.set(l.flatMap(q=>[q.p[0],q.p[2],-q.p[1],0]).slice(0,16));LC.set(l.flatMap(q=>q.c.map(c=>c*q.e*.25)).slice(0,12));ready=true;$('msg').hidden=true}
 const L=new Float32Array(16),LC=new Float32Array(12);
 
@@ -77,7 +81,7 @@ function ring(x,z,a,r=.09){if(rim(x,z)>1)return false;if(sim){if(drops.length<6)
   for(let i=0;i<12;i++)if(rings[i*4+3]&&rings[i*4+2]<.16&&Math.hypot(rings[i*4]-x,rings[i*4+1]-z)<.12)return false;rings.set([x,z,0,Math.min(a,.3)],ringAt*4);ringAt=(ringAt+1)%12;return true}
 
 // ---------- water that moves ----------
-const SW=512,SH=384,drops=[],movers=new Map();let sim=null,owed=0;
+const SW=small?320:512,SH=small?240:384,drops=[],movers=new Map();let sim=null,owed=0;
 (()=>{if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float'))return; // without it the simpler rings stay
   const mk=()=>{const T=gl.TEXTURE_2D,t=gl.createTexture(),f=gl.createFramebuffer();gl.bindTexture(T,t);gl.texStorage2D(T,1,gl.RGBA16F,SW,SH);for(const k of['MIN_FILTER','MAG_FILTER'])par(T,k,'LINEAR');par(T,'WRAP_S','CLAMP_TO_EDGE');par(T,'WRAP_T','CLAMP_TO_EDGE');gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,T,t,0);const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);return ok&&{t,f}};
   const a=mk(),b=mk();gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clearColor(0,0,0,1);if(a&&b)sim=[a,b]})();
@@ -85,9 +89,9 @@ const SW=512,SH=384,drops=[],movers=new Map();let sim=null,owed=0;
 function move(key,x,y,z,r,depth=.03){const under=clamp((r-y)/(2*r),0,1)*Math.exp(-Math.max(0,-y-.12)*5),c=[x,z,under,Math.max(r,.042)];let m=movers.get(key);
   if(!m||Math.hypot(m.b[0]-x,m.b[1]-z)>.4)movers.set(key,m={a:c,b:c});m.b=c;m.depth=depth;m.seen=time;return under}
 function flow(dt){
-  if(!sim)return;for(const[k,m]of movers)if(m.seen<time-.2)movers.delete(k);owed=Math.min(owed+dt*60,4);const n=owed|0;if(!n)return;owed-=n;
+  if(!sim)return;for(const[k,m]of movers)if(m.seen<time-.2)movers.delete(k);owed=Math.min(owed+dt*60,light()?2:4);const n=owed|0;if(!n)return;owed-=n;
   const{p,u}=X.sim,l=[...movers.values()].slice(0,10),A=new Float32Array(40),B=new Float32Array(40),D=new Float32Array(10),E=new Float32Array(24);l.forEach((m,i)=>D[i]=m.depth);
-  gl.useProgram(p);gl.bindVertexArray(empty);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.viewport(0,0,SW,SH);gl.uniform1i(u.uN,l.length);gl.uniform1fv(u.uDepth,D);
+  gl.useProgram(p);gl.bindVertexArray(empty);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.viewport(0,0,SW,SH);gl.uniform1i(u.uN,l.length);gl.uniform1f(u.uK,.56*(SW/512)**2);gl.uniform1fv(u.uDepth,D);
   for(let s=0;s<n;s++){l.forEach((m,i)=>{for(let k=0;k<4;k++){A[i*4+k]=m.a[k]+(m.b[k]-m.a[k])*s/n;B[i*4+k]=m.a[k]+(m.b[k]-m.a[k])*(s+1)/n}});E.fill(0);if(!s)drops.splice(0).forEach((d,i)=>E.set(d,i*4));
     gl.uniform4fv(u.uA,A);gl.uniform4fv(u.uB,B);gl.uniform4fv(u.uDrop,E);bind(u,'uSim',8,sim[0].t);gl.bindFramebuffer(gl.FRAMEBUFFER,sim[1].f);gl.drawArrays(gl.TRIANGLES,0,3);sim.reverse()}
   for(const m of l)m.a=m.b;gl.enable(gl.DEPTH_TEST)}
@@ -114,32 +118,33 @@ const wrist=(f,back,p)=>{const z=V.norm(f).map(a=>-a),x=V.norm(cross(back,z)),y=
 const GRIP={};for(const[k,s]of[['left',-1],['right',1]]){const f=V.norm([0,-.55,-.83]);GRIP[k]=wrist(f,[s,0,0],V.add([s*.028,0,0],f,-.085))}
 
 // ---------- drawing ----------
+const light=()=>small||!!session;let level=0; // level: how much has been given up to keep a headset smooth
 const MIRROR=new Float32Array([1,0,0,0,0,-1,0,0,0,0,1,0,0,0,0,1]);
 const mir=()=>{const t=gl.createTexture(),f=gl.createFramebuffer(),d=gl.createRenderbuffer();return{t,f,d,w:0,h:0}},mirrors=[mir(),mir()];
 function sizeMirror(m,w,h){if(m.w===w&&m.h===h)return;m.w=w;m.h=h;const T=gl.TEXTURE_2D;gl.bindTexture(T,m.t);gl.texImage2D(T,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);for(const k of['MIN_FILTER','MAG_FILTER'])par(T,k,'LINEAR');par(T,'WRAP_S','CLAMP_TO_EDGE');par(T,'WRAP_T','CLAMP_TO_EDGE');gl.bindRenderbuffer(gl.RENDERBUFFER,m.d);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);gl.bindFramebuffer(gl.FRAMEBUFFER,m.f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,T,m.t,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,m.d)}
 function bind(u,name,unit,t,T=gl.TEXTURE_2D){if(u[name]===undefined)return;gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(T,t);gl.uniform1i(u[name],unit)}
 function scene(cam,P,eye,clip,mirrored){
-  const VP=mmul(P,mirrored?mmul(rigidInv(cam),MIRROR):rigidInv(cam)),use=k=>{const{p,u}=X[mirrored?k+'M':k]||X[k];gl.useProgram(p);bind(u,'uEnv',0,Tx.env);gl.uniform1f(u.uEnvR,D.range.env);gl.uniform1f(u.uT,time);gl.uniform1f(u.uExp,3.8);gl.uniform3fv(u.uEye,eye);gl.uniform4fv(u.uL,L);gl.uniform3fv(u.uLC,LC);gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uCam,false,cam);gl.uniform1f(u.uClip,clip);return u};
-  const draw=(u,n)=>{const m=Me[n];gl.uniform3fv(u.uLo,m.lo);gl.uniform3fv(u.uSz,m.sz);gl.uniform1f(u.uUs,m.us);gl.bindVertexArray(m.a);let a=-1,e=-1;const go=()=>{if(a>=0)gl.drawElements(gl.TRIANGLES,e-a,gl.UNSIGNED_INT,a*4)};for(const t of m.t)if(seen(t.b,VP)){if(t.s!==e){go();a=t.s}e=t.s+t.n}go()};
+  const VP=mmul(P,mirrored?mmul(rigidInv(cam),MIRROR):rigidInv(cam)),use=k=>{const{p,u}=X[mirrored?k+'M':light()?k+'L':k]||X[k];gl.useProgram(p);bind(u,'uEnv',0,Tx.env);gl.uniform1f(u.uEnvR,D.range.env);gl.uniform1f(u.uT,time);gl.uniform1f(u.uExp,3.8);gl.uniform3fv(u.uEye,eye);gl.uniform4fv(u.uL,L);gl.uniform3fv(u.uLC,LC);gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uCam,false,cam);gl.uniform1f(u.uClip,clip);return u};
+  const draw=(u,n)=>{const m=light()&&Me[n.replace('mesh','lite')]||Me[n];gl.uniform3fv(u.uLo,m.lo);gl.uniform3fv(u.uSz,m.sz);gl.uniform1f(u.uUs,m.us);gl.bindVertexArray(m.a);let a=-1,e=-1;const go=()=>{if(a>=0)gl.drawElements(gl.TRIANGLES,e-a,gl.UNSIGNED_INT,a*4)};for(const t of m.t)if(seen(t.b,VP)){if(t.s!==e){go();a=t.s}e=t.s+t.n}go()};
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
   let u=use('stat');for(const k of['a','b']){bind(u,'uTex',1,Tx[k]);gl.uniform1f(u.uR,D.range['atlas-'+k]);draw(u,'mesh-'+k)}
   u=use('glow');draw(u,'mesh-glow');
-  u=use('fir');bind(u,'uFir',2,Tx.fir,gl.TEXTURE_2D_ARRAY);gl.uniform1f(u.uR,D.range.fir);if(!mirrored)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);draw(u,'mesh-fir');gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  u=use('fir');bind(u,'uFir',2,Tx.fir,gl.TEXTURE_2D_ARRAY);gl.uniform1f(u.uR,D.range.fir);if(!mirrored&&!light())gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);if(level<2||!session)draw(u,'mesh-fir');gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   if(shown.length&&HD){if(!mirrored)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);paintHands(use,0);gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)}
   return{use,draw}}
 function paintHands(use,under){const u=use('hand');gl.uniform1f(u.uUnder,under);for(const{H,J}of shown){gl.uniformMatrix4fv(u.uJ,false,J);gl.bindVertexArray(H.a);gl.drawElements(gl.TRIANGLES,H.n,gl.UNSIGNED_SHORT,0)}}
-function sky(use,cam,P,flip){const u=use('sky');bind(u,'uFar',3,Tx.far);gl.uniform1f(u.uFarR,D.range.far);gl.uniform1f(u.uFlip,flip);gl.uniform4f(u.uPr,P[0],P[5],P[8],P[9]);gl.bindVertexArray(empty);gl.drawArrays(gl.TRIANGLES,0,3)}
+function sky(use,cam,P,flip){const u=use('sky');bind(u,'uFar',3,Tx.far);gl.uniform1f(u.uFarR,D.range.far);gl.uniform1f(u.uFlip,flip);gl.uniform4f(u.uPr,P[0],P[5],P[8],P[9]);gl.bindVertexArray(empty);gl.drawArrays(gl.TRIANGLES,0,light()?32*18*6:3)}
 function drawView(cam,P,fb,x,y,w,h,slot=0){
   const eye=pos(cam),m=mirrors[slot];let has=0;
-  if(mirrorOn&&eye[1]>.02){ // the world upside down under the water
+  if(mirrorOn&&!light()&&eye[1]>.02){ // the world upside down under the water
     has=1;sizeMirror(m,Math.max(2,w>>1),Math.max(2,h>>1));gl.bindFramebuffer(gl.FRAMEBUFFER,m.f);gl.viewport(0,0,m.w,m.h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const s=scene(cam,P,[eye[0],-eye[1],eye[2]],0,true);sky(s.use,cam,P,-1)}
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(x,y,w,h);
   const{use,draw}=scene(cam,P,eye,-9,false);sky(use,cam,P,1);
   let u=use('water');bind(u,'uLit',4,Tx.wl);bind(u,'uMir',6,m.t);gl.uniform1f(u.uHasMir,has);gl.uniform1f(u.uLitR,D.range.waterlight);gl.uniform2f(u.uRes,w,h);gl.uniform2f(u.uOrg,x,y);gl.uniform4fv(u.uRing,rings);gl.uniform1f(u.uHasSim,sim?1:0);bind(u,'uSim',8,sim?sim[0].t:Tx.wl);gl.uniform3f(u.uSpout,...SPLASH);if(shown.length)gl.depthMask(false);draw(u,'mesh-water');gl.depthMask(true);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);if(shown.length&&HD)paintHands(use,1);gl.bindVertexArray(empty);u=use('pour');gl.uniform3f(u.uA,...SPOUT);gl.uniform3f(u.uDir,...FLOW);gl.drawArrays(gl.TRIANGLES,0,14*22*6);
-  gl.depthMask(false);u=use('steam');bind(u,'uSmoke',7,Tx.smoke);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,session?34:54);
-  if(!calm){u=use('flake');gl.uniform1f(u.uH,h*P[5]);gl.drawArrays(gl.POINTS,0,1500)}
+  gl.depthMask(false);if(!session||level<1){u=use('steam');bind(u,'uSmoke',7,Tx.smoke);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,light()?14:54)}
+  if(!calm&&(!session||level<1)){u=use('flake');gl.uniform1f(u.uH,h*P[5]);gl.drawArrays(gl.POINTS,0,light()?320:1500)}
   gl.depthMask(true);gl.disable(gl.BLEND)}
 const SPOUT=[-2.63,.632,-1.285],FLOW=V.norm([1.73,0,.72]),SPLASH=[-2.63+FLOW[0]*.205,0,-1.285+FLOW[2]*.205];
 
@@ -182,29 +187,39 @@ function readHands(frame,dt,head){
     if(s.hand){J=HD.names.map(n=>{const q=frame.getJointPose?.(s.hand.get(n),refSpace);return q&&mmul(M,q.transform.matrix)});if(J.some(q=>!q))J=null}
     else{const q=s.gripSpace&&frame.getPose(s.gripSpace,refSpace);if(q){const W=mmul(mmul(M,q.transform.matrix),GRIP[side]);J=HD[side].rest.map(m=>mmul(W,m))}}
     if(J){if(putHand(side,side,J,dt,h)&&h.v>.25&&time>(h.next||0)){h.next=time+.07;h.buzz(clamp(h.v*.12,.03,.25),25)}}else snd?.swish(side,null,0);
-    const b=s.gamepad?.buttons||[],a=!!(b[4]?.pressed||b[5]?.pressed||s.hand&&h.pinch);if(a&&!h.b[0])rig.down=!rig.down;h.b=[a];
+    const b=s.gamepad?.buttons||[],a=!!(b[4]?.pressed||s.hand&&h.pinch);if(a&&!h.b[0])rig.down=!rig.down;h.b=[a];h.out=b[5]?.pressed?(h.out||0)+dt:0;if(h.out>.8){session.end();h.out=-99}
     const ax=s.gamepad?.axes||[],x=ax[2]||0,y=ax[3]||0;
     if(!s.hand&&s.handedness==='left'&&Math.hypot(x,y)>.15){const f=fwd(head),l=Math.hypot(f[0],f[2])||1,fx=f[0]/l,fz=f[2]/l,p=pos(head),v=(inBath(p[0],p[2])?.8:1.5)*dt,r=[...p];step(r,p[0]+(-fx*y-fz*x)*v,p[2]+(-fz*y+fx*x)*v);rig.p[0]+=r[0]-p[0];rig.p[2]+=r[2]-p[2]}
     if(!s.hand&&s.handedness==='right'){if(Math.abs(x)>.7&&!h.turned){h.turned=true;const a=-Math.sign(x)*Math.PI/6,p=pos(head),c=Math.cos(a),n=Math.sin(a),dx=rig.p[0]-p[0],dz=rig.p[2]-p[2];rig.p[0]=p[0]+c*dx+n*dz;rig.p[2]=p[2]-n*dx+c*dz;rig.yaw+=a}if(Math.abs(x)<.4)h.turned=false}
     return h})}
+const layer=(s,k)=>{const l=new XRWebGLLayer(s,gl,{antialias:true,depth:true,alpha:false,framebufferScaleFactor:k});try{l.fixedFoveation=1}catch{}s.updateRenderState({baseLayer:l,depthNear:.05,depthFar:90})};
 $('vr').onclick=async()=>{audio();try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking']});
-    await gl.makeXRCompatible?.();s.updateRenderState({baseLayer:new XRWebGLLayer(s,gl,{antialias:true,depth:true,alpha:false}),depthNear:.05,depthFar:90});
+    await gl.makeXRCompatible?.();layer(s,small?.8:.9);level=0;watch.t=0;watch.n=0;watch.skip=1500;try{const f=[...(s.supportedFrameRates||[])].filter(x=>x>=72).sort((a,b)=>a-b)[0];if(f)s.updateTargetFrameRate(f)?.catch?.(()=>{})}catch{}
     rig.tall=0;try{refSpace=await s.requestReferenceSpace('local-floor')}catch{refSpace=await s.requestReferenceSpace('local');rig.tall=1.6}
     session=s;rig.p=[0,DECK,4.2];rig.yaw=0;rig.sit=0;rig.down=false;hands=[];last=0;slow=0;
     s.addEventListener('selectstart',e=>{const h=hands.find(h=>h.src===e.inputSource);if(h)h.pinch=true});s.addEventListener('selectend',e=>{const h=hands.find(h=>h.src===e.inputSource);if(h)h.pinch=false});
     s.addEventListener('end',()=>{session=null;hands=[];shown.length=0;for(const k of['left','right'])snd?.swish(k,null,0);last=0;requestAnimationFrame(loop)});s.requestAnimationFrame(xrLoop)}catch(e){console.error(e);$('tip').textContent='VR did not start. Allow VR for this page and try again.'}};
-navigator.xr?.isSessionSupported?.('immersive-vr').then(ok=>{$('vr').hidden=!ok;if(ok){TIP+=' In VR, the left stick walks, the right stick turns, and A or X sits you down in the bath. Drag your hands through the water.';if(!me.sit)$('tip').textContent=TIP}}).catch(()=>{});
+navigator.xr?.isSessionSupported?.('immersive-vr').then(async ok=>{if(ok){while(!ready)await new Promise(r=>setTimeout(r,200));await loadLite();$('vr').hidden=false;TIP+=' In VR, the left stick walks, the right stick turns, and A or X sits you down in the bath. Hold B or Y to leave. Drag your hands through the water.';if(!me.sit)$('tip').textContent=TIP}}).catch(()=>{});
+
+// ---------- keep a headset smooth, or let go of it ----------
+const watch={t:0,n:0,skip:0};
+function guard(s,ms){
+  if(watch.skip>0){watch.skip-=Math.min(ms,400);return}watch.t+=ms;watch.n++;if(watch.t<1000)return;const f=watch.n*1000/watch.t;watch.t=watch.n=0;
+  if(f<20&&level>0||f<9){Promise.resolve(s.end()).catch(()=>{});$('tip').textContent='VR was closed because this headset could not keep up. You can still look around here.';return}
+  if(f<50&&level<3){level++;watch.skip=700;if(level!==2)layer(s,level===1?.7:.5)}}
 
 // ---------- frame ----------
 function tick(now){const ms=last?now-last:16;last=now;const dt=Math.min(ms/1000,.05);time+=dt;for(let i=0;i<12;i++)if(rings[i*4+3]){rings[i*4+2]+=dt;if(rings[i*4+2]>4)rings[i*4+3]=0}
   // a machine that cannot keep up gives up the mirrored view first and keeps the baked reflection
   if(ready&&mirrorOn&&!Q.has('mirror')){slow=clamp(slow+(ms>(session?19:38)?1:-1.5),0,90);if(slow>=90)mirrorOn=false}return dt}
+let awake=0;
 function loop(now){
-  if(session)return;requestAnimationFrame(loop);if(document.hidden){last=0;return}const dt=tick(now);if(!ready)return;walk(dt);shown.length=0;stirWater(dt);flow(dt);
-  const cam=pose(me.yaw,me.pitch,me.p),dpr=Math.min(devicePixelRatio||1,2),w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  if(session)return;requestAnimationFrame(loop);if(document.hidden){last=0;return}if(small){ // on a phone or headset the flat page rests when nobody touches it
+    if(ptr||keys.size||me.goal||me.sit&&me.p[1]>.52)awake=now;if(now-(loop.at||0)<(now-awake<4000?30:240))return;loop.at=now}const dt=tick(now);if(!ready)return;walk(dt);shown.length=0;stirWater(dt);flow(dt);
+  const cam=pose(me.yaw,me.pitch,me.p),dpr=Math.min(devicePixelRatio||1,small?1.25:2),w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   snd?.listen(cam);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawView(cam,proj(),null,0,0,w,h)}
 function xrLoop(now,frame){
-  const s=frame.session;if(s!==session)return;s.requestAnimationFrame(xrLoop);const dt=tick(now);if(!ready)return;const vp=frame.getViewerPose(refSpace);if(!vp)return;
+  const s=frame.session;if(s!==session)return;s.requestAnimationFrame(xrLoop);const ms=last?now-last:16,dt=tick(now);if(s.visibilityState==='hidden'){last=0;return}guard(s,ms);if(!ready||s!==session)return;const vp=frame.getViewerPose(refSpace);if(!vp)return;
   const head=mmul(rigM(),vp.transform.matrix),p=pos(head);shown.length=0;readHands(frame,dt,head);if(rim(p[0],p[2])<.95)move('body',p[0],-.1,p[2],.15,.05);flow(dt);snd?.listen(head);
   rig.p[1]+=(floor(p[0],p[2])-rig.p[1])*(1-Math.exp(-dt*4));rig.sit+=((rig.down&&inBath(p[0],p[2])?clamp(vp.transform.matrix[13]+rig.tall+WADE-.45,0,1.3):0)-rig.sit)*(1-Math.exp(-dt*2));
   const l=s.renderState.baseLayer,M=rigM();gl.bindFramebuffer(gl.FRAMEBUFFER,l.framebuffer);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
