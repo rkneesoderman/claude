@@ -36,6 +36,7 @@ export class Walker {
     this.cdt = info.dt * info.sub;
     this.brain = null;
     this.beltSpeed = 0;
+    this.help = 0; // practice harness, 0 to 1; the tests never use it
     this.place(0, 0, 0);
   }
   dispose() { this.data.delete(); this.model.delete(); }
@@ -112,6 +113,7 @@ export class Walker {
       ctrl[m] = off ? 1 : L; // a muscle asked to be long does not pull
     }
     const bq = 7 + this.nj, bv = 6 + this.nj;
+    this.harness();
     for (let i = 0; i < info.sub; i++) {
       if (this.belt) { d.qpos[bq] = 0; d.qvel[bv] = -this.beltSpeed; }
       mj.mj_step(model, d);
@@ -121,6 +123,18 @@ export class Walker {
     this.effort = Array.from(d.actuator_force, (f, i) => clamp(-f / info.muscles[i].max, 0, 1));
     const z = d.xmat[2 * 9 + 8]; // how upright the chest is
     if (this.fallen || z < .3 || this.headHeight < (this.jump >= 0 ? .85 : 1.05)) this.fallen += cdt;
+  }
+  // The support used in training: steadies the hips and tows gently toward the wanted speed.
+  harness() {
+    const f = this.data.xfrc_applied, k = this.help, u = this.data.qvel, R = this.data.xmat;
+    if (!k) { if (this.held) { f.fill(0); this.held = false; } return; }
+    this.held = true;
+    const M = (r, c) => R[9 + r * 3 + c], w = [0, 1, 2].map(r => M(r, 0) * u[3] + M(r, 1) * u[4] + M(r, 2) * u[5]);
+    f[6] = k * 250 * clamp(this.v * Math.cos(this.yaw) - u[0], -1, 1);
+    f[7] = k * 250 * clamp(this.v * Math.sin(this.yaw) - u[1], -1, 1);
+    f[9] = k * (700 * M(1, 2) - 70 * w[0]);
+    f[10] = k * (-700 * M(0, 2) - 70 * w[1]);
+    f[11] = k * (-21 * w[2] + 60 * wrap(this.yaw - this.heading));
   }
   // Steer toward a spot. Returns the distance left.
   steer(x, y, speed) {

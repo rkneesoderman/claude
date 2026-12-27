@@ -68,7 +68,7 @@ async function main() {
   }, [60, 60]) }));
   court.receiveShadow = true;
 
-  const sets = { head: new T.Group(), walk: new T.Group(), jump: new T.Group(), tread: new T.Group(), rough: new T.Group() };
+  const sets = { practice: new T.Group(), head: new T.Group(), walk: new T.Group(), jump: new T.Group(), tread: new T.Group(), rough: new T.Group() };
   for (const g of Object.values(sets)) scene.add(g);
   scene.add(court);
   // head and jump: a round mat; jump also gets a height post
@@ -210,18 +210,55 @@ async function main() {
     },
   };
 
+  // Watch practice: several bodies at once, by the training rules: random orders, start again after a fall or 12 s.
+  const CREW = 6;
+  let crew = [];
+  const order = m => { m.w.vgoal = Math.random() < .2 ? 0 : .4 + Math.random(); if (Math.random() < .5) m.w.yawgoal = m.w.yaw + (Math.random() - .5) * 3.6; m.next = m.w.time + 2 + Math.random() * 3; };
+  const again = m => { m.w.place(m.x, m.y, Math.random() * 6.28); order(m); m.w.yawgoal = m.w.yaw; m.fig.capture(true); };
+  const clearCrew = () => { for (const m of crew) { scene.remove(m.fig.root, m.cord); m.w.dispose(); } crew = []; };
+  const makeCrew = () => {
+    for (let i = 0; i < CREW; i++) {
+      const cw = new Walker(mj, flat, info), m = { w: cw, fig: buildFigure(cw), x: (i % 3 - 1) * 2.2, y: (i < 3 ? -1 : 1) * 1.3, next: 0, best: 0 };
+      cw.brain = brains[brain];
+      m.cord = new T.Mesh(new T.CylinderGeometry(1, 1, 5, 8).rotateX(Math.PI / 2), mat('#fff6ea'));
+      scene.add(m.fig.root, m.cord); crew.push(m); again(m);
+    }
+  };
+  TESTS.practice = {
+    name: 'Watch practice', act: 'Shove them all', xml: flat, view: [2.3, .38, 9],
+    start() { s = { falls: 0, tries: CREW, sum: 0 }; clearCrew(); makeCrew(); },
+    step(dt) {
+      for (const m of crew) {
+        m.w.brain = brains[brain]; m.w.help = brains[brain].help;
+        if (m.w.time > m.next) order(m);
+        if (m.w.jump < 0 && Math.random() < .004) m.w.startJump();
+        m.w.step(); m.fig.capture();
+        if (m.w.fallen > .7 || m.w.time > 12) { if (m.w.fallen) s.falls++; s.tries++; again(m); }
+      }
+    },
+    act_() { for (const m of crew) { const a = Math.random() * 6.28; m.w.push(.6 * Math.cos(a), .6 * Math.sin(a)); } },
+    big: () => `${s.falls} ${s.falls === 1 ? 'fall' : 'falls'}`, small: () => `in ${s.tries} tries`,
+    say: () => {
+      const h = brains[brain].help;
+      return 'Random orders: walk, turn, stop, jump. ' + (h ? `The cords are a harness at ${Math.round(h * 100)}% strength.` : 'No harness here.') + ' Real training runs 1,024 of these at once.';
+    },
+    done: () => false,
+  };
+
   function begin(name, keepView) {
     const t = TESTS[name], fresh = test !== name || !w;
     test = name;
+    if (name !== 'practice') clearCrew();
     if (fresh) {
       if (w) { scene.remove(fig.root); w.dispose(); }
       w = new Walker(mj, t.xml, info, t.opt);
-      fig = buildFigure(w); scene.add(fig.root);
+      fig = buildFigure(w); if (name !== 'practice') scene.add(fig.root);
       for (const k in sets) sets[k].visible = k === name;
       court.visible = name !== 'rough'; court.position.z = name === 'tread' ? -.3 : 0;
       flag.visible = !!t.flag;
       if (!keepView) [view.az, view.el, view.dist] = t.view;
       $('act').textContent = t.act;
+      $('limp').hidden = name === 'practice';
       for (const b of $('tests').children) b.setAttribute('aria-pressed', b.dataset.t === name || (b.dataset.t === 'tour' && tour));
     }
     w.brain = brains[brain]; w.beltSpeed = 0;
@@ -230,13 +267,13 @@ async function main() {
     clock = 0; t.start(); fig.capture(true);
     if (fresh) look.set(w.pos[0], w.pos[1], w.pos[2]);
   }
-  const ORDER = Object.keys(TESTS);
+  const ORDER = Object.keys(TESTS).filter(k => k !== 'practice');
   const mark = () => { for (const b of $('tests').children) b.setAttribute('aria-pressed', b.dataset.t === test || (b.dataset.t === 'tour' && tour)); };
 
   // ---------- view ----------
   const view = { az: 2.3, el: .2, dist: 4 }, look = new T.Vector3(0, 0, .9);
   function camera(dt) {
-    const p = fig.part.pelvis.position, k = 1 - Math.exp(-dt * 5);
+    const p = test === 'practice' ? { x: 0, y: 0, z: .8 } : fig.part.pelvis.position, k = 1 - Math.exp(-dt * 5);
     look.x += (p.x - look.x) * k; look.y += (p.y - look.y) * k; look.z += (p.z - look.z) * k * .5;
     const asp = cam.aspect, d = view.dist * Math.max(1, 1.05 / Math.max(.45, asp));
     const c = Math.cos(view.el), z = look.z - .02;
@@ -270,6 +307,7 @@ async function main() {
   function tap(e) {
     const r = cv.getBoundingClientRect();
     ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
+    if (test === 'practice') return;
     const hit = ray.intersectObject(fig.root, true)[0];
     if (hit) { const d = ray.ray.direction; shove(.7, Math.atan2(d.y, d.x)); return; }
     if (!TESTS[test].flag) return;
@@ -278,7 +316,7 @@ async function main() {
   }
 
   // ---------- controls ----------
-  $('tests').innerHTML = '<button data-t="tour">All tests</button>' + ORDER.map(k => `<button data-t="${k}">${TESTS[k].name}</button>`).join('');
+  $('tests').innerHTML = '<button data-t="practice">Watch practice</button><button data-t="tour">All tests</button>' + ORDER.map(k => `<button data-t="${k}">${TESTS[k].name}</button>`).join('');
   $('tests').onclick = e => {
     const k = e.target.dataset?.t;
     if (!k) return;
@@ -293,7 +331,7 @@ async function main() {
   B.max = brains.length - 1; B.value = brain;
   const showBrain = () => {
     const b = brains[brain];
-    $('much').textContent = b.minutes ? `${b.minutes} min, ${(b.steps / 1e6).toFixed(b.steps < 1e7 ? 1 : 0)} million steps` : 'None yet';
+    $('much').textContent = b.minutes || b.steps ? `${b.minutes} min, ${(b.steps / 1e6).toFixed(b.steps < 1e7 ? 1 : 0)} million steps` : 'None yet';
   };
   B.oninput = () => { brain = +B.value; best = {}; showBrain(); if (w.fallen) begin(test); else w.brain = brains[brain]; };
 
@@ -301,7 +339,9 @@ async function main() {
   function step() {
     const dt = w.cdt, t = TESTS[test];
     clock += dt;
-    t.step(dt); w.step(); fig.capture();
+    t.step(dt);
+    if (test === 'practice') return;
+    w.step(); fig.capture();
     if (tour && t.done()) {
       if ((wait += dt) > (test === 'tread' || test === 'rough' ? .8 : .3)) { wait = 0; begin(ORDER[(ORDER.indexOf(test) + 1) % ORDER.length]); }
     } else if (w.fallen > 2.6) begin(test);
@@ -332,6 +372,13 @@ async function main() {
     const dt = Math.min(.08, (now - last) / 1000 || 0); last = now;
     if (!paused) { debt += dt; while (debt >= w.cdt) { debt -= w.cdt; step(); } }
     fig.update(Math.min(1, debt / w.cdt), w.limp || w.fallen > .25 ? null : w.effort, dt);
+    for (const m of crew) {
+      m.fig.update(Math.min(1, debt / w.cdt), m.w.fallen > .25 ? null : m.w.effort, dt);
+      const h = m.w.help, p = m.fig.part.pelvis.position;
+      m.cord.visible = h > 0; m.cord.scale.set(.006 + .014 * h, .006 + .014 * h, 1); m.cord.position.set(p.x, p.y, p.z + 2.6);
+    }
+    const wide = test === 'practice' ? 5 : 2.4, sc = sun.shadow.camera;
+    if (sc.right !== wide) { sc.left = sc.bottom = -wide; sc.right = sc.top = wide; sc.updateProjectionMatrix(); }
     camera(dt); hud();
     renderer.render(scene, cam);
     requestAnimationFrame(frame);
@@ -339,9 +386,10 @@ async function main() {
   const start = d => {
     if (d && Number.isInteger(d.brain) && brains[d.brain]) { brain = d.brain; tour = !!d.tour; }
     B.value = brain; showBrain(); setPause(paused);
-    begin(d && TESTS[d.test] ? d.test : 'head'); mark();
+    if (!d?.test) tour = false;
+    begin(d && TESTS[d.test] ? d.test : 'practice'); mark();
     window.walker = { // for tests: skip ahead in time, choose a brain
-      get w() { return w; }, view, begin, pick(b) { brain = b; B.value = b; showBrain(); },
+      get w() { return w; }, get crew() { return crew; }, view, begin, pick(b) { brain = b; B.value = b; showBrain(); },
       advance(secs) { for (let t = 0; t < secs; t += w.cdt) step(); look.set(w.pos[0], w.pos[1], w.pos[2]); },
     };
     requestAnimationFrame(frame);

@@ -1,4 +1,4 @@
-"""Writes the bodies and the saved brains into ../data. Usage: export.py RUN_FOLDER name:minutes ..."""
+"""Writes the bodies and the saved brains into ../data. Usage: export.py saved1.npz saved2.npz ..."""
 import json, sys
 import numpy as np
 from env import *
@@ -32,13 +32,13 @@ if __name__ == "__main__":
     x = xml("rough", (h - low, 20.)).replace('size="20.0 20.0', 'size="20 5').replace('type="hfield" hfield="hf"', f'type="hfield" hfield="hf" pos="0 0 {low:.4f}"')
     open(D + "rough.xml", "w").write(x)
     json.dump(dict(rows=h.shape[0], cols=h.shape[1], hx=20, hy=5, mm=(h * 1000).astype(int).ravel().tolist()), open(D + "rough.json", "w"), separators=(",", ":"))
-    run, picks = sys.argv[1], sys.argv[2:]
+    picks = sys.argv[1:]
     blobs, meta = [], []
     for p in picks:
-        z = np.load(f"{run}/{p.split(':')[0]}.npz")
+        z = np.load(p)
         v = [z["mean"], np.sqrt(z["var"] + 1e-4)] + [z[f"pi{i}{c}"] for i in range(3) for c in "wb"]
         blobs.append(np.concatenate([a.ravel() for a in v]).astype("<f4"))
-        meta.append(dict(minutes=round(float(z["mins"])), steps=int(z["it"]) * 24576))
+        meta.append(dict(minutes=round(float(z["mins"])), steps=int(z["it"]) * 24576, help=round(float(z["help"]), 3) if "help" in z else 0))
     np.concatenate(blobs).tofile(D + "brains.bin")
     json.dump(dict(brains=meta, sizes=[NOBS, 256, 256, NJ], dt=DT, sub=SUB, jumpT=JUMP_T, scan=SCAN, stand=STAND.tolist(), scale=SCALE.tolist(),
                    arms=np.round(ARMS, 4).tolist(), mirror=MIRROR.tolist(), mirrorSign=MIRROR_SIGN.tolist(), obsMirror=OBS_MIRROR.tolist(), obsSign=OBS_SIGN.tolist(),
