@@ -28,6 +28,12 @@ There are four, of different sizes and tempers. Besides the snow, trees and bath
 
 The changing house, the lantern path and the inn are in `bake/scene.py`, lit into a third atlas (`atlas-c`). `walled()` in `main.js` skips whatever the walls hide.
 
+## Sound, snow and steam
+
+`sound.js` plays recordings, not made-up noise. `bake/sounds.py <folder>` fetches them, cuts out the good parts, joins the loops and writes one strip, `baked/sounds.mp3`, with `sounds.json` saying where each piece lies. Water, laps and the stove loop where they stand; wind comes and goes with no fixed beat; splashes, footsteps and landings pick a different take each time. Indoors, everything outside is muffled.
+
+When a headset cannot keep up (`level`), snow and steam thin out step by step instead of vanishing at once.
+
 ## The two waters
 
 Both baths run the same height-field simulation (`FS_SIM`). The wooden one is smaller and its staves send waves back.

@@ -158,7 +158,7 @@ function shed(o,ape,dt){const a=o.hip,b=o.chest,q=Math.random,z=o.size;
   if(o.shaking>.25){if(!ape.shook){ape.shook=1;snd?.shake(b,z)}ape.due=(ape.due||0)+dt*o.shaking*(light()?75:130)*Math.max(.25,o.wet);const f=V.norm(V.sub(b,a)),s=V.norm([f[2],0,-f[0]]),u=[s[1]*f[2]-s[2]*f[1],s[2]*f[0]-s[0]*f[2],s[0]*f[1]-s[1]*f[0]],up=u[1]<0?-1:1;
     while(ape.due>1){ape.due--;const t=q()*1.7-.25,w=(q()-.5)*3.6,c=Math.cos(w)*up,n=Math.sin(w),r=.10*z,d=[0,1,2].map(i=>u[i]*c+s[i]*n),v=(1+q()*1.7)*(.6+.4*z);fling([0,1,2].map(i=>a[i]+(b[i]-a[i])*t+d[i]*r),[0,1,2].map(i=>d[i]*v+(i===1?.5:0)+(q()-.5)*.5),.0028+q()*.0042,0)}}else ape.shook=0;
   if(o.wet>.75&&!o.inWater&&q()<dt*7){const t=q();fling([0,1,2].map(i=>a[i]+(b[i]-a[i])*t-(i===1?.09*z:0)),[0,-.1,0],.003,0)}
-  if(o.sound==='land'&&!o.inWater){const n=5+q()*5|0,y=Math.min(a[1],b[1])-.22*z;snd?.thump(o.p,.16+.2*z);for(let i=0;i<n;i++){const w=q()*6.3;if(troop.boards(o.p)&&o.p[1]<1)break;fling([o.p[0]+Math.cos(w)*.08,y+.03,o.p[2]+Math.sin(w)*.08],[Math.cos(w)*(.4+q()*.7),.5+q()*.9,Math.sin(w)*(.4+q()*.7)],.004+q()*.007,1)}}}
+  if(o.sound==='land'&&!o.inWater){const n=5+q()*5|0,y=Math.min(a[1],b[1])-.22*z;snd?.thump(o.p,.16+.2*z,troop.boards(o.p)||o.p[1]>1.2);for(let i=0;i<n;i++){const w=q()*6.3;if(troop.boards(o.p)&&o.p[1]<1)break;fling([o.p[0]+Math.cos(w)*.08,y+.03,o.p[2]+Math.sin(w)*.08],[Math.cos(w)*(.4+q()*.7),.5+q()*.9,Math.sin(w)*(.4+q()*.7)],.004+q()*.007,1)}}}
 function monkeys(dt,eye){if(!troop)return;troop.update(dt,eye);troop.list.forEach((m,i)=>{if(m.out.on){monkey(m,i);shed(m.out,m,dt)}});flySpray(dt)}
 function monkey(ape,i){const o=ape.out,k_=o.size;
   if(o.inWater){const c=o.chest,h=o.hip;move('ape0'+i,h[0],-.06,h[2],.12*k_,.035*k_);move('ape1'+i,c[0],Math.min(c[1],.02)-.03,c[2],.10*k_,.035*k_);if(!ape.was){snd?.dip([c[0],c[2]],.7);if(!sim)ring(c[0],c[2],.2)}}ape.was=o.inWater;
@@ -198,8 +198,8 @@ function drawView(cam,P,fb,x,y,w,h,slot=0){
   const{use,draw}=scene(cam,P,eye,-9,false);sky(use,cam,P,1);
   let u=use('water');bind(u,'uLit',4,Tx.wl);bind(u,'uMir',6,m.t);gl.uniform1f(u.uHasMir,has);gl.uniform1f(u.uLitR,D.range.waterlight);gl.uniform2f(u.uRes,w,h);gl.uniform2f(u.uOrg,x,y);gl.uniform4fv(u.uRing,rings);gl.uniform1f(u.uHasSim,sim?1:0);bind(u,'uSim',8,sim?sim[0].t:Tx.wl);gl.uniform3f(u.uSpout,...SPLASH);if(shown.length)gl.depthMask(false);draw(u,'mesh-water');gl.depthMask(true);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);if(shown.length&&HD)paintHands(use,1);gl.bindVertexArray(empty);u=use('pour');gl.uniform3f(u.uA,...SPOUT);gl.uniform3f(u.uDir,...FLOW);gl.uniform2f(u.uS,.40,1);gl.drawArrays(gl.TRIANGLES,0,14*22*6);gl.uniform3f(u.uA,5.70,1.158,4.66);gl.uniform3f(u.uDir,-.856,0,-.517);gl.uniform2f(u.uS,.248,.42);gl.drawArrays(gl.TRIANGLES,0,14*22*6);
-  gl.depthMask(false);if(!session||level<1){u=use('steam');bind(u,'uSmoke',7,Tx.smoke);const n=light()?26:110;gl.uniform1f(u.uCount,n);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n)}
-  if(!calm&&(!session||level<1)){u=use('flake');gl.uniform1f(u.uH,h*P[5]);gl.drawArrays(gl.POINTS,0,light()?320:1500)}
+  gl.depthMask(false);if(!session||level<3){u=use('steam');bind(u,'uSmoke',7,Tx.smoke);const n=session&&level?[0,26,14][level]:light()?42:150;gl.uniform1f(u.uCount,n);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n)}
+  if(!calm){u=use('flake');gl.uniform1f(u.uH,h*P[5]);gl.drawArrays(gl.POINTS,0,session&&level?[0,5000,3200,1800][level]:light()?8000:22000)}
   gl.depthMask(true);gl.disable(gl.BLEND)}
 const SPOUT=[-2.63,.632,-1.285],FLOW=V.norm([1.73,0,.72]),SPLASH=[-2.63+FLOW[0]*.205,0,-1.285+FLOW[2]*.205];
 
@@ -221,6 +221,8 @@ addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;keys.add
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
 function sit(v){const was=me.sit;me.sit=v;$('tip').textContent=v==='tub'?'The wooden bath. Drag across the water to stir it. Drag higher up to look around.':v?'Drag across the water near you to run your hand through it. Drag higher up to look around.':TIP;$('sit').setAttribute('aria-pressed',v===true);$('tub').setAttribute('aria-pressed',v==='tub');me.route=[];me.after=null;if(v){me.goal=null;me.lead=me.p[2]>6.2?route(me.p,v==='tub'?[3.1,TUB[1]]:[.6,3.2]):[]}else{me.goal=was==='tub'?[2.7,TUB[1]]:[.6,3.6];me.lead=[]}}
 $('sit').onclick=()=>{audio();sit(me.sit!==true)};$('tub').onclick=()=>{audio();sit(me.sit==='tub'?false:'tub')};
+// footfalls: one each stride, by what lies underfoot
+let foot=null;function strides(p){if(!foot){foot={x:p[0],z:p[2],d:0,k:1};return}const l=Math.hypot(p[0]-foot.x,p[2]-foot.z);foot.x=p[0];foot.z=p[2];if(l>.4||inBath(p[0],p[2])||me.sit||rig.inTub){foot.d=0;return}foot.d+=l;if(foot.d<.64)return;foot.d=0;foot.k*=-1;const y=floor(p[0],p[2]);snd?.step([p[0]+foot.k*.08,y,p[2]],Math.abs(p[0])<3.8&&p[2]>1.7&&p[2]<12.1||troop?.boards([p[0],y,p[2]])?'wood':'snow')}
 function walk(dt){
   const k=(a,b)=>keys.has(a)||keys.has(b)?1:0;let f=k('KeyW','ArrowUp')-k('KeyS','ArrowDown'),s=k('KeyD','')-k('KeyA','');me.yaw+=(k('ArrowLeft','KeyQ')-k('ArrowRight','KeyE'))*dt*1.5;
   if((f||s)&&me.sit)sit(false);const wet=inBath(me.p[0],me.p[2]),sp=(wet?.8:1.5)*dt;
@@ -276,12 +278,12 @@ function loop(now){
   if(session)return;requestAnimationFrame(loop);if(document.hidden){last=0;return}if(small){ // on a phone or headset the flat page rests when nobody touches it
     if(ptr||keys.size||me.goal||me.sit&&me.lead?.length||me.sit===true&&me.p[1]>.52||me.sit==='tub'&&me.p[1]>TUBY+.42)awake=now;if(now-(loop.at||0)<(now-awake<4000?30:troop?.list.some(m=>m.out.on)&&!headset?60:240))return;loop.at=now}const dt=tick(now);if(!ready)return;walk(dt);monkeys(dt,me.p);shown.length=0;stirWater(dt);flow(dt);
   const cam=pose(me.yaw,me.pitch,me.p),dpr=Math.min(devicePixelRatio||1,small?1.25:2),w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-  snd?.listen(cam);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawView(cam,proj(),null,0,0,w,h)}
+  strides(pos(cam));snd?.listen(cam);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawView(cam,proj(),null,0,0,w,h)}
 function xrLoop(now,frame){
   const s=frame.session;if(s!==session)return;s.requestAnimationFrame(xrLoop);const ms=last?now-last:16,dt=tick(now);if(s.visibilityState==='hidden'){last=0;return}guard(s,ms);if(!ready||s!==session)return;const vp=frame.getViewerPose(refSpace);if(!vp)return;
   const head=mmul(rigM(),vp.transform.matrix),p=pos(head);shown.length=0;readHands(frame,dt,head);if(rim(p[0],p[2])<.95)move('body',p[0],-.1,p[2],.15,.05);
   if(rig.to){const x=rig.to[0]-p[0],z=rig.to[1]-p[2],l=Math.hypot(x,z),v=Math.min(l,1.1*dt);if(l<.04)rig.to=null;else{rig.p[0]+=x/l*v;rig.p[2]+=z/l*v}} // A or X beside the wooden bath carries you in or out of it
-  const tub=inTub(p[0],p[2]);if(tub!==rig.inTub){rig.inTub=tub;rig.down=tub;if(tub){snd?.dip(TUB,.9,TUBY);ring(TUB[0],TUB[1],.9,.2);hands.forEach(h=>h.buzz(.35,60))}}if(tub)move('body',p[0],TUBY-.09+.018*Math.sin(time*1.5),p[2],.17,.05);monkeys(dt,p);flow(dt);snd?.listen(head);
+  const tub=inTub(p[0],p[2]);if(tub!==rig.inTub){rig.inTub=tub;rig.down=tub;if(tub){snd?.dip(TUB,.9,TUBY);ring(TUB[0],TUB[1],.9,.2);hands.forEach(h=>h.buzz(.35,60))}}if(tub)move('body',p[0],TUBY-.09+.018*Math.sin(time*1.5),p[2],.17,.05);monkeys(dt,p);flow(dt);strides(p);snd?.listen(head);
   rig.p[1]+=(floor(p[0],p[2])-rig.p[1])*(1-Math.exp(-dt*4));rig.sit+=((rig.down&&(inBath(p[0],p[2])||inTub(p[0],p[2]))?clamp(vp.transform.matrix[13]+rig.tall+(inTub(p[0],p[2])?DECK-TUBY-.40:WADE-.45),0,1.3):0)-rig.sit)*(1-Math.exp(-dt*2));
   const l=s.renderState.baseLayer,M=rigM();gl.bindFramebuffer(gl.FRAMEBUFFER,l.framebuffer);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   vp.views.forEach((v,i)=>{const r=l.getViewport(v);if(r.width)drawView(mmul(M,v.transform.matrix),v.projectionMatrix,l.framebuffer,r.x,r.y,r.width,r.height,Math.min(i,1))})}
