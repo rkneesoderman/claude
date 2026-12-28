@@ -1,4 +1,4 @@
-# Snow Lantern Spring
+# Snow Monkey Spring
 
 A Japanese mountain hot spring at dusk in fresh snow, for VR headsets, computers and phones. Walk the cypress deck, wade in, sit down in the bath and stir the water. Open `index.html` from a web server.
 
