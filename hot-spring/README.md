@@ -24,6 +24,10 @@ There are four, of different sizes and tempers. Besides the snow, trees and bath
 
 `bake/monkey.py` makes the body (`monkey.json`, 2,300 triangles).
 
+### The model on its own
+
+`model/SnowMonkey.glb` is the same monkey as an ordinary model file for Blender, Unity, Unreal or Godot: metres, facing +z, 17 bones, standing on all fours. The coat is eight thin layers (materials `fur 1` to `fur 8`); delete some for a cheaper monkey. It holds no animations, because in the game the monkeys work out their movements as they go. `python bake/monkey_glb.py monkey.json model/SnowMonkey.glb` makes it again.
+
 ## The buildings
 
 The changing house, the lantern path and the inn are in `bake/scene.py`, lit into a third atlas (`atlas-c`). `walled()` in `main.js` skips whatever the walls hide.
