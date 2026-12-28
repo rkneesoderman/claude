@@ -1,12 +1,12 @@
 # Oddly
 
-Sixteen satisfying things to touch, based on the "oddly satisfying" videos people watch on loop. It runs in a browser on a phone or computer.
+Twenty satisfying things to touch, based on the "oddly satisfying" videos people watch on loop. It runs in a browser on a phone or computer.
 
 | Toy | What you do |
 |---|---|
 | **Goo** | Bars of paint drop onto a stone block. Change the viscosity from 0.5 (splashes) to 200 (stacks), or drag a steel ball through it |
 | **Soap** | Cut a bar with a knife, push a wire grid through it to make cubes, or peel off a curl. Every cut is real, and shows the pattern inside |
-| **Coil** | A steel coil of 1, 10, 50 or 200 tonnes rolls downhill through a concrete chute full of cars and into the sea. Nothing steers it or slows it. Drag to look around |
+| **Coil** | A steel coil of 1, 10, 50 or 200 tonnes rolls downhill through a concrete chute full of cars and into the sea. It is a real rolling body: hits knock it off line, it leans and swings up the banks. Cars fold where they are hit, lose panels, wheels and glass, and get thrown aside. Drag to look around |
 | **Cloth** | A quilt made of 1 to 4,096 faces drops onto stairs, a cone or a ball. Grab it and drag |
 | **Grass** | A steel bar or ball pushes through 4,200 soft blades (2,400 on phones), in slow motion or at full speed |
 | **Dominoes** | Pick a shape or draw a line, knock it down, then watch it stand itself back up |
@@ -19,6 +19,10 @@ Sixteen satisfying things to touch, based on the "oddly satisfying" videos peopl
 | **Shredder** | Drop cars and a bus between two toothed rollers and watch the scrap pile up |
 | **Wash** | Foam and scrape a muddy rug, or pressure wash the grime off a mosaic |
 | **Pool** | Clean out a neglected swimming pool: scoop up the leaves, scrub off the algae and vacuum the floor |
+| **Lathe** | Carve a spinning block of wood. The grain is solid, so each cut shows what is inside. Then sand it and oil it |
+| **Peel** | Pull the protective film off a screen, a steel plate or a fresh print |
+| **Wreck** | Swing a wrecking ball into a tower, a chimney, houses or a wall, all laid brick by brick |
+| **Zen** | A steel ball ploughs patterns in fine sand by itself, or follows your finger |
 | **Pop** | Bubble wrap. Tap, drag, or pop the lot |
 
 The page opens on a menu with a picture of each toy (`img/`). **All toys** at the bottom brings it back, and the toy you left waits, silent, until you return.

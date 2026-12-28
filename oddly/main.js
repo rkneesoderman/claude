@@ -14,9 +14,13 @@ import { musicToy } from './music.js';
 import { sandToy } from './sand.js';
 import { glassToy } from './glass.js';
 import { shredderToy } from './shredder.js';
-const $ = id => document.getElementById(id), make = { goo: gooToy, soap: soapToy, coil: coilToy, cloth: clothToy, grass: grassToy, dominoes: dominoToy, beads: beadsToy, press: pressToy, jelly: jellyToy, music: musicToy, sand: sandToy, glass: glassToy, shredder: shredderToy, wash: washToy, pool: poolToy, pop: popToy }, toys = {}, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+import { latheToy } from './lathe.js';
+import { peelToy } from './peel.js';
+import { wreckToy } from './wreck.js';
+import { zenToy } from './zen.js';
+const $ = id => document.getElementById(id), make = { goo: gooToy, soap: soapToy, coil: coilToy, cloth: clothToy, grass: grassToy, dominoes: dominoToy, beads: beadsToy, press: pressToy, jelly: jellyToy, music: musicToy, sand: sandToy, glass: glassToy, shredder: shredderToy, wash: washToy, pool: poolToy, pop: popToy, lathe: latheToy, peel: peelToy, wreck: wreckToy, zen: zenToy }, toys = {}, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // every toy in menu order: name, and what you do there
-const LIST = [['goo', 'Goo', 'Drop thick or runny paint'], ['soap', 'Soap', 'Slice, cube and peel soap'], ['sand', 'Sand', 'Cut and crumble kinetic sand'], ['pool', 'Pool', 'Clean out a green pool'], ['press', 'Press', 'Crush things in a hydraulic press'], ['coil', 'Coil', 'Roll a steel coil over cars'], ['shredder', 'Shredder', 'Feed cars to the rollers'], ['wash', 'Wash', 'Scrape a rug, blast a mosaic'], ['glass', 'Glass', 'Slice or smash glass fruit'], ['jelly', 'Jelly', 'Drop and poke wobbly jelly'], ['music', 'Music', 'A marble that plays tunes'], ['dominoes', 'Dominoes', 'Draw a line, knock it down'], ['beads', 'Beads', 'Pour beads into a picture'], ['cloth', 'Cloth', 'Drop a quilt on stairs'], ['grass', 'Grass', 'Push a bar through soft grass'], ['pop', 'Pop', 'Pop bubble wrap']];
+const LIST = [['goo', 'Goo', 'Drop thick or runny paint'], ['soap', 'Soap', 'Slice, cube and peel soap'], ['sand', 'Sand', 'Cut and crumble kinetic sand'], ['lathe', 'Lathe', 'Carve spinning wood'], ['peel', 'Peel', 'Pull the film off new things'], ['pool', 'Pool', 'Clean out a green pool'], ['press', 'Press', 'Crush things in a hydraulic press'], ['coil', 'Coil', 'Roll a steel coil over cars'], ['shredder', 'Shredder', 'Feed cars to the rollers'], ['wreck', 'Wreck', 'Swing a wrecking ball'], ['zen', 'Zen', 'A steel ball draws in sand'], ['wash', 'Wash', 'Scrape a rug, blast a mosaic'], ['glass', 'Glass', 'Slice or smash glass fruit'], ['jelly', 'Jelly', 'Drop and poke wobbly jelly'], ['music', 'Music', 'A marble that plays tunes'], ['dominoes', 'Dominoes', 'Draw a line, knock it down'], ['beads', 'Beads', 'Pour beads into a picture'], ['cloth', 'Cloth', 'Drop a quilt on stairs'], ['grass', 'Grass', 'Push a bar through soft grass'], ['pop', 'Pop', 'Pop bubble wrap']];
 let cur = null, id = '', token = 0, dirty = true;
 const ui = { room: .7, refresh() { dirty = true; }, redraw() { if (cur) controls(); } };
 // on small screens the panel is one row: the main choice, More, and the main button
@@ -41,7 +45,7 @@ $('spd').onclick = () => { info = !info; $('spd').setAttribute('aria-pressed', i
 async function open(n) {
   if (!make[n]) n = 'goo'; if (n === id) return; const k = ++token; id = n; cur?.stop?.(); beside();
   if (!toys[n]) { $('wait').hidden = false; await new Promise(r => setTimeout(r, 30)); try { toys[n] = await make[n](ui); } catch (e) { console.error(e); if (k === token) $('wait').textContent = 'This toy could not start in this browser. Try another one below.'; return; } }
-  if (k !== token) return; $('wait').hidden = true; cur = toys[n]; sound.prepare(n); setMore(false); cur.cam.aspect = innerWidth / innerHeight; cur.start(); controls(); view(); dirty = true; window.toy = cur;
+  if (k !== token) return; $('wait').hidden = true; cur = toys[n]; sound.prepare(n); setMore(false); cur.cam.aspect = innerWidth / innerHeight; cur.start(); controls(); view(); dirty = true; window.toy = cur; if (!reduce) c.animate([{ opacity: 0 }, { opacity: 1 }], 380);
 }
 // the menu: a picture of every toy. The one you were playing waits, silent, until you come back to it.
 const menu = $('menu'), near = d => LIST[(LIST.findIndex(x => x[0] === id) + d + LIST.length) % LIST.length], go = (n, add) => { try { history[add ? 'pushState' : 'replaceState'](null, '', '#' + n); } catch { } route(n); };

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Oddly</title>
-<meta name="claude:search" content="Oddly is a collection of sixteen satisfying 3D physics toys, like oddly satisfying and ASMR videos you can touch. Pick one from a menu of pictures, then drop goo, cut soap, crumble kinetic sand, clean a green pool, crush a watermelon in a hydraulic press, roll a steel coil over cars, feed a shredder, wash a rug, slice glass fruit, drop jelly bears, play marble music, topple dominoes, pour beads, drop a quilt, brush grass or pop bubble wrap. Bright studio scenes with live sound, for phone or computer.">
+<meta name="claude:search" content="Oddly is a collection of twenty satisfying 3D physics toys, like oddly satisfying and ASMR videos you can touch. Pick one from a menu of pictures, then drop goo, cut soap, crumble kinetic sand, clean a green pool, carve wood on a lathe, peel film, swing a wrecking ball, crush a watermelon in a hydraulic press, roll a steel coil over cars, feed a shredder, wash a rug, slice glass fruit, drop jelly bears, play marble music, topple dominoes, pour beads, drop a quilt, brush grass or pop bubble wrap. Bright studio scenes with live sound, for phone or computer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="data:,"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@500;700;800&display=swap" rel="stylesheet">
@@ -9,6 +9,7 @@
 :root{color-scheme:light;--ink:#13232e;--card:#fff;--soft:#e6edf1;--hot:#d95a05;--mark:#ffcf1f}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{overscroll-behavior:none;touch-action:manipulation;margin:0;height:100%;overflow:hidden;background:#5e95ba;color:var(--ink);font:500 16px/1.35 "M PLUS 1p","Hiragino Sans",Meiryo,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 78% 82% at 50% 46%,transparent 55%,rgba(6,10,20,.3))}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer;outline:0}
 [hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--mark);outline-offset:2px}
@@ -57,7 +58,7 @@ button{padding:0 12px}.seg button{padding:0 11px;min-width:44px}nav{width:auto}n
 }
 @media(max-height:520px){#dock{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}nav{order:-1}header{inset:max(6px,env(safe-area-inset-top)) 16px auto}h1{font-size:26px}header p{margin-top:2px;font-size:14px}#stat{top:64px}}
 </style></head><body>
-<canvas id="c" tabindex="0" aria-label="The toy. Use a mouse or finger, or the space bar and arrow keys."></canvas>
+<canvas id="c" tabindex="0" aria-label="The toy. Use a mouse or finger, or the space bar and arrow keys."></canvas><div id="vig" aria-hidden="true"></div>
 <svg id="line" hidden aria-hidden="true"><line id="cl" stroke="#ffcf1f" stroke-width="3"/><circle id="cd" r="6" fill="#ffcf1f"/></svg>
 <div id="call" hidden><b id="ca"></b><span id="cb"></span></div>
 <header><h1 id="title">Oddly</h1><p id="hint"></p></header>
