@@ -9,7 +9,7 @@ def sel(*o):
     bpy.ops.object.select_all(action='DESELECT')
     for x in o:x.select_set(True)
     vl.objects.active=o[0]
-far=[o for n,o in O.items() if n.startswith('fir') and o.location.y>NEAR];firs=[o for n,o in O.items() if n.startswith('fir') and o.location.y<=NEAR];glow=[O['andonpaper']]+[o for n,o in O.items() if n.startswith(('flame','gapfill','flow'))];water=O['water']
+far=[o for n,o in O.items() if n.startswith('fir') and (o.location.y>NEAR or n.startswith('firf'))];firs=[o for n,o in O.items() if n.startswith('fir') and o.location.y<=NEAR and not n.startswith('firf')];glow=[O['andonpaper']]+[o for n,o in O.items() if n.startswith(('flame','gapfill','flow','glowpaper'))];water=O['water']
 stat=[o for o in O.values() if o not in far and o not in firs and o not in glow and o is not water]
 
 # ---- lighter meshes. The scans keep their own uv, so their normal maps still carry the fine detail into the bake ----
@@ -18,7 +18,7 @@ dg=bpy.context.evaluated_depsgraph_get()
 for o in stat:
     k=o.name.split('_')[0]
     if k in KEEP:m=o.modifiers.new('d','DECIMATE');m.ratio=min(1,KEEP[k]/len(o.data.polygons))
-    if o.name in('snow_big','snow_rim','snow_roof','ground','snowground'):m=o.modifiers.new('d','DECIMATE');m.ratio=.42 if 'ground' not in o.name else .6
+    if o.name in('snow_big','snow_rim','snow_roof','ground','snowground','snow_hsroof','snow_inn','snowyard','snow_path'):m=o.modifiers.new('d','DECIMATE');m.ratio=.42 if 'ground' not in o.name else .6
     if o.name=='fence':pass
 sel(*stat);bpy.ops.object.convert(target='MESH');vl.update()
 for n in('ground','snowground'): # the far slope belongs to the painted-in distance
@@ -31,6 +31,7 @@ log('light meshes',sum(len(o.data.polygons) for o in stat))
 def kind(o):
     n=o.name
     if n.startswith('snow'):return 1
+    if n.startswith('hs'):return 0
     if n.startswith('icicles'):return 5
     if n.startswith(('rim','wedge','boulder','step','seat','spoutstone','base','lantern','ground')):return 2
     if n.startswith('hoops'):return 4
@@ -38,10 +39,10 @@ def kind(o):
     return 3
 def dens(o): # detail per metre
     n=o.name
-    for k,d in (('ground',.55),('snowground',.32),('snow_big',.45),('snow_roof',.18),('roof',.32),('snow_maple',.35),('maple',.45),('ropes',.6),('fenceposts',.5),('fence',.62),('icicles',.5),('shelter',.55),('snow_fence',.35),('snow',.7),('boulder',.75),('lantern',1.8),('oke',2.2),('taru',1.25),('towels',1.4),('hoops',1.2),('andon',1.4),('spout',1.2),('wedge',.9),('rim',1.),('deck',1.),('step',1.),('seat',1.),('base',1.)):
+    for k,d in (('snowyard',.28),('snow_path',.9),('snow_hsroof',.16),('snow_inn',.12),('snow_lamps',.4),('hsthatch',.22),('hsroof',.3),('hsfloor',.8),('hswood',.42),('hsinnback',.05),('hsbamboo',.5),('hscloth',.9),('hsindigo',.8),('hsmats',.6),('hsplaster',.22),('hsstone',.7),('hsiron',.8),('ground',.55),('snowground',.32),('snow_big',.45),('snow_roof',.18),('roof',.32),('snow_maple',.35),('maple',.45),('ropes',.6),('fenceposts',.5),('fence',.62),('icicles',.5),('shelter',.55),('snow_fence',.35),('snow',.7),('boulder',.75),('lantern',1.8),('oke',2.2),('taru',1.25),('towels',1.4),('hoops',1.2),('andon',1.4),('spout',1.2),('wedge',.9),('rim',1.),('deck',1.),('step',1.),('seat',1.),('base',1.)):
         if n.startswith(k):return d
     return 1.
-A=[o for o in stat if o.name.startswith(('rim','wedge','spout','step','seat','base','lantern','oke','taru','hoops','towels','andon','snow_spout','snow_rim','snow_step','snow_lan','boulder','snow_big'))];B=[o for o in stat if o not in A]
+A=[o for o in stat if o.name.startswith(('rim','wedge','spout','step','seat','base','lantern','oke','taru','hoops','towels','andon','snow_spout','snow_rim','snow_step','snow_lan','boulder','snow_big'))];C_=[o for o in stat if o.name.startswith(('hs','snowyard','snow_path','snow_hsroof','snow_inn','snow_lamps'))];B=[o for o in stat if o not in A and o not in C_]
 def area(me,uvn):
     n=len(me.loops);u=np.empty(n*2,'f');me.uv_layers[uvn].data.foreach_get('uv',u);u=u.reshape(-1,2);me.calc_loop_triangles();lt=np.empty(len(me.loop_triangles)*3,'i');me.loop_triangles.foreach_get('loops',lt);q=u[lt.reshape(-1,3)];d1=q[:,1]-q[:,0];d2=q[:,2]-q[:,0];return np.abs(d1[:,0]*d2[:,1]-d1[:,1]*d2[:,0]).sum()/2
 def unwrap(o):
@@ -55,12 +56,12 @@ def unwrap(o):
     l=me.uv_layers['bake'];sc_=o.matrix_world.to_scale();wa=sum(p.area for p in me.polygons)*sc_.x*sc_.y;k=math.sqrt(wa/max(area(me,'bake'),1e-9))*dens(o)
     u=np.empty(len(me.loops)*2,'f');l.data.foreach_get('uv',u);l.data.foreach_set('uv',u*k)
 AT=[]
-for nm,grp in(('a',A),('b',B)):
+for nm,grp in(('a',A),('b',B),('c',C_)):
     for o in grp:
         unwrap(o);g=o.data.attributes.new('kind','FLOAT','POINT');g.data.foreach_set('value',np.full(len(o.data.vertices),kind(o),'f'))
     sel(*grp);bpy.ops.object.join();o=vl.objects.active;o.name='atlas_'+nm;bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
     o.data.uv_layers.active=o.data.uv_layers['bake'];bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.select_all(action='SELECT')
-    bpy.ops.uv.pack_islands(rotate=True,scale=True,margin_method='FRACTION',margin=1.6/4096,shape_method='AABB' if nm=='b' else 'CONVEX');bpy.ops.object.mode_set(mode='OBJECT');AT.append((nm,o));log('packed',nm,len(o.data.polygons),'faces, filled %.0f%%'%(100*area(o.data,'bake')))
+    bpy.ops.uv.pack_islands(rotate=True,scale=True,margin_method='FRACTION',margin=1.6/4096,shape_method='AABB' if nm!='a' else 'CONVEX');bpy.ops.object.mode_set(mode='OBJECT');AT.append((nm,o));log('packed',nm,len(o.data.polygons),'faces, filled %.0f%%'%(100*area(o.data,'bake')))
 
 # ---- bake ----
 def dn(col,alb,nor):
@@ -136,7 +137,7 @@ for o in firs:
     mi=np.empty(len(o.data.polygons),'i');o.data.polygons.foreach_get('material_index',mi);lv=np.empty(len(o.data.loops),'i');o.data.loops.foreach_get('vertex_index',lv);pi=np.repeat(np.arange(len(mi)),[p.loop_total for p in o.data.polygons]);q[lv]=[10+[j for j,s in enumerate(('twigs','dead','branches')) if s in o.data.materials[k].name][0] for k in mi[pi]];g.data.foreach_set('value',q)
 sel(*firs);bpy.ops.object.join();F=vl.objects.active;bpy.ops.object.transform_apply(location=True,rotation=True,scale=True);q=np.empty(len(F.data.vertices)*4,'f');F.data.color_attributes['lit'].data.foreach_get('color',q);pack(F,'mesh-fir','UVMap',True,np.round(np.sqrt(np.clip(q.reshape(-1,4)[:,:3]/r,0,1))*255))
 # things that shine by themselves, and the colours of the scanned firs
-for o in glow:g=o.data.attributes.new('kind','FLOAT','POINT');g.data.foreach_set('value',np.full(len(o.data.vertices),20 if 'paper' in o.name else 22 if 'gap' in o.name else 24 if 'flowtub' in o.name else 23 if 'flow' in o.name else 21,'f'))
+for o in glow:g=o.data.attributes.new('kind','FLOAT','POINT');g.data.foreach_set('value',np.full(len(o.data.vertices),25 if 'glowpaper' in o.name else 20 if 'paper' in o.name else 22 if 'gap' in o.name else 24 if 'flowtub' in o.name else 23 if 'flow' in o.name else 21,'f'))
 sel(*glow);bpy.ops.object.join();GL_=vl.objects.active;bpy.ops.object.transform_apply(location=True,rotation=True,scale=True);pack(GL_,'mesh-glow','UVMap')
 glow=[GL_]
 def firtex():
@@ -162,7 +163,7 @@ def pano(n,p,w,h,spp,q=88):
     im=bpy.data.images.load(sc.render.filepath);im.colorspace_settings.name='Non-Color';a=np.empty(w*h*4,'f');im.pixels.foreach_get(a);save(a.reshape(h,w,4)[:,:,:3],n,q)
 pano('env',(0,.3,.5),1024,512,SPP*2)
 for o in [AT[0][1],F,water,GL_]:o.visible_camera=False
-gone=AT[1][1]
+AT[2][1].hide_render=True;gone=AT[1][1]
 # keep only the far slope and far firs in this one
 gone.hide_render=True;M=scene.Mesh();xs=np.linspace(-75,75,90);ys=np.linspace(-60,60,110);P=[(x,y,scene.ground(x,y)+.3) for x in xs for y in ys];Fq=[(i*110+j,(i+1)*110+j,(i+1)*110+j+1,i*110+j+1) for i in range(89) for j in range(109)];M.add(P,Fq,[[(0,0)]*4 for _ in Fq]);sl=M.make('farslope',bpy.data.materials['snow'],True,angle=180)
 pano('far',(0,-1.5,1.6),4096 if DRAFT else 6144,2048 if DRAFT else 3072,max(12,SPP//2),90)
