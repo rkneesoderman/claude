@@ -7,12 +7,16 @@ A place to sit and relax in VR. You're in a chair, with a glass tank of water yo
 **18 rooms:** Pool hall, Level 0, Level 1, Flooded Windows, Waterslides, Blue Arches, The Train, Travel Bus, Empty Mall, The Flight, Airport, Dark Suburbs, Ray Lab, DORFic, Dark Aero, Aqua Aero, Frutiger Metro and Frutiger Aero.
 
 - **The Train** is a 47 km loop with five stops, a valley in Japan, screen games, outside views and a cab you can drive from.
-- **Travel Bus** is a 25 km road trip with Cry Man driving: a city, a suspension bridge, a beach town, rainy mountains, a Level 0 tunnel, a diner, desert and a night drive back. It has screen games, five views and a driver's seat.
+- **Travel Bus** is a 25 km road trip with Cry Man driving: a city, a suspension bridge, a beach town, rainy mountains, a Level 0 tunnel, a diner, desert and a night drive back. It has screen games, five views, a driver's seat, and a can of Tears of Lemon you can pick up and drink. It never runs out.
 - **The Flight** is a window seat from the gate to landing, about 14 minutes, over the same city and countryside.
 
 ![Japan on the train line](japan.jpg)
 
 ![The Travel Bus](travel-bus.jpg)
+
+You can skip to any part of the train, bus or plane ride: press Skip ahead on the seat screen, point at the line on its map, or use the buttons on the page. Japan is on the train.
+
+![Lemonade, the train map and skipping](lemonade-and-skipping.jpg)
 
 ## Running it
 
