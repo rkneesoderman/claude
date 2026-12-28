@@ -15,19 +15,19 @@ function makeSpring(ac,at){
   const ready=TAPE.then(([mp3,idx])=>ac.decodeAudioData(mp3.slice(0)).then(b=>{
     const d=b.getChannelData(0),sr=b.sampleRate;let i=0,z=0,m=0;for(;i<sr*.24;i++)if(Math.abs(d[i])>m){m=Math.abs(d[i]);z=i}const skew=z-.1*sr;
     for(const k in idx){const s=Math.round(idx[k][0]*sr+skew),n=Math.round(idx[k][1]*sr),c=ac.createBuffer(1,n,sr);c.copyToChannel(d.subarray(s,s+n),0);C[k]=c;const w=k.match(/^(dip|big|snow|wood|shake)\d*$/);if(w)(sets[w[1]]??=[]).push(c)}
-    loop('pour',.85,place([at[0],.05,at[2]],1));loop('pour',.32,place(PAIL,.7,1.3),1.22,4);
-    loop('laps',.26,place([1.9,0,-1.4],1.6));loop('laps',.22,place([-.6,0,.9],1.4),.91,6);
-    loop('fire',1.6,place(STOVE,.9,1.5,house));
-    const w=ac.createGain();w.gain.value=.3;w.connect(yard);for(const[x,r,o]of[[-.8,1,0],[.8,.94,13]]){const n=side(x);n.disconnect();n.connect(w);loop('wind',.5,n,r,o)}gust={g:w.gain,t:0};
+    loop('pour',.3,place([at[0],.05,at[2]],.8,1.3));loop('pour',.12,place(PAIL,.6,1.5),1.22,4);
+    loop('laps',.10,place([1.9,0,-1.4],1.3));loop('laps',.09,place([-.6,0,.9],1.2),.91,6);
+    loop('fire',1.2,place(STOVE,.9,1.5,house));
+    const w=ac.createGain();w.gain.value=.08;w.connect(yard);for(const[x,r,o]of[[-.8,1,0],[.8,.94,13]]){const n=side(x);n.disconnect();n.connect(w);loop('wind',.5,n,r,o)}gust={g:w.gain,t:0};
   }));ready.catch(e=>console.error('No sound:',e));
   // water round a hand: silent unless the hand moves, brighter the faster it goes
   function swish(k,p,v){let h=hands[k];if(!h){if(!p||!C.swish)return;const f=ac.createBiquadFilter(),g=ac.createGain(),n=place(p,.6);f.type='lowpass';g.gain.value=0;f.connect(g).connect(n);loop('swish',1,f,.95+Math.random()*.1,Math.random()*4);h=hands[k]={g,f,n}}
-    const t=now();h.g.gain.setTargetAtTime(p?Math.pow(v,1.4)*1.1:0,t,p?.05:.14);h.f.frequency.setTargetAtTime(450+v*v*6500,t,.07);if(p)AX.forEach((a,i)=>h.n[a].setTargetAtTime(p[i],t,.03))}
+    const t=now();h.g.gain.setTargetAtTime(p?Math.pow(v,1.4)*.6:0,t,p?.05:.14);h.f.frequency.setTargetAtTime(450+v*v*6500,t,.07);if(p)AX.forEach((a,i)=>h.n[a].setTargetAtTime(p[i],t,.03))}
   return{ready,swish,mute(m){out.gain.setTargetAtTime(m?0:.9,now(),.3)},
-    shake:(p,z)=>once('shake',p,1.1*Math.sqrt(z),1/Math.sqrt(z),1.4),
-    thump:(p,v,boards)=>once(boards?'wood':'snow',p,v*3.6,boards?.85:.72,1.4),
-    step:(p,on)=>once(on,p,on==='wood'?.8:1,1,1.6),
-    dip(p,v,y=0){const t=now();if(t-lastDip<.12)return;lastDip=t;const q=[p[0],y,p[1]];if(v>=.65)once('big',q,v*1.1,1,1.4);else once('dip',q,.35+v*1.1,1.12-v*.25,1.4)},
+    shake:(p,z)=>once('shake',p,.6*Math.sqrt(z),1/Math.sqrt(z),1.4),
+    thump:(p,v,boards)=>once(boards?'wood':'snow',p,v*2,boards?.85:.72,1.4),
+    step:(p,on)=>once(on,p,on==='wood'?.42:.5,1,1.6),
+    dip(p,v,y=0){const t=now();if(t-lastDip<.12)return;lastDip=t;const q=[p[0],y,p[1]];if(v>=.65)once('big',q,v*.75,1,1.4);else once('dip',q,.2+v*.75,1.12-v*.25,1.4)},
     listen(m){const l=ac.listener,v=[m[12],m[13],m[14],-m[8],-m[9],-m[10],m[4],m[5],m[6]],t=now();ear=v;if(l.positionX)['positionX','positionY','positionZ','forwardX','forwardY','forwardZ','upX','upY','upZ'].forEach((k,i)=>l[k].value=v[i]);else{l.setPosition(v[0],v[1],v[2]);l.setOrientation(...v.slice(3))}
       const i=Math.abs(v[0])<3.6&&v[2]>6.4&&v[2]<12?1:0;if(i!==inside){const s=inside<0?.001:.25;inside=i;yard.frequency.setTargetAtTime(i?1500:18000,t,s);house.gain.setTargetAtTime(i?1:.35,t,s)}
-      if(gust&&t>gust.t){const s=3+Math.random()*7;gust.t=t+s;gust.g.setTargetAtTime(.25+Math.pow(Math.random(),1.6)*.95,t,s*.4)}}}} // gusts come and go with no beat
+      if(gust&&t>gust.t){const s=3+Math.random()*7;gust.t=t+s;gust.g.setTargetAtTime(.05+Math.pow(Math.random(),1.6)*.16,t,s*.4)}}}} // gusts come and go with no beat
