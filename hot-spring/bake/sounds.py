@@ -6,7 +6,7 @@ import json, os, subprocess, sys, urllib.request
 import numpy as np
 SR = 44100
 A = 'https://archive.org/download/'
-SRC = {  # all CC0 or marked public domain; credits in REFERENCES.md
+SRC = {  # CC0 or marked public domain, but for the macaques; credits in REFERENCES.md
  'pour': A+'Red_Library_Water_2/R27-10-Water%20Pours%20into%20Tub.wav',
  'tub': A+'Red_Library_Water_2/R27-11-Water%20Splash%20Into%20and%20Out%20of%20Tub..wav',
  'heavy': A+'Red_Library_Water_2/R27-12-Heavy%20Splashing%20in%20Water.wav',
@@ -15,6 +15,8 @@ SRC = {  # all CC0 or marked public domain; credits in REFERENCES.md
  'hollow': A+'Red_Library_Footsteps_2/R10-43-Footsteps%20on%20Hard%20Hollow%20Floor.wav',
  'snow': A+'Red_Library_Footsteps_2/R10-35-Footsteps%20in%20Deep%20Snow.wav',
  'wind': A+'aporee_37592_43037/170806JindrichoviceAldertreeswind02.mp3',
+ 'cooa': 'https://pmc-oa-opendata.s3.amazonaws.com/PMC4994087.1/srep32042-s2.wav',
+ 'coob': 'https://pmc-oa-opendata.s3.amazonaws.com/PMC4994087.1/srep32042-s3.wav',  # CC BY 4.0
  'fire': A+'aporee_60408_69386/945ABWOJCIECHOWICEfireplacecloserecordingat2127221201004.wav'}
 src = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else 'baked'; got = {}
 
@@ -46,15 +48,20 @@ def shot(k, a, n, level, lo=60, hi=15000, rise=.006, fall=.35):
     x = cut(k, a, n, lo, hi); t = np.arange(len(x))/SR; x = x*np.minimum(1, t/rise)*np.clip((n-t)/(n*fall), 0, 1)**1.5; return x*level/abs(x).max()
 
 P = {}
-P['pour'] = trickle(loop('pour', 11, 9, .16, 220, 3000, even=1.5), 2); P['pour'] *= .10/rms(P['pour']); P['pour'] = np.tanh(P['pour']/.7)*.7
+P['pour'] = trickle(loop('pour', 11, 9, .16, 200, 4800, even=1.5), 2); P['pour'] *= .10/rms(P['pour']); P['pour'] = np.tanh(P['pour']/.4)*.4
 P['laps'] = trickle(loop('laps', 3, 15, .13, 160, 2200, even=3), 1.5); P['laps'] *= .10/rms(P['laps']); P['laps'] = np.tanh(P['laps']/.7)*.7
-P['wind'] = loop('wind', 19, 26, .13, 50, 1300, even=6)
+P['wind'] = loop('wind', 19, 26, .13, 50, 2000, even=6)
 P['fire'] = loop('fire', 50, 15, .06, 110, even=5)
 P['swish'] = loop('heavy', 19.3, 5, .15, 120, even=.8)
 for i, (a, n) in enumerate([(8.62, .55), (11.22, .6), (17.34, .85), (18.62, .75), (24.68, .9), (29.36, .5), (40.0, .8), (50.9, .8)]): P[f'dip{i}'] = shot('rhythm', a, n, .7, 120)
 for i, (a, n) in enumerate([(4.12, 1.3), (31.84, 1.5)]): P[f'big{i}'] = shot('tub', a, n, .85, 70)
 for i, (a, n) in enumerate([(3.96, .6), (4.78, .7), (7.74, .6), (14.32, .7), (28.5, .5), (33.3, .45), (38.8, .7), (52.04, .45)]): P[f'snow{i}'] = shot('snow', a, n, .6, 70, 9000)
 for i, a in enumerate([2.56, 5.72, 8.62, 9.34, 9.98, 14.68]): P[f'wood{i}'] = shot('hollow', a, .34, .6, 60, 1500, .004, .6)  # soft: bare feet, not shoes
+# contact calls of two Japanese macaques, seven each, split at the silences between them
+for v in 'ab':
+    d = load('coo'+v); on = np.abs(d) > 1e-3; e = np.flatnonzero(on); cuts = np.split(e, np.flatnonzero(np.diff(e) > SR//10)+1)
+    for i, c in enumerate(c for c in cuts if len(c) > SR//4):
+        y = d[c[0]:c[-1]+1].copy(); t = np.arange(len(y))/SR; T = len(y)/SR; y *= np.minimum(1, t/.03)*np.clip((T-t)/.12, 0, 1); y = np.concatenate([y, np.zeros(SR//50)]); P[f'coo{v}{i}'] = y*.6/abs(y).max()
 # a wet coat shaken: the same splashing, chopped by the body's own beat (see 'shake' in monkey.js)
 x = cut('heavy', 20, 2.7, 300); t = np.arange(len(x))/SR
 def r(a, b): u = np.clip((t-a)/(b-a), 0, 1); return u*u*(3-2*u)

@@ -30,7 +30,7 @@ The changing house, the lantern path and the inn are in `bake/scene.py`, lit int
 
 ## Sound, snow and steam
 
-`sound.js` plays recordings, not made-up noise. `bake/sounds.py <folder>` fetches them, cuts out the good parts, joins the loops and writes one strip, `baked/sounds.mp3`, with `sounds.json` saying where each piece lies. Water, laps and the stove loop where they stand; wind comes and goes with no fixed beat; splashes, footsteps and landings pick a different take each time. Indoors, everything outside is muffled.
+`sound.js` plays recordings, not made-up noise. `bake/sounds.py <folder>` fetches them, cuts out the good parts, joins the loops and writes one strip, `baked/sounds.mp3`, with `sounds.json` saying where each piece lies. Water, laps and the stove loop where they stand; wind comes and goes with no fixed beat; splashes, footsteps and landings pick a different take each time. Indoors, everything outside is muffled. `chatter` in `main.js` lets a monkey call now and then, often with an answer, each in its own voice, and lets snow slide off a branch.
 
 When a headset cannot keep up (`level`), snow and steam thin out step by step instead of vanishing at once.
 
