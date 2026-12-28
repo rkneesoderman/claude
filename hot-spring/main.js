@@ -4,7 +4,7 @@ const $=i=>document.getElementById(i),canvas=$('c'),fail=t=>{$('msg').textConten
 const gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance',xrCompatible:!!navigator.xr});
 let TIP=$('tip').textContent;const touchy=matchMedia('(pointer:coarse)').matches,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),Q=new URLSearchParams(location.search);
-if(touchy)$('tip').textContent=TIP='Drag to look around. Tap the floor, the snow path or the water to walk there. The way you came in is behind you. Once you are in, drag across the water near you to stir it.';
+if(touchy)$('tip').textContent=TIP='Drag to look around. Tap the floor, the snow path or the water to walk there. The binoculars on the stool work too. Once you are in, drag across the water near you to stir it.';
 if(!gl)fail('This page needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari.');else start();
 function start(){
 // ---------- GPU ----------
@@ -12,7 +12,7 @@ function program(vs,fs){const p=gl.createProgram(),sh=[[gl.VERTEX_SHADER,vs],[gl
   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(sh.map(h=>gl.getShaderInfoLog(h)).join('\n')||gl.getProgramInfoLog(p));
   const u={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const a=gl.getActiveUniform(p,i).name.replace('[0]','');u[a]=gl.getUniformLocation(p,a)}return{p,u}}
 const small=touchy||/Quest|OculusBrowser|Pico|Wolvic|Mobile VR|Android/i.test(navigator.userAgent)||Q.has('lite'); // headsets and phones only ever load the light version
-let X;try{X={statL:program(VS_LITE,FS_LSTAT),firL:program(VS_LITE,FS_LFIR),skyL:program(VS_LSKY,FS_LSKY),waterL:program(VS_LWATER,FS_LWATER),steamL:program(VS_LSTEAM,FS_LSTEAM),glow:program(VS_MESH,FS_GLOW),flake:program(VS_FLAKE,FS_FLAKE),monkey:program(VS_MONKEY,FS_MONKEY),shade:program(VS_SHADE,FS_SHADE),ball:program(VS_BALL,FS_BALL),spray:program(VS_SPRAY,FS_SPRAY),pour:program(VS_POUR,FS_POUR),hand:program(VS_HAND,FS_HAND),sim:program(VS_SIM,FS_SIM)};
+let X;try{X={statL:program(VS_LITE,FS_LSTAT),firL:program(VS_LITE,FS_LFIR),skyL:program(VS_LSKY,FS_LSKY),waterL:program(VS_LWATER,FS_LWATER),steamL:program(VS_LSTEAM,FS_LSTEAM),glow:program(VS_MESH,FS_GLOW),flake:program(VS_FLAKE,FS_FLAKE),monkey:program(VS_MONKEY,FS_MONKEY),shade:program(VS_SHADE,FS_SHADE),ball:program(VS_BALL,FS_BALL),spray:program(VS_SPRAY,FS_SPRAY),pour:program(VS_POUR,FS_POUR),hand:program(VS_HAND,FS_HAND),bino:program(VS_BINO,FS_BINO),scope:program(VS_SCOPE,FS_SCOPE),sim:program(VS_SIM,FS_SIM)};
   if(!small)Object.assign(X,{stat:program(VS_MESH,FS_STATIC),fir:program(VS_MESH,FS_FIR),sky:program(VS_FULL,FS_SKY),
   statM:program(VS_MESH,FS_LINEAR(FS_STATIC)),firM:program(VS_MESH,FS_LINEAR(FS_FIR)),glowM:program(VS_MESH,FS_LINEAR(FS_GLOW)),skyM:program(VS_FULL,FS_LINEAR(FS_SKY)),
   water:program(VS_MESH,FS_WATER),handM:program(VS_HAND,FS_LINEAR(FS_HAND)),monkeyM:program(VS_MONKEY,FS_LINEAR(FS_MONKEY)),steam:program(VS_STEAM,FS_STEAM)})}catch(e){console.error(e);return fail('This graphics chip could not draw the hot spring.')}
@@ -142,6 +142,32 @@ const frameOf=(x,y,z,p)=>new Float32Array([...x,0,...y,0,...z,0,...p,1]),cross=(
 const wrist=(f,back,p)=>{const z=V.norm(f).map(a=>-a),x=V.norm(cross(back,z)),y=cross(z,x);return frameOf(x,y,z,p)};
 const GRIP={};for(const[k,s]of[['left',-1],['right',1]]){const f=V.norm([0,-.55,-.83]);GRIP[k]=wrist(f,[s,0,0],V.add([s*.028,0,0],f,-.085))}
 
+// ---------- binoculars. They lie on the stool; in a headset they hang from your neck ----------
+const REST=(()=>{const m=pose(.55,0,[1.24,.549,4.30]);return m})(),bino={m:REST,by:null,on:false,k:0,z:4,zs:4,neck:null,yaw:null},binoMesh=(()=>{const f=binoShape(),mk=(d,n)=>{const a=gl.createVertexArray(),b=gl.createBuffer(),A=gl.ARRAY_BUFFER;gl.bindVertexArray(a);gl.bindBuffer(A,b);gl.bufferData(A,d,n?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);[[3,0],[3,12],[1,24]].forEach(([k,o],i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,k,gl.FLOAT,false,28,o)});gl.bindVertexArray(null);return{a,b}};return{...mk(f),n:f.length/7,strap:mk(new Float32Array(2*8*6*7),1)}})();
+const zoomed=()=>bino.k>0?bino.zs:1,ID=pose(0,0,[0,0,0]);
+function lookThrough(dt){const b=bino;b.zs*=Math.exp(Math.log(b.z/b.zs)*(1-Math.exp(-dt*9)));b.k=b.on?Math.min(1,b.k+dt*(calm?99:5)):session?0:Math.max(0,b.k-dt*(calm?99:8))}
+function setBino(v){bino.on=v;$('bino').setAttribute('aria-pressed',v);$('zoom').hidden=!v;document.querySelector('header').hidden=v;setZoom(4);if(v)stir.to=null}
+function setZoom(z){bino.z=z;$('zoom').textContent=z<6?'Zoom 8×':'Zoom 4×'}
+// one hand's part: a squeeze (or a pinch) near them takes hold, letting go leaves them on the strap. The trigger changes how much they magnify
+function holdBino(s,h,J,frame,M){const b=s.gamepad?.buttons||[],shut=s.hand?!!h.pinch:(b[1]?.value||0)>.6||!!b[1]?.pressed,mid=J&&V.add(pos(J[10]),V.sub(pos(J[11]),pos(J[10])),.5),near=mid&&V.len(V.sub(mid,pos(bino.m)))<.22;
+  if(shut&&!h.shut&&near&&!bino.by){bino.by=s;h.buzz(.4,40)}else if(!shut&&bino.by===s){bino.by=null}h.shut=shut;h.near=near;
+  if(bino.by!==s||!mid)return;const q=!s.hand&&s.targetRaySpace&&frame.getPose(s.targetRaySpace,refSpace),aim=q?mmul(M,q.transform.matrix):null;bino.hand={mid,aim,side:s.handedness==='left'?1:-1};
+  const t=!s.hand&&(b[0]?.value||0)>.6;if(t&&!h.trig){setZoom(bino.z<6?8:4);h.buzz(.25,25)}h.trig=t}
+function carryBino(head,dt){const b=bino,p=pos(head),f=fwd(head),X=[head[0],head[1],head[2]],Y=[head[4],head[5],head[6]];if(b.by&&!hands.some(h=>h.src===b.by))b.by=null;
+  const fy=Math.atan2(-f[0],-f[2]);if(b.yaw===null||Math.abs(f[1])<.85){const d=b.yaw===null?0:Math.atan2(Math.sin(fy-b.yaw),Math.cos(fy-b.yaw));b.yaw=b.yaw===null?fy:b.yaw+d*(1-Math.exp(-dt*4))}
+  const F=[-Math.sin(b.yaw),0,-Math.cos(b.yaw)],R=[-F[2],0,F[0]],chest=V.add(V.add(p,F,.17),[0,1,0],-.40);b.neck=[V.add(V.add(p,R,-.085),[0,1,0],-.19),V.add(V.add(p,R,.085),[0,1,0],-.19)];
+  if(b.by&&b.hand){const{mid,aim,side}=b.hand,E=V.add(p,f,.05),d=V.len(V.sub(mid,E)),w=1-clamp((d-.16)/.25,0,1),mix=(a,c,t)=>a.map((x,i)=>x+(c[i]-x)*t),x0=aim?[aim[0],aim[1],aim[2]]:X,y0=aim?[aim[4],aim[5],aim[6]]:Y;
+    const was=b.on;b.on=d<(b.on?.29:.22);if(b.on!==was)hands.find(h=>h.src===b.by)?.buzz(.2,20);
+    const y=V.norm(mix(y0,Y,w)),z=V.norm(cross(mix(x0,X,w),y)),x=cross(y,z);b.m=frameOf(x,y,z,mix(V.add(V.add(mid,x,side*.045),y,.012),V.add(p,f,.10),w*w))}
+  else{b.on=false;const z=[0,1,0].map((v,i)=>v*.97-F[i]*.24),y=V.norm(cross(z,R)),m=frameOf(R,y,V.norm(z),chest);b.m=m}}
+function paintBino(use,eye,VP){if(bino.k>0)return;const p=pos(bino.m),b=[p[0]-.1,p[1]-.1,p[2]-.1,p[0]+.1,p[1]+.1,p[2]+.1];if(!session&&(!seen(b,VP)||walled(b,eye)))return;const u=use('bino');gl.uniformMatrix4fv(u.uM,false,bino.m);gl.bindVertexArray(binoMesh.a);gl.drawArrays(gl.TRIANGLES,0,binoMesh.n);
+  if(!session||!bino.neck)return;const o=[],m=bino.m,at=s=>[m[12]+m[0]*s*.0555+m[4]*.004+m[8]*.012,m[13]+m[1]*s*.0555+m[5]*.004+m[9]*.012,m[14]+m[2]*s*.0555+m[6]*.004+m[10]*.012]; // the strap: slack hangs, a stretch pulls it straight
+  bino.neck.forEach((n,i)=>{const a=at(i?1:-1),l=V.len(V.sub(n,a)),sag=Math.sqrt(Math.max(0,.36*.36-l*l))*.42,P=t=>{const q=V.add(a,V.sub(n,a),t);q[1]-=sag*4*t*(1-t);return q};let q=null;for(let k=0;k<=8;k++){const c=P(k/8),d=V.sub(P(k/8+.05),P(k/8-.05)),s=V.norm(cross(d,V.sub(eye,c))),nn=V.norm(cross(s,d)),r=[V.add(c,s,.005),V.add(c,s,-.005),nn];if(q)for(const[v,w]of[[q[0],q[2]],[q[1],q[2]],[r[1],nn],[q[0],q[2]],[r[1],nn],[r[0],nn]])o.push(...v,...w,0);q=r}});
+  gl.uniformMatrix4fv(u.uM,false,ID);gl.bindVertexArray(binoMesh.strap.a);gl.bindBuffer(gl.ARRAY_BUFFER,binoMesh.strap.b);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(o));gl.drawArrays(gl.TRIANGLES,0,o.length/7)}
+// the black round the picture goes down first, so nothing is worked out behind it; its soft edge comes last
+function rounds(P,x,y,w,h,last){const{p,u}=X.scope,wide=!session&&w>h*1.25,r=(session?.56*P[5]/bino.zs*h/2:Math.min(h*.46,w*(wide?.30:.47)))*(1-(1-bino.k)**2);gl.useProgram(p);gl.uniform2f(u.uC,x+w/2*(1-P[8]),y+h/2*(1-P[9]));gl.uniform1f(u.uR,r);gl.uniform1f(u.uTwo,wide?r*.62:0);gl.uniform1f(u.uLast,last);gl.bindVertexArray(empty);
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);if(last){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}else gl.disable(gl.BLEND);gl.depthMask(!last);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthMask(true);gl.disable(gl.BLEND)}
+
 // ---------- the monkey ----------
 let troop=null,apeMesh=null;const pad=new Float32Array(49*4);
 function skinned(q){const a=gl.createVertexArray(),A=gl.ARRAY_BUFFER;gl.bindVertexArray(a);gl.bindBuffer(A,gl.createBuffer());gl.bufferData(A,raw(q.v),gl.STATIC_DRAW);
@@ -168,7 +194,7 @@ function monkey(ape,i){const o=ape.out,k_=o.size;
   if(o.inWater){const c=o.chest,h=o.hip;move('ape0'+i,h[0],-.06,h[2],.12*k_,.035*k_);move('ape1'+i,c[0],Math.min(c[1],.02)-.03,c[2],.10*k_,.035*k_);if(!ape.was){snd?.dip([c[0],c[2]],.7);if(!sim)ring(c[0],c[2],.2)}}ape.was=o.inWater;
   if(o.snow&&!o.inWater){const p=o.p,f=V.norm([o.chest[0]-o.hip[0],0,o.chest[2]-o.hip[2]]),l=Math.hypot(o.chest[0]-o.hip[0],o.chest[2]-o.hip[2])+.16*k_;for(let y=0;y<7;y++)for(let x=0;x<7;x++){const u=x/3-1,v=y/3-1,k=(y*7+x)*4,X=p[0]+(-f[2]*u*.24*k_+f[0]*v*l),Z=p[2]+(f[0]*u*.24*k_+f[2]*v*l);pad[k]=X;pad[k+1]=troop.ground(X,Z)+.012;pad[k+2]=Z;pad[k+3]=Math.max(0,1-Math.hypot(u,v))}
     gl.bindBuffer(gl.ARRAY_BUFFER,apeMesh[i].buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,pad)}}
-function paintMonkeys(use,mirrored,eye,VP){troop.list.forEach((m,i)=>{const p=m.out.p,b=[p[0]-.45,p[1]-.45,p[2]-.45,p[0]+.45,p[1]+.45,p[2]+.45];if(m.out.on&&seen(b,VP)&&!walled(b,eye))paintMonkey(use,mirrored,m.out,apeMesh[i],Math.hypot(...V.sub(m.out.p,eye)))})}
+function paintMonkeys(use,mirrored,eye,VP){troop.list.forEach((m,i)=>{const p=m.out.p,b=[p[0]-.45,p[1]-.45,p[2]-.45,p[0]+.45,p[1]+.45,p[2]+.45];if(m.out.on&&seen(b,VP)&&!walled(b,eye))paintMonkey(use,mirrored,m.out,apeMesh[i],Math.hypot(...V.sub(m.out.p,eye))/zoomed())})}
 function paintMonkey(use,mirrored,o,apeMesh,far){if(o.ball){const u=use('ball');gl.uniform4f(u.uBall,...o.ball.p,o.ball.r);gl.uniform1f(u.uSpin,o.ball.q);gl.uniform1f(u.uFade,o.fade);gl.bindVertexArray(empty);gl.drawArrays(gl.TRIANGLES,0,14*8*6)}
   if(!mirrored&&o.snow&&!o.inWater){const u=use('shade');gl.uniform1f(u.uA,.62*o.fade);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.bindVertexArray(apeMesh.pad);gl.drawElements(gl.TRIANGLES,216,gl.UNSIGNED_SHORT,0);gl.depthMask(true);gl.disable(gl.BLEND)}
   const u=use('monkey'),n=mirrored?2:light()?(session&&level>0?far>3?1:2:far>6?2:far>3?3:4):far>7?6:9;gl.uniform1f(u.uSize,o.size);gl.uniformMatrix4fv(u.uJ,false,o.J);gl.uniform1f(u.uCoat,n-1);gl.uniform1f(u.uWet,o.wet);gl.uniform1f(u.uSway,o.sway||0);gl.uniform1f(u.uBlink,o.blink);gl.uniform1f(u.uFade,o.fade);gl.bindVertexArray(apeMesh.a);gl.drawElementsInstanced(gl.TRIANGLES,apeMesh.n,gl.UNSIGNED_SHORT,0,n)}
@@ -189,6 +215,7 @@ function scene(cam,P,eye,clip,mirrored){
   u=use('fir');bind(u,'uFir',2,Tx.fir,gl.TEXTURE_2D_ARRAY);gl.uniform1f(u.uR,D.range.fir);if(!mirrored&&!light())gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);if(level<2||!session)draw(u,'mesh-fir');gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   if(troop)paintMonkeys(use,mirrored,eye,VP);
   if(sprayOn>0&&!mirrored){const u=use('spray');gl.uniform4fv(u.uD,sprayD);gl.uniform4fv(u.uV,sprayV);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.bindVertexArray(empty);gl.drawArrays(gl.TRIANGLES,0,SPRAY*6);gl.depthMask(true);gl.disable(gl.BLEND)}
+  if(!mirrored)paintBino(use,eye,VP);
   if(shown.length&&HD){if(!mirrored)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);paintHands(use,0);gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)}
   return{use,draw}}
 function paintHands(use,under){const u=use('hand');gl.uniform1f(u.uUnder,under);for(const{H,J}of shown){gl.uniformMatrix4fv(u.uJ,false,J);gl.bindVertexArray(H.a);gl.drawElements(gl.TRIANGLES,H.n,gl.UNSIGNED_SHORT,0)}}
@@ -198,37 +225,39 @@ function drawView(cam,P,fb,x,y,w,h,slot=0){
   if(mirrorOn&&!light()&&eye[1]>.02){ // the world upside down under the water
     has=1;sizeMirror(m,Math.max(2,w>>1),Math.max(2,h>>1));gl.bindFramebuffer(gl.FRAMEBUFFER,m.f);gl.viewport(0,0,m.w,m.h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const s=scene(cam,P,[eye[0],-eye[1],eye[2]],0,true);sky(s.use,cam,P,-1)}
-  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(x,y,w,h);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(x,y,w,h);if(bino.k>0)rounds(P,x,y,w,h,0);
   const{use,draw}=scene(cam,P,eye,-9,false);sky(use,cam,P,1);
   let u=use('water');bind(u,'uLit',4,Tx.wl);bind(u,'uMir',6,m.t);gl.uniform1f(u.uHasMir,has);gl.uniform1f(u.uLitR,D.range.waterlight);gl.uniform2f(u.uRes,w,h);gl.uniform2f(u.uOrg,x,y);gl.uniform4fv(u.uRing,rings);gl.uniform1f(u.uHasSim,sim?1:0);bind(u,'uSim',8,sim?sim[0].t:Tx.wl);gl.uniform3f(u.uSpout,...SPLASH);if(shown.length)gl.depthMask(false);draw(u,'mesh-water');gl.depthMask(true);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);if(shown.length&&HD)paintHands(use,1);gl.bindVertexArray(empty);u=use('pour');gl.uniform3f(u.uA,...SPOUT);gl.uniform3f(u.uDir,...FLOW);gl.uniform2f(u.uS,.40,1);gl.drawArrays(gl.TRIANGLES,0,14*22*6);gl.uniform3f(u.uA,5.70,1.158,4.66);gl.uniform3f(u.uDir,-.856,0,-.517);gl.uniform2f(u.uS,.248,.42);gl.drawArrays(gl.TRIANGLES,0,14*22*6);
-  gl.depthMask(false);if(!session||level<3){u=use('steam');bind(u,'uSmoke',7,Tx.smoke);const n=session&&level?[0,26,14][level]:light()?42:150;gl.uniform1f(u.uCount,n);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n)}
-  if(!calm){u=use('flake');gl.uniform1f(u.uH,h*P[5]);gl.drawArrays(gl.POINTS,0,session&&level?[0,5000,3200,1800][level]:light()?8000:22000)}
-  gl.depthMask(true);gl.disable(gl.BLEND)}
+  gl.depthMask(false);if(!session||level<3){u=use('steam');bind(u,'uSmoke',7,Tx.smoke);const n=session&&level?[0,26,14][level]:light()?42:150;gl.uniform1f(u.uCount,n);gl.uniform1f(u.uThin,bino.k>0?.28:1);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n)}
+  if(!calm){u=use('flake');gl.uniform1f(u.uH,h*P[5]/Math.sqrt(zoomed()));gl.drawArrays(gl.POINTS,0,session&&level?[0,5000,3200,1800][level]:light()?8000:22000)}
+  gl.depthMask(true);gl.disable(gl.BLEND);if(bino.k>0)rounds(P,x,y,w,h,1)}
 const SPOUT=[-2.63,.632,-1.285],FLOW=V.norm([1.73,0,.72]),SPLASH=[-2.63+FLOW[0]*.205,0,-1.285+FLOW[2]*.205];
 
 // ---------- screen controls ----------
-const proj=()=>{const a=innerWidth/innerHeight,f=1/Math.tan((a<1?76:58)*Math.PI/360),n=.05,r=90;return new Float32Array([f/a,0,0,0,0,f,0,0,0,0,(r+n)/(n-r),-1,0,0,2*r*n/(n-r),0])};
+const proj=()=>{const a=innerWidth/innerHeight,f=(session?1:zoomed())/Math.tan((a<1?76:58)*Math.PI/360),n=.05,r=90;return new Float32Array([f/a,0,0,0,0,f,0,0,0,0,(r+n)/(n-r),-1,0,0,2*r*n/(n-r),0])};
 function ray(e){const m=pose(me.yaw,me.pitch,me.p),P=proj(),x=(e.clientX/innerWidth*2-1)/P[0],y=(1-e.clientY/innerHeight*2)/P[5];return V.norm([m[0]*x+m[4]*y-m[8],m[1]*x+m[5]*y-m[9],m[2]*x+m[6]*y-m[10]])}
 const hitY=(d,y)=>{const t=(y-me.p[1])/d[1];return t>0&&t<14?[me.p[0]+d[0]*t,me.p[2]+d[2]*t]:null};
-canvas.onpointerdown=e=>{if(ptr)return;audio();canvas.focus();canvas.setPointerCapture(e.pointerId);ptr={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0};const T=me.sit==='tub',w=hitY(ray(e),T?TUBY:0);ptr.stir=!!w&&(T?overTub(...w)&&me.p[1]<TUBY+.5:rim(me.p[0],me.p[2])<1&&rim(...w)<1&&reach(w)<REACH);stir.y=T?TUBY:0;if(ptr.stir)stir.to=w};
+canvas.onpointerdown=e=>{if(ptr)return;audio();canvas.focus();canvas.setPointerCapture(e.pointerId);ptr={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0};if(bino.on)return;const T=me.sit==='tub',w=hitY(ray(e),T?TUBY:0);ptr.stir=!!w&&(T?overTub(...w)&&me.p[1]<TUBY+.5:rim(me.p[0],me.p[2])<1&&rim(...w)<1&&reach(w)<REACH);stir.y=T?TUBY:0;if(ptr.stir)stir.to=w};
 const REACH=1.7,reach=w=>Math.hypot(w[0]-me.p[0],w[1]-me.p[2]),stir={to:null,p:null,up:0,yaw:0};
-canvas.onpointermove=e=>{if(!ptr||e.pointerId!==ptr.id)return;const dx=e.clientX-ptr.x,dy=e.clientY-ptr.y;ptr.x=e.clientX;ptr.y=e.clientY;ptr.moved+=Math.abs(dx)+Math.abs(dy);if(ptr.stir&&stir.y){const w=hitY(ray(e),TUBY);if(!w)return;const x=w[0]-TUB[0],z=w[1]-TUB[1],k=Math.min(1,.56/Math.hypot(x,z));stir.to=[TUB[0]+x*k,TUB[1]+z*k]}else if(ptr.stir){let w=hitY(ray(e),0);if(!w)return;const l=reach(w);if(l>REACH){const k=REACH/l;w=[me.p[0]+(w[0]-me.p[0])*k,me.p[2]+(w[1]-me.p[2])*k]}if(rim(...w)<.97)stir.to=w}else if(ptr.moved>6){me.yaw+=dx*.0032;me.pitch=clamp(me.pitch+dy*.0032,-1.4,1.4)}};
-canvas.onpointerup=canvas.onpointercancel=e=>{if(!ptr||e.pointerId!==ptr.id)return;if(ptr.moved<=6&&e.type==='pointerup'){const d=ray(e),w=hitY(d,0),k=hitY(d,DECK),b=hitY(d,TUBY);if(b&&Math.hypot(b[0]-TUB[0],b[1]-TUB[1])<.72&&me.p[2]<6.6){if(me.sit!=='tub')sit('tub');else if(ring(b[0],b[1],.25))snd?.dip(b,.5,TUBY)}else if(w&&rim(...w)<.97&&me.p[2]<6.6){if(ring(w[0],w[1],.2))snd?.dip(w,.5);troop?.startle([w[0],0,w[1]],.3);if(!me.sit)go(w)}else if(k){if(me.sit){sit(false);me.after=k}else go(k)}}ptr=null;stir.to=null};
+canvas.onpointermove=e=>{if(!ptr||e.pointerId!==ptr.id)return;const dx=e.clientX-ptr.x,dy=e.clientY-ptr.y;ptr.x=e.clientX;ptr.y=e.clientY;ptr.moved+=Math.abs(dx)+Math.abs(dy);if(ptr.stir&&stir.y){const w=hitY(ray(e),TUBY);if(!w)return;const x=w[0]-TUB[0],z=w[1]-TUB[1],k=Math.min(1,.56/Math.hypot(x,z));stir.to=[TUB[0]+x*k,TUB[1]+z*k]}else if(ptr.stir){let w=hitY(ray(e),0);if(!w)return;const l=reach(w);if(l>REACH){const k=REACH/l;w=[me.p[0]+(w[0]-me.p[0])*k,me.p[2]+(w[1]-me.p[2])*k]}if(rim(...w)<.97)stir.to=w}else if(ptr.moved>6){const g=.0032/Math.pow(zoomed(),.9);me.yaw+=dx*g;me.pitch=clamp(me.pitch+dy*g,-1.4,1.4)}};
+canvas.onpointerup=canvas.onpointercancel=e=>{if(!ptr||e.pointerId!==ptr.id)return;if(ptr.moved<=6&&e.type==='pointerup'&&!bino.on){const d=ray(e),o=V.sub(pos(REST),me.p),t=o[0]*d[0]+o[1]*d[1]+o[2]*d[2];if(t>0&&t<5&&!walled([1.1,.5,4.2,1.4,.6,4.4],me.p)&&V.len(V.sub(o,d.map(v=>v*t)))<.13){setBino(true);ptr=null;return}const w=hitY(d,0),k=hitY(d,DECK),b=hitY(d,TUBY);if(b&&Math.hypot(b[0]-TUB[0],b[1]-TUB[1])<.72&&me.p[2]<6.6){if(me.sit!=='tub')sit('tub');else if(ring(b[0],b[1],.25))snd?.dip(b,.5,TUBY)}else if(w&&rim(...w)<.97&&me.p[2]<6.6){if(ring(w[0],w[1],.2))snd?.dip(w,.5);troop?.startle([w[0],0,w[1]],.3);if(!me.sit)go(w)}else if(k){if(me.sit){sit(false);me.after=k}else go(k)}}ptr=null;stir.to=null};
 const go=w=>{const l=route(me.p,w);me.goal=l.shift()||null;me.route=l};
 // on a screen, dragging across water within arm's reach puts a hand in it
 function stirWater(dt){const s=stir;s.up+=((s.to&&ptr?.moved>2?0:1)-s.up)*(1-Math.exp(-dt*(s.to?16:7)));if(s.to){if(!s.p||s.up>.97)s.p=[...s.to];const k=1-Math.exp(-dt*20),dx=(s.to[0]-s.p[0])*k,dz=(s.to[1]-s.p[1])*k;s.p[0]+=dx;s.p[1]+=dz;
     const c=Math.cos(me.yaw),n=Math.sin(me.yaw);s.yaw+=(clamp((dx*c-dz*n)/Math.max(dt,.001)*.35,-.5,.5)-s.yaw)*(1-Math.exp(-dt*6))}
   if(!s.p||s.up>.97){if(s.h){snd?.swish('m',null,0);s.h=null}return}
   const y=me.yaw-s.yaw*.6,f=V.norm([-Math.sin(y),-.27,-Math.cos(y)]),W=wrist(f,[-Math.sin(y)*.4,1,-Math.cos(y)*.4],V.add([s.p[0],(s.y||0)+s.up*.16+.022,s.p[1]],f,-.135));s.h||={};const v=Math.min(1,(s.h.v||0)*.5),t=time*1.3,c=[.12,.10,.12,.15,.2].map((b,i)=>clamp(b+v*.16+.05*Math.sin(t-i*.55)+s.up*.35,0,1));putHand('m','right',HD.right.bend(ease(s.h,c,dt)).map(m=>mmul(W,m)),dt,s.h)}
-addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;keys.add(e.code);if(e.code==='KeyB')$('sit').click()});
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;keys.add(e.code);if(e.code==='KeyB')$('sit').click();if(e.code==='KeyF'&&!e.repeat)$('bino').click();if(e.code==='Escape'&&bino.on)setBino(false)});
+$('bino').onclick=()=>{audio();setBino(!bino.on)};$('zoom').onclick=()=>setZoom(bino.z<6?8:4);
+addEventListener('wheel',e=>{if(!bino.on||session||e.ctrlKey)return;e.preventDefault();setZoom(clamp(bino.z*Math.exp(-clamp(e.deltaY,-120,120)*.002),2.5,10))},{passive:false});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
 function sit(v){const was=me.sit;me.sit=v;$('tip').textContent=v==='tub'?'The wooden bath. Drag across the water to stir it. Drag higher up to look around.':v?'Drag across the water near you to run your hand through it. Drag higher up to look around.':TIP;$('sit').setAttribute('aria-pressed',v===true);$('tub').setAttribute('aria-pressed',v==='tub');me.route=[];me.after=null;if(v){me.goal=null;me.lead=me.p[2]>6.2?route(me.p,v==='tub'?[3.1,TUB[1]]:[.6,3.2]):[]}else{me.goal=was==='tub'?[2.7,TUB[1]]:[.6,3.6];me.lead=[]}}
 $('sit').onclick=()=>{audio();sit(me.sit!==true)};$('tub').onclick=()=>{audio();sit(me.sit==='tub'?false:'tub')};
 // footfalls: one each stride, by what lies underfoot
 let foot=null;function strides(p){if(!foot){foot={x:p[0],z:p[2],d:0,k:1};return}const l=Math.hypot(p[0]-foot.x,p[2]-foot.z);foot.x=p[0];foot.z=p[2];if(l>.4||inBath(p[0],p[2])||me.sit||rig.inTub){foot.d=0;return}foot.d+=l;if(foot.d<.64)return;foot.d=0;foot.k*=-1;const y=floor(p[0],p[2]);snd?.step([p[0]+foot.k*.08,y,p[2]],Math.abs(p[0])<3.8&&p[2]>1.7&&p[2]<12.1||troop?.boards([p[0],y,p[2]])?'wood':'snow')}
 function walk(dt){
-  const k=(a,b)=>keys.has(a)||keys.has(b)?1:0;let f=k('KeyW','ArrowUp')-k('KeyS','ArrowDown'),s=k('KeyD','')-k('KeyA','');me.yaw+=(k('ArrowLeft','KeyQ')-k('ArrowRight','KeyE'))*dt*1.5;
+  const k=(a,b)=>keys.has(a)||keys.has(b)?1:0;let f=k('KeyW','ArrowUp')-k('KeyS','ArrowDown'),s=k('KeyD','')-k('KeyA','');me.yaw+=(k('ArrowLeft','KeyQ')-k('ArrowRight','KeyE'))*dt*1.5/zoomed();
   if((f||s)&&me.sit)sit(false);const wet=inBath(me.p[0],me.p[2]),sp=(wet?.8:1.5)*dt;
   if(me.sit&&me.lead?.length){const q=me.lead[0],x=q[0]-me.p[0],z=q[1]-me.p[2],l=Math.hypot(x,z),v=Math.min(l,1.5*dt);if(l<.05)me.lead.shift();else{me.p[0]+=x/l*v;me.p[2]+=z/l*v}me.p[1]+=(floor(me.p[0],me.p[2])+1.6-me.p[1])*(1-Math.exp(-dt*5));return}
   if(me.sit==='tub'){const p=me.p,q=p[0]<3&&(Math.abs(p[2]-TUB[1])>.25)?[2.9,TUB[1]]:TUB,x=q[0]-p[0],z=q[1]-p[2],l=Math.hypot(x,z),d=Math.hypot(p[0]-TUB[0],p[2]-TUB[1]);if(l>.02){const v=Math.min(l,1.3*dt);p[0]+=x/l*v;p[2]+=z/l*v}p[1]+=((d>1.25?floor(p[0],p[2])+1.6:d>.35?2.02:TUBY+.40)-p[1])*(1-Math.exp(-dt*(d<.35?2.2:4)));if(d<.6&&p[1]<TUBY+.9){if(!me.wetTub){me.wetTub=true;snd?.dip(TUB,.9,TUBY);ring(TUB[0],TUB[1],.9,.2)}move('body',p[0]+.10,TUBY-.09+.018*Math.sin(time*1.5),p[2]+.05,.17,.05)}return}me.wetTub=false;
@@ -249,9 +278,9 @@ function readHands(frame,dt,head){
   const M=rigM();hands=[...session.inputSources].filter(s=>s.targetRayMode==='tracked-pointer').slice(0,2).map(s=>{
     const h=hands.find(x=>x.src===s)||{src:s,b:[],buzz:(a,t)=>{try{s.gamepad?.hapticActuators?.[0]?.pulse?.(a,t)}catch{}}},side=s.handedness==='left'?'left':'right';let J=null;
     if(s.hand){J=HD.names.map(n=>{const q=frame.getJointPose?.(s.hand.get(n),refSpace);return q&&mmul(M,q.transform.matrix)});if(J.some(q=>!q))J=null}
-    else{const q=s.gripSpace&&frame.getPose(s.gripSpace,refSpace);if(q){const W=mmul(mmul(M,q.transform.matrix),GRIP[side]);const g=s.gamepad?.buttons||[],on=i=>g[i]?.touched?1:0,tr=Math.max((g[0]?.value||0),on(0)*.18),gr=g[1]?.value||0,th=on(3)||on(4)||on(5)||on(0)&&tr>.5?.75:.08;J=HD[side].bend(ease(h,[Math.max(th,gr*.6),.06+tr*.94,.08+gr*.92,.10+gr*.90,.14+gr*.86],dt)).map(m=>mmul(W,m))}}
+    else{const q=s.gripSpace&&frame.getPose(s.gripSpace,refSpace);if(q){const W=mmul(mmul(M,q.transform.matrix),GRIP[side]);const g=s.gamepad?.buttons||[],on=i=>g[i]?.touched?1:0,tr=Math.max((g[0]?.value||0),on(0)*.18),gr=g[1]?.value||0,th=on(3)||on(4)||on(5)||on(0)&&tr>.5?.75:.08;J=HD[side].bend(ease(h,bino.by===s?[.45,.30,.40,.44,.50]:[Math.max(th,gr*.6),.06+tr*.94,.08+gr*.92,.10+gr*.90,.14+gr*.86],dt)).map(m=>mmul(W,m))}}
     if(J){if(putHand(side,side,J,dt,h)&&h.v>.25&&time>(h.next||0)){h.next=time+.07;h.buzz(clamp(h.v*.12,.03,.25),25)}}else snd?.swish(side,null,0);
-    const b=s.gamepad?.buttons||[],a=!!(b[4]?.pressed||s.hand&&h.pinch);if(a&&!h.b[0]){const p=pos(head),d=Math.hypot(p[0]-TUB[0],p[2]-TUB[1]);if(rig.to)rig.to=null;else if(inTub(p[0],p[2])){rig.to=[3.75,TUB[1]]}else if(d<1.9){rig.to=[...TUB]}else rig.down=!rig.down}h.b=[a];h.out=b[5]?.pressed?(h.out||0)+dt:0;if(h.out>.8){const z=session;h.out=-99;setTimeout(()=>z.end())}
+    holdBino(s,h,J,frame,M);const b=s.gamepad?.buttons||[],a=!!(b[4]?.pressed||s.hand&&h.pinch&&!h.near&&bino.by!==s);if(a&&!h.b[0]){const p=pos(head),d=Math.hypot(p[0]-TUB[0],p[2]-TUB[1]);if(rig.to)rig.to=null;else if(inTub(p[0],p[2])){rig.to=[3.75,TUB[1]]}else if(d<1.9){rig.to=[...TUB]}else rig.down=!rig.down}h.b=[a];h.out=b[5]?.pressed?(h.out||0)+dt:0;if(h.out>.8){const z=session;h.out=-99;setTimeout(()=>z.end())}
     const ax=s.gamepad?.axes||[],x=ax[2]||0,y=ax[3]||0;
     if(!s.hand&&s.handedness==='left'&&Math.hypot(x,y)>.15){rig.to=null;const f=fwd(head),l=Math.hypot(f[0],f[2])||1,fx=f[0]/l,fz=f[2]/l,p=pos(head),v=(inBath(p[0],p[2])?.8:1.5)*dt,r=[...p];step(r,p[0]+(-fx*y-fz*x)*v,p[2]+(-fz*y+fx*x)*v);rig.p[0]+=r[0]-p[0];rig.p[2]+=r[2]-p[2]}
     if(!s.hand&&s.handedness==='right'){if(Math.abs(x)>.7&&!h.turned){h.turned=true;const a=-Math.sign(x)*Math.PI/6,p=pos(head),c=Math.cos(a),n=Math.sin(a),dx=rig.p[0]-p[0],dz=rig.p[2]-p[2];rig.p[0]=p[0]+c*dx+n*dz;rig.p[2]=p[2]-n*dx+c*dz;rig.yaw+=a}if(Math.abs(x)<.4)h.turned=false}
@@ -260,10 +289,10 @@ const layer=(s,k)=>{const l=new XRWebGLLayer(s,gl,{antialias:true,depth:true,alp
 $('vr').onclick=async()=>{audio();try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking']});
     await gl.makeXRCompatible?.();layer(s,SHARP[0]);level=0;watch.t=0;watch.n=0;watch.skip=1500;try{const f=[...(s.supportedFrameRates||[])].filter(x=>x>=72).sort((a,b)=>a-b)[0];if(f)s.updateTargetFrameRate(f)?.catch?.(()=>{})}catch{}
     rig.tall=0;try{refSpace=await s.requestReferenceSpace('local-floor')}catch{refSpace=await s.requestReferenceSpace('local');rig.tall=1.6}
-    session=s;rig.p=[0,DECK,7.5];rig.to=null;rig.inTub=false;rig.yaw=0;rig.sit=0;rig.down=false;hands=[];last=0;slow=0;
+    session=s;rig.p=[0,DECK,7.5];rig.to=null;rig.inTub=false;rig.yaw=0;rig.sit=0;rig.down=false;hands=[];setBino(false);bino.k=0;bino.yaw=null;bino.by=null;last=0;slow=0;
     s.addEventListener('selectstart',e=>{const h=hands.find(h=>h.src===e.inputSource);if(h)h.pinch=true});s.addEventListener('selectend',e=>{const h=hands.find(h=>h.src===e.inputSource);if(h)h.pinch=false});
-    s.addEventListener('end',()=>{session=null;hands=[];shown.length=0;for(const k of['left','right'])snd?.swish(k,null,0);last=0;requestAnimationFrame(loop)});s.requestAnimationFrame(xrLoop)}catch(e){console.error(e);$('tip').textContent='VR did not start. Allow VR for this page and try again.'}};
-navigator.xr?.isSessionSupported?.('immersive-vr').then(async ok=>{if(ok){while(!ready)await new Promise(r=>setTimeout(r,200));await loadLite();$('vr').hidden=false;TIP+=' In VR, the left stick walks, the right stick turns, and A or X sits you down in the bath, or carries you into the wooden one when you stand beside it. The trigger and grip close your fingers. Hold B or Y to leave. Drag your hands through the water.';if(!me.sit)$('tip').textContent=TIP}}).catch(()=>{});
+    s.addEventListener('end',()=>{session=null;hands=[];bino.m=REST;bino.by=null;setBino(false);bino.k=0;shown.length=0;for(const k of['left','right'])snd?.swish(k,null,0);last=0;requestAnimationFrame(loop)});s.requestAnimationFrame(xrLoop)}catch(e){console.error(e);$('tip').textContent='VR did not start. Allow VR for this page and try again.'}};
+navigator.xr?.isSessionSupported?.('immersive-vr').then(async ok=>{if(ok){while(!ready)await new Promise(r=>setTimeout(r,200));await loadLite();$('vr').hidden=false;TIP+=' In VR, the left stick walks, the right stick turns, and A or X sits you down in the bath, or carries you into the wooden one when you stand beside it. The trigger and grip close your fingers. Hold B or Y to leave. Drag your hands through the water. Binoculars hang on your chest: squeeze the grip to take them, lift them to your eyes, and pull the trigger to zoom.';if(!me.sit)$('tip').textContent=TIP}}).catch(()=>{});
 
 // ---------- keep a headset smooth, or let go of it ----------
 const headset=/Quest|OculusBrowser|Pico|Wolvic|Mobile VR/i.test(navigator.userAgent),SHARP=/Quest 2/.test(navigator.userAgent)?[.7,.6,,.45]:[small?.8:.9,.7,,.5]; // picture size at each level; a Quest 2 starts lower
@@ -280,17 +309,17 @@ function tick(now){const ms=last?now-last:16;last=now;const dt=Math.min(ms/1000,
 let awake=0;
 function loop(now){
   if(session)return;requestAnimationFrame(loop);if(document.hidden){last=0;return}if(small){ // on a phone or headset the flat page rests when nobody touches it
-    if(ptr||keys.size||me.goal||me.sit&&me.lead?.length||me.sit===true&&me.p[1]>.52||me.sit==='tub'&&me.p[1]>TUBY+.42)awake=now;if(now-(loop.at||0)<(now-awake<4000?30:troop?.list.some(m=>m.out.on)&&!headset?60:240))return;loop.at=now}const dt=tick(now);if(!ready)return;walk(dt);monkeys(dt,me.p);shown.length=0;stirWater(dt);flow(dt);
+    if(ptr||keys.size||bino.on||bino.k>0||me.goal||me.sit&&me.lead?.length||me.sit===true&&me.p[1]>.52||me.sit==='tub'&&me.p[1]>TUBY+.42)awake=now;if(now-(loop.at||0)<(now-awake<4000?30:troop?.list.some(m=>m.out.on)&&!headset?60:240))return;loop.at=now}const dt=tick(now);if(!ready)return;walk(dt);monkeys(dt,me.p);shown.length=0;lookThrough(dt);stirWater(dt);flow(dt);
   const cam=pose(me.yaw,me.pitch,me.p),dpr=Math.min(devicePixelRatio||1,small?1.25:2),w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   strides(pos(cam));snd?.listen(cam);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawView(cam,proj(),null,0,0,w,h)}
 function xrLoop(now,frame){
   const s=frame.session;if(s!==session)return;s.requestAnimationFrame(xrLoop);const ms=last?now-last:16,dt=tick(now);if(s.visibilityState==='hidden'){last=0;return}guard(s,ms);if(!ready||s!==session)return;const vp=frame.getViewerPose(refSpace);if(!vp)return;
-  const head=mmul(rigM(),vp.transform.matrix),p=pos(head);shown.length=0;readHands(frame,dt,head);if(rim(p[0],p[2])<.95)move('body',p[0],-.1,p[2],.15,.05);
+  const head=mmul(rigM(),vp.transform.matrix),p=pos(head);shown.length=0;readHands(frame,dt,head);carryBino(head,dt);lookThrough(dt);if(bino.k>0)shown.length=0;if(rim(p[0],p[2])<.95)move('body',p[0],-.1,p[2],.15,.05);
   if(rig.to){const x=rig.to[0]-p[0],z=rig.to[1]-p[2],l=Math.hypot(x,z),v=Math.min(l,1.1*dt);if(l<.04)rig.to=null;else{rig.p[0]+=x/l*v;rig.p[2]+=z/l*v}} // A or X beside the wooden bath carries you in or out of it
   const tub=inTub(p[0],p[2]);if(tub!==rig.inTub){rig.inTub=tub;rig.down=tub;if(tub){snd?.dip(TUB,.9,TUBY);ring(TUB[0],TUB[1],.9,.2);hands.forEach(h=>h.buzz(.35,60))}}if(tub)move('body',p[0],TUBY-.09+.018*Math.sin(time*1.5),p[2],.17,.05);monkeys(dt,p);flow(dt);strides(p);snd?.listen(head);
   rig.p[1]+=(floor(p[0],p[2])-rig.p[1])*(1-Math.exp(-dt*4));rig.sit+=((rig.down&&(inBath(p[0],p[2])||inTub(p[0],p[2]))?clamp(vp.transform.matrix[13]+rig.tall+(inTub(p[0],p[2])?DECK-TUBY-.40:WADE-.45),0,1.3):0)-rig.sit)*(1-Math.exp(-dt*2));
   const l=s.renderState.baseLayer,M=rigM();gl.bindFramebuffer(gl.FRAMEBUFFER,l.framebuffer);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  vp.views.forEach((v,i)=>{const r=l.getViewport(v);if(r.width)drawView(mmul(M,v.transform.matrix),v.projectionMatrix,l.framebuffer,r.x,r.y,r.width,r.height,Math.min(i,1))})}
+  vp.views.forEach((v,i)=>{const r=l.getViewport(v);if(!r.width)return;let c=mmul(M,v.transform.matrix),P=v.projectionMatrix;if(bino.k>0){const z=bino.zs,e=V.add(p,V.sub(pos(c),p),Math.min(1,1.6/z));P=new Float32Array(P);P[0]*=z;P[5]*=z;c=new Float32Array(c);c.set(e,12)}drawView(c,P,l.framebuffer,r.x,r.y,r.width,r.height,Math.min(i,1))})}
 canvas.addEventListener('webglcontextlost',()=>fail('The graphics chip reset. Reload the page to carry on.'));
 
 load().catch(e=>{console.error(e);fail('The hot spring did not load. Check your connection and reload.')});requestAnimationFrame(loop)}

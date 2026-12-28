@@ -28,6 +28,10 @@ There are four, of different sizes and tempers. Besides the snow, trees and bath
 
 The changing house, the lantern path and the inn are in `bake/scene.py`, lit into a third atlas (`atlas-c`). `walled()` in `main.js` skips whatever the walls hide.
 
+## The binoculars
+
+`bino.js` turns the shape on a lathe; everything else is under "binoculars" in `main.js`. On a screen they lie on the stool, and the button, the F key or a click on them raises them. In a headset they hang from your neck on a strap: the grip (or a pinch) takes hold, lifting them to your eyes shows the enlarged view, and the trigger switches between 4 and 8 times. The black around the picture is drawn first, so the hidden part costs nothing. Steam is thinned while you look through, or it would fill the view.
+
 ## Sound, snow and steam
 
 `sound.js` plays recordings, not made-up noise. `bake/sounds.py <folder>` fetches them, cuts out the good parts, joins the loops and writes one strip, `baked/sounds.mp3`, with `sounds.json` saying where each piece lies. Water, laps and the stove loop where they stand; wind comes and goes with no fixed beat; splashes, footsteps and landings pick a different take each time. Indoors, everything outside is muffled. Now and then snow slides off a branch (`slumps` in `main.js`).
