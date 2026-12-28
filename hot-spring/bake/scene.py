@@ -198,12 +198,26 @@ def rock(srcs,loc,size,rot=None,sink=.3,name='rock',i=None,flat=1.):
     k=size/max(s.dimensions[:2]);o.scale=(k*R.uniform(.9,1.1),k*R.uniform(.9,1.1),k*flat);o.rotation_euler=rot or(R.uniform(-.15,.15),R.uniform(-.15,.15),R.uniform(0,6.28))
     h=s.dimensions.z*k*flat;o.location=(loc[0],loc[1],loc[2]-h*sink);bpy.context.view_layer.update();name=f'{name}_{len(OUT):03}';o.name=name;OUT[name]=o;return o
 
+WAY=[(-1.85,-11.55),(-2.15,-13.2),(-1.6,-15.2),(-.3,-17.0),(.55,-18.8),(.60,-21.0)] # the trodden way from the changing house to the inn
+def curve(w,n):
+    o=[]
+    for i in range(len(w)-1):
+        a,b,c,d=w[max(i-1,0)],w[i],w[i+1],w[min(i+2,len(w)-1)]
+        for k in range(n):t=k/n;o.append(tuple(((b[j]*2)+(c[j]-a[j])*t+(a[j]*2-b[j]*5+c[j]*4-d[j])*t*t+(b[j]*3-a[j]-c[j]*3+d[j])*t**3)*.5 for j in(0,1)))
+    return o+[w[-1]]
+WAYC=curve(WAY,8)
+def offway(x,y): # distance from it
+    b=9
+    for (ax,ay),(bx,by) in zip(WAYC,WAYC[1:]):
+        dx,dy=bx-ax,by-ay;t=max(0,min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));b=min(b,math.hypot(x-ax-dx*t,y-ay-dy*t))
+    return b
 def ground(x,y):
     e=edge(x,y);z=.16+.05*fbm(x,y,.8)
     back=max(0,y-3.6)+max(0,abs(x)-5.6)*.55;z+=.30*back**1.1*.55*sm(-3.5,1,y)+.22*fbm(x,y,.33,4,3)*sm(1,5,e)
     z=min(z,7+.1*z)
     if e<.55:z=-.75+(z+.75)*sm(-.05,.55,e)
-    if y<-2.4 and abs(x)<4.2:z=min(z,.02)
+    if -11.9<y<-2.4 and abs(x)<4.2:z=min(z,.02)
+    if y<-8:t=.30*max(0,abs(x-.4)-5.2-max(0,-y-20)*.35)**1.12+.34*max(0,-y-29)**1.1;z+=sm(-8,-13,y)*(t if t<2 else 2+4*(1-math.exp(-(t-2)/4))) # woods climbing on both sides of the way to the inn
     return z
 
 def build():
@@ -220,7 +234,7 @@ def build():
     peb=mat('pebbles','ganges_river_pebbles',1/2.16,(.55,.56,.58),.8,1.4,.45,wet=.35)
 
     # ground: wet pebbles in the ring the bath keeps warm, snow beyond it
-    xs=np.concatenate([np.linspace(-26,-7,24)[:-1],np.linspace(-7,7,176),np.linspace(7,26,24)[1:]]);ys=np.concatenate([np.linspace(-9,-6.8,8)[:-1],np.linspace(-6.8,7,172),np.linspace(7,34,40)[1:]])
+    xs=np.concatenate([np.linspace(-26,-7,24)[:-1],np.linspace(-7,7,176),np.linspace(7,26,24)[1:]]);ys=np.concatenate([np.linspace(-31,-6.8,120)[:-1],np.linspace(-6.8,7,172),np.linspace(7,34,40)[1:]])
     nx,ny=len(xs),len(ys);P=[(x,y,ground(x,y)) for x in xs for y in ys];F=[(i*ny+j,(i+1)*ny+j,(i+1)*ny+j+1,i*ny+j+1) for i in range(nx-1) for j in range(ny-1)]
     M=Mesh();M.add(P,F,[[(P[k][0],P[k][1]) for k in f] for f in F]);g=M.make('ground',peb,True,angle=180)
     def snowline(x,y):return edge(x,y)-(.72+.35*fbm(x,y,.9,3,9))
@@ -228,12 +242,15 @@ def build():
     for x in xs:
         for y in ys:
             q=snowline(x,y)
-            if y<-2.4 and abs(x)<4.0:q=min(q,max(abs(x)-3.75,-y-7.3,-.2)) # under the roof
+            if y<-2.4 and abs(x)<4.0:q=min(q,max(abs(x)-3.75,-y-11.75,-.2)) # under the roofs
             # overflow from the wooden bath keeps the stones round it and along its boards bare
             q=min(q,math.hypot(x-TUB[0],y-TUB[1])-1.02-.14*fbm(x,y,1.3,3,2),max(abs(x-4.0)-.72,abs(y-TUB[1])-.72)-.05*fbm(x,y,2.,3,6))
-            t=.30*math.sqrt(1-max(0,1-max(q,0)/.45)**2);P2.append((x,y,ground(x,y)+t*(1+.3*fbm(x,y,1.1,4,2))+(.0 if q>0 else -.05)));ok.append(q>-.06)
+            t=.30*math.sqrt(1-max(0,1-max(q,0)/.45)**2)
+            if y<-11:t*=.08+.92*sm(.60,.86,offway(x,y))
+            P2.append((x,y,ground(x,y)+t*(1+.3*fbm(x,y,1.1,4,2))+(.0 if q>0 else -.05)));ok.append(q>-.06)
     F2=[f for f in F if any(ok[k] for k in f)];used=sorted({k for f in F2 for k in f});re={k:i for i,k in enumerate(used)}
-    M=Mesh();M.add([P2[k] for k in used],[[re[k] for k in f] for f in F2],[[(P2[k][0],P2[k][1]) for k in f] for f in F2]);M.make('snowground',sn,True,angle=180)
+    for nm_,FF in(('snowground',[f for f in F2 if P2[f[0]][1]>=-7.35]),('snowyard',[f for f in F2 if P2[f[0]][1]<-7.35])):
+        used=sorted({k for f in FF for k in f});re={k:i for i,k in enumerate(used)};M=Mesh();M.add([P2[k] for k in used],[[re[k] for k in f] for f in FF],[[(P2[k][0],P2[k][1]) for k in f] for f in FF]);M.make(nm_,sn,True,angle=180)
 
     # stones around the bath: big ones set first, smaller ones wedged between, as a gardener would
     r1=lib('rock_moss_set_01',lambda n:n.startswith('rock_moss'));r2=lib('rock_moss_set_02',lambda n:n.startswith('rock_moss'))
@@ -274,7 +291,7 @@ def build():
     for x in(-3.3,3.3):
         for y in(-2.85,-6.5):box(M,V((x,y,zt/2-.05)),(.135,.135,zt+.3))
         box(M,V((x,-4.68,zt+.09)),(.12,4.7,.19))
-    for y in(-2.85,-6.5):box(M,V((0,y,zt+.27)),(7.9,.13,.20));box(M,V((0,y,1.98 if y<-6 else zt-.02)),(6.6,.05,.13))
+    for y in(-2.85,-6.5):box(M,V((0,y,zt+.27)),(7.9,.13,.20));box(M,V((0,y,2.42 if y<-6 else zt-.02)),(6.6,.05,.13))
     box(M,V((0,-4.68,zt+1.13)),(7.9,.13,.18));
     for x in(-3.3,0,3.3):box(M,V((x,-4.68,zt+.62)),(.11,.11,.9))
     pit=math.atan2(.86,1.85)
@@ -284,7 +301,8 @@ def build():
     for i in range(24): # sheathing boards seen from below
         t=(i+.5)/24
         for s in(-1,1):box(M,V((0,-4.68+s*t*2.72,zt+1.325-t*2.72*math.tan(pit))),(8.0,.135,.014),Matrix.Rotation(-s*pit,4,'X'))
-    for x in np.arange(-3.23,3.24,.146):box(M,V((x,-6.55,1.2)),(.139,.016,1.95)) # back wall boards
+    for x in np.arange(-3.23,3.24,.146):box(M if abs(x)>.66 else Mesh(),V((x,-6.55,1.2)),(.139,.016,1.95)) # back wall boards, open in the middle
+    keep_=R.getstate();[box(M,V((s*.63,-6.55,1.3)),(.10,.12,2.3)) for s in(-1,1)];[box(M,V((s*1.97,-6.56,2.27)),(2.64,.02,.22)) for s in(-1,1)];R.setstate(keep_)
     shelter=M.make('shelter',post,True,.004)
     # cedar-bark roof in overlapping courses, each held by a split bamboo
     M=Mesh();B=Mesh()
@@ -345,7 +363,7 @@ def build():
         for i in range(int(L/.3)+2):c=p+d*min(L,i*.3);cap.append((c.x,c.y,max(ground(c.x,c.y),0)+h+.02))
         tube(B,cap,.048,12,.8)
     fence((-6.3,-7.0,0),(-6.3,1.2,0));fence((-6.3,1.2,0),(-7.4,4.6,0));fence((6.9,-1.5,0),(6.9,-7.0,0));fence((6.9,-7.0,0),(3.4,-7.05,0));fence((-3.4,-7.05,0),(-6.3,-7.0,0))
-    dark.add([(-3.27,-6.55,.235),(3.27,-6.55,.235),(3.27,-6.55,2.165),(-3.27,-6.55,2.165)],[(0,1,2,3)],[[(0,0)]*4]);OUT['gapfill']=dark.make('gapfill',boo,True)
+    [dark.add([(a_,-6.55,.235),(b_,-6.55,.235),(b_,-6.55,2.165),(a_,-6.55,2.165)],[(0,1,2,3)],[[(0,0)]*4]) for a_,b_ in((-3.27,-.66),(.66,3.27))];OUT['gapfill']=dark.make('gapfill',boo,True)
     fen=[B.make('fence',boo,True,angle=60),K.make('ropes',rope,True),Q.make('fenceposts',post,True)]
 
     # yukimi-doro: the low, wide-hatted snow-viewing lantern. Proportions from a 1.5 shaku lantern (500 wide, 630 high), scaled up
@@ -482,6 +500,167 @@ def build():
         for l in range(4):box(Tn,V((x,y,z+.003+l*.006)),(.25-l*.001,.15-l*.0015,.0058),Matrix.Rotation(rz,4,'Z'))
     t=Tn.make('towels',cloth,True,.0026,2);t.modifiers.new('ss','SUBSURF').levels=1
 
+
+    # ---------- how you came here: a changing house joined to the bath, and a lantern path back to the inn ----------
+    keep_=R.getstate();R.seed(23);YD=-11.2;F=Mesh();I=Mesh();B=Mesh();C=Mesh();N_=Mesh();T_=Mesh();G=Mesh();K=Mesh();Pw=Mesh();Pl=Mesh();Dk=Mesh();Ir=Mesh();Mt=Mesh()
+    ind=mat('indigo',base=(.028,.045,.11),r0=.95);tat=mat('igusa',base=(.40,.39,.22),r0=.9,noisec=.25);iron=mat('iron',base=(.03,.03,.032),r0=.5);plas=mat('plaster',base=(.62,.58,.50),r0=.95,noisec=.2);win=mat('window',base=(.9,.8,.62),r0=.8,emit=(1,.56,.24,2.2))
+    # floor: long boards, with a sunken stone entry by the outer door where the sandals wait
+    x=-3.22
+    while x<3.2:
+        w=.155;y0=-10.28 if -2.72<x<-.98 else YD+.02
+        for a,b in((y0,-8.7+.4*math.sin(x*7)),(-8.7+.4*math.sin(x*7),-6.98)):box(F,V((x+w/2,(a+b)/2,DECK-.016)),(w-.004,b-a-.003,.03))
+        x+=w
+    box(I,V((-1.86,-10.27,DECK-.09)),(1.76,.05,.16));box(K,V((-1.86,-10.76,.05)),(1.74,.92,.06),None,.8,k=2)
+    for i in range(2): # sandals, side by side, pointing the way you will go home
+        for q in(-.055,.055):c=V((-2.15+i*.42+q,-10.62-i*.06,.082));box(I,c+V((0,0,.045)),(.085,.23,.016));[box(I,c+V((0,e,.018)),(.08,.018,.042)) for e in(-.05,.05)]
+    # walls of lapped boards on posts, a panel behind them, a low ceiling
+    def wall(p,q,z0,z1,holes=(),out_=1):
+        p=V(p);q=V(q);d=q-p;L=d.length;d/=L;n=V((d.y,-d.x,0))*out_;rz=Matrix.Rotation(math.atan2(d.y,d.x),4,'Z');z=z0
+        while z<z1:
+            h=min(.178,z1-z);xs=[0,L]
+            for a,b,c0_,c1_ in holes:
+                if z+h>c0_+.02 and z<c1_-.02:xs+=[a,b]
+            xs.sort();
+            for a,b in zip(xs[::2],xs[1::2]):
+                if b-a>.03:box(I,p+d*((a+b)/2)+n*.012+V((0,0,z+h/2)),(b-a,.017,h+.018),rz@Matrix.Rotation(-.035*out_,4,'X'));box(I,p+d*((a+b)/2)-n*.016+V((0,0,z+h/2)),(b-a,.016,h),rz)
+            z+=h
+        for a,b,c0_,c1_ in holes:
+            for e in(a,b):box(I,p+d*e+V((0,0,(c0_+c1_)/2)),(.06,.10,c1_-c0_+.10),rz)
+            for e in((c0_,) if c0_>.4 else ())+(c1_,):box(I,p+d*((a+b)/2)+V((0,0,e)),(b-a+.12,.11,.055),rz)
+        return p,d,n,rz
+    def shoji(w_,a,b,z0,z1,cols,rows): # paper behind a lattice, lit from within
+        p,d,n,rz=w_;c=p+d*((a+b)/2)
+        for q,m_ in((n*.012,1),):
+            e=[c+d*s*(b-a)/2+V((0,0,z))+q*0 for s,z in((-1,z0),(1,z0),(1,z1),(-1,z1))];Pw.add(e,[(0,1,2,3)],[[(0,0),(1,0),(1,1),(0,1)]])
+        for i in range(cols+1):t=a+(b-a)*i/cols;[box(I,p+d*t+n*s*.014+V((0,0,(z0+z1)/2)),(.034 if i in(0,cols//2,cols) else .013,.016,z1-z0),rz) for s in(-1,1)]
+        for i in range(rows+1):t=z0+(z1-z0)*i/rows;[box(I,c+n*s*.014+V((0,0,t)),(b-a,.016,.034 if i in(0,rows) else .013),rz) for s in(-1,1)]
+    HT=2.62;we=wall((3.3,-6.62,0),(3.3,YD,0),.02,HT,[(1.5,3.3,1.18,2.02)],-1);shoji(we,1.5,3.3,1.18,2.02,8,3);wall((-3.3,-6.62,0),(-3.3,YD,0),.02,HT,(),1)
+    ws=wall((-3.3,YD,0),(3.3,YD,0),.02,HT,[(.90,2.0,.02,2.14),(3.9,5.7,1.05,1.98)],1);shoji(ws,3.9,5.7,1.05,1.98,8,3)
+    for x in(-3.3,3.3):
+        for y in(-6.62,-8.9,YD):box(I,V((x,y,HT/2)),(.13,.13,HT+.1))
+    for x in(-1.0,.35):box(I,V((x,YD,HT/2)),(.12,.13,HT))
+    for i in range(24):box(I,V((0,-6.72-i*.187,2.44)),(6.5,.183,.014)) # ceiling
+    for y in(-7.6,-8.9,-10.2):box(I,V((0,y,2.385)),(6.5,.07,.09))
+    # the outer door, slid back on its rail
+    dr=(V((-1.27+.02,YD-.055,0)),V((1,0,0)),V((0,-1,0)),Matrix.Identity(4));shoji(dr,.02,1.06,.62,2.06,6,6);box(I,V((-1.27+.56,YD-.055,.34)),(1.04,.024,.52));box(I,V((-1.3,YD-.055,2.12)),(2.5,.05,.05))
+    # gable above both ends, and the roof, its ridge square to the bath roof
+    pt=.50;zr=HT+.12+3.9*pt
+    for y in(-6.60,YD-.02):
+        for i in range(13):
+            z=HT+i*.155;h_=(zr-z-.16)/pt
+            if h_>.1:box(I,V((0,y,z+.075)),(2*min(h_,3.4),.02,.165),Matrix.Rotation(.0,4,'X'))
+    for y in np.arange(-6.3,-12.0,-.62):
+        for s in(-1,1):box(I,V((s*1.95,y,zr-.17-1.95*pt)),(4.36,.06,.085),Matrix.Rotation(s*math.atan(pt),4,'Y'))
+    box(I,V((0,-9.0,zr-.12)),(.14,6.3,.18));H=Mesh();H2=Mesh()
+    for s in(-1,1):
+        for c in range(12):
+            t=c/12*3.85+.02;y=-6.15
+            while y>-12.05:
+                wy=min(R.uniform(.28,.5),y+12.1);z=lambda q:zr-q*pt;t1=min(t+.46,4.05);e=R.uniform(0,.03);k=R.uniform(-.004,.01)
+                vs=[(s*t,y,z(t)+.012),(s*t,y-wy,z(t)+.012),(s*(t1+e),y-wy,z(t1+e)+.045+k),(s*(t1+e*.6),y,z(t1+e)+.045)];vs+=[(a_,b_,c_-.018) for a_,b_,c_ in vs];fs=[(0,1,2,3),(7,6,5,4),(3,2,6,7),(0,3,7,4),(2,1,5,6)];u_=R.random()
+                if s>0:fs=[f[::-1] for f in fs]
+                H.add(vs,fs,[[(u_+vs[i][1],abs(vs[i][0])/2+u_) for i in f] for f in fs],R.uniform(.6,1.15));y-=wy
+            tube(H2,[(s*(t1-.07),-6.1,z(t1-.07)+.062),(s*(t1-.07),-12.1,z(t1-.07)+.062)],.013,6,.6)
+    tube(H2,[(0,-6.05,zr+.07),(0,-12.15,zr+.07)],.06,12,.55);hroof=H.make('hsroof',bark,False);H2.make('hsroofbamboo',boo)
+    # noren: short split curtains with the hot water sign, one at each way in
+    def noren(cx,y,z1,w_,h_,face):
+        n_=2;tube(B,[(cx-w_/2-.10,y,z1+.01),(cx+w_/2+.10,y,z1+.01)],.013,8,.8);pw=w_/n_
+        for i in range(n_):
+            vs=[];uv=[];nx_,nz_=10,8;x0=cx-w_/2+i*pw+.006
+            for a in range(nz_+1):
+                for b in range(nx_+1):u=b/nx_;v=a/nz_;vs.append((x0+u*(pw-.012),y+face*(.012*math.sin(u*9+i*2)*v+.018*v*v*math.sin(i*3+1)),z1-v*h_))
+            fs=[(a*(nx_+1)+b,a*(nx_+1)+b+1,(a+1)*(nx_+1)+b+1,(a+1)*(nx_+1)+b) for a in range(nz_) for b in range(nx_)];N_.add(vs,fs,[[(0,0)]*4]*len(fs))
+        for path,wd in(([(-.62,.55),(-.66,.1),(-.58,-.35),(-.40,.05),(-.05,.42),(.38,.45),(.68,.15),(.60,-.25),(.25,-.48),(-.08,-.42)],.10),([(.12,.85),(.16,.3),(.14,-.3),(-.05,-.75),(-.30,-.95)],.11)): # the letter yu
+            q=[];P_=[V((a,b,0)) for a,b in path]
+            for i in range(len(P_)-1):
+                a,b,c,d=P_[max(i-1,0)],P_[i],P_[i+1],P_[min(i+2,len(P_)-1)]
+                for k in range(6):t=k/6;q.append(((b*2)+(c-a)*t+(a*2-b*5+c*4-d)*t*t+(b*3-a-c*3+d)*t**3)*.5)
+            q.append(P_[-1]);S_=h_*.40;vs=[]
+            for i,c in enumerate(q):
+                e=(q[min(i+1,len(q)-1)]-q[max(i-1,0)]).normalized();m_=V((-e.y,e.x,0));t=i/(len(q)-1);w2=wd*(.55+.6*math.sin(min(1,t*1.25)*2.4))
+                for s in(-1,1):r=c+m_*s*w2;vs.append((r.x*S_,wd*.03,z1-h_*.5+r.y*S_))
+            fs=[(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(q)-1)];
+            for e in(-1,1):C.add([(cx-e*a,y+e*(.030+.22*(b-.0029)),c) for a,b,c in vs],fs if e>0 else [f[::-1] for f in fs],[[(0,0)]*4]*len(fs)) # it reads the right way from both sides
+    noren(0,-6.45,2.38,1.16,.36,1);noren(-1.85,YD-.12,2.30,1.0,.34,-1)
+    # shelves of baskets along one wall, some already full
+    for z in(.32,.80,1.28,1.72):box(I,V((-3.02,-8.75,z)),(.44,2.96,.024))
+    for i in range(7):box(I,V((-3.02,-7.28-i*.49,1.02)),(.44,.022,1.42))
+    def basket(c,w_,d_,h_):
+        for r in range(int(h_/.022)):
+            z=.011+r*.022;k_=1+.10*z/h_;loop=[c+V((math.copysign(abs(math.cos(t))**.5,math.cos(t))*d_/2*k_,math.copysign(abs(math.sin(t))**.5,math.sin(t))*w_/2*k_+.004*math.sin(t*24+r*PI),z)) for t in np.linspace(0,2*PI,33)];tube(B,loop,.0115,5,R.uniform(.55,.8),caps=False)
+        B.add([c+V((sx*d_*.47,sy*w_*.47,.012)) for sx,sy in((-1,-1),(1,-1),(1,1),(-1,1))],[(0,1,2,3)],[[(0,0),(1,0),(1,1),(0,1)]],.6)
+    for i in range(6):
+        for j,z in enumerate((.332,.812,1.292)):
+            c=V((-3.02,-7.525-i*.49,z));basket(c,.38,.34,.17)
+            if (i*5+j*3)%4==0:
+                for l in range(4):box(N_ if (i+j)%2 else C,c+V((0,0,.045+l*.034)),(.25,.30,.030),Matrix.Rotation(R.uniform(-.1,.1),4,'Z'))
+    # mats, a bench, a washstand, a stove with a kettle for the cold
+    for i in range(2):box(T_,V((.25+i*.94,-8.95,DECK+.012)),(.91,1.82,.024),None,1);[box(N_,V((.25+i*.94+s*.445,-8.95,DECK+.0135)),(.03,1.82,.025)) for s in(-1,1)]
+    box(I,V((.72,-10.15,DECK+.40)),(1.7,.36,.045));[box(I,V((.72+s*.62,-10.15,DECK+.19)),(.045,.30,.38)) for s in(-1,1)];box(I,V((.72,-10.15,DECK+.16)),(1.2,.05,.05))
+    box(C,V((.35,-10.15,DECK+.437)),(.30,.22,.028));box(N_,V((.36,-10.15,DECK+.463)),(.28,.20,.022))
+    box(I,V((3.0,-8.2,DECK+.62)),(.46,1.5,.045));[box(I,V((3.0,-8.2+s*.70,DECK+.30)),(.42,.045,.60)) for s in(-1,1)]
+    lathe(K,[(0,DECK+.665),(.13,DECK+.665),(.19,DECK+.72),(.205,DECK+.765),(.19,DECK+.765),(.17,DECK+.72),(.11,DECK+.685),(0,DECK+.68)][::-1],28,Matrix.Translation((2.99,-8.45,0)),1.2);box(C,V((2.98,-7.8,DECK+.66)),(.22,.30,.03))
+    for i in range(5):box(I,V((3.215,-7.05-i*.0-.0+(-9.9 if 0 else 0)-i*.13,1.72)),(.05,.018,.018))
+    c=V((2.62,-10.45,DECK));box(K,c+V((0,0,.012)),(.95,.95,.03),None,.7,k=2);lathe(Ir,[(0,.13),(.20,.13),(.235,.20),(.245,.42),(.215,.58),(.17,.64),(.235,.655),(.235,.675),(0,.68)][::-1],24,Matrix.Translation(c))
+    for a in(0,2.09,4.19):tube(Ir,[c+V((math.cos(a)*.17,math.sin(a)*.17,.17)),c+V((math.cos(a)*.24,math.sin(a)*.24,.02))],.018,6)
+    tube(Ir,[c+V((.10,-.1,.67)),c+V((.10,-.1,2.25))],.055,14);lathe(Ir,[(0,.69),(.085,.69),(.105,.74),(.095,.80),(.05,.835),(.045,.845),(.012,.85),(.014,.87),(0,.875)][::-1],18,Matrix.Translation(c+V((-.05,.06,0))));tube(Ir,[c+V((-.14,.06,.76)),c+V((-.20,.06,.83))],.012,6);tube(Ir,[c+V((-.05+.09*math.cos(t),.06,.80+.14*math.sin(t))) for t in np.linspace(.2,PI-.2,9)],.006,5)
+    Fl=Mesh();q=c+V((-.247,.0,.33));Fl.add([q+V((0,s*.07,z)) for s,z in((-1,-.035),(1,-.035),(1,.035),(-1,.035))],[(0,1,2,3)],[[(0,0)]*4]);Fl.make('flamestove',mat('ember',base=(1,.5,.2),r0=1,emit=(1,.30,.06,14)),False)
+    def glow_(c,e,col,r,nm):q=bpy.data.lights.new(nm,'POINT');q.energy=e;q.color=col;q.shadow_soft_size=r;l=bpy.data.objects.new(nm,q);l.location=c;bpy.context.collection.objects.link(l)
+    glow_(c+V((-.40,0,.33)),5,(1,.36,.10),.06,'zstove')
+    c=V((.7,-8.9,2.02));box(Pl,c,(.30,.30,.24),None,1);[box(I,c+V((sx*.155,sy*.155,0)),(.018,.018,.28)) for sx in(-1,1) for sy in(-1,1)];[box(I,c+V((0,0,z)),(.33,.33,.012)) for z in(-.13,.13)];tube(I,[c+V((0,0,.13)),c+V((0,0,.40))],.006,6);glow_(c-V((0,0,.18)),42,(1,.62,.32),.12,'zroom')
+    # ground of the yard: trodden snow, still holding the prints of whoever came before you
+    way=[V((a,b,0)) for a,b in WAY];cp=[]
+    for i in range(len(way)-1):
+        a,b,c_,d=way[max(i-1,0)],way[i],way[i+1],way[min(i+2,len(way)-1)]
+        for k in range(40):t=k/40;cp.append(((b*2)+(c_-a)*t+(a*2-b*5+c_*4-d)*t*t+(b*3-a-c_*3+d)*t**3)*.5)
+    cp.append(way[-1]);Ln=[0]
+    for a,b in zip(cp,cp[1:]):Ln.append(Ln[-1]+(b-a).length)
+    def along(s):
+        i=min(len(cp)-2,max(0,int(np.searchsorted(Ln,s))-1));t=(s-Ln[i])/(Ln[i+1]-Ln[i]);p=cp[i].lerp(cp[i+1],t);d=(cp[i+1]-cp[i]).normalized();return p,d
+    pr=[];s=.25;sd_=1
+    while s<Ln[-1]-.2:pr.append((s+R.uniform(-.03,.03),sd_*.10+R.uniform(-.02,.02)+.17,1));pr.append((s+.3+R.uniform(-.05,.05),-sd_*.10-.20+R.uniform(-.03,.03),-1));sd_*=-1;s+=.37
+    ns=int(Ln[-1]/.035);nw=35;vs=[];Pz=np.array([(a,b) for a,b,_ in pr])
+    for i in range(ns+1):
+        s=Ln[-1]*i/ns;p,d=along(s);m_=V((-d.y,d.x,0))
+        for j in range(nw+1):
+            l=(j/nw-.5)*1.36;q=p+m_*l;dd=((Pz[:,0]-s)/.135)**2+((Pz[:,1]-l)/.055)**2;dent=float(np.maximum(0,1-dd).max())**.4 if dd.min()<1 else 0;edge_=sm(.44,.68,abs(l))
+            vs.append((q.x,q.y,ground(q.x,q.y)+.115+.02*fbm(q.x,q.y,2.6,3,8)+.012*fbm(q.x,q.y,11,2,3)-.05*dent+.015*math.exp(-(dd.min()-1.25)**2*7)+edge_*.05-(.10 if j in(0,nw) else 0)))
+    fs=[(i*(nw+1)+j,(i+1)*(nw+1)+j,(i+1)*(nw+1)+j+1,i*(nw+1)+j+1) for i in range(ns) for j in range(nw)];M=Mesh();M.add(vs,fs,[[(vs[k][0],vs[k][1]) for k in f] for f in fs]);M.make('snow_path',sn,True,angle=180)
+    PERCH['way']=[[round(p.x,3),round(p.y,3),round(ground(p.x,p.y)+.115,3)] for p in(along(Ln[-1]*i/30)[0] for i in range(31))]
+    LP=[]
+    for s,sd_ in((1.0,1),(3.1,-1),(5.3,1),(7.5,-1),(9.3,1)): # low post lanterns
+        p,d=along(s);c=p+V((-d.y,d.x,0))*sd_*.98;c.z=ground(c.x,c.y);rz=Matrix.Rotation(math.atan2(d.y,d.x),4,'Z');box(I,c+V((0,0,.36)),(.10,.10,.84),rz);box(Pl,c+V((0,0,.90)),(.17,.17,.22),rz,1)
+        for sx in(-1,1):
+            for sy in(-1,1):box(I,c+rz@V((sx*.09,sy*.09,.90)),(.018,.018,.26),rz)
+        box(I,c+V((0,0,.78)),(.22,.22,.02),rz);box(G,c+V((0,0,1.045)),(.32,.32,.03),rz);glow_(c+V((0,0,.90)),7.5,(1,.56,.24),.07,'zpath');LP.append(c)
+    # the inn: long, low and dark under deep thatch, its paper windows lit
+    X0,X1,Y0,Y1=-5.6,6.6,-21.7,-27.6;zg=.18;wl=[]
+    for i in range(9):x=X0+(X1-X0)*i/8;box(I,V((x,Y0,1.35)),(.16,.16,2.7));wl.append(x)
+    box(I,V(((X0+X1)/2,Y0,.30)),(X1-X0,.18,.2));box(I,V(((X0+X1)/2,Y0,2.28)),(X1-X0,.12,.13));box(I,V(((X0+X1)/2,Y0,2.72)),(X1-X0+.5,.2,.2));fr=(V((0,Y0,0)),V((1,0,0)),V((0,-1,0)) if 0 else V((0,1,0)),Matrix.Identity(4))
+    for i in range(8):
+        a,b=wl[i]+.08,wl[i+1]-.08;box(G,V(((a+b)/2,Y0,2.50)),(b-a,.05,.34))
+        if i==4:shoji(fr,a+.02,b-.02,.55,2.2,8,7);box(I,V(((a+b)/2,Y0,.46)),(b-a,.05,.2))
+        elif i in(0,7):box(G,V(((a+b)/2,Y0,1.65)),(b-a,.05,1.2));[box(I,V((a+(b-a)*(k+.5)/9,Y0+.02,.72)),((b-a)/9-.006,.03,.76)) for k in range(9)]
+        else:shoji(fr,a+.02,b-.02,1.02,2.2,10,4);[box(I,V((a+(b-a)*(k+.5)/9,Y0+.02,.68)),((b-a)/9-.006,.03,.68)) for k in range(9)]
+    for x in(X0,X1):box(G,V((x,(Y0+Y1)/2,1.7)),(.06,Y0-Y1,2.0));box(I,V((x,(Y0+Y1)/2,.65)),(.09,Y0-Y1,.9))
+    box(I,V((.55,Y0+.55,.30)),(1.9,.9,.12)) # doorstep
+    for x in(-.22,1.35):c=V((x,Y0+.42,1.92));tube(Pl,[c+V((0,0,z)) for z in(-.22,-.17,-.06,.06,.17,.22)],[.06,.105,.13,.13,.105,.06],14);tube(I,[c+V((0,0,.22)),c+V((0,0,.62))],.006,5);glow_(c+V((0,.24,-.05)),9,(1,.50,.20),.12,'zpath')
+    ex,ey=1.15,1.15;xm=(X0+X1)/2;ym=(Y0+Y1)/2;Th=Mesh();rows=14;pr_=[];ze=2.55;zt_=6.9 # thatch, hipped, cut thick at the eave
+    for i in range(rows+1):
+        t=i/rows;sag=math.sin(t*PI)*-.16;hx=(X1-X0)/2+ex-t*3.4;hy=(Y0-Y1)/2+ey-t*((Y0-Y1)/2+ey-.12);pr_.append((hx,hy,ze+.45+(zt_-ze-.45)*t+sag))
+    ring=[((X1-X0)/2+ex-.55,(Y0-Y1)/2+ey-.55,ze+.12),((X1-X0)/2+ex-.10,(Y0-Y1)/2+ey-.10,ze)]+[((X1-X0)/2+ex,(Y0-Y1)/2+ey,ze+.12)]+pr_;nq=120;vs=[];uvs=[]
+    for hx,hy,z in ring:
+        for j in range(nq):
+            t=j/nq*4;k=int(t);f=t-k;a,b=[(-1,-1),(1,-1),(1,1),(-1,1)][k],[(1,-1),(1,1),(-1,1),(-1,-1)][k];x=(a[0]+(b[0]-a[0])*f)*hx;y=(a[1]+(b[1]-a[1])*f)*hy;vs.append((xm+x,ym+y,z+.05*fbm(x,y+z,1.3,3,2)))
+    fs=[(i*nq+j,i*nq+(j+1)%nq,(i+1)*nq+(j+1)%nq,(i+1)*nq+j) for i in range(len(ring)-1) for j in range(nq)];Th.add(vs,fs,[[(vs[k][0]*.9+vs[k][1]*.9,vs[k][2]*.8) for k in f] for f in fs])
+    tube(Th,[(xm-(X1-X0)/2+2.0,ym,zt_+.05),(xm+(X1-X0)/2-2.0,ym,zt_+.05)],.26,12,.8,(.6,.6));inn=Th.make('hsthatch',mat('thatch','japanese_cedar_bark',1,(.72,.62,.48),1,1.6,.6),True,angle=50)
+    box(Dk,V((xm,Y1,1.4)),(X1-X0,.05,2.8),None,1);Dk.make('hsinnback',post,False)
+    F.make('hsfloor',hino,True,.002,1);I.make('hswood',post,True);B.make('hsbamboo',boo,True);N_.make('hsindigo',ind,True);C.make('hscloth',cloth,True);T_.make('hsmats',tat,False);G.make('hsplaster',plas,False);K.make('hsstone',gran,True);Ir.make('hsiron',iron,True);Pw.make('glowpaperwin',win,False);Pl.make('glowpaperlamp',paper,False)
+    bpy.context.view_layer.update();settle('snow_hsroof',[hroof],sn,.07,.46,.30,.3,mask=lambda x,y,z:y<-7.0 or z>3.2,lump=.2);settle('snow_inn',[inn],sn,.11,.55,.45,.35,mask=lambda x,y,z:z>3.0,lump=.2)
+    M=Mesh()
+    for c in LP:box(M,c+V((0,0,1.09)),(.29,.29,.075),None,1)
+    o=M.make('snow_lamps',sn,True,.03,3);R.setstate(keep_)
+
     # snow settles on everything open to the sky
     bpy.context.view_layer.update();cov,_=tree_of([roof])
     warm=lambda x,y,z:z>.24+.10*fbm(x,y,2.,3,4) and edge(x,y)>-.32
@@ -507,6 +686,14 @@ def build():
     for i in range(170):
         y=R.uniform(9,33);x=R.uniform(-25,25)
         if all((x-a_)**2+(y-b_)**2>2.2 for a_,b_,_ in spots):spots.append((x,y,R.uniform(.9,1.7)))
+    for i,(x,y,s) in enumerate([(-6.6,-13.6,1.1),(-8.6,-17.6,1.3),(5.4,-13.4,1.15),(7.6,-17.2,1.3),(-4.6,-17.6,.6),(3.9,-17.9,.55),(-10.5,-10.5,1.2),(9.6,-10.8,1.2),(-9.2,-22.5,1.25),(10.4,-22.3,1.3)]): # the woods on the way to the inn
+        f=firs[i%3+3];o=bpy.data.objects.new(f'firs_{i:02}',f.data);bpy.context.collection.objects.link(o);o.location=(x,y,ground(x,y)-.05);o.scale=(s*.8,s*.8,s*1.15);o.rotation_euler=(0,0,i*2.4);OUT[o.name]=o
+    keep_=R.getstate();R.seed(31)
+    for i in range(150):
+        y=R.uniform(-52,-30);x=R.uniform(-34,34);s=R.uniform(1.0,1.8);f=firs[i%3+3];o=bpy.data.objects.new(f'firf_{i:03}',f.data);bpy.context.collection.objects.link(o);o.location=(x,y,ground(x,y)-.05);o.scale=(s*.8,s*.8,s*1.15);o.rotation_euler=(0,0,i*1.7);OUT[o.name]=o
+    for i in range(60):
+        s_=R.choice((-1,1));x=s_*R.uniform(12.5,27);y=R.uniform(-30,-8);s=R.uniform(1.0,1.7);f=firs[i%3+3];o=bpy.data.objects.new(f'firf_{i+150:03}',f.data);bpy.context.collection.objects.link(o);o.location=(x,y,ground(x,y)-.05);o.scale=(s*.8,s*.8,s*1.15);o.rotation_euler=(0,0,i*1.7);OUT[o.name]=o
+    R.setstate(keep_)
     for i,(x,y,s) in enumerate(spots):
         f=firs[i%3+(3 if y>9.4 else 0)];o=bpy.data.objects.new(f'fir_{i:02}',f.data);bpy.context.collection.objects.link(o);o.location=(x,y,ground(x,y)-.05);o.scale=(s*.8,s*.8,s*1.15);o.rotation_euler=(0,0,R.uniform(0,6.28));OUT[o.name]=o
     # a bare maple leaning over the water, with snow lying along each limb
@@ -567,7 +754,7 @@ def build():
     return OUT
 
 def land(): # how high the snow and stone of the far bank stand, for the monkey's feet
-    names=[n for n in OUT if n.startswith(('ground','snowground','rim','wedge','boulder','base','seat','snow_rim','snow_big','snow_base'))];T,_=tree_of([OUT[n] for n in names]);x0,y0,st,nx,ny=-7.,.6,.08,176,150;H=np.zeros((ny,nx))
+    names=[n for n in OUT if n.startswith(('ground','snowground','rim','wedge','boulder','base','seat','snow_rim','snow_big','snow_base','deck','step','snow_step'))];T,_=tree_of([OUT[n] for n in names]);x0,y0,st,nx,ny=-7.,-6.92,.08,176,244;H=np.zeros((ny,nx))
     for j in range(ny):
         for i in range(nx):h=T.ray_cast(V((x0+i*st,y0+j*st,9)),V((0,0,-1)));H[j,i]=h[0].z if h[0] else ground(x0+i*st,y0+j*st)
     import base64;return dict(x0=x0,y0=y0,step=st,nx=nx,ny=ny,h=base64.b64encode(np.round((H+1)*4000).clip(0,65535).astype('<u2').tobytes()).decode(),limbs={k:[[round(c,3) for c in p] for p in v] for k,v in PERCH.items()})

@@ -16,6 +16,16 @@ bake/bake.sh
 
 It installs Blender as a Python module, downloads the scans, bakes, and writes `baked/`. That takes about an hour on four processor cores. `bake/bake.sh 1024 6` makes a rough version in a few minutes. `bake/scene.py` holds the whole model and `bake/render.py` takes test photographs of it. The outline of the bath also appears in `main.js`, so change both together.
 
-## The snow monkey
+## The snow monkeys
 
-`monkey.js` plays it: a list of things to do (`PLAY`), and a body worked out each frame from where its hands and feet stand. `bake/monkey.py` makes its mesh (`monkey.json`, 2,300 triangles). `baked/land.json` holds the height of the far bank and the limbs it may climb, written by `bake.py`.
+`monkey.js` has no script to play. Each monkey has needs (`need`: cold, food, play, rest, company) that rise with time, a temper, and a memory of what it did lately. `choose()` weighs those with some chance and picks one of the behaviours in `DO`, such as forage, climb, bathe, groom, tease or snowball. Each behaviour is a generator that hands out single steps: a walk, a leap, a rest. Paths over the snow come from a search on the height map in `baked/land.json`, and ways through the trees from a search over the limbs. They react to you, to splashes and to each other.
+
+`bake/monkey.py` makes the body (`monkey.json`, 2,300 triangles).
+
+## The buildings
+
+The changing house, the lantern path and the inn are in `bake/scene.py`, lit into a third atlas (`atlas-c`). `walled()` in `main.js` skips whatever the walls hide.
+
+## The two waters
+
+Both baths run the same height-field simulation (`FS_SIM`). The wooden one is smaller and its staves send waves back.

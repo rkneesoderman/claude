@@ -36,9 +36,16 @@ These were built from published measurements and one photograph.
 - [Positional behaviour of free-ranging Japanese macaques](https://pubmed.ncbi.nlm.nih.gov/12548331/): walks both on the ground and in trees, and leaps far.
 - [Kyoto University, 2018](https://www.kyoto-u.ac.jp/en/research-news/2018-04-04): why they bathe in winter.
 
+## The inn, and what the monkeys do
+
+- [Tsuru no Yu, Japan Tourism Agency](https://www.mlit.go.jp/tagengo-db/en/R5-00438.html) and [the inn's own site](https://tsurunoyu.com/english.html): a remote bath with a long, single-storey thatched building of dark wood.
+- [Kamikochi macaques in winter, Scientific Reports 2022](https://research.birmingham.ac.uk/files/186657287/s41598_022_23799_1.pdf): most winter foraging is on bark and on bamboo leaves sticking out of the snow.
+- [Grooming facilitates huddling formation in Japanese macaques](https://agris.fao.org/search/en/providers/122535/records/65dfd0100f3e94b9e5dc8962): one grooms, and then they sit close to keep warm.
+- The snowball, the teasing and the chases come from general knowledge, not from a source checked here.
+
 ## Hands
 
-The hands are the generic hands from [webxr-input-profiles](https://github.com/immersive-web/webxr-input-profiles) (MIT licence, Copyright (c) 2019 Amazon), with a forearm added by `bake/hands.py`.
+The hands are the generic hands from [webxr-input-profiles](https://github.com/immersive-web/webxr-input-profiles) (MIT licence, Copyright (c) 2019 Amazon), trimmed at the wrist by `bake/hands.py`. The page bends the fingers itself.
 
 ## Scanned materials
 
