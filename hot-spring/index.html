@@ -24,8 +24,8 @@ button[aria-pressed=true]{background:var(--snow);color:var(--night)}
 #msg{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;font-size:18px;pointer-events:none}
 </style></head><body>
 <canvas id="c" tabindex="0" aria-label="A Japanese outdoor hot spring at dusk in snow. Drag to look around, tap the deck or the water to walk there."></canvas>
-<header><h1>Snow Monkey Spring</h1><p id="tip">Drag to look around. Click the floor, the snow path or the water to walk there, or use W A S D. The way you came in is behind you. Once you are in, drag across the water near you to stir it.</p></header>
-<div id="bar"><button id="vr" hidden>Enter VR</button><button id="sit" aria-pressed="false">Sit in the bath</button><button id="tub" aria-pressed="false">Wooden bath</button><button id="snd" aria-pressed="true">Sound</button></div>
+<header><h1>Snow Monkey Spring</h1><p id="tip">Drag to look around. Click the floor, the snow path or the water to walk there, or use W A S D. The binoculars on the stool work: press F, and scroll to zoom. The way you came in is behind you. Once you are in, drag across the water near you to stir it.</p></header>
+<div id="bar"><button id="vr" hidden>Enter VR</button><button id="sit" aria-pressed="false">Sit in the bath</button><button id="tub" aria-pressed="false">Wooden bath</button><button id="bino" aria-pressed="false">Binoculars</button><button id="zoom" hidden>Zoom 8×</button><button id="snd" aria-pressed="true">Sound</button></div>
 <div id="msg">Heating the water…</div>
-<script src="shaders.js"></script><script src="sound.js"></script><script src="monkey.js"></script><script src="main.js"></script>
+<script src="shaders.js"></script><script src="sound.js"></script><script src="monkey.js"></script><script src="bino.js"></script><script src="main.js"></script>
 </body></html>

@@ -132,9 +132,9 @@ void main(){float i=float(gl_InstanceID),g=(i+.5)/uCount,life=(g<.60?5.5:9.)+h(i
   else{vec3 e=vec3(cos(a)*3.5*r,.10,-(sin(a)*2.5*r+.15));c=mix(hot,e,.30+.70*h(i+k+.8));c.y=.10+t*t*1.3+t*.55;c.x+=(t*1.1+sin(uT*.13+i)*.35)*(.4+h(i+k));c.z+=sin(t*3.+i)*.4;z=mix(.55,1.8,sqrt(t))*(.7+.6*h(i+.2));den=.92;}
   vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;Q=q;S=vec4(h(i+.1),h(i+.7),den*smoothstep(0.,.16,t)*(1.-smoothstep(.35,1.,t)),uT*(g<.60?.055:.03));
   vec3 f=uCam[3].xyz-c;f.y=0.;f=normalize(f+1e-4);vec3 rt=normalize(cross(vec3(0,1,0),f));P=c+rt*q.x*z*1.05+vec3(0,1,0)*(q.y+.75)*z*.70;gl_Position=uVP*vec4(P,1.);}`;
-const FS_STEAM=HEAD+COMMON+`in vec2 Q;in vec4 S;in vec3 P;uniform sampler2D uSmoke;out vec4 o;
+const FS_STEAM=HEAD+COMMON+`in vec2 Q;in vec4 S;in vec3 P;uniform sampler2D uSmoke;uniform float uThin;out vec4 o;
 void main(){float e=1.-dot(Q,Q);if(e<=0.)discard;vec2 q=Q*.23+S.xy*7.;float a=texture(uSmoke,q+vec2(0.,-S.w)).r,b=texture(uSmoke,q*1.9+vec2(S.w*.7,-S.w*1.7)+a*.12).r;float d=smoothstep(.36,.95,a*.62+b*.55)*smoothstep(0.,.75,e)*S.z;
-  float dist=length(P-uEye);d*=.40*smoothstep(.3,1.8,dist)*smoothstep(-.02,.22,P.y);if(d<.003)discard;
+  float dist=length(P-uEye);d*=uThin*.40*smoothstep(.3,1.8,dist)*smoothstep(-.02,.22,P.y);if(d<.003)discard;
   vec3 c=env(vec3(0,1,0),6.)*.55+env(vec3(0,.12,-1),6.)*.5;for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;c+=uLC[i]*.028/(dot(l,l)+.2);}
   o=vec4(out_(c)*d,d);}`;
 const VS_FLAKE=HEAD+`uniform mat4 uVP;uniform vec3 uEye;uniform float uT,uH;out float A;
@@ -178,7 +178,7 @@ const VS_LWATER=HEAD+VCOMMON+`layout(location=0)in vec3 aP;layout(location=2)in 
 void main(){vec3 p=uLo+aP*uSz,P=vec3(p.x,p.z,-p.y);Q=P;U=vec2(aU.x*uUs,1.-aU.y*uUs);${AIR}vec2 q=P.xz;G=vec3(vec2(n2(q*.8+uT*.05),n2(q*.8+9.-uT*.04))*1.6,n2(q*1.1+uT*.03)*.6+n2(q*2.7-uT*.05)*.4);gl_Position=uVP*vec4(P,1.);}`;
 // steam that never fills the view: puffs close to the face are dropped, and their light is worked out once per corner
 const VS_LSTEAM=VS_STEAM.replace('uniform mat4 uVP,uCam;uniform float uT;',VCOMMON.replace('uniform float uEnvR,uT,uExp;','uniform float uEnvR,uExp;').replace('uniform sampler2D uEnv;','uniform float uT;uniform sampler2D uEnv;')+'uniform mat4 uVP,uCam;out vec3 G;').replace(/gl_Position=uVP\*vec4\(P,1\.\);\}$/,`float D=length(c-uEye);S.z*=smoothstep(1.7,2.8,D)*.92;G=env(vec3(0,1,0),6.)*.55+env(vec3(0,.12,-1),6.)*.5;for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;G+=uLC[i]*.028/(dot(l,l)+.2);}gl_Position=D<1.7?vec4(2,2,2,1):uVP*vec4(P,1.);}`);
-const FS_LSTEAM=HEAD+COMMON+`in vec2 Q;in vec4 S;in vec3 P,G;uniform sampler2D uSmoke;out vec4 o;void main(){float e=1.-dot(Q,Q);if(e<=0.)discard;float a=texture(uSmoke,Q*.3+S.xy*7.+vec2(0.,-S.w)).r,d=smoothstep(.36,.9,a*1.1)*smoothstep(0.,.75,e)*S.z*smoothstep(-.02,.22,P.y);o=vec4(out_(G)*d,d);}`;
+const FS_LSTEAM=HEAD+COMMON+`in vec2 Q;in vec4 S;in vec3 P,G;uniform sampler2D uSmoke;uniform float uThin;out vec4 o;void main(){float e=1.-dot(Q,Q);if(e<=0.)discard;float a=texture(uSmoke,Q*.3+S.xy*7.+vec2(0.,-S.w)).r,d=smoothstep(.36,.9,a*1.1)*smoothstep(0.,.75,e)*S.z*uThin*smoothstep(-.02,.22,P.y);o=vec4(out_(G)*d,d);}`;
 
 // ---------- the snow monkey: skinned, with its coat built up in thin layers and its face painted from where a point lies on the head ----------
 const VS_MONKEY=HEAD+`layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in uvec4 aJ;layout(location=3)in vec4 aW;layout(location=4)in float aF;
@@ -189,11 +189,11 @@ const FS_MONKEY=HEAD+COMMON+`in vec3 P,N,B;in float F,S,W;uniform float uClip,uW
 void main(){if(P.y<uClip||hash(gl_FragCoord.xy)>uFade)discard;if(S>0.&&F<.003)discard;
   vec2 q=vec2(atan(B.x,B.y-.30)*.12+B.y*.25,B.z);q+=(vec2(n2(B.zy*45.),n2(B.xz*45.+5.))-.5)*.018;float a=n2(q*vec2(620.,240.))*.60+n2(q*vec2(270.,110.)+9.)*.40;
   // wet, the coat gives up being fluff: it draws together into locks that lie flat and point down, with dark partings in between
-  float w=smoothstep(.06,.62,W),lock=0.;if(w>0.){vec2 k=q+vec2(n2(q*vec2(40.,30.)+3.)-.5,0.)*.030;float g=n2(k*vec2(215.,13.)),h=n2(k*vec2(480.,30.)+7.);lock=smoothstep(.22,.80,g*.68+h*.32);}
-  if(S>0.&&mix(a,lock*.62+a*.42,w)<mix(.24,.70,S))discard;
+  float w=smoothstep(.06,.62,W),lock=0.,hair=0.;if(w>0.){vec2 k=q+vec2(n2(q*vec2(40.,30.)+3.)-.5,0.)*.011;float g=n2(k*vec2(260.,26.)),h=n2(k*vec2(560.,52.)+7.);hair=n2(k*vec2(1150.,46.)+3.)*.6+n2(k*vec2(2300.,95.))*.4;lock=smoothstep(.16,.84,g*.50+h*.26+hair*.24);}
+  if(S>0.&&mix(a,lock*.42+hair*.42+a*.20,w)<mix(.24,.70,S))discard;
   vec3 V=normalize(uEye-P),n=normalize(N);if(dot(n,V)<0.)n=-n;
   float belly=1.-smoothstep(.24,.36,B.y),big=n2(B.zy*17.+B.x*9.);vec3 fur=mix(vec3(.275,.245,.205),vec3(.42,.40,.365),belly*.8)*(.72+.5*big);fur=mix(fur,vec3(.47,.44,.395),smoothstep(.055,.085,abs(B.x))*step(B.z,-.25)*.55);
-  fur*=mix(.50,1.22,S)*(.8+.4*a);fur*=mix(vec3(1.),mix(vec3(.30,.27,.25),vec3(.60,.55,.50),lock),w);vec3 c0=fur;float spec=.03,skin=0.;
+  fur*=mix(mix(.50,1.22,S),mix(.82,1.08,S)*(.62+.76*hair),w)*(.8+.4*a);fur*=mix(vec3(1.),mix(vec3(.30,.27,.25),vec3(.60,.55,.50),lock),w);vec3 c0=fur;float spec=.03,skin=0.;
   if(F<.0045){c0=vec3(.115,.075,.062);skin=1.;}
   if(B.z<-.315&&B.y>.36){ // bare, red winter face
     float d=length(vec2(B.x/mix(.031,.044,smoothstep(.395,.45,B.y)),(B.y-.434)/.049));skin=1.-smoothstep(.84,1.02,d+(a-.5)*.22);float y=B.y,x=abs(B.x);
@@ -208,7 +208,7 @@ void main(){if(P.y<uClip||hash(gl_FragCoord.xy)>uFade)discard;if(S>0.&&F<.003)di
   if(B.z>.235&&abs(B.x)<.034&&B.y>.262&&B.y<.325&&S<.4)c0=mix(c0,vec3(.45,.19,.15),.8);
   float ao=mix(.5,1.,smoothstep(-.7,.6,n.y))*mix(.75,1.,S+skin*.4);vec3 c=env(n,6.)*ao;
   for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;float d=dot(l,l);l*=inversesqrt(d);c+=mix(vec3(dot(uLC[i],vec3(.4,.5,.1))),uLC[i],.42)*max((dot(n,l)+.35)/1.35,0.)*.24/(d+.05)/PI;}
-  c*=c0;float rim=pow(1.-max(dot(n,V),0.),3.);c+=env(-V,5.)*c0*rim*.9*(1.-skin);if(spec>.5)c+=env(reflect(-V,n),3.)*.035+glints(P,n,V,.10)*.6;else{c+=env(reflect(-V,n),4.)*.02*rim;if(w>0.&&skin<.5){vec3 h=normalize(n+vec3((lock-.5)*.9,0.,0.)*.6);c+=env(reflect(-V,h),3.)*w*(.03+.22*rim)*lock;for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;float d=dot(l,l);c+=uLC[i]*pow(max(dot(normalize(l*inversesqrt(d)+V),h),0.),38.)*w*lock*.22/(d+.05);}}}
+  c*=c0;float rim=pow(1.-max(dot(n,V),0.),3.);c+=env(-V,5.)*c0*rim*.9*(1.-skin);if(spec>.5)c+=env(reflect(-V,n),3.)*.035+glints(P,n,V,.10)*.6;else{c+=env(reflect(-V,n),4.)*.02*rim;if(w>0.&&skin<.5){vec3 h=normalize(n+vec3(lock-.5,hair-.5,.5-hair)*.8);c+=env(reflect(-V,h),3.)*w*(.03+.22*rim)*lock;for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;float d=dot(l,l);c+=uLC[i]*pow(max(dot(normalize(l*inversesqrt(d)+V),h),0.),38.)*w*lock*smoothstep(.25,.85,hair)*.13/(d+.05);}}}
   o=vec4(out_(mist(c,P)),1.);}`;
 // the soft shade it throws on the snow
 const VS_SHADE=HEAD+`layout(location=0)in vec4 aP;uniform mat4 uVP;out float D;void main(){D=aP.w;gl_Position=uVP*vec4(aP.xyz,1.);gl_Position.z-=.0004*gl_Position.w;}`;
@@ -219,3 +219,14 @@ const FS_BALL=HEAD+COMMON+`in vec3 P,N;uniform float uClip,uFade;out vec4 o;void
 // water flung from a coat, and snow knocked loose: small streaks drawn along the way each bit flies
 const VS_SPRAY=HEAD+`uniform mat4 uVP;uniform vec4 uD[80];uniform vec4 uV[80];uniform vec3 uEye;out vec2 Q;out float K,A;out vec3 P;void main(){int i=gl_VertexID/6,v=gl_VertexID%6;vec2 c=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(-1,1))[v];Q=c;K=uV[i].w;float r=uD[i].w;A=r>0.?1.:0.;vec3 e=normalize(uEye-uD[i].xyz),d=uV[i].xyz*mix(.011,.003,K),u=d+normalize(d+vec3(0,1e-4,0))*r,s=normalize(cross(u,e)+vec3(1e-5,0,0))*r;P=uD[i].xyz+u*c.y+s*c.x;gl_Position=r>0.?uVP*vec4(P,1.):vec4(2,2,2,1);}`;
 const FS_SPRAY=HEAD+COMMON+`in vec2 Q;in float K,A;in vec3 P;out vec4 o;void main(){float d=dot(Q,Q);if(d>1.)discard;vec3 V=normalize(uEye-P),n=normalize(vec3(Q.x,Q.y,.6)),c=mix(env(reflect(-V,n),2.)*.8+env(vec3(0,1,0),5.)*.35,env(vec3(0,1,0),6.)*1.1,K);for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;float e=dot(l,l);c+=uLC[i]*mix(.10,.16,K)/(e+.05);}float a=(1.-d)*mix(.75,.8,K);o=vec4(out_(c)*a,a);}`;
+// ---------- binoculars: the thing itself, and the view through it ----------
+const VS_BINO=HEAD+`layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in float aM;uniform mat4 uVP,uM;out vec3 P,N,O;flat out int K;void main(){O=aP;P=(uM*vec4(aP,1.)).xyz;N=mat3(uM)*aN;K=int(aM+.5);gl_Position=uVP*vec4(P,1.);}`;
+const FS_BINO=HEAD+COMMON+`in vec3 P,N,O;flat in int K;uniform float uClip;out vec4 o;
+void main(){if(P.y<uClip)discard;vec3 V=normalize(uEye-P),n=normalize(N);if(dot(n,V)<0.)n=-n;float g=n2(O.xz*900.+O.y*700.);if(K==0)n=normalize(n+(vec3(g,n2(O.zy*900.),n2(O.yx*900.))-.5)*.35);
+  vec3 b=K==0?vec3(.105,.050,.026)*(.8+.4*g):K==1?vec3(.62,.41,.16):K==2?vec3(.004,.008,.016):vec3(.022);float r=K==0?.42:K==1?.22:K==2?.05:.6,F=pow(1.-max(dot(n,V),0.),5.);vec3 f=K==1?b+(1.-b)*F:vec3(K==2?.06+.6*F:.035+.4*F);
+  vec3 c=(env(vec3(0,1,0),6.)*(.62+.38*n.y)*.62+env(vec3(0,.12,-1),6.)*.35)*b*(K==1?.25:1.);for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;float d=dot(l,l);c+=b*uLC[i]*max(dot(n,l)*inversesqrt(d),0.)*(K==1?.2:.9)/(d+.05)/PI;}
+  c+=env(reflect(-V,n),K==2?1.:K==1?2.5:4.5)*f*(K==2?vec3(.55,.75,1.25):vec3(1))+glints(P,n,V,r)*(K==1?b*6.:vec3(.8));o=vec4(out_(mist(c,P)),1.);}`;
+// uC: middle of the picture in pixels, uR: its radius, uTwo: how far apart the two rounds sit on a screen (none in a headset, where each eye has its own)
+const VS_SCOPE=HEAD+`void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,-1.,1.);}`;
+const FS_SCOPE=HEAD+`uniform vec2 uC;uniform float uR,uTwo,uLast;out vec4 o;void main(){vec2 q=gl_FragCoord.xy-uC;float d=length(vec2(abs(q.x)-uTwo,q.y))/max(uR,1.);
+  if(uLast<.5){if(d<1.01)discard;o=vec4(0,0,0,1);return;}float a=max(smoothstep(.93,1.,d),.35*smoothstep(.55,1.,d));o=vec4(vec3(.05,.10,.16)*.35*smoothstep(.955,.975,d)*(1.-smoothstep(.975,.995,d)),a);}`;
