@@ -4,12 +4,15 @@ A place to sit and relax in VR. You're in a chair, with a glass tank of water yo
 
 ![Every room](preview.jpg)
 
-**17 rooms:** Pool hall, Level 0, Level 1, Flooded Windows, Waterslides, Blue Arches, The Train, Empty Mall, The Flight, Airport, Dark Suburbs, Ray Lab, DORFic, Dark Aero, Aqua Aero, Frutiger Metro and Frutiger Aero.
+**18 rooms:** Pool hall, Level 0, Level 1, Flooded Windows, Waterslides, Blue Arches, The Train, Travel Bus, Empty Mall, The Flight, Airport, Dark Suburbs, Ray Lab, DORFic, Dark Aero, Aqua Aero, Frutiger Metro and Frutiger Aero.
 
 - **The Train** is a 47 km loop with five stops, a valley in Japan, screen games, outside views and a cab you can drive from.
+- **Travel Bus** is a 25 km road trip with Cry Man driving: a city, a suspension bridge, a beach town, rainy mountains, a Level 0 tunnel, a diner, desert and a night drive back. It has screen games, five views and a driver's seat.
 - **The Flight** is a window seat from the gate to landing, about 14 minutes, over the same city and countryside.
 
 ![Japan on the train line](japan.jpg)
+
+![The Travel Bus](travel-bus.jpg)
 
 ## Running it
 
@@ -29,13 +32,13 @@ Then open `http://localhost:8000` on that computer. It needs the internet once, 
 |---|---|
 | `index.html` | The finished lounge |
 | `rooms/` | Models, light maps and textures, loaded one room at a time |
-| `source/main.js` | All the code for rooms, controls, games, the flight and the train |
+| `source/main.js` | All the code for rooms, controls, games, the flight, the train and the bus |
 | `source/sim.js` | The water in the tank |
 | `source/page.html` | The page, its buttons and the help text |
 | `source/assets.json` | The first room and shared pictures, packed as text |
 | `source/build.py` | Puts those four together into `index.html` |
 | `source/rooms/` | Scripts that model the still rooms and work out their lighting |
-| `source/world/` | Scripts that model the plane, train, airport, city and railway, the valley in Japan, and the detailed props in the older rooms |
+| `source/world/` | Scripts that model the plane, train, airport, city and railway, the valley in Japan, the bus and its road trip, and the detailed props in the older rooms |
 
 To change how something works, edit `source/main.js` and run `python3 source/build.py`.
 
