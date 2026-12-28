@@ -39,13 +39,16 @@ def loop(k, a, n, level, lo=60, hi=15000, even=0):
         w = int(even*SR); e = np.sqrt(np.convolve(np.pad(x**2, w, mode='reflect'), np.ones(w)/w, 'same')[w:-w]); x = x/e
     t = np.linspace(0, 1, c); y = x[:-c].copy(); y[:c] = y[:c]*np.sqrt(t)+x[-c:]*np.sqrt(1-t)
     y *= level/rms(y); c = 4.5*level; return np.tanh(y/c)*c  # rounds off lone clicks
+def trickle(x, k):
+    """Lets each drop and gurgle stand out and sinks the steady hiss between them, so a thin stream does not sound like a waterfall."""
+    w = int(.012*SR); e = np.sqrt(np.convolve(np.pad(x**2, w, mode='wrap'), np.hanning(w)/np.hanning(w).sum(), 'same')[w:-w]); return x*(e/rms(x))**k
 def shot(k, a, n, level, lo=60, hi=15000, rise=.006, fall=.35):
     x = cut(k, a, n, lo, hi); t = np.arange(len(x))/SR; x = x*np.minimum(1, t/rise)*np.clip((n-t)/(n*fall), 0, 1)**1.5; return x*level/abs(x).max()
 
 P = {}
-P['pour'] = loop('pour', 11, 9, .16, 90, even=1.5)
-P['laps'] = loop('laps', 3, 15, .13, 160, 5000, even=1.2)
-P['wind'] = loop('wind', 19, 26, .13, 50, 3200, even=6)
+P['pour'] = trickle(loop('pour', 11, 9, .16, 220, 3000, even=1.5), 2); P['pour'] *= .10/rms(P['pour']); P['pour'] = np.tanh(P['pour']/.7)*.7
+P['laps'] = trickle(loop('laps', 3, 15, .13, 160, 2200, even=3), 1.5); P['laps'] *= .10/rms(P['laps']); P['laps'] = np.tanh(P['laps']/.7)*.7
+P['wind'] = loop('wind', 19, 26, .13, 50, 1300, even=6)
 P['fire'] = loop('fire', 50, 15, .06, 110, even=5)
 P['swish'] = loop('heavy', 19.3, 5, .15, 120, even=.8)
 for i, (a, n) in enumerate([(8.62, .55), (11.22, .6), (17.34, .85), (18.62, .75), (24.68, .9), (29.36, .5), (40.0, .8), (50.9, .8)]): P[f'dip{i}'] = shot('rhythm', a, n, .7, 120)
