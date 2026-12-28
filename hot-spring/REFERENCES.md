@@ -47,6 +47,12 @@ These were built from published measurements and one photograph.
 
 The hands are the generic hands from [webxr-input-profiles](https://github.com/immersive-web/webxr-input-profiles) (MIT licence, Copyright (c) 2019 Amazon), trimmed at the wrist by `bake/hands.py`. The page bends the fingers itself.
 
+## Sound recordings
+
+- USC Cinema and Sunset Editorial collections, CC0: [Water 2](https://archive.org/details/Red_Library_Water_2) (the pour, splashes, hands, the shake), [Footsteps 2](https://archive.org/details/Red_Library_Footsteps_2) (deep snow, boards), [Water](https://archive.org/details/SSE_Library_WATER) (small movements at the edge).
+- [Wind in a mixed forest](https://archive.org/details/aporee_37592_43037), John Grzinich, marked public domain.
+- [Fireplace close by](https://archive.org/details/aporee_60408_69386), Piotrek Żyła, marked public domain.
+
 ## Scanned materials
 
 All from [Poly Haven](https://polyhaven.com), CC0: hinoki_planks, japanese_cedar_bark, chinese_cedar_bark, bamboo_veneer, ganges_river_pebbles, rock_boulder_dry, rock_moss_set_01, rock_moss_set_02, fir_sapling_medium. The bathhouse, fence, lanterns, tubs, spout, maple, icicles and snow are modelled in `bake/scene.py`.
