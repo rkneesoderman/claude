@@ -14,7 +14,7 @@ function makeSpring(ac,at){
   const side=x=>{const n=ac.createStereoPanner?ac.createStereoPanner():ac.createGain();if(n.pan)n.pan.value=x;n.connect(yard);return n};
   const ready=TAPE.then(([mp3,idx])=>ac.decodeAudioData(mp3.slice(0)).then(b=>{
     const d=b.getChannelData(0),sr=b.sampleRate;let i=0,z=0,m=0;for(;i<sr*.24;i++)if(Math.abs(d[i])>m){m=Math.abs(d[i]);z=i}const skew=z-.1*sr;
-    for(const k in idx){const s=Math.round(idx[k][0]*sr+skew),n=Math.round(idx[k][1]*sr),c=ac.createBuffer(1,n,sr);c.copyToChannel(d.subarray(s,s+n),0);C[k]=c;const w=k.match(/^(dip|big|snow|wood|shake|cooa|coob)\d*$/);if(w)(sets[w[1]]??=[]).push(c)}
+    for(const k in idx){const s=Math.round(idx[k][0]*sr+skew),n=Math.round(idx[k][1]*sr),c=ac.createBuffer(1,n,sr);c.copyToChannel(d.subarray(s,s+n),0);C[k]=c;const w=k.match(/^(dip|big|snow|wood|shake)\d*$/);if(w)(sets[w[1]]??=[]).push(c)}
     loop('pour',.72,place([at[0],.05,at[2]],1.1,1.1));loop('pour',.26,place(PAIL,.6,1.5),1.22,4);
     loop('laps',.16,place([1.9,0,-1.4],1.3));loop('laps',.14,place([-.6,0,.9],1.2),.91,6);
     loop('fire',1.2,place(STOVE,.9,1.5,house));
@@ -23,10 +23,8 @@ function makeSpring(ac,at){
   // water round a hand: silent unless the hand moves, brighter the faster it goes
   function swish(k,p,v){let h=hands[k];if(!h){if(!p||!C.swish)return;const f=ac.createBiquadFilter(),g=ac.createGain(),n=place(p,.6);f.type='lowpass';g.gain.value=0;f.connect(g).connect(n);loop('swish',1,f,.95+Math.random()*.1,Math.random()*4);h=hands[k]={g,f,n}}
     const t=now();h.g.gain.setTargetAtTime(p?Math.pow(v,1.4)*.6:0,t,p?.05:.14);h.f.frequency.setTargetAtTime(450+v*v*6500,t,.07);if(p)AX.forEach((a,i)=>h.n[a].setTargetAtTime(p[i],t,.03))}
-  // a contact call. The valley gives a little of it back
-  function coo(p,voice,rate,v){once(voice,p,v*1.2,rate,2.6);const t=setTimeout;t(()=>once(voice,[p[0]*3,4,p[2]-14],v*.5,rate,2.4),330)}
   const slump=p=>{once('snow',p,1.3,.5,2.6);setTimeout(()=>once('snow',[p[0],.3,p[2]],1.6,.62,2.6),420)}; // snow slides off a branch and lands
-  return{ready,swish,coo,slump,mute(m){out.gain.setTargetAtTime(m?0:.9,now(),.3)},
+  return{ready,swish,slump,mute(m){out.gain.setTargetAtTime(m?0:.9,now(),.3)},
     shake:(p,z)=>once('shake',p,.6*Math.sqrt(z),1/Math.sqrt(z),1.4),
     thump:(p,v,boards)=>once(boards?'wood':'snow',p,v*2,boards?.85:.72,1.4),
     step:(p,on)=>once(on,p,on==='wood'?.45:.65,1,1.6),

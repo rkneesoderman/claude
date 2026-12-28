@@ -159,12 +159,11 @@ function shed(o,ape,dt){const a=o.hip,b=o.chest,q=Math.random,z=o.size;
     while(ape.due>1){ape.due--;const t=q()*1.7-.25,w=(q()-.5)*3.6,c=Math.cos(w)*up,n=Math.sin(w),r=.10*z,d=[0,1,2].map(i=>u[i]*c+s[i]*n),v=(1+q()*1.7)*(.6+.4*z);fling([0,1,2].map(i=>a[i]+(b[i]-a[i])*t+d[i]*r),[0,1,2].map(i=>d[i]*v+(i===1?.5:0)+(q()-.5)*.5),.0028+q()*.0042,0)}}else ape.shook=0;
   if(o.wet>.75&&!o.inWater&&q()<dt*7){const t=q();fling([0,1,2].map(i=>a[i]+(b[i]-a[i])*t-(i===1?.09*z:0)),[0,-.1,0],.003,0)}
   if(o.sound==='land'&&!o.inWater){const n=5+q()*5|0,y=Math.min(a[1],b[1])-.22*z;snd?.thump(o.p,.16+.2*z,troop.boards(o.p)||o.p[1]>1.2);for(let i=0;i<n;i++){const w=q()*6.3;if(troop.boards(o.p)&&o.p[1]<1)break;fling([o.p[0]+Math.cos(w)*.08,y+.03,o.p[2]+Math.sin(w)*.08],[Math.cos(w)*(.4+q()*.7),.5+q()*.9,Math.sin(w)*(.4+q()*.7)],.004+q()*.007,1)}}}
-function monkeys(dt,eye){if(!troop)return;troop.update(dt,eye);troop.list.forEach((m,i)=>{if(m.out.on){monkey(m,i);shed(m.out,m,dt)}});flySpray(dt);chatter(dt)}
-// now and then one calls, and often another answers; and a branch lets go of its snow
-const VOICE=[['cooa',.90],['coob',1],['cooa',1.17],['coob',1.24]],talk={t:7,who:-1,again:0,slump:20};
-function chatter(dt){const L=troop.list,q=Math.random;if((talk.t-=dt)<0){const can=L.map((m,i)=>i).filter(i=>{const o=L[i].out;return o.on&&i!==talk.who&&!o.shaking&&o.blink<.9&&L[i].step.do!=='eat'});
-    if(can.length){const i=can[q()*can.length|0],[v,r]=VOICE[i];snd?.coo(L[i].out.mouth,v,r,.5+q()*.3);const reply=talk.again<2&&q()<(talk.again?.35:.6);talk.who=reply?i:-1;talk.again=reply?talk.again+1:0;talk.t=reply?.9+q()*1.3:16+q()*34}else talk.t=5}
-  if((talk.slump-=dt)<0){talk.slump=30+q()*60;const b=L[0].nodes.filter(n=>n.n.startsWith('maple')),n=b[q()*b.length|0];if(n){const p=n.p.map(x=>x*L[0].out.size);snd?.slump(p);for(let i=0;i<26;i++)fling([p[0]+(q()-.5)*.5,p[1]-.02-q()*.1,p[2]+(q()-.5)*.35],[(q()-.5)*.3,-q()*.5,(q()-.5)*.3],.006+q()*.014,1)}}}
+function monkeys(dt,eye){if(!troop)return;troop.update(dt,eye);troop.list.forEach((m,i)=>{if(m.out.on){monkey(m,i);shed(m.out,m,dt)}});flySpray(dt);slumps(dt)}
+// now and then a branch lets go of its snow
+let slumpIn=20;
+function slumps(dt){const L=troop.list,q=Math.random;
+  if((slumpIn-=dt)<0){slumpIn=30+q()*60;const b=L[0].nodes.filter(n=>n.n.startsWith('maple')),n=b[q()*b.length|0];if(n){const p=n.p.map(x=>x*L[0].out.size);snd?.slump(p);for(let i=0;i<26;i++)fling([p[0]+(q()-.5)*.5,p[1]-.02-q()*.1,p[2]+(q()-.5)*.35],[(q()-.5)*.3,-q()*.5,(q()-.5)*.3],.006+q()*.014,1)}}}
 function monkey(ape,i){const o=ape.out,k_=o.size;
   if(o.inWater){const c=o.chest,h=o.hip;move('ape0'+i,h[0],-.06,h[2],.12*k_,.035*k_);move('ape1'+i,c[0],Math.min(c[1],.02)-.03,c[2],.10*k_,.035*k_);if(!ape.was){snd?.dip([c[0],c[2]],.7);if(!sim)ring(c[0],c[2],.2)}}ape.was=o.inWater;
   if(o.snow&&!o.inWater){const p=o.p,f=V.norm([o.chest[0]-o.hip[0],0,o.chest[2]-o.hip[2]]),l=Math.hypot(o.chest[0]-o.hip[0],o.chest[2]-o.hip[2])+.16*k_;for(let y=0;y<7;y++)for(let x=0;x<7;x++){const u=x/3-1,v=y/3-1,k=(y*7+x)*4,X=p[0]+(-f[2]*u*.24*k_+f[0]*v*l),Z=p[2]+(f[0]*u*.24*k_+f[2]*v*l);pad[k]=X;pad[k+1]=troop.ground(X,Z)+.012;pad[k+2]=Z;pad[k+3]=Math.max(0,1-Math.hypot(u,v))}
