@@ -51,7 +51,6 @@ The hands are the generic hands from [webxr-input-profiles](https://github.com/i
 
 - USC Cinema and Sunset Editorial collections, CC0: [Water 2](https://archive.org/details/Red_Library_Water_2) (the pour, splashes, hands, the shake), [Footsteps 2](https://archive.org/details/Red_Library_Footsteps_2) (deep snow, boards), [Water](https://archive.org/details/SSE_Library_WATER) (small movements at the edge).
 - [Wind in a mixed forest](https://archive.org/details/aporee_37592_43037), John Grzinich, marked public domain.
-- The monkeys' voices are the contact ("coo") calls of two real Japanese macaques: supplemental audio 1 and 2 of Furuyama T, Kobayasi KI, Riquimaroux H (2016), [Role of vocal tract characteristics in individual discrimination by Japanese macaques (*Macaca fuscata*)](https://doi.org/10.1038/srep32042), Scientific Reports 6, 32042. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed here: cut into single calls, faded at the ends, and played a little higher or lower for each monkey.
 - [Fireplace close by](https://archive.org/details/aporee_60408_69386), Piotrek Żyła, marked public domain.
 
 ## Scanned materials

@@ -15,7 +15,6 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 header{position:fixed;left:max(20px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));right:20px;pointer-events:none;text-shadow:0 1px 12px #0b1424,0 0 3px #0b1424}
 h1{font:600 clamp(30px,5vw,44px)/1.1 "Shippori Mincho",serif;margin:0}
 header p{margin:4px 0 0;max-width:60ch}
-#by{font-size:13px;opacity:.8}#by a{color:inherit;pointer-events:auto}
 #bar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:max-content;max-width:calc(100% - 24px)}
 button{font:700 16px/1 "Zen Kaku Gothic New",system-ui,sans-serif;min-height:46px;padding:0 18px;border:0;border-radius:23px;background:var(--night);color:var(--snow);cursor:pointer}
 button:hover{background:#253757}
@@ -25,7 +24,7 @@ button[aria-pressed=true]{background:var(--snow);color:var(--night)}
 #msg{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;font-size:18px;pointer-events:none}
 </style></head><body>
 <canvas id="c" tabindex="0" aria-label="A Japanese outdoor hot spring at dusk in snow. Drag to look around, tap the deck or the water to walk there."></canvas>
-<header><h1>Snow Lantern Spring</h1><p id="tip">Drag to look around. Click the floor, the snow path or the water to walk there, or use W A S D. The way you came in is behind you. Once you are in, drag across the water near you to stir it.</p><p id="by">Monkey calls: <a href="https://doi.org/10.1038/srep32042" target="_blank" rel="noopener">Furuyama and others, 2016</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, edited</p></header>
+<header><h1>Snow Lantern Spring</h1><p id="tip">Drag to look around. Click the floor, the snow path or the water to walk there, or use W A S D. The way you came in is behind you. Once you are in, drag across the water near you to stir it.</p></header>
 <div id="bar"><button id="vr" hidden>Enter VR</button><button id="sit" aria-pressed="false">Sit in the bath</button><button id="tub" aria-pressed="false">Wooden bath</button><button id="snd" aria-pressed="true">Sound</button></div>
 <div id="msg">Heating the water…</div>
 <script src="shaders.js"></script><script src="sound.js"></script><script src="monkey.js"></script><script src="main.js"></script>
