@@ -131,8 +131,8 @@ m=nd('boat');G=[]
 for t in np.linspace(0,1,12): w=1.05*(1-t**3.2)+.02;d=.45+.35*t*t;z=2.4-t*5.4;G.append([(-w,d,z),(-w*.92,.15,z),(-w*.5,-.15+.2*t**3,z),(0,-.25+.35*t**3,z),(w*.5,-.15+.2*t**3,z),(w*.92,.15,z),(w,d,z)])
 loft(m,A(G),WH,0,two=True);quad(m,[(-1.05,.45,2.4),(1.05,.45,2.4),(1.0,-.2,2.4),(-1.0,-.2,2.4)],(0,0,1),WH,0);rbox(m,(0,.12,.6),(1.8,.05,3.2),.01,WD,12);[rbox(m,(0,.42,z),(1.95,.06,.4),.02,WD,12) for z in(1.6,.2)];rbox(m,(0,.62,2.55),(.36,.75,.42),.08,DK,0);rbox(m,(0,.75,-.7),(1.4,.6,.05),.02,(.03,.05,.055),2,rx(-.4))
 # ---- trees near the line: trunk, branches and lumpy leaf masses
-def lump(m,c,r,col,seed,n=16,sq=.85):
-    R=np.random.RandomState(seed);K=R.normal(size=(9,3));K/=np.linalg.norm(K,axis=1)[:,None];ph=R.rand(9)*6;a=np.linspace(0,pi,n//2+1);b=np.linspace(0,2*pi,n+1)[:-1];D=A([[(math.sin(p)*math.cos(q),math.cos(p),math.sin(p)*math.sin(q)) for q in b] for p in a]);d=1+.10*np.sin(D@K[:4].T*5+ph[:4]).sum(-1)/2+.06*np.sin(D@K[4:].T*11+ph[4:]).sum(-1)/2;G=D*d[...,None]*A(r)*[1,sq,1]+A(c);loft(m,G,col,5,True,flip=True)
+def lump(m,c,r,col,seed,n=16,sq=.85,mt=5):
+    R=np.random.RandomState(seed);K=R.normal(size=(9,3));K/=np.linalg.norm(K,axis=1)[:,None];ph=R.rand(9)*6;a=np.linspace(0,pi,n//2+1);b=np.linspace(0,2*pi,n+1)[:-1];D=A([[(math.sin(p)*math.cos(q),math.cos(p),math.sin(p)*math.sin(q)) for q in b] for p in a]);d=1+.10*np.sin(D@K[:4].T*5+ph[:4]).sum(-1)/2+.06*np.sin(D@K[4:].T*11+ph[4:]).sum(-1)/2;G=D*d[...,None]*A(r)*[1,sq,1]+A(c);loft(m,G,col,mt,True,flip=True)
 def tree(k,H,W,col,seed,kind):
     m=nd(k);R=np.random.RandomState(seed);tr=(.13,.095,.065)
     if kind=='con':
