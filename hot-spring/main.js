@@ -12,7 +12,7 @@ function program(vs,fs){const p=gl.createProgram(),sh=[[gl.VERTEX_SHADER,vs],[gl
   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(sh.map(h=>gl.getShaderInfoLog(h)).join('\n')||gl.getProgramInfoLog(p));
   const u={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const a=gl.getActiveUniform(p,i).name.replace('[0]','');u[a]=gl.getUniformLocation(p,a)}return{p,u}}
 const small=touchy||/Quest|OculusBrowser|Pico|Wolvic|Mobile VR|Android/i.test(navigator.userAgent)||Q.has('lite'); // headsets and phones only ever load the light version
-let X;try{X={statL:program(VS_LITE,FS_LSTAT),firL:program(VS_LITE,FS_LFIR),skyL:program(VS_LSKY,FS_LSKY),waterL:program(VS_LWATER,FS_LWATER),steamL:program(VS_LSTEAM,FS_LSTEAM),glow:program(VS_MESH,FS_GLOW),flake:program(VS_FLAKE,FS_FLAKE),monkey:program(VS_MONKEY,FS_MONKEY),shade:program(VS_SHADE,FS_SHADE),ball:program(VS_BALL,FS_BALL),pour:program(VS_POUR,FS_POUR),hand:program(VS_HAND,FS_HAND),sim:program(VS_SIM,FS_SIM)};
+let X;try{X={statL:program(VS_LITE,FS_LSTAT),firL:program(VS_LITE,FS_LFIR),skyL:program(VS_LSKY,FS_LSKY),waterL:program(VS_LWATER,FS_LWATER),steamL:program(VS_LSTEAM,FS_LSTEAM),glow:program(VS_MESH,FS_GLOW),flake:program(VS_FLAKE,FS_FLAKE),monkey:program(VS_MONKEY,FS_MONKEY),shade:program(VS_SHADE,FS_SHADE),ball:program(VS_BALL,FS_BALL),spray:program(VS_SPRAY,FS_SPRAY),pour:program(VS_POUR,FS_POUR),hand:program(VS_HAND,FS_HAND),sim:program(VS_SIM,FS_SIM)};
   if(!small)Object.assign(X,{stat:program(VS_MESH,FS_STATIC),fir:program(VS_MESH,FS_FIR),sky:program(VS_FULL,FS_SKY),
   statM:program(VS_MESH,FS_LINEAR(FS_STATIC)),firM:program(VS_MESH,FS_LINEAR(FS_FIR)),glowM:program(VS_MESH,FS_LINEAR(FS_GLOW)),skyM:program(VS_FULL,FS_LINEAR(FS_SKY)),
   water:program(VS_MESH,FS_WATER),handM:program(VS_HAND,FS_LINEAR(FS_HAND)),monkeyM:program(VS_MONKEY,FS_LINEAR(FS_MONKEY)),steam:program(VS_STEAM,FS_STEAM)})}catch(e){console.error(e);return fail('This graphics chip could not draw the hot spring.')}
@@ -150,15 +150,24 @@ function skinned(q){const a=gl.createVertexArray(),A=gl.ARRAY_BUFFER;gl.bindVert
 function setMonkeys(q,land){troop=makeTroop(q,land);const mesh=skinned(q);apeMesh=troop.list.map(()=>({a:mesh,n:q.t,...padOf()}))}
 function padOf(){const a=gl.createVertexArray(),b=gl.createBuffer(),I=[];for(let y=0;y<6;y++)for(let x=0;x<6;x++){const k=y*7+x;I.push(k,k+1,k+8,k,k+8,k+7)}
   gl.bindVertexArray(a);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,pad,gl.DYNAMIC_DRAW);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);gl.enableVertexAttribArray(0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(I),gl.STATIC_DRAW);gl.bindVertexArray(null);return{pad:a,buf:b}}
-function monkeys(dt,eye){if(!troop)return;troop.update(dt,eye);troop.list.forEach((m,i)=>{if(m.out.on)monkey(m,i)})}
+// bits in the air: water from a shaken coat (kind 0) and snow (kind 1). A fixed ring of 80, so it costs the same however wild it gets
+const SPRAY=80,sprayD=new Float32Array(SPRAY*4),sprayV=new Float32Array(SPRAY*4);let sprayAt=0,sprayOn=0;
+function fling(p,v,r,kind){const k=sprayAt*4;sprayAt=(sprayAt+1)%SPRAY;sprayD.set([...p,r],k);sprayV.set([...v,kind],k);sprayOn=1.6}
+function flySpray(dt){if((sprayOn-=dt)<0)return;for(let k=0;k<SPRAY*4;k+=4)if(sprayD[k+3]>0){sprayV[k+1]-=(sprayV[k+3]?5:9.8)*dt;const d=Math.exp(-dt*(sprayV[k+3]?2.5:.7));for(let a=0;a<3;a++)sprayD[k+a]+=(sprayV[k+a]*=d)*dt;if(sprayD[k+1]<Math.max(troop.ground(sprayD[k],sprayD[k+2]),0))sprayD[k+3]=0}}
+function shed(o,ape,dt){const a=o.hip,b=o.chest,q=Math.random,z=o.size;
+  if(o.shaking>.25){if(!ape.shook){ape.shook=1;snd?.shake(b,z)}ape.due=(ape.due||0)+dt*o.shaking*(light()?75:130)*Math.max(.25,o.wet);const f=V.norm(V.sub(b,a)),s=V.norm([f[2],0,-f[0]]),u=[s[1]*f[2]-s[2]*f[1],s[2]*f[0]-s[0]*f[2],s[0]*f[1]-s[1]*f[0]],up=u[1]<0?-1:1;
+    while(ape.due>1){ape.due--;const t=q()*1.7-.25,w=(q()-.5)*3.6,c=Math.cos(w)*up,n=Math.sin(w),r=.10*z,d=[0,1,2].map(i=>u[i]*c+s[i]*n),v=(1+q()*1.7)*(.6+.4*z);fling([0,1,2].map(i=>a[i]+(b[i]-a[i])*t+d[i]*r),[0,1,2].map(i=>d[i]*v+(i===1?.5:0)+(q()-.5)*.5),.0028+q()*.0042,0)}}else ape.shook=0;
+  if(o.wet>.75&&!o.inWater&&q()<dt*7){const t=q();fling([0,1,2].map(i=>a[i]+(b[i]-a[i])*t-(i===1?.09*z:0)),[0,-.1,0],.003,0)}
+  if(o.sound==='land'&&!o.inWater){const n=5+q()*5|0,y=Math.min(a[1],b[1])-.22*z;snd?.thump(o.p,.16+.2*z);for(let i=0;i<n;i++){const w=q()*6.3;if(troop.boards(o.p)&&o.p[1]<1)break;fling([o.p[0]+Math.cos(w)*.08,y+.03,o.p[2]+Math.sin(w)*.08],[Math.cos(w)*(.4+q()*.7),.5+q()*.9,Math.sin(w)*(.4+q()*.7)],.004+q()*.007,1)}}}
+function monkeys(dt,eye){if(!troop)return;troop.update(dt,eye);troop.list.forEach((m,i)=>{if(m.out.on){monkey(m,i);shed(m.out,m,dt)}});flySpray(dt)}
 function monkey(ape,i){const o=ape.out,k_=o.size;
   if(o.inWater){const c=o.chest,h=o.hip;move('ape0'+i,h[0],-.06,h[2],.12*k_,.035*k_);move('ape1'+i,c[0],Math.min(c[1],.02)-.03,c[2],.10*k_,.035*k_);if(!ape.was){snd?.dip([c[0],c[2]],.7);if(!sim)ring(c[0],c[2],.2)}}ape.was=o.inWater;
   if(o.snow&&!o.inWater){const p=o.p,f=V.norm([o.chest[0]-o.hip[0],0,o.chest[2]-o.hip[2]]),l=Math.hypot(o.chest[0]-o.hip[0],o.chest[2]-o.hip[2])+.16*k_;for(let y=0;y<7;y++)for(let x=0;x<7;x++){const u=x/3-1,v=y/3-1,k=(y*7+x)*4,X=p[0]+(-f[2]*u*.24*k_+f[0]*v*l),Z=p[2]+(f[0]*u*.24*k_+f[2]*v*l);pad[k]=X;pad[k+1]=troop.ground(X,Z)+.012;pad[k+2]=Z;pad[k+3]=Math.max(0,1-Math.hypot(u,v))}
     gl.bindBuffer(gl.ARRAY_BUFFER,apeMesh[i].buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,pad)}}
-function paintMonkeys(use,mirrored,eye){troop.list.forEach((m,i)=>{if(m.out.on)paintMonkey(use,mirrored,m.out,apeMesh[i],Math.hypot(...V.sub(m.out.p,eye)))})}
+function paintMonkeys(use,mirrored,eye,VP){troop.list.forEach((m,i)=>{const p=m.out.p,b=[p[0]-.45,p[1]-.45,p[2]-.45,p[0]+.45,p[1]+.45,p[2]+.45];if(m.out.on&&seen(b,VP)&&!walled(b,eye))paintMonkey(use,mirrored,m.out,apeMesh[i],Math.hypot(...V.sub(m.out.p,eye)))})}
 function paintMonkey(use,mirrored,o,apeMesh,far){if(o.ball){const u=use('ball');gl.uniform4f(u.uBall,...o.ball.p,o.ball.r);gl.uniform1f(u.uSpin,o.ball.q);gl.uniform1f(u.uFade,o.fade);gl.bindVertexArray(empty);gl.drawArrays(gl.TRIANGLES,0,14*8*6)}
   if(!mirrored&&o.snow&&!o.inWater){const u=use('shade');gl.uniform1f(u.uA,.62*o.fade);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.bindVertexArray(apeMesh.pad);gl.drawElements(gl.TRIANGLES,216,gl.UNSIGNED_SHORT,0);gl.depthMask(true);gl.disable(gl.BLEND)}
-  const u=use('monkey'),n=mirrored?2:light()?(session&&level>0?1:far>6?3:4):far>7?6:9;gl.uniform1f(u.uSize,o.size);gl.uniformMatrix4fv(u.uJ,false,o.J);gl.uniform1f(u.uCoat,n-1);gl.uniform1f(u.uWet,o.wet);gl.uniform1f(u.uBlink,o.blink);gl.uniform1f(u.uFade,o.fade);gl.bindVertexArray(apeMesh.a);gl.drawElementsInstanced(gl.TRIANGLES,apeMesh.n,gl.UNSIGNED_SHORT,0,n)}
+  const u=use('monkey'),n=mirrored?2:light()?(session&&level>0?far>3?1:2:far>6?2:far>3?3:4):far>7?6:9;gl.uniform1f(u.uSize,o.size);gl.uniformMatrix4fv(u.uJ,false,o.J);gl.uniform1f(u.uCoat,n-1);gl.uniform1f(u.uWet,o.wet);gl.uniform1f(u.uSway,o.sway||0);gl.uniform1f(u.uBlink,o.blink);gl.uniform1f(u.uFade,o.fade);gl.bindVertexArray(apeMesh.a);gl.drawElementsInstanced(gl.TRIANGLES,apeMesh.n,gl.UNSIGNED_SHORT,0,n)}
 
 // ---------- drawing ----------
 const light=()=>small||!!session;let level=0; // level: how much has been given up to keep a headset smooth
@@ -174,7 +183,8 @@ function scene(cam,P,eye,clip,mirrored){
   let u=use('stat');for(const k of['a','b','c']){if(!Tx[k])continue;bind(u,'uTex',1,Tx[k]);gl.uniform1f(u.uR,D.range['atlas-'+k]);draw(u,'mesh-'+k)}
   u=use('glow');gl.uniform1f(u.uHasTub,tubSim?1:0);bind(u,'uTubSim',9,tubSim?tubSim.t[0].t:Tx.wl);draw(u,'mesh-glow');
   u=use('fir');bind(u,'uFir',2,Tx.fir,gl.TEXTURE_2D_ARRAY);gl.uniform1f(u.uR,D.range.fir);if(!mirrored&&!light())gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);if(level<2||!session)draw(u,'mesh-fir');gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-  if(troop)paintMonkeys(use,mirrored,eye);
+  if(troop)paintMonkeys(use,mirrored,eye,VP);
+  if(sprayOn>0&&!mirrored){const u=use('spray');gl.uniform4fv(u.uD,sprayD);gl.uniform4fv(u.uV,sprayV);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.bindVertexArray(empty);gl.drawArrays(gl.TRIANGLES,0,SPRAY*6);gl.depthMask(true);gl.disable(gl.BLEND)}
   if(shown.length&&HD){if(!mirrored)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);paintHands(use,0);gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)}
   return{use,draw}}
 function paintHands(use,under){const u=use('hand');gl.uniform1f(u.uUnder,under);for(const{H,J}of shown){gl.uniformMatrix4fv(u.uJ,false,J);gl.bindVertexArray(H.a);gl.drawElements(gl.TRIANGLES,H.n,gl.UNSIGNED_SHORT,0)}}

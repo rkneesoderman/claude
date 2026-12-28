@@ -20,6 +20,8 @@ It installs Blender as a Python module, downloads the scans, bakes, and writes `
 
 `monkey.js` has no script to play. Each monkey has needs (`need`: cold, food, play, rest, company) that rise with time, a temper, and a memory of what it did lately. `choose()` weighs those with some chance and picks one of the behaviours in `DO`, such as forage, climb, bathe, groom, tease or snowball. Each behaviour is a generator that hands out single steps: a walk, a leap, a rest. Paths over the snow come from a search on the height map in `baked/land.json`, and ways through the trees from a search over the limbs. They react to you, to splashes and to each other.
 
+There are four, of different sizes and tempers. Besides the snow, trees and bath they use the bamboo fences and the bath roof (`tops`) and the open snow beside the deck. `bake/perches.py` measures those places from the finished meshes and adds them to `land.json`, so run it after every bake: `python3 bake/perches.py baked`. A monkey that leaves the water is wet (`wet`): its coat lies in flat locks, it shakes itself before doing anything else, and then dries slowly. Path searches are spread over several frames so a headset does not stutter.
+
 `bake/monkey.py` makes the body (`monkey.json`, 2,300 triangles).
 
 ## The buildings
