@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Snow monkey model</title>
-<meta name="claude:search" content="A 3D model of a Japanese macaque (snow monkey) sitting in the snow in its winter coat. Drag to turn it, scroll or pinch to zoom, jump to the face, hands, feet or back, and compare three levels of detail. Dark winter evening look with falling snow.">
+<meta name="claude:search" content="A 3D model of a cute young Japanese macaque (snow monkey) sitting in the snow, holding a snowball. Drag to turn it, scroll or pinch to zoom, jump to the face, hands, feet or back, and compare three levels of detail. Dark winter evening look with falling snow.">
 <style>
 :root{color-scheme:dark;--bg:#123440;--ink:#f6f3ee;--red:#e4573f}
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
@@ -32,20 +32,20 @@ Object.assign(sun.shadow.camera, { left: -.5, right: .5, top: .6, bottom: -.45, 
 const rim = new T.DirectionalLight(0x9fd4ff, .25); rim.position.set(-.35, .8, -1.5); s.add(rim);
 // snow: a lumpy field, flat where the monkey sits
 const g = new T.PlaneGeometry(9, 9, 220, 220).rotateX(-Math.PI / 2), P = g.attributes.position;
-for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), d = Math.hypot(x, z - .03), k = T.MathUtils.smoothstep(d, .3, 1.3); P.setY(i, k * (.05 * Math.sin(x * 2.3 + 1) * Math.cos(z * 1.9) + .02 * Math.sin(x * 6 + z * 5))) } g.computeVertexNormals();
+for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), d = Math.hypot(x, z - .03), k = T.MathUtils.smoothstep(d, .22, 1.1); P.setY(i, k * (.05 * Math.sin(x * 2.3 + 1) * Math.cos(z * 1.9) + .02 * Math.sin(x * 6 + z * 5))) } g.computeVertexNormals();
 const land = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0xe6eef2, roughness: .9 })); land.receiveShadow = true; s.add(land);
 const dot = document.createElement('canvas'); dot.width = dot.height = 32; { const x = dot.getContext('2d'), q = x.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, '#fff'); q.addColorStop(1, '#fff0'); x.fillStyle = q; x.fillRect(0, 0, 32, 32) }
 const N = 500, box = () => (Math.random() - .5) * 3.4, F = new Float32Array(N * 3).map((_, i) => i % 3 == 1 ? Math.random() * 1.6 : box());
 const flakes = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(F, 3)), new T.PointsMaterial({ color: 0xffffff, size: .014, map: new T.CanvasTexture(dot), depthWrite: false, transparent: true, opacity: .8 })); s.add(flakes);
-const c = new T.PerspectiveCamera(28, 1, .02, 12), o = new OrbitControls(c, r.domElement); Object.assign(o, { enableDamping: !still, minDistance: .22, maxDistance: 2.6, maxPolarAngle: 1.56, autoRotate: !still, autoRotateSpeed: .9 });
+const c = new T.PerspectiveCamera(28, 1, .02, 12), o = new OrbitControls(c, r.domElement); Object.assign(o, { enableDamping: !still, minDistance: .2, maxDistance: 2.6, maxPolarAngle: 1.56, autoRotate: !still, autoRotateSpeed: .9 });
 // name: turn, height angle, distance, what it looks at
-const VIEWS = { Whole: [28, 8, 1.68, 0, .235, .03], Face: [14, 2, .52, 0, .485, .08], Hands: [8, 34, .6, 0, .22, .15], Feet: [22, 26, .55, .0, .05, .17], Back: [152, 12, 1.4, 0, .27, 0] };
+const VIEWS = { Whole: [22, 8, 1.2, 0, .178, .02], Face: [9, 2, .5, 0, .298, .03], Hands: [14, 24, .42, 0, .15, .12], Feet: [20, 28, .4, 0, .04, .13], Back: [155, 12, 1.15, 0, .185, 0] };
 let goal = null, now = 'Whole';
-const place = n => { const [az, el, d, x, y, z] = VIEWS[n], a = az * Math.PI / 180, e = el * Math.PI / 180, k = d * Math.max(1, .95 / c.aspect), t = new T.Vector3(x, y, z); return [t, new T.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(k).add(t)] };
+const place = n => { const [az, el, d, x, y, z] = VIEWS[n], a = az * Math.PI / 180, e = el * Math.PI / 180, k = d * Math.max(1, .78 / c.aspect), t = new T.Vector3(x, y, z); return [t, new T.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(k).add(t)] };
 const press = (id, n) => { for (const b of $(id).children) b.setAttribute('aria-pressed', b.textContent == n) };
 const go = (n, jump) => { now = n; press('views', n); o.autoRotate = !still && n == 'Whole'; const p = place(n); if (jump || still) { o.target.copy(p[0]); c.position.copy(p[1]); goal = null } else goal = p };
 o.addEventListener('start', () => { goal = null; now = ''; o.autoRotate = false; press('views', '') });
-const SIZES = { High: ['high', 24691492, 435164], Game: ['game', 6586840, 115922], Light: ['light', 1960192, 33538] }, have = {}; let want = '';
+const SIZES = { High: ['high', 27532312, 480604], Game: ['game', 7542536, 134420], Light: ['light', 2372696, 40715] }, have = {}; let want = '';
 async function load(n) {
   want = n; press('sizes', n); const [file, bytes, tris] = SIZES[n];
   if (!have[n]) {
