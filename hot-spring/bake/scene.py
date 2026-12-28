@@ -198,7 +198,7 @@ def rock(srcs,loc,size,rot=None,sink=.3,name='rock',i=None,flat=1.):
     k=size/max(s.dimensions[:2]);o.scale=(k*R.uniform(.9,1.1),k*R.uniform(.9,1.1),k*flat);o.rotation_euler=rot or(R.uniform(-.15,.15),R.uniform(-.15,.15),R.uniform(0,6.28))
     h=s.dimensions.z*k*flat;o.location=(loc[0],loc[1],loc[2]-h*sink);bpy.context.view_layer.update();name=f'{name}_{len(OUT):03}';o.name=name;OUT[name]=o;return o
 
-WAY=[(-1.85,-11.55),(-2.15,-13.2),(-1.6,-15.2),(-.3,-17.0),(.55,-18.8),(.60,-21.0)] # the trodden way from the changing house to the inn
+WAY=[(-1.85,-11.2),(-2.15,-13.2),(-1.6,-15.2),(-.3,-17.0),(.55,-18.8),(.60,-21.0)] # the trodden way from the changing house to the inn
 def curve(w,n):
     o=[]
     for i in range(len(w)-1):
@@ -206,7 +206,7 @@ def curve(w,n):
         for k in range(n):t=k/n;o.append(tuple(((b[j]*2)+(c[j]-a[j])*t+(a[j]*2-b[j]*5+c[j]*4-d[j])*t*t+(b[j]*3-a[j]-c[j]*3+d[j])*t**3)*.5 for j in(0,1)))
     return o+[w[-1]]
 WAYC=curve(WAY,8)
-def offway(x,y): # distance from it
+def offway(x,y):  # distance from it
     b=9
     for (ax,ay),(bx,by) in zip(WAYC,WAYC[1:]):
         dx,dy=bx-ax,by-ay;t=max(0,min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));b=min(b,math.hypot(x-ax-dx*t,y-ay-dy*t))
@@ -216,7 +216,7 @@ def ground(x,y):
     back=max(0,y-3.6)+max(0,abs(x)-5.6)*.55;z+=.30*back**1.1*.55*sm(-3.5,1,y)+.22*fbm(x,y,.33,4,3)*sm(1,5,e)
     z=min(z,7+.1*z)
     if e<.55:z=-.75+(z+.75)*sm(-.05,.55,e)
-    if -11.9<y<-2.4 and abs(x)<4.2:z=min(z,.02)
+    if -13<y<-2.4 and abs(x)<4.2:z=min(z,.02+max(0,z-.02)*sm(-11.4,-13,y)) # level under the buildings, easing out into the woods
     if y<-8:t=.30*max(0,abs(x-.4)-5.2-max(0,-y-20)*.35)**1.12+.34*max(0,-y-29)**1.1;z+=sm(-8,-13,y)*(t if t<2 else 2+4*(1-math.exp(-(t-2)/4))) # woods climbing on both sides of the way to the inn
     return z
 
@@ -242,7 +242,7 @@ def build():
     for x in xs:
         for y in ys:
             q=snowline(x,y)
-            if y<-2.4 and abs(x)<4.0:q=min(q,max(abs(x)-3.75,-y-11.75,-.2)) # under the roofs
+            if y<-2.4 and abs(x)<4.0:q=min(q,max(abs(x)-(3.75 if y>-6.3 else 3.19),-y-(11.2 if -3.0<x<-.7 else 11.09),-.2)) # under the roofs. Round the changing house it runs in under the walls
             # overflow from the wooden bath keeps the stones round it and along its boards bare
             q=min(q,math.hypot(x-TUB[0],y-TUB[1])-1.02-.14*fbm(x,y,1.3,3,2),max(abs(x-4.0)-.72,abs(y-TUB[1])-.72)-.05*fbm(x,y,2.,3,6))
             t=.30*math.sqrt(1-max(0,1-max(q,0)/.45)**2)
@@ -510,7 +510,9 @@ def build():
         w=.155;y0=-10.28 if -2.72<x<-.98 else YD+.02
         for a,b in((y0,-8.7+.4*math.sin(x*7)),(-8.7+.4*math.sin(x*7),-6.98)):box(F,V((x+w/2,(a+b)/2,DECK-.016)),(w-.004,b-a-.003,.03))
         x+=w
-    box(I,V((-1.86,-10.27,DECK-.09)),(1.76,.05,.16));box(K,V((-1.86,-10.76,.05)),(1.74,.92,.06),None,.8,k=2)
+    for x0_,x1_,y0_,y1_,z_ in((-3.31,3.31,-10.262,-6.50,DECK-.033),(-3.31,-2.70,-11.21,-10.25,DECK-.033),(-1.02,3.31,-11.21,-10.25,DECK-.033),(-2.72,-1.0,-11.21,-10.25,.03),(-3.75,-3.2,-6.75,-6.2,.10),(3.2,3.75,-6.75,-6.2,.10)):box(Dk,V(((x0_+x1_)/2,(y0_+y1_)/2,(z_-.25)/2)),(x1_-x0_,y1_-y0_,z_+.25)) # solid underneath, so nothing shows between the boards
+    box(I,V((-1.86,-11.19,.045)),(1.80,.17,.25)) # the sill, which the snow stops against
+    box(I,V((-1.86,-10.27,DECK-.09)),(1.84,.05,.16));box(K,V((-1.86,-10.76,.05)),(1.84,.98,.06),None,.8,k=2)
     for i in range(2): # sandals, side by side, pointing the way you will go home
         for q in(-.055,.055):c=V((-2.15+i*.42+q,-10.62-i*.06,.082));box(I,c+V((0,0,.045)),(.085,.23,.016));[box(I,c+V((0,e,.018)),(.08,.018,.042)) for e in(-.05,.05)]
     # walls of lapped boards on posts, a panel behind them, a low ceiling
@@ -534,8 +536,8 @@ def build():
             e=[c+d*s*(b-a)/2+V((0,0,z))+q*0 for s,z in((-1,z0),(1,z0),(1,z1),(-1,z1))];Pw.add(e,[(0,1,2,3)],[[(0,0),(1,0),(1,1),(0,1)]])
         for i in range(cols+1):t=a+(b-a)*i/cols;[box(I,p+d*t+n*s*.014+V((0,0,(z0+z1)/2)),(.034 if i in(0,cols//2,cols) else .013,.016,z1-z0),rz) for s in(-1,1)]
         for i in range(rows+1):t=z0+(z1-z0)*i/rows;[box(I,c+n*s*.014+V((0,0,t)),(b-a,.016,.034 if i in(0,rows) else .013),rz) for s in(-1,1)]
-    HT=2.62;we=wall((3.3,-6.62,0),(3.3,YD,0),.02,HT,[(1.5,3.3,1.18,2.02)],-1);shoji(we,1.5,3.3,1.18,2.02,8,3);wall((-3.3,-6.62,0),(-3.3,YD,0),.02,HT,(),1)
-    ws=wall((-3.3,YD,0),(3.3,YD,0),.02,HT,[(.90,2.0,.02,2.14),(3.9,5.7,1.05,1.98)],1);shoji(ws,3.9,5.7,1.05,1.98,8,3)
+    HT=2.62;we=wall((3.3,-6.62,0),(3.3,YD,0),.02,HT,[(1.5,3.3,1.088,1.978)],-1);shoji(we,1.5,3.3,1.088,1.978,8,3);wall((-3.3,-6.62,0),(-3.3,YD,0),.02,HT,(),1)
+    ws=wall((-3.3,YD,0),(3.3,YD,0),.02,HT,[(.90,2.0,.02,2.14),(3.9,5.7,1.088,1.978)],1);shoji(ws,3.9,5.7,1.088,1.978,8,3)
     for x in(-3.3,3.3):
         for y in(-6.62,-8.9,YD):box(I,V((x,y,HT/2)),(.13,.13,HT+.1))
     for x in(-1.0,.35):box(I,V((x,YD,HT/2)),(.12,.13,HT))
@@ -624,7 +626,7 @@ def build():
         s=Ln[-1]*i/ns;p,d=along(s);m_=V((-d.y,d.x,0))
         for j in range(nw+1):
             l=(j/nw-.5)*1.36;q=p+m_*l;dd=((Pz[:,0]-s)/.135)**2+((Pz[:,1]-l)/.055)**2;dent=float(np.maximum(0,1-dd).max())**.4 if dd.min()<1 else 0;edge_=sm(.44,.68,abs(l))
-            vs.append((q.x,q.y,ground(q.x,q.y)+.115+.02*fbm(q.x,q.y,2.6,3,8)+.012*fbm(q.x,q.y,11,2,3)-.05*dent+.015*math.exp(-(dd.min()-1.25)**2*7)+edge_*.05-(.10 if j in(0,nw) else 0)))
+            vs.append((q.x,q.y,ground(q.x,q.y)+.115+.02*fbm(q.x,q.y,2.6,3,8)+.012*fbm(q.x,q.y,11,2,3)-.05*dent+.015*math.exp(-(dd.min()-1.25)**2*7)+edge_*.05-.055*sm(.35,0,s)-(.10 if j in(0,nw) else 0)))
     fs=[(i*(nw+1)+j,(i+1)*(nw+1)+j,(i+1)*(nw+1)+j+1,i*(nw+1)+j+1) for i in range(ns) for j in range(nw)];M=Mesh();M.add(vs,fs,[[(vs[k][0],vs[k][1]) for k in f] for f in fs]);M.make('snow_path',sn,True,angle=180)
     PERCH['way']=[[round(p.x,3),round(p.y,3),round(ground(p.x,p.y)+.115,3)] for p in(along(Ln[-1]*i/30)[0] for i in range(31))]
     LP=[]

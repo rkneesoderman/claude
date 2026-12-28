@@ -23,7 +23,7 @@ for o in stat:
 sel(*stat);bpy.ops.object.convert(target='MESH');vl.update()
 for n in('ground','snowground'): # the far slope belongs to the painted-in distance
     o=O[n];import bmesh;b=bmesh.new();b.from_mesh(o.data)
-    if n=='ground':bmesh.ops.delete(b,geom=[f for f in b.faces if not(abs(f.calc_center_median().x)<6.6 and -7<f.calc_center_median().y<4.8)],context='FACES')
+    if n=='ground':bmesh.ops.delete(b,geom=[f for f in b.faces if not(abs(f.calc_center_median().x)<6.6 and -7.4<f.calc_center_median().y<4.8)],context='FACES')
     b.to_mesh(o.data);b.free()
 log('light meshes',sum(len(o.data.polygons) for o in stat))
 
