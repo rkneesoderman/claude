@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snow monkey model</title>
+<meta name="claude:search" content="A 3D model of a Japanese macaque (snow monkey) sitting in the snow in its winter coat. Drag to turn it, scroll or pinch to zoom, jump to the face, hands, feet or back, and compare three levels of detail. Dark winter evening look with falling snow.">
+<style>
+:root{color-scheme:dark;--bg:#123440;--ink:#f6f3ee;--red:#e4573f}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Zen Kaku Gothic New",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header{position:fixed;top:20px;left:24px;right:24px;pointer-events:none}
+h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:700}p{margin:6px 0 0}
+footer{position:fixed;left:16px;right:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center}
+div{display:flex;background:#0b242ddd;border-radius:10px;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover{background:#ffffff1f}button:focus-visible{outline:2px solid #fff;outline-offset:-3px}button[aria-pressed=true]{background:var(--red);color:#1a0703;font-weight:700}
+@media(max-width:480px){button{padding:0 10px}}
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&display=swap"></head><body>
+<canvas id="view" aria-label="3D model of a sitting snow monkey"></canvas>
+<header><h1>Snow monkey</h1><p id="note" role="status">Loading the model</p></header>
+<footer><div id="views" role="group" aria-label="View"></div><div id="sizes" role="group" aria-label="Detail"></div></footer>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+<script type="module">
+const $ = i => document.getElementById(i), note = $('note'), fail = e => { console.error(e); note.textContent = 'The model could not be loaded. Reload the page to try again.' };
+try {
+const T = await import('three'), { OrbitControls } = await import('three/addons/controls/OrbitControls.js'), { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches, phone = Math.min(screen.width, screen.height) < 600;
+const r = new T.WebGLRenderer({ canvas: $('view'), antialias: true }); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true;
+const s = new T.Scene(), sky = new T.Color(0x123440); s.background = sky; s.fog = new T.Fog(sky, 1.9, 4.2);
+s.environment = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture; s.environmentIntensity = .5;
+const sun = new T.DirectionalLight(0xffe9d2, 3); sun.position.set(.7, 1.1, .9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0005; sun.shadow.normalBias = .004;
+Object.assign(sun.shadow.camera, { left: -.5, right: .5, top: .6, bottom: -.45, near: .1, far: 3 }); s.add(sun);
+const rim = new T.DirectionalLight(0x9fd4ff, .25); rim.position.set(-.35, .8, -1.5); s.add(rim);
+// snow: a lumpy field, flat where the monkey sits
+const g = new T.PlaneGeometry(9, 9, 220, 220).rotateX(-Math.PI / 2), P = g.attributes.position;
+for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), d = Math.hypot(x, z - .03), k = T.MathUtils.smoothstep(d, .3, 1.3); P.setY(i, k * (.05 * Math.sin(x * 2.3 + 1) * Math.cos(z * 1.9) + .02 * Math.sin(x * 6 + z * 5))) } g.computeVertexNormals();
+const land = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0xe6eef2, roughness: .9 })); land.receiveShadow = true; s.add(land);
+const dot = document.createElement('canvas'); dot.width = dot.height = 32; { const x = dot.getContext('2d'), q = x.createRadialGradient(16, 16, 0, 16, 16, 16); q.addColorStop(0, '#fff'); q.addColorStop(1, '#fff0'); x.fillStyle = q; x.fillRect(0, 0, 32, 32) }
+const N = 500, box = () => (Math.random() - .5) * 3.4, F = new Float32Array(N * 3).map((_, i) => i % 3 == 1 ? Math.random() * 1.6 : box());
+const flakes = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(F, 3)), new T.PointsMaterial({ color: 0xffffff, size: .014, map: new T.CanvasTexture(dot), depthWrite: false, transparent: true, opacity: .8 })); s.add(flakes);
+const c = new T.PerspectiveCamera(28, 1, .02, 12), o = new OrbitControls(c, r.domElement); Object.assign(o, { enableDamping: !still, minDistance: .22, maxDistance: 2.6, maxPolarAngle: 1.56, autoRotate: !still, autoRotateSpeed: .9 });
+// name: turn, height angle, distance, what it looks at
+const VIEWS = { Whole: [28, 8, 1.68, 0, .235, .03], Face: [14, 2, .52, 0, .485, .08], Hands: [8, 34, .6, 0, .22, .15], Feet: [22, 26, .55, .0, .05, .17], Back: [152, 12, 1.4, 0, .27, 0] };
+let goal = null, now = 'Whole';
+const place = n => { const [az, el, d, x, y, z] = VIEWS[n], a = az * Math.PI / 180, e = el * Math.PI / 180, k = d * Math.max(1, .95 / c.aspect), t = new T.Vector3(x, y, z); return [t, new T.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(k).add(t)] };
+const press = (id, n) => { for (const b of $(id).children) b.setAttribute('aria-pressed', b.textContent == n) };
+const go = (n, jump) => { now = n; press('views', n); o.autoRotate = !still && n == 'Whole'; const p = place(n); if (jump || still) { o.target.copy(p[0]); c.position.copy(p[1]); goal = null } else goal = p };
+o.addEventListener('start', () => { goal = null; now = ''; o.autoRotate = false; press('views', '') });
+const SIZES = { High: ['high', 24691492, 435164], Game: ['game', 6586840, 115922], Light: ['light', 1960192, 33538] }, have = {}; let want = '';
+async function load(n) {
+  want = n; press('sizes', n); const [file, bytes, tris] = SIZES[n];
+  if (!have[n]) {
+    const q = await fetch(`snow-monkey-${file}.glb`); if (!q.ok) throw Error(q.status);
+    const rd = q.body.getReader(), parts = []; let got = 0;
+    for (let v; !(v = await rd.read()).done;) { parts.push(v.value); got += v.value.length; if (want == n) note.textContent = `Loading, ${Math.min(99, Math.round(got / bytes * 100))}%` }
+    const m = (await new GLTFLoader().parseAsync(await new Blob(parts).arrayBuffer(), '')).scene; m.traverse(e => { if (e.isMesh) e.castShadow = e.receiveShadow = true }); have[n] = m; m.visible = false; s.add(m);
+  }
+  if (want != n) return; for (const k in have) have[k].visible = k == n;
+  note.textContent = `${tris.toLocaleString('en-US')} triangles. Drag to turn, scroll or pinch to zoom.`;
+}
+const fill = (id, names, f) => { for (const n of names) { const b = document.createElement('button'); b.textContent = n; b.id = id + '-' + n.toLowerCase(); b.onclick = () => f(n); $(id).append(b) } };
+fill('views', Object.keys(VIEWS), n => go(n)); fill('sizes', Object.keys(SIZES), n => load(n).catch(fail));
+const fit = () => { r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeight, false); c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); if (now) go(now, true) }; addEventListener('resize', fit); fit(); go('Whole', true);
+let last = performance.now(); r.setAnimationLoop(t => { const dt = Math.min(.05, (t - last) / 1000); last = t;
+  if (goal) { const k = 1 - Math.exp(-dt * 5); o.target.lerp(goal[0], k); c.position.lerp(goal[1], k); if (c.position.distanceTo(goal[1]) < .002) goal = null }
+  if (!still) { for (let i = 0; i < N; i++) { F[i * 3 + 1] -= dt * (.10 + i % 7 * .012); F[i * 3] += Math.sin(t / 1500 + i) * dt * .03; if (F[i * 3 + 1] < 0) F[i * 3 + 1] = 1.6 } flakes.geometry.attributes.position.needsUpdate = true }
+  o.update(dt); r.render(s, c) });
+load(phone ? 'Game' : 'High').catch(fail);
+} catch (e) { fail(e) }
+</script></body></html>
