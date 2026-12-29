@@ -17,13 +17,13 @@ export class Body {
 const soft = (b, r, n) => b ? b.im + dot(cross(b.inv(cross(r, n)), r), n) : 0;
 function contact(a, b, p, n, o) { // n pushes a, and pushes b the other way
   const ra = sub(p, a.p), rb = b && sub(p, b.p), t = abs(n[1]) < .9 ? cross(n, [0, 1, 0]) : cross(n, [1, 0, 0]), l = hypot(...t), t1 = o.t || t.map(k => k / l), t2 = cross(n, t1), vn = dot(a.at(ra), n) - (b ? dot(b.at(rb), n) : 0);
-  return { a, b, ra, rb, n, t1, t2, kn: 1 / (soft(a, ra, n) + soft(b, rb, n)), k1: 1 / (soft(a, ra, t1) + soft(b, rb, t1)), k2: 1 / (soft(a, ra, t2) + soft(b, rb, t2)), jn: 0, j1: 0, j2: 0, bias: 0, max: 1e12, mu: .5, mu1: o.mu1 ?? o.mu ?? .5, e: vn < -1.5 ? (o.e || 0) * vn : 0, ...o };
+  return { a, b, ra, rb, n, t1, t2, kn: 1 / (soft(a, ra, n) + soft(b, rb, n)), k1: 1 / (soft(a, ra, t1) + soft(b, rb, t1)), k2: 1 / (soft(a, ra, t2) + soft(b, rb, t2)), jn: 0, j1: 0, j2: 0, c1: 0, c2: 0, go: 0, bias: 0, max: 1e12, mu: .5, mu1: o.mu1 ?? o.mu ?? .5, e: vn < -1.5 ? (o.e || 0) * vn : 0, ...o };
 }
 function solve(C, times) {
   for (let q = 0; q < times; q++)for (const c of C) {
     const { a, b, ra, rb } = c, rel = n => dot(a.at(ra), n) - (b ? dot(b.at(rb), n) : 0), act = (n, j) => { a.push(n, ra, j); b?.push(n, rb, -j); };
     let j = lim(c.jn - (rel(c.n) + c.e - c.bias) * c.kn, 0, c.max); act(c.n, j - c.jn); c.jn = j;
-    j = lim(c.j1 - rel(c.t1) * c.k1, -c.mu1 * c.jn, c.mu1 * c.jn); act(c.t1, j - c.j1); c.j1 = j; j = lim(c.j2 - rel(c.t2) * c.k2, -c.mu * c.jn, c.mu * c.jn); act(c.t2, j - c.j2); c.j2 = j;
+    j = lim(c.j1 - (rel(c.t1) - c.go + c.c1 * c.j1) / (1 / c.k1 + c.c1), -c.mu1 * c.jn, c.mu1 * c.jn); act(c.t1, j - c.j1); c.j1 = j; j = lim(c.j2 - (rel(c.t2) + c.c2 * c.j2) / (1 / c.k2 + c.c2), -c.mu * c.jn, c.mu * c.jn); act(c.t2, j - c.j2); c.j2 = j;
   }
 }
 // ---- a car as a crushable thing: columns that shorten, ends and sides that fold in ----
@@ -32,31 +32,34 @@ export function crushable(c) { c.end = [new Float32Array(c.nx), new Float32Array
 export const foldZ = (c, i, z) => { const h = c.T.l / 2, d = h - abs(z), E = c.end[z > 0 ? 0 : 1][i], Z = min(ZONE, h); return d > Z || !E ? z : sign(z) * (h - (E + d * (1 - E / Z))); };
 export const foldX = (c, j, x) => { const S = c.sideIn[x > 0 ? 0 : 1][j]; return S ? x * (1 - S * abs(x) / (c.T.w / 2) / (c.T.w / 2)) : x; };
 export function makeCar(c, x, y, z, yaw) { const T = c.T, k = T.m / 12, h = T.roof; crushable(c); c.b = new Body(T.m, [k * (h * h + T.l * T.l), k * (T.w * T.w + T.l * T.l), k * (h * h + T.w * T.w) * 1.2], [x, y + CY, z], [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)]); c.awake = false; c.rest = 0; return c; }
-const G = 9.8;
+const G = 9.8, STEER = .2, GRIP = 8, ALIGN = .05, FIRM = 250;
 export class Hill {
   // ground(x, z) -> height, or -400 for nothing; slope(x) -> d height / d x
   constructor({ ground, slope, tilt, tons, cars, onHit }) {
-    const r = .418 * Math.cbrt(tons), w = r * 1.62, m = tons * 1000; Object.assign(this, { ground, slope, cars, onHit, r, w, gy: -G * Math.cos(tilt), gz: -G * Math.sin(tilt), t: 0, hard: 0, grounded: 0, touch: 0 });
+    const r = .418 * Math.cbrt(tons), w = r * 1.62, m = tons * 1000; Object.assign(this, { ground, slope, cars, onHit, r, w, gy: -G * Math.cos(tilt), gz: -G * Math.sin(tilt), brake: tons < 5 ? .1 : tons < 20 ? .2 : .36, t: 0, hard: 0, grounded: 0, touch: 0 });
     const I = m * (3 * r * r * 1.16 + w * w) / 12; this.coil = new Body(m, [m * r * r * .58, I, I], [0, r, 0]);
   }
   floor(C, b, p, o) { const g = this.ground(p[0], p[2], b === this.coil); if (g < -300) return 0; const s = this.slope(p[0]), l = hypot(s, 1), d = (g - p[1]) / l; if (d < -.03) return 0; const n = [-s / l, 1 / l, 0]; C.push(contact(b, null, p, n, { ...o, bias: d > .01 ? min(3, (d - .01) * 14) : d < 0 ? d * 60 : 0 })); return 1; }
   step(dt) {
     const S = this.coil, { r, w } = this, C = [], ax = [S.R[0], S.R[3], S.R[6]]; this.t += dt; this.touch = 0;
-    S.v[1] += this.gy * dt; S.v[2] += this.gz * dt; const sp = hypot(...S.v), drag = 1 - (sp * .0042 + .006) * dt; for (let k = 0; k < 3; k++) { S.v[k] *= drag; S.w[k] *= 1 - .006 * dt; }
+    S.v[1] += this.gy * dt; S.v[2] += this.gz * dt; const sp = hypot(...S.v), drag = 1 - (sp * .002 + .006) * dt; for (let k = 0; k < 3; k++) { S.v[k] *= drag; S.w[k] *= 1 - .006 * dt; }
     const fall = -S.v[1]; let on = 0;
-    for (let i = 0; i < 7; i++) { const t = (i / 6 - .5) * w; let x = S.p[0] + ax[0] * t, p; for (let q = 0; q < 2; q++) { const s = this.slope(q ? p[0] : x), l = hypot(s, 1), n = [-s / l, 1 / l, 0], k = dot(n, ax), d = [k * ax[0] - n[0], k * ax[1] - n[1], k * ax[2] - n[2]], h = hypot(...d) || 1; p = [x + d[0] / h * r, S.p[1] + ax[1] * t + d[1] / h * r, S.p[2] + ax[2] * t + d[2] / h * r]; } on += this.floor(C, S, p, { mu: .5, e: .12 }); }
+    // Something rolling never grips sideways like something parked: it creeps, in step with how fast it rolls. And a leaning roller
+    // steers into its lean. Together they bring the coil back down off the banks, the way a ball comes back in a half pipe.
+    const flat = (hypot(ax[0], ax[2]) || 1) * (ax[0] < 0 ? -1 : 1), fw = [ax[2] / flat, 0, -ax[0] / flat], along = dot(S.v, fw), load = S.m * 9.4 * dt / 7, creep = (abs(along) + .3) / load, lean = (this.slope(S.p[0] - ax[0] * w * .4) + this.slope(S.p[0] + ax[0] * w * .4)) / 2, steer = (STEER * lean + ALIGN * fw[0]) * abs(along) / r;
+    for (let i = 0; i < 7; i++) { const t = (i / 6 - .5) * w; let x = S.p[0] + ax[0] * t, p; for (let q = 0; q < 2; q++) { const s = this.slope(q ? p[0] : x), l = hypot(s, 1), n = [-s / l, 1 / l, 0], k = dot(n, ax), d = [k * ax[0] - n[0], k * ax[1] - n[1], k * ax[2] - n[2]], h = hypot(...d) || 1; p = [x + d[0] / h * r, S.p[1] + ax[1] * t + d[1] / h * r, S.p[2] + ax[2] * t + d[2] / h * r]; } on += this.floor(C, S, p, { mu: .5, e: .12, t: fw, c1: creep / FIRM, c2: creep / GRIP, go: steer * t * (ax[2] * fw[0] - ax[0] * fw[2]) }); }
     if (on && !this.grounded && fall > 2) this.hard = max(this.hard, fall); this.grounded = on;
     for (const c of this.cars) {
       const b = c.b, T = c.T, far = abs(b.p[2] - S.p[2]) > r + T.l * .5 + 1.2 && hypot(b.p[0] - S.p[0], b.p[2] - S.p[2]) > hypot(r, w / 2) + T.l * .55; if (!far) this.press(C, c, dt);
       if (!c.awake) continue; b.v[1] += this.gy * dt; b.v[2] += this.gz * dt; const k = 1 - .15 * dt; for (let q = 0; q < 3; q++) { b.v[q] *= k; b.w[q] *= 1 - .8 * dt; const m = 14; b.w[q] = lim(b.w[q], -m, m); }
-      const fwd = [b.R[2], b.R[5], b.R[8]]; for (const lz of [-.46, 0, .46]) for (const lx of [-.46, .46]) for (const up of [0, 1]) { const i = lx < 0 ? 1 : c.nx - 2, j = lim((lz + .5) * c.nz | 0, 1, c.nz - 2), h = c.top[j * c.nx + i], rat = h / c.top0[j * c.nx + i], wheel = !up && lz && rat > .55; if (!lz && !up && rat > .55) continue; const l = [foldX(c, j, lx * T.w), up ? h : 0, foldZ(c, i, lz * T.l)], q = mul(b.R, [l[0], l[1] - CY, l[2]]), p = [b.p[0] + q[0], b.p[1] + q[1], b.p[2] + q[2]]; const s = this.slope(p[0]), n = [-s / hypot(s, 1), 1 / hypot(s, 1), 0], f = dot(fwd, n), t = [fwd[0] - n[0] * f, fwd[1] - n[1] * f, fwd[2] - n[2] * f], tl = hypot(...t); this.floor(C, b, p, wheel && tl > .3 ? { mu: .65, mu1: .16, t: t.map(k => k / tl), e: .1 } : { mu: .5, e: .1 }); }
+      const fwd = [b.R[2], b.R[5], b.R[8]]; for (const lz of [-.46, 0, .46]) for (const lx of [-.46, .46]) for (const up of [0, 1]) { const i = lx < 0 ? 1 : c.nx - 2, j = lim((lz + .5) * c.nz | 0, 1, c.nz - 2), h = c.top[j * c.nx + i], rat = h / c.top0[j * c.nx + i], wheel = !up && lz && rat > .55; if (!lz && !up && rat > .55) continue; const l = [foldX(c, j, lx * T.w), up ? h : 0, foldZ(c, i, lz * T.l)], q = mul(b.R, [l[0], l[1] - CY, l[2]]), p = [b.p[0] + q[0], b.p[1] + q[1], b.p[2] + q[2]]; const s = this.slope(p[0]), n = [-s / hypot(s, 1), 1 / hypot(s, 1), 0], f = dot(fwd, n), t = [fwd[0] - n[0] * f, fwd[1] - n[1] * f, fwd[2] - n[2] * f], tl = hypot(...t); this.floor(C, b, p, wheel && tl > .3 ? { mu: .65, mu1: this.brake, t: t.map(k => k / tl), e: .1 } : { mu: .5, e: .1 }); }
     }
     // cars that are shoved into each other
     for (let i = 0; i < this.cars.length; i++)for (let j = i + 1; j < this.cars.length; j++) { const a = this.cars[i], b = this.cars[j]; if (!a.awake && !b.awake || abs(a.b.p[2] - b.b.p[2]) > (a.T.l + b.T.l) / 2 + .5) continue; this.bump(C, a, b, dt); }
     solve(C, 9);
     for (const c of C) if (c.car) { const f = c.jn / dt; c.car.load = (c.car.load || 0) + f; if (c.jn > 50) { this.touch = 1; this.onHit?.(c.car, f, [S.p[0] + c.ra[0], S.p[1] + c.ra[1], S.p[2] + c.ra[2]]); } }
     S.move(dt); const lx = this.maxX || 1e9; if (abs(S.p[0]) > lx) { S.p[0] = sign(S.p[0]) * lx; if (S.v[0] * S.p[0] > 0) S.v[0] *= -.2; }
-    for (const c of this.cars) if (c.awake) { const b = c.b; b.move(dt); if (abs(b.p[0]) > lx) { b.p[0] = sign(b.p[0]) * lx; if (b.v[0] * b.p[0] > 0) b.v[0] *= -.2; } c.rest = hypot(...b.v) + hypot(...b.w) < .25 ? c.rest + dt : 0; if (c.rest > 1.2 || b.p[1] < this.lost) { c.awake = false; b.v = [0, 0, 0]; b.w = [0, 0, 0]; } }
+    for (const c of this.cars) if (c.awake) { const b = c.b; b.move(dt); if (abs(b.p[0]) > lx) { b.p[0] = sign(b.p[0]) * lx; if (b.v[0] * b.p[0] > 0) b.v[0] *= -.2; } c.rest = hypot(...b.v) + hypot(...b.w) < .25 ? c.rest + dt : 0; if (c.rest > .8 || b.p[1] < this.lost || b.p[2] - S.p[2] > 110) { c.awake = false; b.v = [0, 0, 0]; b.w = [0, 0, 0]; } }
   }
   // the coil against one car: gather where it digs in, in three strips across the coil, and fold the metal out of its way
   press(C, c, dt) {
