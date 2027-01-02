@@ -6,6 +6,8 @@ The light is worked out offline with Blender's path tracer and stored in `baked/
 
 **Headsets and phones** load a separate light version (`baked/lite-*`): a fifth of the triangles, a quarter of the texture memory, and mist worked out per corner instead of per pixel. In VR a watchdog (`guard` in `main.js`) lowers the resolution when frames come late, and leaves VR if the headset still cannot cope. Add `?lite` to the address to see the light version on a computer.
 
+[PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) says what is done and what is left; [RESUME_INSTRUCTIONS.md](RESUME_INSTRUCTIONS.md) says how to open and carry on. `Project_Reviews/` has screenshots, `Reusable_Models/` has models for other projects.
+
 See [REFERENCES.md](REFERENCES.md) for the photographs, building sources and scanned materials behind it.
 
 ## Rebuilding

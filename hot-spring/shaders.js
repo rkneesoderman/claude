@@ -45,7 +45,7 @@ float hp(vec2 q){return(texture(uFoot,(q-vec2(-8.,-7.5))/vec2(16.,32.)).r-.50196
 vec3 tracks(vec3 c,vec3 P,vec3 V,float top){
   vec2 u=(P.xz-vec2(-8.,-7.5))/vec2(16.,32.);if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return c;vec2 k=texture(uFootC,u).rg;if(k.r<.02||abs(P.y-(k.g*4.-.5))>.55)return c;
   vec2 st=-V.xz/max(V.y,.14),q=P.xz-st*.02;float z=.02,dz=.14/float(${n}),h=0.,a=0.,b=0.;
-  for(int i=0;i<${n};i++){q+=st*dz;z-=dz;h=hp(q);b=h-z;if(b>0.)break;a=b;}float w=dz;for(int i=0;i<${n>9?4:3};i++){w*=.5;float t=b>0.?-w:w;q+=st*t;z-=t;h=hp(q);b=h-z;}
+  for(int i=0;i<${n};i++){q+=st*dz;z-=dz;h=hp(q);b=h-z;if(b>0.)break;a=b;}float w=dz;for(int i=0;i<5;i++){w*=.5;float t=b>0.?-w:w;q+=st*t;z-=t;h=hp(q);b=h-z;}
   float e=.0125,x=hp(q+vec2(e,0.))-hp(q-vec2(e,0.)),y=hp(q+vec2(0.,e))-hp(q-vec2(0.,e));vec3 m=normalize(vec3(-x,2.*e,-y)),S=${SUN};
   float g=n2(q*210.)*.6+n2(q*90.)*.4;m=normalize(m+vec3(g-.5,0.,n2(q.yx*190.)-.5)*.35*smoothstep(.002,.02,abs(h)));
   float deep=clamp(-h/.10,0.,1.),lit=smoothstep(.40,.72,dot(c,vec3(.3333))/top),sh=1.-smoothstep(.0,.018,max(hp(q+S.xz/S.y*.022)-h-.022,hp(q+S.xz/S.y*.055)-h-.055));
@@ -91,7 +91,7 @@ void main(){
   o=vec4(out_(mist(c*(C*.8+.13)*uR,P)),a);}`;
 const FS_GLOW=HEAD+COMMON+`
 in vec3 P,N,C;in vec2 U;flat in int K;uniform float uClip,uHasTub;uniform sampler2D uTubSim;out vec4 o;
-void main(){if(P.y<uClip)discard;vec3 c=K==25?vec3(2.5,1.28,.50)*(.80+.2*n2(P.xy*vec2(9.,5.)+P.z*3.))*(.9+.1*n2(P.xy*vec2(160.,9.)+P.z*70.)):K==22?vec3(.006,.004,.003):K==21?vec3(9.,4.1,1.3)*(1.+.12*sin(uT*9.+P.x*3.)*sin(uT*5.3)):vec3(3.3,1.72,.70)*(.55+.45*exp(-pow((P.y-1.90)*9.,2.)))*(.86+.14*n2(P.xy*vec2(160.,9.)+P.z*70.));
+void main(){if(P.y<uClip)discard;vec3 c=K==25?vec3(.74,.49,.27)*(.80+.2*n2(P.xy*vec2(9.,5.)+P.z*3.))*(.9+.1*n2(P.xy*vec2(160.,9.)+P.z*70.)):K==22?vec3(.006,.004,.003):K==21?vec3(9.,4.1,1.3)*(1.+.12*sin(uT*9.+P.x*3.)*sin(uT*5.3)):vec3(1.9,1.05,.46)*(.55+.45*exp(-pow((P.y-1.90)*9.,2.)))*(.86+.14*n2(P.xy*vec2(160.,9.)+P.z*70.));
   if(K==23){ // hot water sliding down the log
     vec2 f=vec2(.923,.384),q=vec2(dot(P.xz,f),dot(P.xz,vec2(-f.y,f.x)));vec3 V=normalize(uEye-P),n=normalize(vec3((n2(vec2(q.x*13.-uT*6.,q.y*42.))-.5)*.8,1.,(n2(vec2(q.x*10.-uT*5.+7.,q.y*36.))-.5)*.8));
     float F=.03+.97*pow(1.-max(dot(n,V),0.),4.);c=env(reflect(-V,n),1.5)*(.10+F)+env(vec3(0,1,0),6.)*vec3(.20,.31,.33)+glints(P,n,V,.15)*1.4;}
@@ -242,9 +242,9 @@ void main(){if(P.y<uClip||hash(gl_FragCoord.xy)>uFade)discard;if(S>0.&&F<.003)di
     f=mix(f,vec3(.12,.04,.035),smoothstep(.0026,.0010,abs(y-.3985+x*x*2.))*smoothstep(.029,.024,x)); // mouth
     c0=mix(c0,f,skin);}
   if(B.z>.235&&abs(B.x)<.034&&B.y>.262&&B.y<.325&&S<.4)c0=mix(c0,vec3(.45,.19,.15),.8);
-  float ao=mix(.5,1.,smoothstep(-.7,.6,n.y))*mix(.75,1.,S+skin*.4);vec3 c=env(n,6.)*ao;
+  float ao=mix(.5,1.,smoothstep(-.7,.6,n.y))*mix(.75,1.,S+skin*.4);vec3 c=env(n,6.);c=mix(vec3(dot(c,vec3(.35,.45,.2))),c,P.y>.02?.25:.7)*vec3(1.10,1.,.88)*ao;
   for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;float d=dot(l,l);l*=inversesqrt(d);c+=mix(vec3(dot(uLC[i],vec3(.4,.5,.1))),uLC[i],.42)*max((dot(n,l)+.35)/1.35,0.)*.24/(d+.05)/PI;}
-  c*=c0;float rim=pow(1.-max(dot(n,V),0.),3.);c+=env(-V,5.)*c0*rim*.9*(1.-skin);if(spec>.5)c+=env(reflect(-V,n),3.)*.035+glints(P,n,V,.10)*.6;else{c+=env(reflect(-V,n),4.)*.02*rim;if(w>0.&&skin<.5){vec3 h=normalize(n+vec3(lock-.5,hair-.5,.5-hair)*.8);c+=env(reflect(-V,h),3.)*w*(.03+.22*rim)*lock;for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;float d=dot(l,l);c+=uLC[i]*pow(max(dot(normalize(l*inversesqrt(d)+V),h),0.),38.)*w*lock*smoothstep(.25,.85,hair)*.13/(d+.05);}}}
+  c*=c0;float rim=pow(1.-max(dot(n,V),0.),3.);c+=vec3(dot(env(-V,5.),vec3(.35,.45,.2)))*vec3(1.,.98,.95)*c0*rim*.6*(1.-skin);if(spec>.5)c+=env(reflect(-V,n),3.)*.035+glints(P,n,V,.10)*.6;else{c+=env(reflect(-V,n),4.)*.02*rim;if(w>0.&&skin<.5){vec3 h=normalize(n+vec3(lock-.5,hair-.5,.5-hair)*.8);c+=env(reflect(-V,h),3.)*w*(.03+.22*rim)*lock;for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;float d=dot(l,l);c+=uLC[i]*pow(max(dot(normalize(l*inversesqrt(d)+V),h),0.),38.)*w*lock*smoothstep(.25,.85,hair)*.13/(d+.05);}}}
   o=vec4(out_(mist(under(c,P),P)),1.);}`;
 // the soft shade it throws on the snow
 const VS_SHADE=HEAD+`layout(location=0)in vec4 aP;uniform mat4 uVP;out float D;void main(){D=aP.w;gl_Position=uVP*vec4(aP.xyz,1.);gl_Position.z-=.0004*gl_Position.w;}`;
