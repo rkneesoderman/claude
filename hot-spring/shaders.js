@@ -4,11 +4,20 @@ precision highp float;precision highp int;precision highp sampler2DArray;
 `;
 // Water bends light: whatever lies under the surface is drawn where it seems to be from this eye, higher than it is and wavering a little.
 // Every solid thing (stones, hands, monkeys) goes through here, so what is half in the water breaks at the surface as it should.
-const SINK=`vec3 sink(vec3 p,vec3 e,float t){if(p.y>=0.||e.y<.02||p.z>6.)return p;vec2 q=p.xz-e.xz;float c=e.y/sqrt(dot(q,q)+e.y*e.y),d=min(-p.y*4.,1.);
-  p.xz+=vec2(sin(p.z*5.+p.x*2.1+t*1.3),cos(p.x*5.6-p.z*2.3+t*1.1))*.011*d;p.y*=c/sqrt(.77+c*c);return p;}
+const SIMU=`uniform sampler2D uSim;uniform float uHasSim;
 `;
+// How far the moving surface seems to shift what lies d metres under the point w: a quarter of depth times slope, as in real water.
+// It follows only waves that travel (channel y, how fast the water rises). The dent a hand holds open stands still: bending the view by that too made the floor swell up around it.
+const DRIFT=`float rise(vec2 w){return textureLod(uSim,vec2(w.x/8.8+.5,(w.y+.15)/6.6+.5),0.).y;}
+vec2 drift(vec2 w,float d,float t){vec2 s=vec2(cos(w.x*7.+w.y*3.+t*1.5)+cos(w.y*13.-w.x*5.-t*2.1)*.7,cos(w.y*8.-w.x*3.+t*1.3)+cos(w.x*12.+w.y*6.-t*1.9)*.7)*.034;
+  if(uHasSim>0.){const float e=.045;vec2 g=vec2(rise(w+vec2(e,0.))-rise(w-vec2(e,0.)),rise(w+vec2(0.,e))-rise(w-vec2(0.,e)))*(6./(2.*e));s+=g/(1.+length(g)*6.);}return s*d*.26;}
+`;
+// Water makes things look shallower. The share is fixed: if it followed the eye, the floor would heave with every nod of the head.
+const SINKF=`vec3 sink(vec3 p,vec3 e,float t,float k){if(p.y>=0.||e.y<.02||p.z>6.)return p;float d=-p.y;vec2 w=p.xz+(e.xz-p.xz)*(d*.82)/max(e.y+d*.82,.1);p.xz-=drift(w,d,t)*k;p.y*=mix(1.,.82,smoothstep(.02,.20,e.y));return p;}
+`;
+const SINK=SIMU+DRIFT+SINKF;
 const SUN='vec3(-.657,.682,.320)'; // towards the sun of bake/scene.py
-const COMMON=`
+const COMMON=SIMU+DRIFT+`
 uniform sampler2D uEnv;uniform float uEnvR,uT,uExp;uniform vec3 uEye;uniform vec4 uL[4];uniform vec3 uLC[4];
 const float PI=3.14159265;
 vec3 env(vec3 d,float lod){vec3 c=textureLod(uEnv,vec2(atan(d.x,-d.z)/6.2831853+.5,.5-asin(clamp(d.y,-1.,1.))/PI),lod).rgb;return c*c*c*uEnvR;}
@@ -32,7 +41,7 @@ vec3 mist(vec3 c,vec3 p){
 vec3 under(vec3 c,vec3 p){
   if(p.y>=0.||p.z>6.)return c;vec3 v=uEye-p;float d=-p.y,c2=v.y*v.y/max(dot(v,v),1e-4),w=sqrt(1.-(1.-c2)*.565),l=d/w+d*.6;
   vec2 q=p.xz*3.1+vec2(n2(p.xz*2.+uT*.21),n2(p.zx*2.-uT*.17))*1.3;float k=1.-abs(n2(q+uT*.16)-n2(q*1.13+4.-uT*.14))*2.3;k=max(k,0.);k*=k*k;
-  c*=1.+(k*.42-.12)*min(d*5.,1.)*exp(-d*.6);vec3 a=env(vec3(0,1,0),6.);
+  c*=1.+(k*.42-.12)*min(d*5.,1.)*exp(-d*.6);if(uHasSim>0.)c*=1.+clamp(rise(p.xz)*90.,-.28,.55)*min(d*6.,1.);vec3 a=env(vec3(0,1,0),6.);
   return c*exp(-l*vec3(.40,.19,.17))+a*vec3(.066,.092,.098)*(1.-exp(-l*1.1));}
 vec3 glints(vec3 p,vec3 n,vec3 v,float r){vec3 s=vec3(0);float a=r*r,a2=a*a;
   for(int i=0;i<4;i++){vec3 l=uL[i].xyz-p;float d2=dot(l,l);l*=inversesqrt(d2);float nl=dot(n,l);if(nl<=0.)continue;vec3 h=normalize(l+v);float nh=max(dot(n,h),0.),q=nh*nh*(a2-1.)+1.;
@@ -55,12 +64,10 @@ const VS_MESH=HEAD+SINK+`
 layout(location=0)in vec3 aP;layout(location=1)in vec2 aK;layout(location=2)in vec2 aU;layout(location=3)in vec3 aN;layout(location=4)in vec4 aC;
 uniform mat4 uVP;uniform vec3 uLo,uSz,uEye;uniform float uUs,uT;
 out vec3 P,N,C;out vec2 U;flat out int K;
-void main(){vec3 p=uLo+aP*uSz;P=vec3(p.x,p.z,-p.y);N=vec3(aN.x,aN.z,-aN.y);U=aU*uUs;K=int(aK.x+.5);C=aC.rgb*aC.rgb;gl_Position=uVP*vec4(sink(P,uEye,uT),1.);}`;
+void main(){vec3 p=uLo+aP*uSz;P=vec3(p.x,p.z,-p.y);N=vec3(aN.x,aN.z,-aN.y);U=aU*uUs;K=int(aK.x+.5);C=aC.rgb*aC.rgb;gl_Position=uVP*vec4(sink(P,uEye,uT,K==6?0.:1.),1.);}`;
 // kinds from bake.py: 0 matt, 1 snow, 2 stone, 3 wood, 4 copper, 5 ice, 6 the floor of the bath
 // the floor as the moving surface lets you see it: the picture slides with the slope of the water above it
-const SWIM=`uniform sampler2D uSim;uniform float uHasSim;
-vec2 swim(vec2 u,vec3 P,vec2 ux,vec2 uy,vec2 px,vec2 py){vec2 w=P.xz+(uEye.xz-P.xz)*(-P.y*.75)/max(uEye.y-P.y*.75,.1),s=vec2(cos(w.x*7.+w.y*3.+uT*1.5)+cos(w.y*13.-w.x*5.-uT*2.1)*.7,cos(w.y*8.-w.x*3.+uT*1.3)+cos(w.x*12.+w.y*6.-uT*1.9)*.7)*.045;
-  if(uHasSim>0.){vec2 g=texture(uSim,vec2(w.x/8.8+.5,(w.y+.15)/6.6+.5)).zw*1.35;s+=g/(1.+length(g)*1.6)*1.6;}s*=-P.y*.42;
+const SWIM=`vec2 swim(vec2 u,vec3 P,vec2 ux,vec2 uy,vec2 px,vec2 py){vec2 w=P.xz+(uEye.xz-P.xz)*(-P.y*.82)/max(uEye.y-P.y*.82,.1),s=drift(w,-P.y,uT);
   float d=px.x*py.y-py.x*px.y;if(abs(d)<1e-9)return u;vec2 a=clamp(vec2(py.y*s.x-py.x*s.y,px.x*s.y-px.y*s.x)/d,-40.,40.);return u+ux*a.x+uy*a.y;}
 `;
 const FS_STATIC=HEAD+COMMON+SWIM+TRACKS(12)+`
@@ -117,7 +124,7 @@ void main(){ivec2 i=ivec2(gl_FragCoord.xy),z=textureSize(uSim,0)-1;vec4 c=texelF
 const VS_HAND=HEAD+SINK+`
 layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in uvec4 aJ;layout(location=3)in vec4 aW;layout(location=4)in float aF;
 uniform mat4 uVP,uJ[25];uniform vec3 uEye;uniform float uUnder,uT;out vec3 P,N;out float F;
-void main(){mat4 m=uJ[aJ.x]*aW.x+uJ[aJ.y]*aW.y+uJ[aJ.z]*aW.z+uJ[aJ.w]*aW.w;m/=max(aW.x+aW.y+aW.z+aW.w,.01);P=(m*vec4(aP,1.)).xyz;N=mat3(m)*aN;F=aF;vec3 q=P;if(uUnder>0.&&P.y<.83&&uEye.y>.88)q=mix(uEye,P,(uEye.y-.850+(.83-P.y)*.012)/(uEye.y-P.y));gl_Position=uVP*vec4(sink(q,uEye,uT),1.);}`; // in the wooden bath: drawn as if lying on the surface it is seen through
+void main(){mat4 m=uJ[aJ.x]*aW.x+uJ[aJ.y]*aW.y+uJ[aJ.z]*aW.z+uJ[aJ.w]*aW.w;m/=max(aW.x+aW.y+aW.z+aW.w,.01);P=(m*vec4(aP,1.)).xyz;N=mat3(m)*aN;F=aF;vec3 q=P;if(uUnder>0.&&P.y<.83&&uEye.y>.88)q=mix(uEye,P,(uEye.y-.850+(.83-P.y)*.012)/(uEye.y-P.y));gl_Position=uVP*vec4(sink(q,uEye,uT,1.),1.);}`; // in the wooden bath: drawn as if lying on the surface it is seen through
 const FS_HAND=HEAD+COMMON+`in vec3 P,N;in float F;uniform float uClip,uUnder;out vec4 o;
 void main(){if(P.y<uClip)discard;vec3 V=normalize(uEye-P),n=normalize(N);if(dot(n,V)<0.)n=-n;
   bool tub=length(P.xz-vec2(5.25,4.35))<.68;float y=tub?P.y-.83:P.y;if(uUnder>0.&&(y>0.||!tub))discard; // a hand stays solid in the water: the water over it colours it, it never fades away
@@ -131,7 +138,7 @@ const FS_SKY=HEAD+COMMON+`in vec3 D;uniform sampler2D uFar;uniform float uFarR,u
 void main(){vec3 d=normalize(D);d.y*=uFlip;vec2 q=vec2(atan(d.x,-d.z)/6.2831853+.5,.5-asin(clamp(d.y,-1.,1.))/PI);vec3 c=textureLod(uFar,q,0.).rgb;c=c*c*c*uFarR;o=vec4(out_(mist(c,uEye+d*22.)),1.);}`;
 // The surface only: what it mirrors, what glitters on it and a breath of haze. What lies below is already drawn, and shows through.
 const FS_WATER=HEAD+COMMON+`
-in vec3 P,N,C;in vec2 U;uniform sampler2D uLit,uMir;uniform float uLitR,uHasMir;uniform vec2 uRes,uOrg;uniform vec4 uRing[12];uniform vec3 uSpout;uniform sampler2D uSim;uniform float uHasSim;out vec4 o;
+in vec3 P,N,C;in vec2 U;uniform sampler2D uLit,uMir;uniform float uLitR,uHasMir;uniform vec2 uRes,uOrg;uniform vec4 uRing[12];uniform vec3 uSpout;out vec4 o;
 // slope of the moving water, smoothed over a 4 x 4 patch so its grid never shows
 vec4 smooth4(vec2 u){vec2 z=vec2(textureSize(uSim,0));u=u*z-.5;vec2 i=floor(u),f=u-i,a=(1.-f)*(1.-f)*(1.-f)/6.,b=(4.-6.*f*f+3.*f*f*f)/6.,d=f*f*f/6.,c=1.-a-b-d,g=a+b,h=c+d,q=(i-.5+b/g)/z,r=(i+1.5+d/h)/z;
   return (texture(uSim,q)*g.x+texture(uSim,vec2(r.x,q.y))*h.x)*g.y+(texture(uSim,vec2(q.x,r.y))*g.x+texture(uSim,r)*h.x)*h.y;}
@@ -185,13 +192,13 @@ const FS_POUR=HEAD+COMMON+`in vec3 P,N;in vec2 U;uniform float uClip;out vec4 o;
 // ---------- light versions for headsets and phones: mist and lamps per corner, one or two lookups per pixel ----------
 const VCOMMON=COMMON.replace(/vec3 out_\(vec3 c\)\{[^\n]*\n/,'');
 const AIR=`vec3 a_=mist(vec3(0),P);A=vec4(a_,mist(vec3(1),P).r-a_.r);`;
-const VS_LITE=HEAD+VCOMMON+SINK+`
+const VS_LITE=HEAD+VCOMMON+SINKF+`
 layout(location=0)in vec3 aP;layout(location=1)in vec2 aK;layout(location=2)in vec2 aU;layout(location=3)in vec3 aN;layout(location=4)in vec4 aC;
 uniform mat4 uVP;uniform vec3 uLo,uSz;uniform float uUs;out vec4 A,C;out vec3 G,P;out vec2 U;flat out int K;
 void main(){vec3 p=uLo+aP*uSz;P=vec3(p.x,p.z,-p.y);vec3 n=normalize(vec3(aN.x,aN.z,-aN.y)+1e-5),V=normalize(uEye-P);U=vec2(aU.x*uUs,1.-aU.y*uUs);K=int(aK.x+.5);${AIR}
   if(dot(n,V)<0.)n=-n;float s=n2(P.xz*2.3+P.y)*.5+n2(P.xz*7.+P.y*3.)*.5;C=vec4(aC.rgb*aC.rgb,smoothstep(.09,.21,abs(n.y)*s));G=vec3(0);
   if(K>=2&&K<6&&P.y>-.05){float wet=K==2?1.-smoothstep(.05,.34,P.y):.3,f=pow(1.-max(dot(n,V),0.),5.);vec3 r=reflect(-V,n);G=env(vec3(r.x,max(r.y,-.3),r.z),K==5?1.5:3.5)*(K==5?.08+.7*f:(.03+.5*f)*wet)*A.w;}if(K==1)G.x=abs(n.y);
-  gl_Position=uVP*vec4(sink(P,uEye,uT),1.);}`;
+  gl_Position=uVP*vec4(sink(P,uEye,uT,K==6?0.:1.),1.);}`;
 const FS_LSTAT=HEAD+COMMON+SWIM+TRACKS(7)+`in vec4 A,C;in vec3 G,P;in vec2 U;flat in int K;uniform sampler2D uTex;uniform float uR;out vec4 o;
 void main(){vec3 c=texture(uTex,U).rgb,g=G; // the plain read serves nearly everything; only what lies in the water or is snow close by costs more
   if(P.y<0.&&K!=1){if(K==6){vec2 ux=dFdx(U),uy=dFdy(U);c=textureGrad(uTex,swim(U,P,ux,uy,dFdx(P.xz),dFdy(P.xz)),ux,uy).rgb;}c*=c*c*uR;c=under(c,P);g*=smoothstep(0.,.045,dot(c,vec3(.33)));}
@@ -202,7 +209,7 @@ void main(){vec4 t=texture(uFir,vec3(U,float(K-10)),-.5);if(t.a<.47)discard;o=ve
 const VS_LSKY=HEAD+VCOMMON+`uniform mat4 uVP;out vec4 A;out vec3 D;void main(){int q=gl_VertexID/6,v=gl_VertexID%6;ivec2 c[6]=ivec2[6](ivec2(0,0),ivec2(1,0),ivec2(1,1),ivec2(0,0),ivec2(1,1),ivec2(0,1));vec2 g=vec2(ivec2(q%32,q/32)+c[v])/vec2(32.,18.);
   float a=g.x*6.2831853,b=(g.y-.5)*PI;D=vec3(sin(a)*cos(b),sin(b),-cos(a)*cos(b));vec3 P=uEye+D*22.;${AIR}gl_Position=uVP*vec4(uEye+D*70.,1.);}`;
 const FS_LSKY=HEAD+COMMON+`in vec4 A;in vec3 D;uniform sampler2D uFar;uniform float uFarR;out vec4 o;void main(){vec3 d=normalize(D);vec3 c=textureLod(uFar,vec2(atan(d.x,-d.z)/6.2831853+.5,.5-asin(clamp(d.y,-1.,1.))/PI),0.).rgb;o=vec4(out_(c*c*c*(uFarR*A.w)+A.rgb),1.);}`;
-const FS_LWATER=HEAD+COMMON+`in vec4 A;in vec3 G,Q;in vec2 U;uniform sampler2D uLit,uSim;uniform float uLitR,uHasSim;uniform vec3 uSpout;out vec4 o;
+const FS_LWATER=HEAD+COMMON+`in vec4 A;in vec3 G,Q;in vec2 U;uniform sampler2D uLit;uniform float uLitR;uniform vec3 uSpout;out vec4 o;
 void main(){vec2 p=Q.xz,s=vec2(0);float far=fwidth(p.x)+fwidth(p.y),a=.4,k=4.2;
   for(int i=0;i<5;i++){vec2 d=vec2(cos(a),sin(a));s+=d*cos(dot(p+G.xy*(3./k+.12),d)*k-uT*sqrt(9.8*k)*.42+a*7.)*.024*(1.-smoothstep(1.,3.2,k*far));a+=2.4;k*=1.62;}
   vec2 w=p-uSpout.xz;float ds=length(w)+1e-4;s+=w/ds*sin(ds*38.-uT*11.)*.13*exp(-ds*2.1);float lift=0.,churn=0.;
@@ -220,7 +227,7 @@ const FS_LSTEAM=HEAD+COMMON+`in vec2 Q;in vec4 S;in vec3 P,G;uniform sampler2D u
 const VS_MONKEY=HEAD+SINK+`layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in uvec4 aJ;layout(location=3)in vec4 aW;layout(location=4)in float aF;
 uniform mat4 uVP,uJ[17];uniform vec3 uEye;uniform float uT,uCoat,uWet,uSize,uSway;out vec3 P,N,B;out float F,S,W;
 void main(){mat4 m=uJ[aJ.x]*aW.x+uJ[aJ.y]*aW.y+uJ[aJ.z]*aW.z+uJ[aJ.w]*aW.w;m/=max(aW.x+aW.y+aW.z+aW.w,.01);S=uCoat>0.?float(gl_InstanceID)/uCoat:0.;F=aF;B=aP;N=normalize(mat3(m)*aN);
-  W=uWet*(1.-.62*smoothstep(.375,.45,aP.y)*step(aP.z,-.2));float l=aF*S*.82*mix(1.,.30+.5*abs(uSway),W)*uSize;P=cross(normalize(mat3(m)*vec3(0,0,1)),N)*uSway*S*aF*1.5*uSize+(m*vec4(aP,1.)).xyz+(N+vec3(0,-.45*S*(1.+1.1*W),0)+mat3(m)*vec3(0,0,.35*S*(1.+W)))*l;gl_Position=uVP*vec4(sink(P,uEye,uT),1.);}`;
+  W=uWet*(1.-.62*smoothstep(.375,.45,aP.y)*step(aP.z,-.2));float l=aF*S*.82*mix(1.,.30+.5*abs(uSway),W)*uSize;P=cross(normalize(mat3(m)*vec3(0,0,1)),N)*uSway*S*aF*1.5*uSize+(m*vec4(aP,1.)).xyz+(N+vec3(0,-.45*S*(1.+1.1*W),0)+mat3(m)*vec3(0,0,.35*S*(1.+W)))*l;gl_Position=uVP*vec4(sink(P,uEye,uT,1.),1.);}`;
 const FS_MONKEY=HEAD+COMMON+`in vec3 P,N,B;in float F,S,W;uniform float uClip,uWet,uBlink,uFade;out vec4 o;
 void main(){if(P.y<uClip||hash(gl_FragCoord.xy)>uFade)discard;if(S>0.&&F<.003)discard;
   vec2 q=vec2(atan(B.x,B.y-.30)*.12+B.y*.25,B.z);q+=(vec2(n2(B.zy*45.),n2(B.xz*45.+5.))-.5)*.018;float a=n2(q*vec2(620.,240.))*.60+n2(q*vec2(270.,110.)+9.)*.40;

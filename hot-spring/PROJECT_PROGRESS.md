@@ -15,7 +15,7 @@
 
 - Light stays baked. Only things that must react are live.
 - Footprints are a height map that the snow shader looks down into, not pictures laid on top, so they hold up in VR.
-- Things under water are moved to where they seem to be, per eye, instead of drawing the scene twice. That is what a Quest 2 can afford.
+- Things under water are drawn a fixed share shallower and shifted only by travelling ripples (`sink`, `drift` in `shaders.js`). A share that followed the eye, or a shift from the dent around a hand, made the floor heave in a headset.
 - `baked/land.json` was kept from the earlier bake, because nothing the monkeys use has moved.
 
 ## Known limits

@@ -221,6 +221,24 @@ def ground(x,y):
     if y<-8:t=.30*max(0,abs(x-.4)-5.2-max(0,-y-20)*.35)**1.12+.34*max(0,-y-29)**1.1;z+=sm(-8,-13,y)*(t if t<2 else 2+4*(1-math.exp(-(t-2)/4))) # woods climbing on both sides of the way to the inn
     return z
 
+FARTREE=.5 # trees that end up in the painted distance: a headset sees that picture as endlessly far away, so a tree of true size in it looks like a giant
+def footing(): # stones on the floor of the bath that carry the rim, the sitting stones and the spout: clear water shows what nothing stands on
+    keep_=R.getstate();R.seed(5);S=lib('rock_moss_set_02',lambda n:n.startswith('rock_moss'));m=scanmat('rock_moss_set_02',.16,(1.5,1.49,1.48),.5)
+    for o in S:o.data.materials.clear();o.data.materials.append(m)
+    def stand(x,y,wide,top,k=None):
+        s=S[k if k is not None else R.choice((1,3,4,5))];lo=bedz(x,y)-.10;top=min(top,lo+.10+wide*.62) if wide<.45 else top;o=bpy.data.objects.new('rimfoot',s.data.copy());bpy.context.collection.objects.link(o);q=wide/max(s.dimensions[:2]);o.scale=(q*R.uniform(.9,1.1),q*R.uniform(.9,1.1),max((top-lo)/s.dimensions.z,.2));o.rotation_euler=(0,0,R.uniform(0,6.28));o.location=(x,y,0);bpy.context.view_layer.update()
+        zs=[(o.matrix_world@v.co).z for v in o.data.vertices];o.location.z=lo-min(zs);o.name=f'rimfoot_{len(OUT):03}';OUT[o.name]=o
+    a=0
+    while a<2*PI:
+        p=pool(a);n=(p-V((0,.15,0))).normalized();w=R.uniform(.46,.74);q=p+n*R.uniform(-.02,.10);stand(q.x,q.y,w,R.uniform(-.13,-.04))
+        if R.random()<.55:q=p-n*R.uniform(.20,.34);stand(q.x,q.y,w*.55,R.uniform(-.48,-.34))
+        a+=w*.56/math.hypot(3.75*math.sin(a),2.75*math.cos(a))
+    for n_,w in(('seat',.86),('spoutstone',.74)):
+        for o in[o for k,o in list(OUT.items()) if k.startswith(n_)]:
+            c=[o.matrix_world@V(b) for b in o.bound_box];x=sum(p.x for p in c)/8;y=sum(p.y for p in c)/8;h=max(max(p.x for p in c)-min(p.x for p in c),max(p.y for p in c)-min(p.y for p in c));stand(x,y,h*1.02,-.04 if n_=='seat' else 0)
+            for i in range(4):b=i*1.6+R.uniform(0,1);stand(x+math.cos(b)*h*.42,y+math.sin(b)*h*.36,R.uniform(.24,.40),R.uniform(-.50,-.30))
+    for o in S:bpy.data.objects.remove(o)
+    R.setstate(keep_)
 def bedz(x,y): # gravel washed into low banks, a little shallower along the stones
     e=edge(x,y);return ground(x,y)+(.045+.045*fbm(x,y,1.1,4,31)+.014*fbm(x,y,5.,3,8)+.13*sm(-1.0,-.05,e))*sm(.22,-.12,e)-.03*sm(-.05,.25,e)
 def bed():
@@ -301,7 +319,7 @@ def wild(snow,bark,rocks): # what a winter wood has besides snow and firs
         side=R.random()
         x,y=(R.uniform(-26,26),R.uniform(10.5,36)) if side<.6 else (R.choice((-1,1))*R.uniform(11,26),R.uniform(-32,8)) if side<.85 else (R.uniform(-26,26),R.uniform(-48,-31))
         if y<13.3 and abs(x)<11:continue
-        s=R.uniform(.75,1.35);r_=R.uniform(0,6.28);v=V3[R.randrange(4)]
+        s=FARTREE*R.uniform(.75,1.35);r_=R.uniform(0,6.28);v=V3[R.randrange(4)]
         for k,d in enumerate(v):o=bpy.data.objects.new(f'firf_bare{n:03}{"bs"[k]}',d);bpy.context.collection.objects.link(o);o.location=(x,y,ground(x,y));o.scale=(s,s,s);o.rotation_euler=(0,0,r_);OUT[o.name]=o
         n+=1
     R.setstate(keep_)
@@ -807,11 +825,14 @@ def build():
         f=firs[i%3+3];o=bpy.data.objects.new(f'firs_{i:02}',f.data);bpy.context.collection.objects.link(o);o.location=(x,y,ground(x,y)-.05);o.scale=(s*.8,s*.8,s*1.15);o.rotation_euler=(0,0,i*2.4);OUT[o.name]=o
     keep_=R.getstate();R.seed(31)
     for i in range(150):
-        y=R.uniform(-52,-30);x=R.uniform(-34,34);s=R.uniform(1.0,1.8);f=firs[i%3+3];o=bpy.data.objects.new(f'firf_{i:03}',f.data);bpy.context.collection.objects.link(o);o.location=(x,y,ground(x,y)-.05);o.scale=(s*.8,s*.8,s*1.15);o.rotation_euler=(0,0,i*1.7);OUT[o.name]=o
+        y=R.uniform(-52,-30);x=R.uniform(-34,34);s=FARTREE*R.uniform(1.0,1.8);f=firs[i%3+3];o=bpy.data.objects.new(f'firf_{i:03}',f.data);bpy.context.collection.objects.link(o);o.location=(x,y,ground(x,y)-.05);o.scale=(s*.8,s*.8,s*1.15);o.rotation_euler=(0,0,i*1.7);OUT[o.name]=o
     for i in range(60):
-        s_=R.choice((-1,1));x=s_*R.uniform(12.5,27);y=R.uniform(-30,-8);s=R.uniform(1.0,1.7);f=firs[i%3+3];o=bpy.data.objects.new(f'firf_{i+150:03}',f.data);bpy.context.collection.objects.link(o);o.location=(x,y,ground(x,y)-.05);o.scale=(s*.8,s*.8,s*1.15);o.rotation_euler=(0,0,i*1.7);OUT[o.name]=o
+        s_=R.choice((-1,1));x=s_*R.uniform(12.5,27);y=R.uniform(-30,-8);s=FARTREE*R.uniform(1.0,1.7);f=firs[i%3+3];o=bpy.data.objects.new(f'firf_{i+150:03}',f.data);bpy.context.collection.objects.link(o);o.location=(x,y,ground(x,y)-.05);o.scale=(s*.8,s*.8,s*1.15);o.rotation_euler=(0,0,i*1.7);OUT[o.name]=o
+    for i in range(420): # the wood goes on and on behind
+        y=R.uniform(13,46);x=R.uniform(-34,34);s=FARTREE*R.uniform(.7,1.7);f=firs[i%3+3];o=bpy.data.objects.new(f'firf_{i+300:03}',f.data);bpy.context.collection.objects.link(o);o.location=(x,y,ground(x,y)-.05);o.scale=(s*.8,s*.8,s*1.15);o.rotation_euler=(0,0,i*1.7);OUT[o.name]=o
     R.setstate(keep_)
     for i,(x,y,s) in enumerate(spots):
+        if y>13.2:s*=FARTREE
         f=firs[i%3+(3 if y>9.4 else 0)];o=bpy.data.objects.new(f'fir_{i:02}',f.data);bpy.context.collection.objects.link(o);o.location=(x,y,ground(x,y)-.05);o.scale=(s*.8,s*.8,s*1.15);o.rotation_euler=(0,0,R.uniform(0,6.28));OUT[o.name]=o
     # a bare maple leaning over the water, with snow lying along each limb
     M=Mesh();Sx=Mesh()
@@ -873,6 +894,7 @@ def build():
     q=bpy.data.lights.new('sun','SUN');q.energy=1.5;q.color=(1,.91,.78);q.angle=.09;l=bpy.data.objects.new('sun',q);l.rotation_euler=(math.radians(47),0,math.radians(-64));bpy.context.collection.objects.link(l)
     for o in bpy.data.objects: # by day the lamps are only a glow, except under the roof of the changing house
         if o.type=='LIGHT' and o.data.type=='POINT':o.data.energy*=.8 if -11.4<o.matrix_world.translation.y<-6.6 else .30
+    footing()
     return OUT
 
 def land(): # how high the snow and stone of the far bank stand, for the monkey's feet
