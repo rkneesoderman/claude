@@ -24,3 +24,4 @@ project-name/
 - [`backrooms-air-plane`](backrooms-air-plane): **Backrooms Air plane**, a detailed airliner model with moving parts, in three sizes.
 - [`level-94-train`](level-94-train): **Level 94 Line train**, a detailed double-decker train with an engine, five coaches, the upstairs and a driver's cab.
 - [`poolside-vr-lounge`](poolside-vr-lounge): **Poolside VR lounge**, a VR chair in 18 rooms, with a train ride, a bus trip, a flight, games and a tank of water.
+- [`checkerboard-synth`](checkerboard-synth): **Checkerboard synth**, a VR keyboard with 360 presets that you play with your hands.
