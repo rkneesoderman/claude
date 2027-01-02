@@ -207,7 +207,7 @@ void main(){vec3 c=texture(uTex,U).rgb,g=G; // the plain read serves nearly ever
 const FS_LFIR=HEAD+COMMON+`in vec4 A,C;in vec2 U;flat in int K;uniform sampler2DArray uFir;uniform float uR;out vec4 o;
 void main(){vec4 t=texture(uFir,vec3(U,float(K-10)),-.5);if(t.a<.47)discard;o=vec4(out_(mix(t.rgb*t.rgb*1.25,vec3(.80,.85,.92),C.w)*(C.rgb*.8+.13)*(uR*A.w)+A.rgb),1.);}`;
 const VS_LSKY=HEAD+VCOMMON+`uniform mat4 uVP;out vec4 A;out vec3 D;void main(){int q=gl_VertexID/6,v=gl_VertexID%6;ivec2 c[6]=ivec2[6](ivec2(0,0),ivec2(1,0),ivec2(1,1),ivec2(0,0),ivec2(1,1),ivec2(0,1));vec2 g=vec2(ivec2(q%32,q/32)+c[v])/vec2(32.,18.);
-  float a=g.x*6.2831853,b=(g.y-.5)*PI;D=vec3(sin(a)*cos(b),sin(b),-cos(a)*cos(b));vec3 P=uEye+D*22.;${AIR}gl_Position=uVP*vec4(uEye+D*70.,1.);}`;
+  float a=g.x*6.2831853,b=(g.y-.5)*PI;D=vec3(sin(a)*cos(b),sin(b),-cos(a)*cos(b));vec3 P=uEye+D*22.;${AIR}gl_Position=(uVP*vec4(uEye+D*70.,1.)).xyww*vec4(1,1,.999999,1);}`;
 const FS_LSKY=HEAD+COMMON+`in vec4 A;in vec3 D;uniform sampler2D uFar;uniform float uFarR;out vec4 o;void main(){vec3 d=normalize(D);vec3 c=textureLod(uFar,vec2(atan(d.x,-d.z)/6.2831853+.5,.5-asin(clamp(d.y,-1.,1.))/PI),0.).rgb;o=vec4(out_(c*c*c*(uFarR*A.w)+A.rgb),1.);}`;
 const FS_LWATER=HEAD+COMMON+`in vec4 A;in vec3 G,Q;in vec2 U;uniform sampler2D uLit;uniform float uLitR;uniform vec3 uSpout;out vec4 o;
 void main(){vec2 p=Q.xz,s=vec2(0);float far=fwidth(p.x)+fwidth(p.y),a=.4,k=4.2;
@@ -264,11 +264,11 @@ const VS_SPRAY=HEAD+`uniform mat4 uVP;uniform vec4 uD[80];uniform vec4 uV[80];un
 const FS_SPRAY=HEAD+COMMON+`in vec2 Q;in float K,A;in vec3 P;out vec4 o;void main(){float d=dot(Q,Q);if(d>1.)discard;vec3 V=normalize(uEye-P),n=normalize(vec3(Q.x,Q.y,.6)),c=mix(env(reflect(-V,n),2.)*.8+env(vec3(0,1,0),5.)*.35,env(vec3(0,1,0),6.)*1.1,K);for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;float e=dot(l,l);c+=uLC[i]*mix(.10,.16,K)/(e+.05);}float a=(1.-d)*mix(.75,.8,K);o=vec4(out_(c)*a,a);}`;
 // ---------- binoculars: the thing itself, and the view through it ----------
 const VS_BINO=HEAD+`layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in float aM;uniform mat4 uVP,uM;out vec3 P,N,O;flat out int K;void main(){O=aP;P=(uM*vec4(aP,1.)).xyz;N=mat3(uM)*aN;K=int(aM+.5);gl_Position=uVP*vec4(P,1.);}`;
-const FS_BINO=HEAD+COMMON+`in vec3 P,N,O;flat in int K;uniform float uClip;out vec4 o;
+const FS_BINO=HEAD+COMMON+`in vec3 P,N,O;flat in int K;uniform float uClip,uFlash;out vec4 o;
 void main(){if(P.y<uClip)discard;vec3 V=normalize(uEye-P),n=normalize(N);if(dot(n,V)<0.)n=-n;float g=n2(O.xz*900.+O.y*700.);if(K==0)n=normalize(n+(vec3(g,n2(O.zy*900.),n2(O.yx*900.))-.5)*.35);
-  vec3 b=K==0?vec3(.105,.050,.026)*(.8+.4*g):K==1?vec3(.62,.41,.16):K==2?vec3(.004,.008,.016):vec3(.022);float r=K==0?.42:K==1?.22:K==2?.05:.6,F=pow(1.-max(dot(n,V),0.),5.);vec3 f=K==1?b+(1.-b)*F:vec3(K==2?.06+.6*F:.035+.4*F);
+  vec3 b=K==0?vec3(.105,.050,.026)*(.8+.4*g):K==1?vec3(.62,.41,.16):K==2?vec3(.004,.008,.016):K==4?vec3(.66,.60,.49):K==5?vec3(.78,.16,.035):K==7?vec3(.62,.66,.68):K==8?vec3(.80,.47,.06):K==9?vec3(.60,.53,.42)*(.94+.12*n2(O.xy*700.)):K==10?vec3(.055,.085,.13)*(.8+.4*g):K==11?vec3(.215,.118,.055)*(.62+.5*n2(vec2(O.x*9.+O.z*3.,O.z*260.+O.y*260.))+.25*n2(O.xz*vec2(40.,900.))):vec3(.022);float r=K==0?.42:K==1?.22:K==2?.05:K==7?.15:K==9?.9:K>=10?.75:K>3?.38:.6,F=pow(1.-max(dot(n,V),0.),5.);vec3 f=K==1?b+(1.-b)*F:vec3(K==2?.06+.6*F:(.035+.4*F)*(K>=9?.3:1.));
   vec3 c=(env(vec3(0,1,0),6.)*(.62+.38*n.y)*.62+env(vec3(0,.12,-1),6.)*.35)*b*(K==1?.25:1.);for(int i=0;i<4;i++){vec3 l=uL[i].xyz-P;float d=dot(l,l);c+=b*uLC[i]*max(dot(n,l)*inversesqrt(d),0.)*(K==1?.2:.9)/(d+.05)/PI;}
-  c+=env(reflect(-V,n),K==2?1.:K==1?2.5:4.5)*f*(K==2?vec3(.55,.75,1.25):vec3(1))+glints(P,n,V,r)*(K==1?b*6.:vec3(.8));o=vec4(out_(mist(c,P)),1.);}`;
+  c+=env(reflect(-V,n),K==2?1.:K==1?2.5:4.5)*f*(K==2?vec3(.55,.75,1.25):vec3(1))+glints(P,n,V,r)*(K==1?b*6.:vec3(.8));if(K==7)c+=uFlash*vec3(3.,3.1,3.4);o=vec4(out_(mist(c,P)),1.);}`;
 // uC: middle of the picture in pixels, uR: its radius, uTwo: how far apart the two rounds sit on a screen (none in a headset, where each eye has its own)
 const VS_SCOPE=HEAD+`void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,-1.,1.);}`;
 const FS_SCOPE=HEAD+`uniform vec2 uC;uniform float uR,uTwo,uLast;out vec4 o;void main(){vec2 q=gl_FragCoord.xy-uC;float d=length(vec2(abs(q.x)-uTwo,q.y))/max(uR,1.);

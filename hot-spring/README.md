@@ -34,6 +34,14 @@ There are four, of different sizes and tempers. Besides the snow, trees and bath
 
 The changing house, the lantern path and the inn are in `bake/scene.py`, lit into a third atlas (`atlas-c`). `walled()` in `main.js` skips whatever the walls hide.
 
+## The instant camera and the picture book
+
+`snap.js` holds their shapes, the print's shader (`FS_PRINT`, where the picture develops), the look of the cheap film and the store (`Album`, up to 40 pictures, kept in the browser's own storage). The rest is under "the instant camera" in `main.js`. On a screen: the Camera button, the C key or a click on the camera, then Take picture or Space; P opens the book. In a headset they hang at your sides, camera right and book left: hold the grip to take one, and the trigger shoots or turns the page. The other hand can pull the print out.
+
+## The wood beyond the garden
+
+`bake/trees.py` photographs each kind of tree in Blender and writes where every tree stands. `wood.js` puts those pictures up at their true places and sizes on real ground, so they shift against each other as you move. Only the mountains and the sky are a painted distance. Run it after `bake.py` and `lite.py`, because it replaces `far` and `lite-far`.
+
 ## The binoculars
 
 `bino.js` turns the shape on a lathe; everything else is under "binoculars" in `main.js`. On a screen they lie on the stool, and the button, the F key or a click on them raises them. In a headset they hang from your neck on a strap: the grip (or a pinch) takes hold, lifting them to your eyes shows the enlarged view, and the trigger switches between 4 and 8 times. The black around the picture is drawn first, so the hidden part costs nothing. Steam is thinned while you look through, or it would fill the view.

@@ -4,7 +4,7 @@ const $=i=>document.getElementById(i),canvas=$('c'),fail=t=>{$('msg').textConten
 const gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance',xrCompatible:!!navigator.xr});
 let TIP=$('tip').textContent;const touchy=matchMedia('(pointer:coarse)').matches,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),Q=new URLSearchParams(location.search);
-if(touchy)$('tip').textContent=TIP='Drag to look around. Tap the floor, the snow path or the water to walk there. The binoculars on the stool work too. Once you are in, drag across the water near you to stir it.';
+if(touchy)$('tip').textContent=TIP='Drag to look around. Tap the floor, the snow path or the water to walk there. The binoculars, the instant camera and the picture book by the stool work too. Once you are in, drag across the water near you to stir it.';
 if(!gl)fail('This page needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari.');else start();
 function start(){
 // ---------- GPU ----------
@@ -12,9 +12,9 @@ function program(vs,fs){const p=gl.createProgram(),sh=[[gl.VERTEX_SHADER,vs],[gl
   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(sh.map(h=>gl.getShaderInfoLog(h)).join('\n')||gl.getProgramInfoLog(p));
   const u={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const a=gl.getActiveUniform(p,i).name.replace('[0]','');u[a]=gl.getUniformLocation(p,a)}return{p,u}}
 const small=touchy||/Quest|OculusBrowser|Pico|Wolvic|Mobile VR|Android/i.test(navigator.userAgent)||Q.has('lite'); // headsets and phones only ever load the light version
-let X;try{X={statL:program(VS_LITE,FS_LSTAT),firL:program(VS_LITE,FS_LFIR),skyL:program(VS_LSKY,FS_LSKY),waterL:program(VS_LWATER,FS_LWATER),steamL:program(VS_LSTEAM,FS_LSTEAM),glow:program(VS_MESH,FS_GLOW),flake:program(VS_FLAKE,FS_FLAKE),monkey:program(VS_MONKEY,FS_MONKEY),shade:program(VS_SHADE,FS_SHADE),ball:program(VS_BALL,FS_BALL),spray:program(VS_SPRAY,FS_SPRAY),pour:program(VS_POUR,FS_POUR),hand:program(VS_HAND,FS_HAND),bino:program(VS_BINO,FS_BINO),scope:program(VS_SCOPE,FS_SCOPE),sim:program(VS_SIM,FS_SIM)};
+let X;try{X={statL:program(VS_LITE,FS_LSTAT),firL:program(VS_LITE,FS_LFIR),skyL:program(VS_LSKY,FS_LSKY),waterL:program(VS_LWATER,FS_LWATER),steamL:program(VS_LSTEAM,FS_LSTEAM),glow:program(VS_MESH,FS_GLOW),flake:program(VS_FLAKE,FS_FLAKE),monkey:program(VS_MONKEY,FS_MONKEY),shade:program(VS_SHADE,FS_SHADE),ball:program(VS_BALL,FS_BALL),spray:program(VS_SPRAY,FS_SPRAY),pour:program(VS_POUR,FS_POUR),hand:program(VS_HAND,FS_HAND),bino:program(VS_BINO,FS_BINO),scope:program(VS_SCOPE,FS_SCOPE),sim:program(VS_SIM,FS_SIM),card:program(VS_CARD,FS_CARD),slope:program(VS_SLOPE,FS_SLOPE),print:program(VS_PRINT,FS_PRINT)};
   if(!small)Object.assign(X,{stat:program(VS_MESH,FS_STATIC),fir:program(VS_MESH,FS_FIR),sky:program(VS_FULL,FS_SKY),
-  statM:program(VS_MESH,FS_LINEAR(FS_STATIC)),firM:program(VS_MESH,FS_LINEAR(FS_FIR)),glowM:program(VS_MESH,FS_LINEAR(FS_GLOW)),skyM:program(VS_FULL,FS_LINEAR(FS_SKY)),
+  statM:program(VS_MESH,FS_LINEAR(FS_STATIC)),firM:program(VS_MESH,FS_LINEAR(FS_FIR)),glowM:program(VS_MESH,FS_LINEAR(FS_GLOW)),skyM:program(VS_FULL,FS_LINEAR(FS_SKY)),cardM:program(VS_CARD,FS_LINEAR(FS_CARD)),slopeM:program(VS_SLOPE,FS_LINEAR(FS_SLOPE)),
   water:program(VS_MESH,FS_WATER),handM:program(VS_HAND,FS_LINEAR(FS_HAND)),monkeyM:program(VS_MONKEY,FS_LINEAR(FS_MONKEY)),steam:program(VS_STEAM,FS_STEAM)})}catch(e){console.error(e);return fail('This graphics chip could not draw the hot spring.')}
 const empty=gl.createVertexArray(),aniso=gl.getExtension('EXT_texture_filter_anisotropic');
 gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
@@ -30,7 +30,7 @@ function smoke(){ // seamless curls of vapour, made once
   const c=new ImageData(new Uint8ClampedArray(d),n,n);return flat(c,{mip:1,wrap:1,tile:1})}
 
 // ---------- baked files ----------
-let ready=false,D,far=0;const Tx={},Me={};let got=0;const want=14,note=()=>{got++;if(!ready)$('msg').textContent='Heating the water… '+Math.min(99,Math.round(got/want*100))+'%'};
+let ready=false,D,wood=null;const Tx={},Me={};let got=0;const want=17,note=()=>{got++;if(!ready)$('msg').textContent='Heating the water… '+Math.min(99,Math.round(got/want*100))+'%'};
 const img=async n=>{const i=new Image();i.src='baked/'+n+'.webp';await i.decode();note();return i};
 async function mesh(n){
   const q=await fetch('baked/'+n+'.json');if(!q.ok)throw Error(n);const t=atob(await q.json()),z=new Uint8Array(t.length);for(let i=0;i<t.length;i++)z[i]=t.charCodeAt(i);
@@ -57,8 +57,9 @@ const LITE=['lite-a','lite-b','lite-c','lite-fir'];let liteReady=null;
 const loadLite=()=>liteReady||=(async()=>{const m=await(await fetch('baked/lite.json')).json(),b=await Promise.all(LITE.map(mesh));Object.assign(D.mesh,m);LITE.forEach((n,i)=>upload(n,b[i]))})();
 async function load(){
   const q=await fetch('baked/scene.json');if(!q.ok)throw Error('scene');D=await q.json();note();const names=small?['mesh-glow','mesh-water']:Object.keys(D.mesh),k=small?'lite-':'';
-  const[ms,hd,sn,md,la,a,b,c,f,e,w,fi]=await Promise.all([Promise.all(names.map(mesh)),fetch('hands.json').then(q=>{if(!q.ok)throw Error('hands');return q.json()}),fetch('baked/walk.json').then(q=>q.ok?q.json():null),...['monkey.json','baked/land.json'].map(f=>fetch(f).then(q=>q.ok?q.json():null)),...[k+'atlas-a',k+'atlas-b',k+'atlas-c',k+'far','env','waterlight',k+'fir'].map(img),small&&loadLite()]);
+  const[ms,hd,sn,md,la,wd,a,b,c,f,e,w,fi,tr,fg]=await Promise.all([Promise.all(names.map(mesh)),fetch('hands.json').then(q=>{if(!q.ok)throw Error('hands');return q.json()}),fetch('baked/walk.json').then(q=>q.ok?q.json():null),...['monkey.json','baked/land.json','baked/trees.json'].map(f=>fetch(f).then(q=>q.ok?q.json():null)),...[k+'atlas-a',k+'atlas-b',k+'atlas-c',k+'far','env','waterlight',k+'fir','trees','farground'].map(img),small&&loadLite()]);
   names.forEach((n,i)=>upload(n,ms[i]));setHands(hd);if(sn)setSnow(sn);if(md&&la)setMonkeys(md,la);if(la)WAY.push(...la.limbs.way.map(p=>[p[0],-p[1],p[2]]));Tx.a=flat(a,{mip:1});Tx.b=flat(b,{mip:1});Tx.c=flat(c,{mip:1});Tx.far=flat(f,{wrap:1});Tx.env=flat(e,{mip:1,wrap:1,env:1});Tx.wl=flat(w);
+  if(wd){wood=makeWood(gl,wd,small||!!navigator.xr);for(const n of['far','trees','farground'])D.range[n]=wd[n];Tx.trees=flat(tr,{mip:1});gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,4);Tx.fg=flat(fg,{mip:1})}
   const n=fi.width;Tx.fir=stack(n,3,i=>pixels(fi,0,i*n,n,n));Tx.smoke=smoke();
   lamps(0);ready=true;$('msg').hidden=true}
 const L=new Float32Array(16),LC=new Float32Array(12);let lit=-1;
@@ -80,7 +81,7 @@ const room=(x,z)=>Math.abs(x)<2.95&&z>6.75&&z<10.25&&!(x<-2.5&&z>7)&&!(x>2.5&&z>
 const porch=(x,z)=>x>-2.5&&x<-1.2&&z>=10.1&&z<11||x>-2.2&&x<-1.5&&z>=10.9&&z<11.75;
 function way(x,z){let b=null,d=.5;for(let i=1;i<WAY.length;i++){const[a,c,h]=WAY[i-1],[e,f,g]=WAY[i],t=clamp(((x-a)*(e-a)+(z-c)*(f-c))/((e-a)**2+(f-c)**2),0,1),l=Math.hypot(x-a-t*(e-a),z-c-t*(f-c));if(l<d){d=l;b=h+(g-h)*t}}return b} // height of the trodden snow, or null beside it
 const onDeck=(x,z)=>Math.abs(x)<3.3&&z>2.55&&z<6.35||x>3.2&&x<4.2&&z>3.85&&z<4.85||inTub(x,z)||x>4.1&&x<5.2&&Math.abs(z-TUB[1])<.42||Math.abs(x)<.4&&z>6.3&&z<6.8||room(x,z),inBath=(x,z)=>rim(x,z)<.86,entry=(x,z)=>Math.abs(x)<2.1&&z>1.2&&z<2.8;
-const free=(x,z)=>onDeck(x,z)||inBath(x,z)||entry(x,z)||onPath(x,z)||porch(x,z)||z>11&&way(x,z)!==null||snowAt(x,z)!==null;
+const free=(x,z)=>!(Math.abs(x-1.20)<.42&&Math.abs(z-4.86)<.33)&&(onDeck(x,z)||inBath(x,z)||entry(x,z)||onPath(x,z)||porch(x,z)||z>11&&way(x,z)!==null||snowAt(x,z)!==null);
 const floor=(x,z)=>onDeck(x,z)?DECK:z>11&&way(x,z)!==null?way(x,z):porch(x,z)?.09:onPath(x,z)?.36:rim(x,z)<.97?WADE:(snowAt(x,z)??.18)-.06; // a foot sinks in a little
 // the deep snow beyond the trodden ways: where it can be walked and how high it lies, measured from the model by bake/scene.py
 let SN=null;const setSnow=q=>{SN={...q,h:new Uint16Array(raw(q.h).buffer)}};
@@ -170,13 +171,13 @@ const GRIP={};for(const[k,s]of[['left',-1],['right',1]]){const f=V.norm([0,-.55,
 
 // ---------- binoculars. They lie on the stool; in a headset they hang from your neck ----------
 const REST=(()=>{const m=pose(.55,0,[1.24,.549,4.30]);return m})(),bino={m:REST,by:null,on:false,k:0,z:4,zs:4,neck:null,yaw:null},binoMesh=(()=>{const f=binoShape(),mk=(d,n)=>{const a=gl.createVertexArray(),b=gl.createBuffer(),A=gl.ARRAY_BUFFER;gl.bindVertexArray(a);gl.bindBuffer(A,b);gl.bufferData(A,d,n?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);[[3,0],[3,12],[1,24]].forEach(([k,o],i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,k,gl.FLOAT,false,28,o)});gl.bindVertexArray(null);return{a,b}};return{...mk(f),n:f.length/7,strap:mk(new Float32Array(2*8*6*7),1)}})();
-const zoomed=()=>bino.k>0?bino.zs:1,ID=pose(0,0,[0,0,0]);
+const zoomed=()=>bino.k>0?bino.zs:1,ID=pose(0,0,[0,0,0]),CRATE=[1.20,.24,4.86],SPOTS={cam:[1.06,.516,4.88],book:[1.315,.4835,4.85]};
 function lookThrough(dt){const b=bino;b.zs*=Math.exp(Math.log(b.z/b.zs)*(1-Math.exp(-dt*9)));b.k=b.on?Math.min(1,b.k+dt*(calm?99:5)):session?0:Math.max(0,b.k-dt*(calm?99:8))}
-function setBino(v){bino.on=v;$('bino').setAttribute('aria-pressed',v);$('zoom').hidden=!v;document.querySelector('header').hidden=v;setZoom(4);if(v)stir.to=null}
+function setBino(v){if(v&&snap.on)setSnap(false);bino.on=v;$('bino').setAttribute('aria-pressed',v);$('zoom').hidden=!v;document.querySelector('header').hidden=v;setZoom(4);if(v)stir.to=null}
 function setZoom(z){bino.z=z;$('zoom').textContent=z<6?'Zoom 8×':'Zoom 4×'}
 // one hand's part: a squeeze (or a pinch) near them takes hold, letting go leaves them on the strap. The trigger changes how much they magnify
 function holdBino(s,h,J,frame,M){const b=s.gamepad?.buttons||[],shut=s.hand?!!h.pinch:(b[1]?.value||0)>.6||!!b[1]?.pressed,mid=J&&V.add(pos(J[10]),V.sub(pos(J[11]),pos(J[10])),.5),near=mid&&V.len(V.sub(mid,pos(bino.m)))<.22;
-  if(shut&&!h.shut&&near&&!bino.by){bino.by=s;h.buzz(.4,40)}else if(!shut&&bino.by===s){bino.by=null}h.shut=shut;h.near=near;
+  if(shut&&!h.shut&&near&&!bino.by){bino.by=s;h.buzz(.4,40)}else if(!shut&&bino.by===s){bino.by=null}h.shut=shut;h.near=near||h.near&&[snap,book,...prints].some(o=>o.by===s);
   if(bino.by!==s||!mid)return;const q=!s.hand&&s.targetRaySpace&&frame.getPose(s.targetRaySpace,refSpace),aim=q?mmul(M,q.transform.matrix):null;bino.hand={mid,aim,side:s.handedness==='left'?1:-1};
   const t=!s.hand&&(b[0]?.value||0)>.6;if(t&&!h.trig){setZoom(bino.z<6?8:4);h.buzz(.25,25)}h.trig=t}
 function carryBino(head,dt){const b=bino,p=pos(head),f=fwd(head),X=[head[0],head[1],head[2]],Y=[head[4],head[5],head[6]];if(b.by&&!hands.some(h=>h.src===b.by))b.by=null;
@@ -239,9 +240,11 @@ function scene(cam,P,eye,clip,mirrored){
   let u=use('stat');bind(u,'uFoot',10,foots.t);bind(u,'uFootC',11,foots.c);for(const k of['a','b','c']){if(!Tx[k])continue;bind(u,'uTex',1,Tx[k]);gl.uniform1f(u.uR,D.range['atlas-'+k]);draw(u,'mesh-'+k)}
   u=use('glow');gl.uniform1f(u.uHasTub,tubSim?1:0);bind(u,'uTubSim',9,tubSim?tubSim.t[0].t:Tx.wl);draw(u,'mesh-glow');
   u=use('fir');bind(u,'uFir',2,Tx.fir,gl.TEXTURE_2D_ARRAY);gl.uniform1f(u.uR,D.range.fir);if(!mirrored&&!light())gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);if(level<2||!session)draw(u,'mesh-fir');gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  if(wood){u=use('slope');bind(u,'uTex',1,Tx.fg);gl.uniform1f(u.uR,D.range.farground);gl.uniform4f(u.uBox,...wood.box);gl.bindVertexArray(wood.ground.a);gl.drawElements(gl.TRIANGLES,wood.ground.n,gl.UNSIGNED_SHORT,0);
+    u=use('card');bind(u,'uTex',1,Tx.trees);gl.uniform1f(u.uR,D.range.trees);gl.uniform2fv(u.uEdge,wood.edge);gl.uniform1f(u.uCut,light()||mirrored?.38:0);if(!mirrored&&!light())gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);for(const q of wood.slices)if(seen(q.b,VP)&&!walled(q.b,eye)){gl.bindVertexArray(q.a);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,20,Math.ceil(q.n*(session?[1,.75,.55,.4][level]:1)))}gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)}
   if(troop)paintMonkeys(use,mirrored,eye,VP);
   if(sprayOn>0&&!mirrored){const u=use('spray');gl.uniform4fv(u.uD,sprayD);gl.uniform4fv(u.uV,sprayV);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.bindVertexArray(empty);gl.drawArrays(gl.TRIANGLES,0,SPRAY*6);gl.depthMask(true);gl.disable(gl.BLEND)}
-  if(!mirrored)paintBino(use,eye,VP);
+  if(!mirrored)paintBino(use,eye,VP);if(!mirrored)paintKit(use,eye,VP);
   if(shown.length&&HD){if(!mirrored)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);paintHands(use,0);gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)}
   return{use,draw}}
 function paintHands(use,under){const u=use('hand');gl.uniform1f(u.uUnder,under);for(const{H,J}of shown){gl.uniformMatrix4fv(u.uJ,false,J);gl.bindVertexArray(H.a);gl.drawElements(gl.TRIANGLES,H.n,gl.UNSIGNED_SHORT,0)}}
@@ -260,6 +263,68 @@ function drawView(cam,P,fb,x,y,w,h,slot=0){
   gl.depthMask(true);gl.disable(gl.BLEND);if(bino.k>0)rounds(P,x,y,w,h,1)}
 const SPOUT=[-2.63,.632,-1.285],FLOW=V.norm([1.73,0,.72]),SPLASH=[-2.63+FLOW[0]*.205,0,-1.285+FLOW[2]*.205];
 
+// ---------- the instant camera and the picture book. They lie on a little crate by the stool; in a headset they hang at your sides ----------
+const shape=f=>{const a=gl.createVertexArray(),A=gl.ARRAY_BUFFER;gl.bindVertexArray(a);gl.bindBuffer(A,gl.createBuffer());gl.bufferData(A,f,gl.STATIC_DRAW);[[3,0],[3,12],[1,24]].forEach(([k,o],i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,k,gl.FLOAT,false,28,o)});gl.bindVertexArray(null);return{a,n:f.length/7}};
+const kitMesh={cam:shape(snapShape()),shut:shape(bookShape(false)),open:shape(bookShape(true)),leaf:shape(leafShape()),crate:shape(crateShape())},crateM=pose(0,0,CRATE);
+const under=(()=>{const f=smudge(CRATE[0],CRATE[2],CRATE[1]+.004,.36,.26),a=gl.createVertexArray();gl.bindVertexArray(a);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,f,gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);gl.bindVertexArray(null);return{a,n:f.length/4}})();
+const flatOn=(yaw,p)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return new Float32Array([c,0,-s,0,-s,0,-c,0,0,1,0,0,...p,1])}; // lying on its back, top away from you
+const CAMREST=pose(.5,0,SPOTS.cam),BOOKREST=flatOn(-.25,SPOTS.book);
+const snap={m:CAMREST,by:null,flash:0,busy:0,on:false},book={m:BOOKREST,by:null,at:0,flip:null},prints=[];let noKit=false;
+const off=(m,x,y,z)=>{const q=new Float32Array(m);for(let i=0;i<3;i++)q[12+i]=m[12+i]+m[i]*x+m[4+i]*y+m[8+i]*z;return q};
+// photographs on the graphics chip: only the ones in sight are kept there
+const pics=new Map();function pic(p){let q=pics.get(p);if(!q){q={t:null,at:0};pics.set(p,q);const i=new Image();i.onload=()=>{q.t=flat(i,{mip:1})};i.src=p.src}q.at=time;if(pics.size>12)for(const[k,v]of pics)if(time-v.at>3&&v.t){gl.deleteTexture(v.t);pics.delete(k)}return q.t}
+const SHOT=small?448:640;let dark=null;
+function expose(cam,f=2.05){ // what the lens sees, drawn once into a square
+  if(!dark){const c=gl.createRenderbuffer(),d=gl.createRenderbuffer(),t=gl.createRenderbuffer(),n=Math.min(4,gl.getParameter(gl.MAX_SAMPLES));dark={f:gl.createFramebuffer(),g:gl.createFramebuffer()};const R=gl.RENDERBUFFER,F=gl.FRAMEBUFFER;
+    gl.bindRenderbuffer(R,c);gl.renderbufferStorageMultisample(R,n,gl.RGBA8,SHOT,SHOT);gl.bindRenderbuffer(R,d);gl.renderbufferStorageMultisample(R,n,gl.DEPTH_COMPONENT24,SHOT,SHOT);gl.bindRenderbuffer(R,t);gl.renderbufferStorage(R,gl.RGBA8,SHOT,SHOT);
+    gl.bindFramebuffer(F,dark.f);gl.framebufferRenderbuffer(F,gl.COLOR_ATTACHMENT0,R,c);gl.framebufferRenderbuffer(F,gl.DEPTH_ATTACHMENT,R,d);gl.bindFramebuffer(F,dark.g);gl.framebufferRenderbuffer(F,gl.COLOR_ATTACHMENT0,R,t)}
+  const n=.05,r=90,P=new Float32Array([f,0,0,0,0,f,0,0,0,0,(r+n)/(n-r),-1,0,0,2*r*n/(n-r),0]),k=bino.k;bino.k=0;noKit=true;gl.bindFramebuffer(gl.FRAMEBUFFER,dark.f);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawView(cam,P,dark.f,0,0,SHOT,SHOT);noKit=false;bino.k=k;
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,dark.f);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,dark.g);gl.blitFramebuffer(0,0,SHOT,SHOT,0,0,SHOT,SHOT,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,dark.g);const px=new Uint8Array(SHOT*SHOT*4);gl.readPixels(0,0,SHOT,SHOT,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(gl.FRAMEBUFFER,null);watch.skip=Math.max(watch.skip,600);return film(px,SHOT)}
+function shoot(cam,f){ // gives back the new picture, or nothing when the book is full or the last one is still coming out
+  if(snap.busy>0)return null;if(Album.full){say('The picture book is full. Take a picture out of it to make room.');return null}
+  audio();snap.busy=1.4;snap.flash=1;snd?.snap(pos(cam));return Album.add(expose(cam,f).toDataURL('image/jpeg',.84))}
+const say=t=>{$('note').textContent=t;$('note').hidden=!t;clearTimeout(say.t);say.t=setTimeout(()=>$('note').hidden=true,6000)};
+// in a headset: grip near one of them to take it. Trigger: the camera shoots, the book turns its page
+const spreads=()=>Math.max(1,Math.ceil(Album.list.length/4));
+function turn(){const n=spreads();if(book.flip||n<2)return;book.flip={from:book.at,to:(book.at+1)%n,t:0};snd?.page(pos(book.m))}
+function holdKit(s,h,J,frame,M){const b=s.gamepad?.buttons||[],shut=s.hand?!!h.pinch:(b[1]?.value||0)>.6||!!b[1]?.pressed,mid=J&&V.add(pos(J[10]),V.sub(pos(J[11]),pos(J[10])),.5),side=s.handedness==='left'?1:-1;
+  const all=[...prints.filter(p=>p.state!=='fly'),snap,book];let mine=all.find(o=>o.by===s);if(!mid)return!!mine;
+  const near=(o,r)=>V.len(V.sub(mid,pos(o.m)))<r,can=!mine&&bino.by!==s?all.find(o=>!o.by&&near(o,o.state?.11:.17)):null;
+  if(shut&&!h.shut&&can){can.by=s;mine=can;h.shut=true;h.buzz(.4,40);if(can===book){book.at=Math.max(0,spreads()-1);snd?.page(mid)}if(can.state)can.state='held'}
+  else if(!shut&&mine){mine.by=null;if(mine.state)mine.state='fly',mine.f=0,mine.a=mine.m;mine=null}
+  if(!mine)return!!can;h.shut=shut;h.near=true;const q=!s.hand&&s.targetRaySpace&&frame.getPose(s.targetRaySpace,refSpace),aim=q?mmul(M,q.transform.matrix):rigidAim(mid);
+  if(mine===snap){snap.m=off(aim,0,0,0);snap.m.set(pos(off(frameOf([aim[0],aim[1],aim[2]],[aim[4],aim[5],aim[6]],[aim[8],aim[9],aim[10]],mid),side*.066,.006,-.01)),12)}
+  else{const X=[aim[0],aim[1],aim[2]],Y=[aim[4],aim[5],aim[6]],Z=[aim[8],aim[9],aim[10]],n=V.norm(V.add(Y.map(v=>v*.62),Z,.78)),u=cross(n,X);mine.m=off(frameOf(X,u,n,mid),mine===book?side*.10:side*.01,mine===book?.10:.078,.016)}
+  const t=(b[0]?.value||0)>.6||s.hand&&hands.some(o=>o!==h&&o.pinch&&!o.near);if(t&&!h.click){h.buzz(.5,40);if(mine===snap){const p=shoot(off(snap.m,0,.01,-.06));if(p){for(const q of prints)if(q.state==='slot')q.state='fly',q.f=0,q.a=q.m;prints.push({p,state:'slot',t:0,m:snap.m,by:null})}}else if(mine===book)turn()}h.click=t;return true}
+const rigidAim=p=>{const h=head0;return h?new Float32Array([...h.slice(0,12),...p,1]):pose(0,0,p)};let head0=null;
+function carryKit(head,dt){head0=head;const p=pos(head),y=bino.yaw||0,F=[-Math.sin(y),0,-Math.cos(y)],R=[-F[2],0,F[0]],at=(r,f,u)=>V.add(V.add(V.add(p,R,r),F,f),[0,1,0],u);for(const o of[snap,book,...prints])if(o.by&&!hands.some(h=>h.src===o.by)){o.by=null;if(o.state)o.state='fly',o.f=0,o.a=o.m}
+  if(!snap.by)snap.m=frameOf(R,[0,1,0],F.map(v=>-v),at(.25,.06,-.43));if(!book.by){const n=V.norm(V.add(R.map(v=>-v),F,.25));book.m=frameOf(cross([0,1,0],n),[0,1,0],n,at(-.25,.04,-.45))}}
+function tendKit(dt){snap.flash=Math.max(0,snap.flash-dt*7);snap.busy=Math.max(0,snap.busy-dt);if(book.flip&&(book.flip.t+=dt*1.9)>=1){book.at=book.flip.to;book.flip=null}book.at=Math.min(book.at,spreads()-1);
+  for(const q of prints){q.t+=dt;if(q.state==='slot'){const s=-.050+.098*clamp((q.t-.16)/1.05,0,1),m=off(snap.m,0,-.039,-.0505-s);q.m=new Float32Array([...m.slice(0,4),-m[8],-m[9],-m[10],0,m[4],m[5],m[6],0,...m.slice(12)]);if(q.t>10)q.state='fly',q.f=0,q.a=q.m}
+    else if(q.state==='fly'){q.f+=dt*1.7;const k=Math.min(1,q.f),e=k*k*(3-2*k),a=pos(q.a),b=pos(book.m),s=1-.5*e;q.m=new Float32Array(q.a);for(let i=0;i<12;i++)q.m[i]*=s;q.m.set(a.map((v,i)=>v+(b[i]-v)*e+(i===1?.16*Math.sin(e*3.14):0)),12)}}
+  for(let i=prints.length;i--;)if(prints[i].state==='fly'&&prints[i].f>=1)prints.splice(i,1)}
+const SLOT=[[-.103,.058],[-.103,-.058],[.103,.058],[.103,-.058]];
+function paintKit(use,eye,VP){const c=CRATE,b=[c[0]-.4,c[1],c[2]-.3,c[0]+.4,c[1]+.4,c[2]+.3],here=seen(b,VP)&&!walled(b,eye);if(bino.k>.2&&!session)return;
+  if(here){const u=use('bino');gl.uniform1f(u.uFlash,0);gl.uniformMatrix4fv(u.uM,false,crateM);gl.bindVertexArray(kitMesh.crate.a);gl.drawArrays(gl.TRIANGLES,0,kitMesh.crate.n);const w=use('shade');gl.uniform1f(w.uA,.55);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.bindVertexArray(under.a);gl.drawArrays(gl.TRIANGLES,0,under.n);gl.depthMask(true);gl.disable(gl.BLEND)}
+  if(bino.k>.2||!session&&!here)return;
+  const u=use('bino');gl.uniform1f(u.uFlash,snap.flash);const put=(k,m)=>{gl.uniformMatrix4fv(u.uM,false,m);gl.bindVertexArray(kitMesh[k].a);gl.drawArrays(gl.TRIANGLES,0,kitMesh[k].n)};
+  if(!noKit)put('cam',snap.m);const open=!!book.by;put(open?'open':'shut',book.m);let leaf=null;if(open&&book.flip){const e=book.flip.t,a=Math.PI*e*e*(3-2*e),c=Math.cos(a),s=Math.sin(a);leaf=mmul(book.m,new Float32Array([c,0,s,0,0,1,0,0,-s,0,c,0,0,0,.0012,1]));put('leaf',leaf)}
+  const L=[];for(const q of prints){if(noKit||q.state==='slot'&&q.t<.16)continue;L.push([q.p,q.m,(q.t-1.2)/11,q.state==='slot'?.008:.016])}
+  if(open){const f=book.flip,l=Album.list,page=(s,i)=>l[s*4+i],stick=(p,m,k,flip)=>{if(!p)return;const[x,y]=SLOT[k],z=flip?-.0006:.0004;let q=off(m,leaf&&m===leaf?Math.abs(x):x,y,z);if(flip)q=new Float32Array([-q[0],-q[1],-q[2],0,q[4],q[5],q[6],0,-q[8],-q[9],-q[10],0,...q.slice(12)]);L.push([p,q,1,0])};
+    for(let k=0;k<4;k++)stick(page(f?(k<2?f.from:f.to):book.at,k),book.m,k);if(f)for(let k=0;k<2;k++){stick(page(f.from,2+k),leaf,2+k);stick(page(f.to,k),leaf,2+k,true)}}
+  if(!L.length)return;const v=use('print');gl.bindVertexArray(empty);for(const[p,m,d,b]of L){const t=pic(p);bind(v,'uPic',1,t||Tx.wl);gl.uniform1f(v.uDev,t?d:0);gl.uniform1f(v.uBend,b);gl.uniformMatrix4fv(v.uM,false,m);gl.drawArrays(gl.TRIANGLES,0,48)}}
+// on a screen: a view finder, a button to press, and the print slides up to develop
+function setSnap(v){if(v&&bino.on)setBino(false);snap.on=v;$('cam').setAttribute('aria-pressed',v);$('finder').hidden=$('shoot').hidden=!v;document.querySelector('header').hidden=v;if(v)stir.to=null}
+function press2(){if(!ready)return;const p=shoot(pose(me.yaw,me.pitch,me.p),proj()[5]*innerHeight/($('finder').clientHeight||innerHeight*.62));if(!p)return;if(!calm){const f=$('flash');f.hidden=false;f.getAnimations().forEach(a=>a.cancel());f.animate([{opacity:.75},{opacity:0}],{duration:420,easing:'ease-out'}).onfinish=()=>{f.hidden=true}}
+  const d=document.createElement('button');d.className='print out';d.title='Open the picture book';const i=new Image();i.src=p.src;i.alt='The picture you just took, developing';d.append(i);d.onclick=()=>openBook(Infinity);$('tray').replaceChildren(d);clearTimeout(press2.t);press2.t=setTimeout(()=>{d.classList.add('away');setTimeout(()=>d.remove(),700)},13500)}
+function openBook(at){setSnap(false);const d=$('book'),n=Math.max(1,Math.ceil(Album.list.length/4));openBook.at=clamp(at,0,n-1);const P=$('pages');P.replaceChildren();
+  for(let s=0;s<2;s++){const g=document.createElement('div');g.className='page';for(let k=0;k<2;k++){const p=Album.list[openBook.at*4+s*2+k];if(!p)continue;const f=document.createElement('figure'),i=new Image(),c=document.createElement('figcaption'),x=document.createElement('button');i.src=p.src;const w=new Date(p.t);i.alt='Picture taken '+w.toLocaleString();c.textContent=w.toLocaleDateString(undefined,{day:'numeric',month:'short'})+', '+w.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});x.textContent='Take out';x.setAttribute('aria-label','Take this picture out of the book');
+      x.onclick=()=>{if(x.dataset.sure){Album.drop(p);openBook(openBook.at)}else{x.dataset.sure=1;x.textContent='Throw away?';setTimeout(()=>{delete x.dataset.sure;x.textContent='Take out'},3000)}};f.className='print';f.append(i,c,x);g.append(f)}P.append(g)}
+  $('none').hidden=Album.list.length>0;$('count').textContent=Album.list.length?`Page ${openBook.at+1} of ${n}`+(Album.kept?'':'. This browser will not keep the pictures after you leave.'):'';$('prev').disabled=openBook.at<=0;$('next').disabled=openBook.at>=n-1;if(!d.open){keys.clear();d.showModal()}}
+$('cam').onclick=()=>{audio();setSnap(!snap.on)};$('shoot').onclick=()=>press2();$('album').onclick=()=>{audio();openBook(Infinity)};$('shutbook').onclick=()=>$('book').close();const leafTo=d=>{const a=openBook.at;openBook(a+d);if(a!==openBook.at)snd?.page(me.p)};$('prev').onclick=()=>leafTo(-1);$('next').onclick=()=>leafTo(1);$('book').onclick=e=>{if(e.target===$('book'))$('book').close()};$('book').onkeydown=e=>{e.stopPropagation();if(e.key==='ArrowLeft')leafTo(-1);if(e.key==='ArrowRight')leafTo(1)};
+// what was clicked: the camera, the book, or neither
+function pickKit(d){for(const[k,r,f]of[['cam',.09,()=>setSnap(true)],['book',.14,()=>openBook(Infinity)]]){const o=V.sub(SPOTS[k],me.p),t=o[0]*d[0]+o[1]*d[1]+o[2]*d[2],c=SPOTS[k];if(t>0&&t<5&&!walled([c[0]-.1,c[1]-.05,c[2]-.1,c[0]+.1,c[1]+.05,c[2]+.1],me.p)&&V.len(V.sub(o,d.map(v=>v*t)))<r){f();return true}}return false}
+
 // ---------- screen controls ----------
 const proj=()=>{const a=innerWidth/innerHeight,f=(session?1:zoomed())/Math.tan((a<1?76:58)*Math.PI/360),n=.05,r=90;return new Float32Array([f/a,0,0,0,0,f,0,0,0,0,(r+n)/(n-r),-1,0,0,2*r*n/(n-r),0])};
 function ray(e){const m=pose(me.yaw,me.pitch,me.p),P=proj(),x=(e.clientX/innerWidth*2-1)/P[0],y=(1-e.clientY/innerHeight*2)/P[5];return V.norm([m[0]*x+m[4]*y-m[8],m[1]*x+m[5]*y-m[9],m[2]*x+m[6]*y-m[10]])}
@@ -268,14 +333,14 @@ const hitSnow=d=>{for(let t=.6;t<16;t+=.08){const x=me.p[0]+d[0]*t,y=me.p[1]+d[1
 canvas.onpointerdown=e=>{if(ptr)return;audio();canvas.focus();canvas.setPointerCapture(e.pointerId);ptr={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0};if(bino.on)return;const T=me.sit==='tub',w=hitY(ray(e),T?TUBY:0);ptr.stir=!!w&&(T?overTub(...w)&&me.p[1]<TUBY+.5:rim(me.p[0],me.p[2])<1&&rim(...w)<1&&reach(w)<REACH);stir.y=T?TUBY:0;if(ptr.stir)stir.to=w};
 const REACH=1.7,reach=w=>Math.hypot(w[0]-me.p[0],w[1]-me.p[2]),stir={to:null,p:null,up:0,yaw:0};
 canvas.onpointermove=e=>{if(!ptr||e.pointerId!==ptr.id)return;const dx=e.clientX-ptr.x,dy=e.clientY-ptr.y;ptr.x=e.clientX;ptr.y=e.clientY;ptr.moved+=Math.abs(dx)+Math.abs(dy);if(ptr.stir&&stir.y){const w=hitY(ray(e),TUBY);if(!w)return;const x=w[0]-TUB[0],z=w[1]-TUB[1],k=Math.min(1,.56/Math.hypot(x,z));stir.to=[TUB[0]+x*k,TUB[1]+z*k]}else if(ptr.stir){let w=hitY(ray(e),0);if(!w)return;const l=reach(w);if(l>REACH){const k=REACH/l;w=[me.p[0]+(w[0]-me.p[0])*k,me.p[2]+(w[1]-me.p[2])*k]}if(rim(...w)<.97)stir.to=w}else if(ptr.moved>6){const g=.0032/Math.pow(zoomed(),.9);me.yaw+=dx*g;me.pitch=clamp(me.pitch+dy*g,-1.4,1.4)}};
-canvas.onpointerup=canvas.onpointercancel=e=>{if(!ptr||e.pointerId!==ptr.id)return;if(ptr.moved<=6&&e.type==='pointerup'&&!bino.on){const d=ray(e),o=V.sub(pos(REST),me.p),t=o[0]*d[0]+o[1]*d[1]+o[2]*d[2];if(t>0&&t<5&&!walled([1.1,.5,4.2,1.4,.6,4.4],me.p)&&V.len(V.sub(o,d.map(v=>v*t)))<.13){setBino(true);ptr=null;return}const w=hitY(d,0),k=hitY(d,DECK),b=hitY(d,TUBY),n=hitSnow(d);if(n){if(me.sit){sit(false);me.after=n}else go(n)}else if(b&&Math.hypot(b[0]-TUB[0],b[1]-TUB[1])<.72&&me.p[2]<6.6){if(me.sit!=='tub')sit('tub');else if(ring(b[0],b[1],.25))snd?.dip(b,.5,TUBY)}else if(w&&rim(...w)<.97&&me.p[2]<6.6){if(ring(w[0],w[1],.2))snd?.dip(w,.5);troop?.startle([w[0],0,w[1]],.3);if(!me.sit)go(w)}else if(k){if(me.sit){sit(false);me.after=k}else go(k)}}ptr=null;stir.to=null};
+canvas.onpointerup=canvas.onpointercancel=e=>{if(!ptr||e.pointerId!==ptr.id)return;if(ptr.moved<=6&&e.type==='pointerup'&&!bino.on){const d=ray(e);if(pickKit(d)){ptr=null;return}const o=V.sub(pos(REST),me.p),t=o[0]*d[0]+o[1]*d[1]+o[2]*d[2];if(t>0&&t<5&&!walled([1.1,.5,4.2,1.4,.6,4.4],me.p)&&V.len(V.sub(o,d.map(v=>v*t)))<.13){setBino(true);ptr=null;return}const w=hitY(d,0),k=hitY(d,DECK),b=hitY(d,TUBY),n=hitSnow(d);if(n){if(me.sit){sit(false);me.after=n}else go(n)}else if(b&&Math.hypot(b[0]-TUB[0],b[1]-TUB[1])<.72&&me.p[2]<6.6){if(me.sit!=='tub')sit('tub');else if(ring(b[0],b[1],.25))snd?.dip(b,.5,TUBY)}else if(w&&rim(...w)<.97&&me.p[2]<6.6){if(ring(w[0],w[1],.2))snd?.dip(w,.5);troop?.startle([w[0],0,w[1]],.3);if(!me.sit)go(w)}else if(k){if(me.sit){sit(false);me.after=k}else go(k)}}ptr=null;stir.to=null};
 const go=w=>{const l=route(me.p,w);me.goal=l.shift()||null;me.route=l};
 // on a screen, dragging across water within arm's reach puts a hand in it
 function stirWater(dt){const s=stir;s.up+=((s.to&&ptr?.moved>2?0:1)-s.up)*(1-Math.exp(-dt*(s.to?16:7)));if(s.to){if(!s.p||s.up>.97)s.p=[...s.to];const k=1-Math.exp(-dt*20),dx=(s.to[0]-s.p[0])*k,dz=(s.to[1]-s.p[1])*k;s.p[0]+=dx;s.p[1]+=dz;
     const c=Math.cos(me.yaw),n=Math.sin(me.yaw);s.yaw+=(clamp((dx*c-dz*n)/Math.max(dt,.001)*.35,-.5,.5)-s.yaw)*(1-Math.exp(-dt*6))}
   if(!s.p||s.up>.97){if(s.h){snd?.swish('m',null,0);s.h=null}return}
   const y=me.yaw-s.yaw*.6,f=V.norm([-Math.sin(y),-.27,-Math.cos(y)]),W=wrist(f,[-Math.sin(y)*.4,1,-Math.cos(y)*.4],V.add([s.p[0],(s.y||0)+s.up*.20-.055,s.p[1]],f,-.135));s.h||={};const v=Math.min(1,(s.h.v||0)*.5),t=time*1.3,c=[.12,.10,.12,.15,.2].map((b,i)=>clamp(b+v*.16+.05*Math.sin(t-i*.55)+s.up*.35,0,1));putHand('m','right',HD.right.bend(ease(s.h,c,dt)).map(m=>mmul(W,m)),dt,s.h)}
-addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;keys.add(e.code);if(e.code==='KeyB')$('sit').click();if(e.code==='KeyF'&&!e.repeat)$('bino').click();if(e.code==='Escape'&&bino.on)setBino(false)});
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;keys.add(e.code);if(e.code==='KeyB')$('sit').click();if(e.code==='KeyF'&&!e.repeat)$('bino').click();if(e.code==='KeyC'&&!e.repeat)$('cam').click();if(e.code==='KeyP'&&!e.repeat)$('album').click();if((e.code==='Space'||e.code==='Enter')&&snap.on&&e.target===canvas&&!e.repeat){e.preventDefault();press2()}if(e.code==='Escape'&&snap.on)setSnap(false);if(e.code==='Escape'&&bino.on)setBino(false)});
 $('bino').onclick=()=>{audio();setBino(!bino.on)};$('zoom').onclick=()=>setZoom(bino.z<6?8:4);
 addEventListener('wheel',e=>{if(!bino.on||session||e.ctrlKey)return;e.preventDefault();setZoom(clamp(bino.z*Math.exp(-clamp(e.deltaY,-120,120)*.002),2.5,10))},{passive:false});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
@@ -309,9 +374,9 @@ function readHands(frame,dt,head){
   const M=rigM();hands=[...session.inputSources].filter(s=>s.targetRayMode==='tracked-pointer').slice(0,2).map(s=>{
     const h=hands.find(x=>x.src===s)||{src:s,b:[],buzz:(a,t)=>{try{s.gamepad?.hapticActuators?.[0]?.pulse?.(a,t)}catch{}}},side=s.handedness==='left'?'left':'right';let J=null;
     if(s.hand){J=HD.names.map(n=>{const q=frame.getJointPose?.(s.hand.get(n),refSpace);return q&&mmul(M,q.transform.matrix)});if(J.some(q=>!q))J=null}
-    else{const q=s.gripSpace&&frame.getPose(s.gripSpace,refSpace);if(q){const W=mmul(mmul(M,q.transform.matrix),GRIP[side]);const g=s.gamepad?.buttons||[],on=i=>g[i]?.touched?1:0,tr=Math.max((g[0]?.value||0),on(0)*.18),gr=g[1]?.value||0,th=on(3)||on(4)||on(5)||on(0)&&tr>.5?.75:.08;J=HD[side].bend(ease(h,bino.by===s?[.45,.30,.40,.44,.50]:[Math.max(th,gr*.6),.06+tr*.94,.08+gr*.92,.10+gr*.90,.14+gr*.86],dt)).map(m=>mmul(W,m))}}
+    else{const q=s.gripSpace&&frame.getPose(s.gripSpace,refSpace);if(q){const W=mmul(mmul(M,q.transform.matrix),GRIP[side]);const g=s.gamepad?.buttons||[],on=i=>g[i]?.touched?1:0,tr=Math.max((g[0]?.value||0),on(0)*.18),gr=g[1]?.value||0,th=on(3)||on(4)||on(5)||on(0)&&tr>.5?.75:.08;J=HD[side].bend(ease(h,bino.by===s||snap.by===s||book.by===s?[.45,.30,.40,.44,.50]:prints.some(p=>p.by===s)?[.8,.55,.6,.65,.7]:[Math.max(th,gr*.6),.06+tr*.94,.08+gr*.92,.10+gr*.90,.14+gr*.86],dt)).map(m=>mmul(W,m))}}
     if(J){if(putHand(side,side,J,dt,h)&&h.v>.25&&time>(h.next||0)){h.next=time+.07;h.buzz(clamp(h.v*.12,.03,.25),25)}}else snd?.swish(side,null,0);
-    holdBino(s,h,J,frame,M);const b=s.gamepad?.buttons||[],a=!!(b[4]?.pressed||s.hand&&h.pinch&&!h.near&&bino.by!==s);if(a&&!h.b[0]){const p=pos(head),d=Math.hypot(p[0]-TUB[0],p[2]-TUB[1]);if(rig.to)rig.to=null;else if(inTub(p[0],p[2])){rig.to=[3.75,TUB[1]]}else if(d<1.9){rig.to=[...TUB]}else rig.down=!rig.down}h.b=[a];h.out=b[5]?.pressed?(h.out||0)+dt:0;if(h.out>.8){const z=session;h.out=-99;setTimeout(()=>z.end())}
+    holdKit(s,h,J,frame,M);holdBino(s,h,J,frame,M);const b=s.gamepad?.buttons||[],a=!!(b[4]?.pressed||s.hand&&h.pinch&&!h.near&&bino.by!==s);if(a&&!h.b[0]){const p=pos(head),d=Math.hypot(p[0]-TUB[0],p[2]-TUB[1]);if(rig.to)rig.to=null;else if(inTub(p[0],p[2])){rig.to=[3.75,TUB[1]]}else if(d<1.9){rig.to=[...TUB]}else rig.down=!rig.down}h.b=[a];h.out=b[5]?.pressed?(h.out||0)+dt:0;if(h.out>.8){const z=session;h.out=-99;setTimeout(()=>z.end())}
     const ax=s.gamepad?.axes||[],x=ax[2]||0,y=ax[3]||0;
     if(!s.hand&&s.handedness==='left'&&Math.hypot(x,y)>.15){rig.to=null;const f=fwd(head),l=Math.hypot(f[0],f[2])||1,fx=f[0]/l,fz=f[2]/l,p=pos(head),v=(inBath(p[0],p[2])?.8:onSnow(p[0],p[2])?1.05:1.5)*dt,r=[...p];step(r,p[0]+(-fx*y-fz*x)*v,p[2]+(-fz*y+fx*x)*v);rig.p[0]+=r[0]-p[0];rig.p[2]+=r[2]-p[2]}
     if(!s.hand&&s.handedness==='right'){if(Math.abs(x)>.7&&!h.turned){h.turned=true;const a=-Math.sign(x)*Math.PI/6,p=pos(head),c=Math.cos(a),n=Math.sin(a),dx=rig.p[0]-p[0],dz=rig.p[2]-p[2];rig.p[0]=p[0]+c*dx+n*dz;rig.p[2]=p[2]-n*dx+c*dz;rig.yaw+=a}if(Math.abs(x)<.4)h.turned=false}
@@ -322,8 +387,8 @@ $('vr').onclick=async()=>{audio();try{const s=await navigator.xr.requestSession(
     rig.tall=0;try{refSpace=await s.requestReferenceSpace('local-floor')}catch{refSpace=await s.requestReferenceSpace('local');rig.tall=EYE}rig.top=-9
     session=s;rig.p=[0,DECK,7.5];rig.to=null;rig.inTub=false;rig.yaw=0;rig.sit=0;rig.down=false;hands=[];setBino(false);bino.k=0;bino.yaw=null;bino.by=null;last=0;slow=0;
     s.addEventListener('selectstart',e=>{const h=hands.find(h=>h.src===e.inputSource);if(h)h.pinch=true});s.addEventListener('selectend',e=>{const h=hands.find(h=>h.src===e.inputSource);if(h)h.pinch=false});
-    s.addEventListener('end',()=>{session=null;hands=[];bino.m=REST;bino.by=null;setBino(false);bino.k=0;shown.length=0;for(const k of['left','right'])snd?.swish(k,null,0);last=0;requestAnimationFrame(loop)});s.requestAnimationFrame(xrLoop)}catch(e){console.error(e);$('tip').textContent='VR did not start. Allow VR for this page and try again.'}};
-navigator.xr?.isSessionSupported?.('immersive-vr').then(async ok=>{if(ok){while(!ready)await new Promise(r=>setTimeout(r,200));await loadLite();$('vr').hidden=false;TIP+=' In VR, the left stick walks, the right stick turns, and A or X sits you down in the bath, or carries you into the wooden one when you stand beside it. The trigger and grip close your fingers. Hold B or Y to leave. Drag your hands through the water. Binoculars hang on your chest: squeeze the grip to take them, lift them to your eyes, and pull the trigger to zoom.';if(!me.sit)$('tip').textContent=TIP}}).catch(()=>{});
+    s.addEventListener('end',()=>{session=null;hands=[];bino.m=REST;bino.by=null;snap.m=CAMREST;book.m=BOOKREST;snap.by=book.by=null;prints.length=0;setBino(false);bino.k=0;shown.length=0;for(const k of['left','right'])snd?.swish(k,null,0);last=0;requestAnimationFrame(loop)});s.requestAnimationFrame(xrLoop)}catch(e){console.error(e);$('tip').textContent='VR did not start. Allow VR for this page and try again.'}};
+navigator.xr?.isSessionSupported?.('immersive-vr').then(async ok=>{if(ok){while(!ready)await new Promise(r=>setTimeout(r,200));await loadLite();$('vr').hidden=false;TIP+=' In VR, the left stick walks, the right stick turns, and A or X sits you down in the bath, or carries you into the wooden one when you stand beside it. The trigger and grip close your fingers. Hold B or Y to leave. Drag your hands through the water. Binoculars hang on your chest: squeeze the grip to take them, lift them to your eyes, and pull the trigger to zoom. The camera hangs at your right side and the picture book at your left: hold the grip to take one, and pull the trigger to take a picture or turn the page. You can pull the print out with your other hand and watch it develop.';if(!me.sit)$('tip').textContent=TIP}}).catch(()=>{});
 
 // ---------- keep a headset smooth, or let go of it ----------
 const headset=/Quest|OculusBrowser|Pico|Wolvic|Mobile VR/i.test(navigator.userAgent),SHARP=/Quest 2/.test(navigator.userAgent)?[.7,.6,,.45]:[small?.8:.9,.7,,.5]; // picture size at each level; a Quest 2 starts lower
@@ -340,14 +405,14 @@ function tick(now){const ms=last?now-last:16;last=now;const dt=Math.min(ms/1000,
 let awake=0;
 function loop(now){
   if(session)return;requestAnimationFrame(loop);if(document.hidden){last=0;return}if(small){ // on a phone or headset the flat page rests when nobody touches it
-    if(ptr||keys.size||bino.on||bino.k>0||me.goal||me.sit&&me.lead?.length||me.sit===true&&me.p[1]>.52||me.sit==='tub'&&me.p[1]>TUBY+.42)awake=now;if(now-(loop.at||0)<(now-awake<4000?30:troop?.list.some(m=>m.out.on)&&!headset?60:240))return;loop.at=now}const dt=tick(now);if(!ready)return;walk(dt);monkeys(dt,me.p);shown.length=0;lookThrough(dt);stirWater(dt);flow(dt);
+    if(ptr||keys.size||bino.on||snap.on||snap.busy>0||bino.k>0||me.goal||me.sit&&me.lead?.length||me.sit===true&&me.p[1]>.52||me.sit==='tub'&&me.p[1]>TUBY+.42)awake=now;if(now-(loop.at||0)<(now-awake<4000?30:troop?.list.some(m=>m.out.on)&&!headset?60:240))return;loop.at=now}const dt=tick(now);if(!ready)return;walk(dt);monkeys(dt,me.p);shown.length=0;lookThrough(dt);tendKit(dt);stirWater(dt);flow(dt);
   const cam=pose(me.yaw,me.pitch,me.p),dpr=Math.min(devicePixelRatio||1,small?1.25:2),w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   strides(pos(cam));snd?.listen(cam);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawView(cam,proj(),null,0,0,w,h)}
 function xrLoop(now,frame){
   const s=frame.session;if(s!==session)return;s.requestAnimationFrame(xrLoop);const ms=last?now-last:16,dt=tick(now);if(s.visibilityState==='hidden'){last=0;return}guard(s,ms);if(!ready||s!==session)return;const vp=frame.getViewerPose(refSpace);if(!vp)return;
   // you are 5 ft tall here, whatever your own height: the tallest you have stood so far counts as standing straight. Bending and reaching stay your own
   const hy=vp.transform.matrix[13];if(rig.top<-5){rig.top=hy;rig.tall=EYE-hy}else{rig.top=Math.max(rig.top,hy);rig.tall+=(EYE-rig.top-rig.tall)*(1-Math.exp(-dt*3))}
-  const head=mmul(rigM(),vp.transform.matrix),p=pos(head);shown.length=0;readHands(frame,dt,head);carryBino(head,dt);lookThrough(dt);if(bino.k>0)shown.length=0;if(rim(p[0],p[2])<.95)move('body',p[0],-.1,p[2],.15,.05);
+  const head=mmul(rigM(),vp.transform.matrix),p=pos(head);shown.length=0;readHands(frame,dt,head);carryBino(head,dt);carryKit(head,dt);tendKit(dt);lookThrough(dt);if(bino.k>0)shown.length=0;if(rim(p[0],p[2])<.95)move('body',p[0],-.1,p[2],.15,.05);
   if(rig.to){const x=rig.to[0]-p[0],z=rig.to[1]-p[2],l=Math.hypot(x,z),v=Math.min(l,1.1*dt);if(l<.04)rig.to=null;else{rig.p[0]+=x/l*v;rig.p[2]+=z/l*v}} // A or X beside the wooden bath carries you in or out of it
   const tub=inTub(p[0],p[2]);if(tub!==rig.inTub){rig.inTub=tub;rig.down=tub;if(tub){snd?.dip(TUB,.9,TUBY);ring(TUB[0],TUB[1],.9,.2);hands.forEach(h=>h.buzz(.35,60))}}if(tub)move('body',p[0],TUBY-.09+.018*Math.sin(time*1.5),p[2],.17,.05);monkeys(dt,p);flow(dt);strides(p);snd?.listen(head);
   rig.p[1]+=(floor(p[0],p[2])-rig.p[1])*(1-Math.exp(-dt*4));rig.sit+=((rig.down&&(inBath(p[0],p[2])||inTub(p[0],p[2]))?clamp(vp.transform.matrix[13]+rig.tall+(inTub(p[0],p[2])?DECK-TUBY-.40:WADE-.45),0,1.3):0)-rig.sit)*(1-Math.exp(-dt*2));

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Snow Monkey Spring</title>
-<meta name="claude:search" content="Snow Monkey Spring is a realistic Japanese mountain hot spring for VR headsets, computers and phones. You stand on a cypress deck on a winter morning in fresh snow, beside a milky blue outdoor bath with stone lanterns, a bamboo fence, icicles, rising steam and four wandering snow monkeys. Walk around, wade in, sit in the water and make ripples. Also known as an onsen or rotenburo, a WebXR relaxation scene or a virtual hot spring.">
+<meta name="claude:search" content="Snow Monkey Spring is a realistic Japanese mountain hot spring for VR headsets, computers and phones. You stand on a cypress deck on a winter morning in fresh snow, beside a milky blue outdoor bath with stone lanterns, a bamboo fence, icicles, rising steam and four wandering snow monkeys. An instant camera prints pictures that develop and go into a picture book. Walk around, wade in, sit in the water and make ripples. Also known as an onsen or rotenburo, a WebXR relaxation scene or a virtual hot spring.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
@@ -15,6 +15,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 header{position:fixed;left:max(20px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));right:20px;pointer-events:none;text-shadow:0 1px 12px #0b1424,0 0 3px #0b1424}
 h1{font:600 clamp(30px,5vw,44px)/1.1 "Shippori Mincho",serif;margin:0}
 header p{margin:4px 0 0;max-width:60ch}
+#bar,#tray,#note,#msg{z-index:1}#tray{position:relative}
 #bar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:max-content;max-width:calc(100% - 24px)}
 button{font:700 16px/1 "Zen Kaku Gothic New",system-ui,sans-serif;min-height:46px;padding:0 18px;border:0;border-radius:23px;background:var(--night);color:var(--snow);cursor:pointer}
 button:hover{background:#253757}
@@ -22,10 +23,39 @@ button[aria-pressed=true]{background:var(--snow);color:var(--night)}
 #vr{background:var(--lamp);color:#2a1602}
 #vr:hover{background:#ffc98c}
 #msg{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;font-size:18px;pointer-events:none}
+#finder{position:fixed;left:50%;top:50%;width:min(62vh,86vw);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;border:3px solid #f3ead6;border-radius:10px;box-shadow:0 0 0 200vmax #0e1420d9}
+#flash{position:fixed;inset:0;background:#fff;pointer-events:none}
+.print{background:#f1ece0;color:#2b2722;border-radius:3px;padding:5% 5% 0;box-shadow:0 6px 22px #0b142499}
+.print img{display:block;width:100%;aspect-ratio:1;background:#6c776d}
+#tray .print{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:88px;width:min(210px,42vw);padding:10px 10px 38px;min-height:0;transition:transform .7s ease-in,opacity .7s;animation:out 1.2s linear}
+#tray .print:hover{background:#f1ece0}
+#tray img{animation:dev 12s ease-in both}
+#tray .away{transform:translate(-30vw,40vh) scale(.3);opacity:0}
+@keyframes out{from{transform:translateY(calc(100% + 90px))}}
+@keyframes drop{from{transform:translateY(calc(-100% - 40px))}}
+@keyframes dev{0%,12%{opacity:0}45%{opacity:.45;filter:saturate(.15) contrast(.6)}100%{opacity:1;filter:none}}
+#note{position:fixed;left:50%;top:max(20px,env(safe-area-inset-top));transform:translateX(-50%);margin:0;padding:12px 18px;border-radius:12px;background:var(--night);max-width:calc(100% - 32px)}
+dialog{border:0;padding:clamp(12px,2.5vw,26px);border-radius:10px;background:#1d2c46;color:var(--snow);width:min(1020px,calc(100vw - 20px));max-height:calc(100dvh - 20px);box-shadow:0 24px 80px #060b14}
+dialog::backdrop{background:#0b1424b8}
+#pages{display:grid;grid-template-columns:1fr 1fr;background:#d9ccb2;border-radius:4px;min-height:min(46vh,360px)}
+.page{display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,1.8vw,20px);padding:clamp(12px,2.4vw,28px);align-content:center}
+.page+.page{box-shadow:inset 16px 0 18px -14px #6b5a3c99}
+figure{margin:0;padding:8px 8px 6px!important;text-align:center;font-size:14px}
+figcaption{padding:8px 0 2px}
+figure button{min-height:44px;padding:0 10px;font-size:14px;background:none;color:#7a3b12;text-decoration:underline}
+figure button:hover{background:#e5dcc6}
+#none{margin:-140px 0 110px;text-align:center;color:#40361f;position:relative}
+#foot{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:14px}
+#count{flex:1;text-align:center}
+#foot button{background:#f1ece0;color:#1d2c46}#foot button:disabled{opacity:.35;cursor:default}
+@media(max-width:640px){#tray .print{bottom:auto;top:max(14px,env(safe-area-inset-top));width:36vw;animation-name:drop}#pages{grid-template-columns:1fr}.page+.page{box-shadow:none;padding-top:0}#none{margin:-120px 20px 70px}}
+@media(prefers-reduced-motion:reduce){#tray .print,#tray img{animation:none}}
 </style></head><body>
 <canvas id="c" tabindex="0" aria-label="A Japanese outdoor hot spring on a winter morning in snow. Drag to look around, tap the deck or the water to walk there."></canvas>
-<header><h1>Snow Monkey Spring</h1><p id="tip">Drag to look around. Click the floor, the snow path or the water to walk there, or use W A S D. The binoculars on the stool work: press F, and scroll to zoom. The way you came in is behind you. Once you are in, drag across the water near you to stir it.</p></header>
-<div id="bar"><button id="vr" hidden>Enter VR</button><button id="sit" aria-pressed="false">Sit in the bath</button><button id="tub" aria-pressed="false">Wooden bath</button><button id="bino" aria-pressed="false">Binoculars</button><button id="zoom" hidden>Zoom 8×</button><button id="snd" aria-pressed="true">Sound</button></div>
+<header><h1>Snow Monkey Spring</h1><p id="tip">Drag to look around. Click the floor, the snow path or the water to walk there, or use W A S D. The binoculars on the stool work: press F, and scroll to zoom. Press C for the instant camera and P for the picture book. The way you came in is behind you. Once you are in, drag across the water near you to stir it.</p></header>
+<div id="bar"><button id="vr" hidden>Enter VR</button><button id="sit" aria-pressed="false">Sit in the bath</button><button id="tub" aria-pressed="false">Wooden bath</button><button id="bino" aria-pressed="false">Binoculars</button><button id="cam" aria-pressed="false">Camera</button><button id="shoot" hidden>Take picture</button><button id="album">Picture book</button><button id="zoom" hidden>Zoom 8×</button><button id="snd" aria-pressed="true">Sound</button></div>
+<div id="finder" hidden aria-hidden="true"></div><div id="flash" hidden aria-hidden="true"></div><div id="tray" aria-live="polite"></div><p id="note" role="status" hidden></p>
+<dialog id="book" aria-label="Picture book"><div id="pages"></div><p id="none">No pictures yet. Close the book, press Camera and take one.</p><div id="foot"><button id="prev">Previous</button><span id="count"></span><button id="next">Next</button><button id="shutbook">Close</button></div></dialog>
 <div id="msg">Heating the water…</div>
-<script src="shaders.js"></script><script src="sound.js"></script><script src="monkey.js"></script><script src="bino.js"></script><script src="main.js"></script>
+<script src="shaders.js"></script><script src="sound.js"></script><script src="monkey.js"></script><script src="bino.js"></script><script src="snap.js"></script><script src="wood.js"></script><script src="main.js"></script>
 </body></html>

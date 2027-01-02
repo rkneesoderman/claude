@@ -221,7 +221,7 @@ def ground(x,y):
     if y<-8:t=.30*max(0,abs(x-.4)-5.2-max(0,-y-20)*.35)**1.12+.34*max(0,-y-29)**1.1;z+=sm(-8,-13,y)*(t if t<2 else 2+4*(1-math.exp(-(t-2)/4))) # woods climbing on both sides of the way to the inn
     return z
 
-FARTREE=.5 # trees that end up in the painted distance: a headset sees that picture as endlessly far away, so a tree of true size in it looks like a giant
+FARTREE=.5 # trees in the small mirrored surroundings (env). The wood you actually see is made by trees.py at true size, as cards standing where the trees stand
 def footing(): # stones on the floor of the bath that carry the rim, the sitting stones and the spout: clear water shows what nothing stands on
     keep_=R.getstate();R.seed(5);S=lib('rock_moss_set_02',lambda n:n.startswith('rock_moss'));m=scanmat('rock_moss_set_02',.16,(1.5,1.49,1.48),.5)
     for o in S:o.data.materials.clear();o.data.materials.append(m)

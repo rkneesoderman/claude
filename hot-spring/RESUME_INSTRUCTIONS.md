@@ -21,9 +21,11 @@ Run that in this folder, then open `http://localhost:8000`. A headset only offer
 | `shaders.js` | every material: baked surfaces, water, snow prints, steam, hands, fur |
 | `monkey.js` | how the monkeys decide, move and deal with each other |
 | `bino.js`, `sound.js` | the binoculars' shape, the recorded sounds |
+| `snap.js`, `wood.js` | the instant camera, prints and picture book; the trees beyond the garden |
 | `baked/` | the finished light, pictures and meshes the game loads |
 | `bake/scene.py` | the whole place, modelled in Blender by script |
 | `bake/bake.py`, `lite.js`, `lite.py` | light the scene and pack it for computers and headsets |
+| `bake/trees.py` | the far trees, their ground, and the painted mountains and sky. Run last |
 | `bake/standout.py` | saves the best models on their own |
 | `Reusable_Models/` | those models: `.blend`, `.glb`, textures, preview |
 | `model/SnowMonkey.glb` | the monkey as an ordinary model |

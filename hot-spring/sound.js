@@ -27,6 +27,10 @@ function makeSpring(ac,at){
   return{ready,swish,slump,mute(m){out.gain.setTargetAtTime(m?0:.9,now(),.3)},
     shake:(p,z)=>once('shake',p,.6*Math.sqrt(z),1/Math.sqrt(z),1.4),
     thump:(p,v,boards)=>once(boards?'wood':'snow',p,v*2,boards?.85:.72,1.4),
+    // the cheap camera: a plastic clack, then a little motor pushes the picture out. And a page being turned
+    snap(p){const t=now(),o=place(p,.5),b=ac.createBuffer(1,ac.sampleRate*1.4|0,ac.sampleRate),d=b.getChannelData(0),r=b.sampleRate;for(let i=0;i<d.length;i++){const s=i/r,n=Math.random()*2-1,k=s=>s<0?0:Math.exp(-s*190),m=s>.16&&s<1.25?Math.min(1,(s-.16)*18,(1.25-s)*14):0;d[i]=n*(k(s)*.8+k(s-.055)*.55+k(s-1.24)*.35)+m*(.13*Math.sign(Math.sin(s*6.283*(118+6*Math.sin(s*31))))*(.6+.4*Math.sin(s*6.283*23))+.10*n)}
+      const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();f.type='lowpass';f.frequency.value=3200;g.gain.value=.28;s.buffer=b;s.connect(f).connect(g).connect(o);s.onended=()=>o.disconnect();s.start(t)},
+    page(p){const o=place(p,.5),n=ac.sampleRate*.34|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++){const x=i/n;d[i]=(Math.random()*2-1)*Math.sin(x*3.14)**2*(.35+.65*Math.abs(Math.sin(x*17+Math.sin(x*41))))}const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();f.type='bandpass';f.frequency.value=2600;f.Q.value=.5;g.gain.value=.16;s.buffer=b;s.connect(f).connect(g).connect(o);s.onended=()=>o.disconnect();s.start()},
     step:(p,on)=>once(on,p,on==='wood'?.45:.65,1,1.6),
     dip(p,v,y=0){const t=now();if(t-lastDip<.12)return;lastDip=t;const q=[p[0],y,p[1]];if(v>=.65)once('big',q,v*.75,1,1.4);else once('dip',q,.2+v*.75,1.12-v*.25,1.4)},
     listen(m){const l=ac.listener,v=[m[12],m[13],m[14],-m[8],-m[9],-m[10],m[4],m[5],m[6]],t=now();ear=v;if(l.positionX)['positionX','positionY','positionZ','forwardX','forwardY','forwardZ','upX','upY','upZ'].forEach((k,i)=>l[k].value=v[i]);else{l.setPosition(v[0],v[1],v[2]);l.setOrientation(...v.slice(3))}
