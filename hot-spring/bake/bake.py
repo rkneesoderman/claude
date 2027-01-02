@@ -4,16 +4,16 @@ from mathutils import Vector as V
 OUTD,SZ,SPP=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]);os.makedirs(OUTD,exist_ok=True);T0=time.time();DRAFT=SZ<4096
 def log(*a):print(f'[{time.time()-T0:5.0f}s]',*a,flush=True)
 O=scene.build();sc=bpy.context.scene;sc.render.engine='CYCLES';sc.cycles.device='CPU';C=sc.cycles;C.max_bounces=5;C.sample_clamp_indirect=4;C.transparent_max_bounces=10;sc.render.use_persistent_data=False;vl=bpy.context.view_layer
-log('built');NEAR=13.2;json.dump(scene.land(),open(f'{OUTD}/land.json','w'))
+log('built');NEAR=13.2;json.dump(scene.land(),open(f'{OUTD}/land.json','w'));json.dump(scene.walkable(),open(f'{OUTD}/walk.json','w'));log('walkable')
 def sel(*o):
     bpy.ops.object.select_all(action='DESELECT')
     for x in o:x.select_set(True)
     vl.objects.active=o[0]
-far=[o for n,o in O.items() if n.startswith('fir') and (o.location.y>NEAR or n.startswith('firf'))];firs=[o for n,o in O.items() if n.startswith('fir') and o.location.y<=NEAR and not n.startswith('firf')];glow=[O['andonpaper']]+[o for n,o in O.items() if n.startswith(('flame','gapfill','flow','glowpaper'))];water=O['water']
+far=[o for n,o in O.items() if n.startswith('fir') and (o.location.y>NEAR or n.startswith('firf'))];firs=[o for n,o in O.items() if n.startswith('fir') and o.location.y<=NEAR and not n.startswith('firf')];glow=[O['andonpaper']]+[o for n,o in O.items() if n.startswith(('flame','gapfill','flow','glowpaper'))];water=O['water'];water.hide_render=True # light reaches the floor of the bath; the page tints it by how much water lies in between
 stat=[o for o in O.values() if o not in far and o not in firs and o not in glow and o is not water]
 
 # ---- lighter meshes. The scans keep their own uv, so their normal maps still carry the fine detail into the bake ----
-KEEP={'wedge':800,'rim':2000,'boulder':2600,'step':900,'seat':1500,'spoutstone':1500,'base':2200}
+KEEP={'bedstone':420,'wedge':800,'rim':2000,'boulder':2600,'step':900,'seat':1500,'spoutstone':1500,'base':2200}
 dg=bpy.context.evaluated_depsgraph_get()
 for o in stat:
     k=o.name.split('_')[0]
@@ -31,6 +31,8 @@ log('light meshes',sum(len(o.data.polygons) for o in stat))
 def kind(o):
     n=o.name
     if n.startswith('snow'):return 1
+    if n=='bed':return 6
+    if n.startswith('bedstone'):return 2
     if n.startswith('hs'):return 0
     if n.startswith('icicles'):return 5
     if n.startswith(('rim','wedge','boulder','step','seat','spoutstone','base','lantern','ground')):return 2
@@ -39,17 +41,17 @@ def kind(o):
     return 3
 def dens(o): # detail per metre
     n=o.name
-    for k,d in (('snowyard',.28),('snow_path',.9),('snow_hsroof',.16),('snow_inn',.12),('snow_lamps',.4),('hsthatch',.22),('hsroof',.3),('hsfloor',.8),('hswood',.42),('hsinnback',.05),('hsbamboo',.5),('hscloth',.9),('hsindigo',.8),('hsmats',.6),('hsplaster',.22),('hsstone',.7),('hsiron',.8),('ground',.55),('snowground',.32),('snow_big',.45),('snow_roof',.18),('roof',.32),('snow_maple',.35),('maple',.45),('ropes',.6),('fenceposts',.5),('fence',.62),('icicles',.5),('shelter',.55),('snow_fence',.35),('snow',.7),('boulder',.75),('lantern',1.8),('oke',2.2),('taru',1.25),('towels',1.4),('hoops',1.2),('andon',1.4),('spout',1.2),('wedge',.9),('rim',1.),('deck',1.),('step',1.),('seat',1.),('base',1.)):
+    for k,d in (('bedstone',.7),('bed',.85),('hssasa',1.1),('hsgrass',.7),('hsroots',.8),('snow_clods',.5),('snowyard',.28),('snow_path',.9),('snow_hsroof',.16),('snow_inn',.12),('snow_lamps',.4),('hsthatch',.22),('hsroof',.3),('hsfloor',.8),('hswood',.42),('hsinnback',.05),('hsbamboo',.5),('hscloth',.9),('hsindigo',.8),('hsmats',.6),('hsplaster',.22),('hsstone',.7),('hsiron',.8),('ground',.55),('snowground',.32),('snow_big',.45),('snow_roof',.18),('roof',.32),('snow_maple',.35),('maple',.7),('ropes',.6),('fenceposts',.5),('fence',.62),('icicles',.5),('shelter',.55),('snow_fence',.35),('snow',.7),('boulder',.75),('lantern',1.8),('oke',2.2),('taru',1.25),('towels',1.4),('hoops',1.2),('andon',1.4),('spout',1.2),('wedge',.9),('rim',1.),('deck',1.),('step',1.),('seat',1.),('base',1.)):
         if n.startswith(k):return d
     return 1.
-A=[o for o in stat if o.name.startswith(('rim','wedge','spout','step','seat','base','lantern','oke','taru','hoops','towels','andon','snow_spout','snow_rim','snow_step','snow_lan','boulder','snow_big'))];C_=[o for o in stat if o.name.startswith(('hs','snowyard','snow_path','snow_hsroof','snow_inn','snow_lamps'))];B=[o for o in stat if o not in A and o not in C_]
+A=[o for o in stat if o.name.startswith(('bed','rim','wedge','spout','step','seat','base','lantern','oke','taru','hoops','towels','andon','snow_spout','snow_rim','snow_step','snow_lan','boulder','snow_big'))];C_=[o for o in stat if o.name.startswith(('hs','snowyard','snow_path','snow_hsroof','snow_inn','snow_lamps'))];B=[o for o in stat if o not in A and o not in C_]
 def area(me,uvn):
     n=len(me.loops);u=np.empty(n*2,'f');me.uv_layers[uvn].data.foreach_get('uv',u);u=u.reshape(-1,2);me.calc_loop_triangles();lt=np.empty(len(me.loop_triangles)*3,'i');me.loop_triangles.foreach_get('loops',lt);q=u[lt.reshape(-1,3)];d1=q[:,1]-q[:,0];d2=q[:,2]-q[:,0];return np.abs(d1[:,0]*d2[:,1]-d1[:,1]*d2[:,0]).sum()/2
 def unwrap(o):
     me=o.data;n=o.name;l=me.uv_layers.new(name='bake') if 'bake' not in me.uv_layers else me.uv_layers['bake'];me.uv_layers.active=l
-    if n.startswith(('snow','ground')) and not n.startswith('snow_maple'):
+    if (n=='bed' or n.startswith(('snow','ground'))) and not n.startswith('snow_maple'):
         w=np.empty(len(me.loops),'i');me.loops.foreach_get('vertex_index',w);co=np.empty(len(me.vertices)*3,'f');me.vertices.foreach_get('co',co);co=co.reshape(-1,3);l.data.foreach_set('uv',co[w][:,:2].ravel())
-    elif n.startswith(('rim','wedge','boulder','step','seat','spoutstone','base')):
+    elif n.startswith(('bedstone','rim','wedge','boulder','step','seat','spoutstone','base')):
         u=np.empty(len(me.loops)*2,'f');me.uv_layers['UVMap'].data.foreach_get('uv',u);l.data.foreach_set('uv',u)
     else:
         sel(o);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.select_all(action='SELECT');bpy.ops.uv.smart_project(angle_limit=math.radians(62),island_margin=0,correct_aspect=False,scale_to_bounds=False);bpy.ops.object.mode_set(mode='OBJECT')
@@ -150,21 +152,35 @@ firtex()
 LIGHTS=[dict(p=list(o.matrix_world.translation),e=o.data.energy,c=list(o.data.color)) for o in bpy.data.objects if o.type=='LIGHT' and o.data.type=='POINT']
 # water: light arriving on its surface
 for f in water.data.uv_layers['UVMap'].data:f.uv=(f.uv[0]/10+.5,f.uv[1]/10+.5)
-C.samples=SPP;lw=bake(water,256,'DIFFUSE',SPP*2,{'DIRECT','INDIRECT'},'UVMap',16);
+water.hide_render=False;C.samples=SPP;lw=bake(water,256,'DIFFUSE',SPP*2,{'DIRECT','INDIRECT'},'UVMap',16);
 from scipy import ndimage as nd
 k_=(lw.max(2)>0).astype('f');lw=np.dstack([nd.gaussian_filter(lw[:,:,i],2.2)/np.maximum(nd.gaussian_filter(k_,2.2),.02) for i in range(3)]);save(lw,'waterlight',94)
 pack(water,'mesh-water','UVMap',False)
 
 # ---- the distance, and the surroundings as the water and wet stone see them ----
 cam=bpy.data.cameras.new('p');co=bpy.data.objects.new('p',cam);bpy.context.collection.objects.link(co);sc.camera=co;cam.type='PANO';cam.panorama_type='EQUIRECTANGULAR';co.rotation_euler=(math.pi/2,0,0);C.use_denoising=True;C.use_adaptive_sampling=True;C.adaptive_threshold=.06;C.denoiser='OPENIMAGEDENOISE'
+def air(a,p): # aerial perspective: each pixel's distance, found by asking the scene along a coarse grid of directions, fades it into the colour of the air
+    from scipy import ndimage as nd
+    h,w=a.shape[:2];gw,gh=768,384;D=np.full((gh,gw),400.,'f');dg=bpy.context.evaluated_depsgraph_get()
+    for j in range(gh):
+        b=((j+.5)/gh-.5)*math.pi
+        if b<-.9:continue
+        for i in range(gw):
+            t=((i+.5)/gw-.5)*2*math.pi;ok,loc,*_=sc.ray_cast(dg,V(p),V((math.sin(t)*math.cos(b),math.cos(t)*math.cos(b),math.sin(b))))
+            if ok:D[j,i]=(loc-V(p)).length
+    lum=a.mean(2);d=nd.zoom(nd.median_filter(D,3),(h/gh,w/gw),order=1);sky=D>=399;s_=nd.zoom(sky.astype('f'),(h/gh,w/gw),order=1)
+    tone=np.array((.335,.350,.368),'f');f=(1-np.exp(-np.maximum(d-9,0)/95))*(1-s_);log('air');return a*(1-f[:,:,None])+tone*f[:,:,None]
 def pano(n,p,w,h,spp,q=88):
     if os.environ.get('REUSE') and os.path.exists(f'{OUTD}/{n}.webp') and n in RNG:return # kept from the last bake
     co.location=p;sc.render.resolution_x=w;sc.render.resolution_y=h;C.samples=spp;sc.render.image_settings.file_format='OPEN_EXR';sc.render.image_settings.color_depth='16';sc.render.filepath=f'{OUTD}/../{n}.exr';bpy.ops.render.render(write_still=True)
-    im=bpy.data.images.load(sc.render.filepath);im.colorspace_settings.name='Non-Color';a=np.empty(w*h*4,'f');im.pixels.foreach_get(a);save(a.reshape(h,w,4)[:,:,:3],n,q)
+    im=bpy.data.images.load(sc.render.filepath);im.colorspace_settings.name='Non-Color';a=np.empty(w*h*4,'f');im.pixels.foreach_get(a);a=a.reshape(h,w,4)[:,:,:3].copy();a=air(a,p) if n=='far' else a;save(a,n,q)
+scene.ridges();cam.clip_end=3000
 pano('env',(0,.3,.5),1024,512,SPP*2)
 for o in [AT[0][1],F,water,GL_]:o.visible_camera=False
 AT[2][1].hide_render=True;gone=AT[1][1]
 # keep only the far slope and far firs in this one
 gone.hide_render=True;M=scene.Mesh();xs=np.linspace(-75,75,90);ys=np.linspace(-60,60,110);P=[(x,y,scene.ground(x,y)+.3) for x in xs for y in ys];Fq=[(i*110+j,(i+1)*110+j,(i+1)*110+j+1,i*110+j+1) for i in range(89) for j in range(109)];M.add(P,Fq,[[(0,0)]*4 for _ in Fq]);sl=M.make('farslope',bpy.data.materials['snow'],True,angle=180)
+for o in [q for _,q in AT]+[F,water,GL_]:o.hide_viewport=True
+vl.update()
 pano('far',(0,-1.5,1.6),4096 if DRAFT else 6144,2048 if DRAFT else 3072,max(12,SPP//2),90)
 json.dump(dict(range=RNG,mesh=META,lights=LIGHTS),open(f'{OUTD}/scene.json','w'));log('done',sum(os.path.getsize(f'{OUTD}/{f}') for f in os.listdir(OUTD))/1e6,'MB')

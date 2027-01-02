@@ -1,10 +1,12 @@
 # Snow Monkey Spring
 
-A Japanese mountain hot spring at dusk in fresh snow, for VR headsets, computers and phones. Walk the cypress deck, wade in, sit down in the bath and stir the water. Open `index.html` from a web server.
+A Japanese mountain hot spring on a winter morning in fresh snow, for VR headsets, computers and phones. Walk the cypress deck, wade in, sit down in the bath and stir the water. Open `index.html` from a web server.
 
-The light is worked out offline with Blender's path tracer and stored in `baked/`. What still happens live: the mirrored view in the water, the water moving around your hands, steam, mist around the lamps, falling snow, the spout, and glints on wet stone. If a computer cannot keep up, the mirrored view switches to a baked one by itself.
+The light is worked out offline with Blender's path tracer and stored in `baked/`. What still happens live: footprints, the clear water and how it bends what lies in it, the mirrored view in the water, the water moving around your hands, steam, mist around the lamps, falling snow, the spout, and glints on wet stone. If a computer cannot keep up, the mirrored view switches to a baked one by itself.
 
 **Headsets and phones** load a separate light version (`baked/lite-*`): a fifth of the triangles, a quarter of the texture memory, and mist worked out per corner instead of per pixel. In VR a watchdog (`guard` in `main.js`) lowers the resolution when frames come late, and leaves VR if the headset still cannot cope. Add `?lite` to the address to see the light version on a computer.
+
+[PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) says what is done and what is left; [RESUME_INSTRUCTIONS.md](RESUME_INSTRUCTIONS.md) says how to open and carry on. `Project_Reviews/` has screenshots, `Reusable_Models/` has models for other projects.
 
 See [REFERENCES.md](REFERENCES.md) for the photographs, building sources and scanned materials behind it.
 
@@ -41,6 +43,14 @@ The changing house, the lantern path and the inn are in `bake/scene.py`, lit int
 `sound.js` plays recordings, not made-up noise. `bake/sounds.py <folder>` fetches them, cuts out the good parts, joins the loops and writes one strip, `baked/sounds.mp3`, with `sounds.json` saying where each piece lies. Water, laps and the stove loop where they stand; wind comes and goes with no fixed beat; splashes, footsteps and landings pick a different take each time. Indoors, everything outside is muffled. Now and then snow slides off a branch (`slumps` in `main.js`).
 
 When a headset cannot keep up (`level`), snow and steam thin out step by step instead of vanishing at once.
+
+## Footprints
+
+Every stride on snow presses a boot into a height map (`foots` in `main.js`, 80 points to the metre, about 3 MB, nothing is ever wiped). The snow shader (`TRACKS` in `shaders.js`) follows the line of sight down into that map, separately for each eye, so a print is a real hole with walls, a rim of pushed-up snow and its own shade. A second, coarse map says where there is anything to look for, so untouched snow costs one extra lookup. Monkeys leave small prints, and a hand laid on the snow leaves a dent. `bake/scene.py` measures where the deep snow can be walked (`walkable`, stored in `baked/walk.json`).
+
+## Clear water
+
+The pool has a modelled floor of gravel and stones. Everything solid (floor, rocks, hands, monkeys) goes through `SINK`, which draws whatever is under the surface where it seems to be from that eye, and `under()`, which takes the red out with depth and adds a little haze. The surface itself is drawn last and only adds reflections and glitter. Nothing fades out under water: the old hand shader did, and that was the bug of the vanishing hands.
 
 ## The two waters
 

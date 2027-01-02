@@ -57,8 +57,8 @@ const LITE=['lite-a','lite-b','lite-c','lite-fir'];let liteReady=null;
 const loadLite=()=>liteReady||=(async()=>{const m=await(await fetch('baked/lite.json')).json(),b=await Promise.all(LITE.map(mesh));Object.assign(D.mesh,m);LITE.forEach((n,i)=>upload(n,b[i]))})();
 async function load(){
   const q=await fetch('baked/scene.json');if(!q.ok)throw Error('scene');D=await q.json();note();const names=small?['mesh-glow','mesh-water']:Object.keys(D.mesh),k=small?'lite-':'';
-  const[ms,hd,md,la,a,b,c,f,e,w,fi]=await Promise.all([Promise.all(names.map(mesh)),fetch('hands.json').then(q=>{if(!q.ok)throw Error('hands');return q.json()}),...['monkey.json','baked/land.json'].map(f=>fetch(f).then(q=>q.ok?q.json():null)),...[k+'atlas-a',k+'atlas-b',k+'atlas-c',k+'far','env','waterlight',k+'fir'].map(img),small&&loadLite()]);
-  names.forEach((n,i)=>upload(n,ms[i]));setHands(hd);if(md&&la)setMonkeys(md,la);if(la)WAY.push(...la.limbs.way.map(p=>[p[0],-p[1],p[2]]));Tx.a=flat(a,{mip:1});Tx.b=flat(b,{mip:1});Tx.c=flat(c,{mip:1});Tx.far=flat(f,{wrap:1});Tx.env=flat(e,{mip:1,wrap:1,env:1});Tx.wl=flat(w);
+  const[ms,hd,sn,md,la,a,b,c,f,e,w,fi]=await Promise.all([Promise.all(names.map(mesh)),fetch('hands.json').then(q=>{if(!q.ok)throw Error('hands');return q.json()}),fetch('baked/walk.json').then(q=>q.ok?q.json():null),...['monkey.json','baked/land.json'].map(f=>fetch(f).then(q=>q.ok?q.json():null)),...[k+'atlas-a',k+'atlas-b',k+'atlas-c',k+'far','env','waterlight',k+'fir'].map(img),small&&loadLite()]);
+  names.forEach((n,i)=>upload(n,ms[i]));setHands(hd);if(sn)setSnow(sn);if(md&&la)setMonkeys(md,la);if(la)WAY.push(...la.limbs.way.map(p=>[p[0],-p[1],p[2]]));Tx.a=flat(a,{mip:1});Tx.b=flat(b,{mip:1});Tx.c=flat(c,{mip:1});Tx.far=flat(f,{wrap:1});Tx.env=flat(e,{mip:1,wrap:1,env:1});Tx.wl=flat(w);
   const n=fi.width;Tx.fir=stack(n,3,i=>pixels(fi,0,i*n,n,n));Tx.smoke=smoke();
   lamps(0);ready=true;$('msg').hidden=true}
 const L=new Float32Array(16),LC=new Float32Array(12);let lit=-1;
@@ -72,7 +72,7 @@ const pose=(yaw,pitch,p)=>{const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitc
 const pos=m=>[m[12],m[13],m[14]],fwd=m=>V.norm([-m[8],-m[9],-m[10]]);
 
 // ---------- where feet can go. Same outline of the bath as bake/scene.py ----------
-const DECK=.24,WADE=-.62,TUB=[5.25,4.35],TUBY=.83,inTub=(x,z)=>Math.hypot(x-TUB[0],z-TUB[1])<.5,overTub=(x,z)=>Math.hypot(x-TUB[0],z-TUB[1])<.66,WAY=[];
+const EYE=1.40,DECK=.24,WADE=-.62,TUB=[5.25,4.35],TUBY=.83,inTub=(x,z)=>Math.hypot(x-TUB[0],z-TUB[1])<.5,overTub=(x,z)=>Math.hypot(x-TUB[0],z-TUB[1])<.66,WAY=[];
 function rim(x,z){const y=-z,a=Math.atan2((y-.15)/2.75,x/3.75),r=1+.10*Math.sin(2*a+.6)+.07*Math.sin(3*a+2.1)+.035*Math.sin(5*a+.4);return Math.hypot(x/3.75,(y-.15)/2.75)/r} // under 1 is in the bath
 const PATH=[[3.2,3.9],[4.1,3.1],[4.35,2.2],[4.95,1.35],[5.35,.4],[5.6,-.65]],SEAT=[1.35,1.05];
 function onPath(x,z){for(let i=1;i<PATH.length;i++){const[a,b]=PATH[i-1],[c,d]=PATH[i],t=clamp(((x-a)*(c-a)+(z-b)*(d-b))/((c-a)**2+(d-b)**2),0,1);if(Math.hypot(x-a-t*(c-a),z-b-t*(d-b))<.5)return true}return false}
@@ -80,12 +80,16 @@ const room=(x,z)=>Math.abs(x)<2.95&&z>6.75&&z<10.25&&!(x<-2.5&&z>7)&&!(x>2.5&&z>
 const porch=(x,z)=>x>-2.5&&x<-1.2&&z>=10.1&&z<11||x>-2.2&&x<-1.5&&z>=10.9&&z<11.75;
 function way(x,z){let b=null,d=.5;for(let i=1;i<WAY.length;i++){const[a,c,h]=WAY[i-1],[e,f,g]=WAY[i],t=clamp(((x-a)*(e-a)+(z-c)*(f-c))/((e-a)**2+(f-c)**2),0,1),l=Math.hypot(x-a-t*(e-a),z-c-t*(f-c));if(l<d){d=l;b=h+(g-h)*t}}return b} // height of the trodden snow, or null beside it
 const onDeck=(x,z)=>Math.abs(x)<3.3&&z>2.55&&z<6.35||x>3.2&&x<4.2&&z>3.85&&z<4.85||inTub(x,z)||x>4.1&&x<5.2&&Math.abs(z-TUB[1])<.42||Math.abs(x)<.4&&z>6.3&&z<6.8||room(x,z),inBath=(x,z)=>rim(x,z)<.86,entry=(x,z)=>Math.abs(x)<2.1&&z>1.2&&z<2.8;
-const free=(x,z)=>onDeck(x,z)||inBath(x,z)||entry(x,z)||onPath(x,z)||porch(x,z)||z>11&&way(x,z)!==null;
-const floor=(x,z)=>onDeck(x,z)?DECK:z>11?way(x,z)??.12:porch(x,z)?.09:onPath(x,z)?.36:rim(x,z)<.97?WADE:.12;
+const free=(x,z)=>onDeck(x,z)||inBath(x,z)||entry(x,z)||onPath(x,z)||porch(x,z)||z>11&&way(x,z)!==null||snowAt(x,z)!==null;
+const floor=(x,z)=>onDeck(x,z)?DECK:z>11&&way(x,z)!==null?way(x,z):porch(x,z)?.09:onPath(x,z)?.36:rim(x,z)<.97?WADE:(snowAt(x,z)??.18)-.06; // a foot sinks in a little
+// the deep snow beyond the trodden ways: where it can be walked and how high it lies, measured from the model by bake/scene.py
+let SN=null;const setSnow=q=>{SN={...q,h:new Uint16Array(raw(q.h).buffer)}};
+function snowAt(x,z){if(!SN)return null;const u=(x-SN.x0)/SN.step,v=(-z-SN.y0)/SN.step,i=Math.floor(u),j=Math.floor(v);if(i<0||j<0||i>SN.nx-2||j>SN.ny-2)return null;const k=j*SN.nx+i,a=SN.h[k],b=SN.h[k+1],c=SN.h[k+SN.nx],d=SN.h[k+SN.nx+1];if(!a||!b||!c||!d)return null;const s=u-i,t=v-j;return((a*(1-s)+b*s)*(1-t)+(c*(1-s)+d*s)*t)/4000-1}
+const onSnow=(x,z)=>snowAt(x,z)!==null&&!onDeck(x,z)&&!inBath(x,z)&&!onPath(x,z)&&!porch(x,z);
 function step(p,x,z){if(free(x,z)){p[0]=x;p[2]=z}else if(free(x,p[2]))p[0]=x;else if(free(p[0],z))p[2]=z;else return false;return true}
 
 // the way there on foot, through doors and round corners: a search over a coarse floor plan, then the corners cut
-let plan=null;const PW=66,PH=162,PS=.15,PX=-3.6,PZ=-2.6;
+let plan=null;const PW=107,PH=210,PS=.15,PX=-8,PZ=-7.2;
 function route(p,q){
   if(!plan){plan=new Uint8Array(PW*PH);for(let i=0;i<PW*PH;i++)plan[i]=free(PX+(i%PW)*PS,PZ+(i/PW|0)*PS)?1:0}
   const near=(x,z)=>{let b=-1,d=1.1;for(let i=0;i<PW*PH;i++)if(plan[i]){const l=Math.hypot(PX+(i%PW)*PS-x,PZ+(i/PW|0)*PS-z);if(l<d){d=l;b=i}}return b},a=near(p[0],p[2]),b=near(q[0],q[1]);if(a<0||b<0)return[];
@@ -95,11 +99,33 @@ function route(p,q){
   const o=[];let c=[p[0],p[2]];for(let i=0;i<w.length;){let j=w.length-1;while(j>i&&!clear(c,w[j]))j--;o.push(c=w[j]);i=j+1}return o}
 
 // ---------- state ----------
-const me={p:[0,1.84,8.1],yaw:0,pitch:-.06,goal:null,sit:false},keys=new Set(),rig={p:[0,DECK,7.5],yaw:0,tall:0,sit:0};
+const me={p:[0,DECK+EYE,8.1],yaw:0,pitch:-.06,goal:null,sit:false},keys=new Set(),rig={p:[0,DECK,7.5],yaw:0,tall:0,sit:0,top:0};
 let session=null,refSpace=null,last=0,time=0,hands=[],ptr=null,mirrorOn=Q.has('mirror')?Q.get('mirror')!=='0':!/Android|Quest|iPhone|iPad/i.test(navigator.userAgent),slow=0;
 const rings=new Float32Array(48);let ringAt=0;
 function ring(x,z,a,r=.09){if(overTub(x,z)&&tubSim){if(tubSim.drops.length<6)tubSim.drops.push([x,z,a*.07,r*.7]);tubSim.busy=time;return true}if(rim(x,z)>1)return false;if(sim){if(drops.length<6)drops.push([x,z,a*.10,r]);return true}
   for(let i=0;i<12;i++)if(rings[i*4+3]&&rings[i*4+2]<.16&&Math.hypot(rings[i*4]-x,rings[i*4+1]-z)<.12)return false;rings.set([x,z,0,Math.min(a,.3)],ringAt*4);ringAt=(ringAt+1)%12;return true}
+
+// ---------- footprints: how far the snow is pressed down, 80 points to the metre, kept for as long as you stay ----------
+const foots=(()=>{const W=1280,H=2560,w=64,h=128,T=gl.TEXTURE_2D,mk=(f,F,w,h)=>{const t=gl.createTexture();gl.bindTexture(T,t);gl.texStorage2D(T,1,f,w,h);for(const k of['MIN_FILTER','MAG_FILTER'])par(T,k,f===gl.R8?'LINEAR':'NEAREST');par(T,'WRAP_S','CLAMP_TO_EDGE');par(T,'WRAP_T','CLAMP_TO_EDGE');return t},d=new Uint8Array(W*H).fill(128),e=new Uint8Array(w*h*2),t=mk(gl.R8,0,W,H),c=mk(gl.RG8,0,w,h);
+  const put=(t,F,d,W,x,y,a,b)=>{gl.activeTexture(gl.TEXTURE0+10);gl.bindTexture(T,t);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.pixelStorei(gl.UNPACK_ROW_LENGTH,W);gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,x);gl.pixelStorei(gl.UNPACK_SKIP_ROWS,y);gl.texSubImage2D(T,0,x,y,a,b,F,gl.UNSIGNED_BYTE,d);gl.pixelStorei(gl.UNPACK_ROW_LENGTH,0);gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,0);gl.pixelStorei(gl.UNPACK_SKIP_ROWS,0);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4)};
+  put(t,gl.RED,d,W,0,0,W,H);put(c,gl.RG,e,w,0,0,w,h);return{W,H,w,h,d,e,t,c,put,n:0}})();
+const lump=(x,y)=>{const f=(a,b)=>{const s=Math.sin(a*12.9898+b*78.233)*43758.5453;return s-Math.floor(s)},i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j;return(f(i,j)*(1-u)+f(i+1,j)*u)*(1-v)+(f(i,j+1)*(1-u)+f(i+1,j+1)*u)*v};
+// presses a shape into the snow at x, z, pointing along (fx, fz). len and wide in metres, deep how far it goes in; kind: 'boot', or anything else for a plain oval
+function stamp(x,z,y,fx,fz,len,wide,deep,kind){
+  const F=foots,S=80,R=len/2+.07,a=Math.max(1,Math.floor((x-R+8)*S)),b=Math.min(F.W-2,Math.ceil((x+R+8)*S)),c=Math.max(1,Math.floor((z-R+7.5)*S)),e=Math.min(F.H-2,Math.ceil((z+R+7.5)*S));if(a>=b||c>=e)return;
+  for(let j=c;j<=e;j++)for(let i=a;i<=b;i++){const X=(i+.5)/S-8-x,Z=(j+.5)/S-7.5-z,u=(X*fx+Z*fz)/(len/2),v=-X*fz+Z*fx;let w=wide/2;
+    if(kind==='boot'){const t=u;w*=t<-.1?.80-.10*Math.max(0,(t+.45)/.35):.72+.30*Math.sin(Math.min(1,(t+.1)/.75)*1.5708)}// heel, waist, ball
+    const q=Math.abs(u)<1?Math.sqrt(1-Math.pow(Math.abs(u),kind==='boot'?4.5:2)):0,o=q>0?Math.abs(v)-w*q:Math.hypot(Math.max(0,Math.abs(v)-w*.3),(Math.abs(u)-1)*len/2+.004),n=lump(i*.30+7,j*.30)*.6+lump(i*.71,j*.71+3)*.4,d=o+(n-.5)*.017; // d: distance outside the outline
+    const k=j*F.W+i,was=(F.d[k]-128)/255*.24;let h=was;
+    if(d<.006){const t=Math.min(1,Math.max(0,(.006-d)/.017));let f=deep*(.90+.16*(kind==='boot'?(u<-.3?1:u>.35?.8:-.5):0)+(n-.5)*.10);if(kind==='boot'&&t>=1)f-=((Math.floor(u*len/2/.022)&1)&&Math.abs(v)>.008?.006:0);h=Math.min(was,-f*t*t*(3-2*t))}
+    else if(was>-.012)h=Math.max(was,(deep*.24)*Math.exp(-(((d-.016)/.020)**2))*(.1+1.7*n*n*1.3));
+    F.d[k]=Math.max(0,Math.min(255,Math.round(128+h/.24*255)))}
+  F.put(F.t,gl.RED,F.d,F.W,a,c,b-a+1,e-c+1);const g=i=>Math.floor(i/F.W*F.w),A=Math.max(0,g(a)),B=Math.min(F.w-1,g(b)),C=Math.max(0,g(c)),E=Math.min(F.h-1,g(e)),Y=clamp(Math.round((y+.5)/4*255),0,255);
+  for(let j=C;j<=E;j++)for(let i=A;i<=B;i++){const k=(j*F.w+i)*2;F.e[k]=255;F.e[k+1]=Y}F.put(F.c,gl.RG,F.e,F.w,A,C,B-A+1,E-C+1);F.n++}
+// a hand laid on the snow leaves its mark too
+function press(h,a,b){const m=V.add(a,V.sub(b,a),.6),y=snowAt(m[0],m[2]);if(y===null||m[1]-.022>y||m[1]<y-.25){h.in=null;return}if(h.in&&Math.hypot(h.in[0]-m[0],h.in[1]-m[2])<.02&&m[1]>h.in[2]-.008)return;h.in=[m[0],m[2],m[1]];const f=V.norm([b[0]-a[0],0,b[2]-a[2]]);stamp(m[0],m[2],y,f[0],f[2],.16,.10,clamp(y-m[1]+.024,.01,.10),'oval');h.buzz?.(.15,20)}
+// the paws of the monkeys: light, close together
+function paws(o,m){if(!o.snow||o.inWater||o.fade<.9){m.paw=null;return}const p=o.p,q=m.paw;if(!q){m.paw={x:p[0],z:p[2],k:1};return}const dx=p[0]-q.x,dz=p[2]-q.z,l=Math.hypot(dx,dz);if(l>.5){m.paw=null;return}if(l<.15*o.size)return;q.x=p[0];q.z=p[2];q.k*=-1;const fx=dx/l,fz=dz/l,w=q.k*.05*o.size,g=troop.ground(p[0],p[2]);stamp(p[0]-fz*w,p[2]+fx*w,g,fx,fz,.10*o.size,.052*o.size,.030,'oval')}
 
 // ---------- water that moves ----------
 const SW=small?320:512,SH=small?240:384,drops=[],movers=new Map();let sim=null,tubSim=null,owed=0;
@@ -113,7 +139,7 @@ function flow(dt){
   if(!sim)return;owed=Math.min(owed+dt*60,light()?2:4);const n=owed|0;if(!n)return;owed-=n;stepWater(n,sim,movers,drops,SW,SH,.56*(SW/512)**2,0);if(tubSim&&time-tubSim.busy<9)stepWater(n,tubSim.t,tubSim.movers,tubSim.drops,96,96,.5,1)}
 function stepWater(n,sim,movers,drops,SW,SH,K,tub){
   for(const[k,m]of movers)if(m.seen<time-.2)movers.delete(k);
-  const{p,u}=X.sim,l=[...movers.values()].slice(0,10),A=new Float32Array(40),B=new Float32Array(40),D=new Float32Array(10),E=new Float32Array(24);l.forEach((m,i)=>D[i]=m.depth);
+  const{p,u}=X.sim,l=[...movers.values()].sort((a,b)=>b.depth-a.depth).slice(0,10),A=new Float32Array(40),B=new Float32Array(40),D=new Float32Array(10),E=new Float32Array(24);l.forEach((m,i)=>D[i]=m.depth);
   gl.useProgram(p);gl.bindVertexArray(empty);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.viewport(0,0,SW,SH);gl.uniform1i(u.uN,l.length);gl.uniform1f(u.uK,K);gl.uniform1f(u.uTub,tub);gl.uniform1fv(u.uDepth,D);
   for(let s=0;s<n;s++){l.forEach((m,i)=>{for(let k=0;k<4;k++){A[i*4+k]=m.a[k]+(m.b[k]-m.a[k])*s/n;B[i*4+k]=m.a[k]+(m.b[k]-m.a[k])*(s+1)/n}});E.fill(0);if(!s)drops.splice(0).forEach((d,i)=>E.set(d,i*4));
     gl.uniform4fv(u.uA,A);gl.uniform4fv(u.uB,B);gl.uniform4fv(u.uDrop,E);bind(u,'uSim',8,sim[0].t);gl.bindFramebuffer(gl.FRAMEBUFFER,sim[1].f);gl.drawArrays(gl.TRIANGLES,0,3);sim.reverse()}
@@ -132,7 +158,7 @@ function setHands(h){HD={names:h.names};for(const k of['left','right']){const q=
 const ease=(h,c,dt)=>{h.c5||=[...c];return h.c5=h.c5.map((x,i)=>x+(c[i]-x)*(1-Math.exp(-dt*(16-i))))};
 // joints: 25 places in the world. Draws the hand there and lets it push the water
 function putHand(key,side,joints,dt,h){
-  const H=HD[side],J=new Float32Array(400);joints.forEach((m,i)=>J.set(mmul(m,H.inv[i]),i*16));shown.push({H,J});
+  const H=HD[side],J=new Float32Array(400);joints.forEach((m,i)=>J.set(mmul(m,H.inv[i]),i*16));shown.push({H,J,tub:overTub(joints[10][12],joints[10][14])||overTub(joints[0][12],joints[0][14])});press(h,pos(joints[10]),pos(joints[11]));
   const at=i=>pos(joints[i]),mid=V.add(V.add([0,0,0],at(10),.5),at(11),.5),pts=[[at(9),.034,.030],[at(14),.034,.030],[at(24),.032,.028],[mid,.052,.042]];let wet=0,q=null;
   pts.forEach(([p,r,d],i)=>{const w=overTub(p[0],p[2])&&p[1]>.35&&p[1]<1.1?move(key+i,p[0],p[1],p[2],r*.85,d*.8):rim(p[0],p[2])<1.02&&p[1]<.3?move(key+i,p[0],p[1],p[2],r,d):0;if(w>wet){wet=w;q=p}});
   const c=mid,v=h.c?Math.min(V.len(V.sub(c,h.c))/Math.max(dt,.001),4):0;h.c=c;h.v=(h.v||0)+(v-(h.v||0))*Math.min(1,dt*14);
@@ -185,13 +211,13 @@ function shed(o,ape,dt){const a=o.hip,b=o.chest,q=Math.random,z=o.size;
     while(ape.due>1){ape.due--;const t=q()*1.7-.25,w=(q()-.5)*3.6,c=Math.cos(w)*up,n=Math.sin(w),r=.10*z,d=[0,1,2].map(i=>u[i]*c+s[i]*n),v=(1+q()*1.7)*(.6+.4*z);fling([0,1,2].map(i=>a[i]+(b[i]-a[i])*t+d[i]*r),[0,1,2].map(i=>d[i]*v+(i===1?.5:0)+(q()-.5)*.5),.0028+q()*.0042,0)}}else ape.shook=0;
   if(o.wet>.75&&!o.inWater&&q()<dt*7){const t=q();fling([0,1,2].map(i=>a[i]+(b[i]-a[i])*t-(i===1?.09*z:0)),[0,-.1,0],.003,0)}
   if(o.sound==='land'&&!o.inWater){const n=5+q()*5|0,y=Math.min(a[1],b[1])-.22*z;snd?.thump(o.p,.16+.2*z,troop.boards(o.p)||o.p[1]>1.2);for(let i=0;i<n;i++){const w=q()*6.3;if(troop.boards(o.p)&&o.p[1]<1)break;fling([o.p[0]+Math.cos(w)*.08,y+.03,o.p[2]+Math.sin(w)*.08],[Math.cos(w)*(.4+q()*.7),.5+q()*.9,Math.sin(w)*(.4+q()*.7)],.004+q()*.007,1)}}}
-function monkeys(dt,eye){if(!troop)return;troop.update(dt,eye);troop.list.forEach((m,i)=>{if(m.out.on){monkey(m,i);shed(m.out,m,dt)}});flySpray(dt);slumps(dt)}
+function monkeys(dt,eye){if(!troop)return;troop.update(dt,eye);troop.list.forEach((m,i)=>{if(m.out.on){monkey(m,i);shed(m.out,m,dt);paws(m.out,m)}});flySpray(dt);slumps(dt)}
 // now and then a branch lets go of its snow
 let slumpIn=20;
 function slumps(dt){const L=troop.list,q=Math.random;
   if((slumpIn-=dt)<0){slumpIn=30+q()*60;const b=L[0].nodes.filter(n=>n.n.startsWith('maple')),n=b[q()*b.length|0];if(n){const p=n.p.map(x=>x*L[0].out.size);snd?.slump(p);for(let i=0;i<26;i++)fling([p[0]+(q()-.5)*.5,p[1]-.02-q()*.1,p[2]+(q()-.5)*.35],[(q()-.5)*.3,-q()*.5,(q()-.5)*.3],.006+q()*.014,1)}}}
 function monkey(ape,i){const o=ape.out,k_=o.size;
-  if(o.inWater){const c=o.chest,h=o.hip;move('ape0'+i,h[0],-.06,h[2],.12*k_,.035*k_);move('ape1'+i,c[0],Math.min(c[1],.02)-.03,c[2],.10*k_,.035*k_);if(!ape.was){snd?.dip([c[0],c[2]],.7);if(!sim)ring(c[0],c[2],.2)}}ape.was=o.inWater;
+  if(o.inWater){const c=o.chest,h=o.hip;move('ape0'+i,h[0],-.06,h[2],.12*k_,.035*k_);move('ape1'+i,c[0],Math.min(c[1],.02)-.03,c[2],.10*k_,.035*k_);if(o.dip)o.hands.forEach((q,j)=>{if(rim(q[0],q[2])<1)move('aph'+j+i,q[0],q[1],q[2],.034,.022)});if(!ape.was){snd?.dip([c[0],c[2]],.7);if(!sim)ring(c[0],c[2],.2)}}ape.was=o.inWater;
   if(o.snow&&!o.inWater){const p=o.p,f=V.norm([o.chest[0]-o.hip[0],0,o.chest[2]-o.hip[2]]),l=Math.hypot(o.chest[0]-o.hip[0],o.chest[2]-o.hip[2])+.16*k_;for(let y=0;y<7;y++)for(let x=0;x<7;x++){const u=x/3-1,v=y/3-1,k=(y*7+x)*4,X=p[0]+(-f[2]*u*.24*k_+f[0]*v*l),Z=p[2]+(f[0]*u*.24*k_+f[2]*v*l);pad[k]=X;pad[k+1]=troop.ground(X,Z)+.012;pad[k+2]=Z;pad[k+3]=Math.max(0,1-Math.hypot(u,v))}
     gl.bindBuffer(gl.ARRAY_BUFFER,apeMesh[i].buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,pad)}}
 function paintMonkeys(use,mirrored,eye,VP){troop.list.forEach((m,i)=>{const p=m.out.p,b=[p[0]-.45,p[1]-.45,p[2]-.45,p[0]+.45,p[1]+.45,p[2]+.45];if(m.out.on&&seen(b,VP)&&!walled(b,eye))paintMonkey(use,mirrored,m.out,apeMesh[i],Math.hypot(...V.sub(m.out.p,eye))/zoomed())})}
@@ -207,10 +233,10 @@ function sizeMirror(m,w,h){if(m.w===w&&m.h===h)return;m.w=w;m.h=h;const T=gl.TEX
 function bind(u,name,unit,t,T=gl.TEXTURE_2D){if(u[name]===undefined)return;gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(T,t);gl.uniform1i(u[name],unit)}
 function scene(cam,P,eye,clip,mirrored){
   lamps(eye[2]>11.2?2:eye[2]>6.6?1:0);
-  const VP=mmul(P,mirrored?mmul(rigidInv(cam),MIRROR):rigidInv(cam)),use=k=>{const{p,u}=X[mirrored?k+'M':light()?k+'L':k]||X[k];gl.useProgram(p);bind(u,'uEnv',0,Tx.env);gl.uniform1f(u.uEnvR,D.range.env);gl.uniform1f(u.uT,time);gl.uniform1f(u.uExp,3.8);gl.uniform3fv(u.uEye,eye);gl.uniform4fv(u.uL,L);gl.uniform3fv(u.uLC,LC);gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uCam,false,cam);gl.uniform1f(u.uClip,clip);return u};
+  const VP=mmul(P,mirrored?mmul(rigidInv(cam),MIRROR):rigidInv(cam)),use=k=>{const{p,u}=X[mirrored?k+'M':light()?k+'L':k]||X[k];gl.useProgram(p);bind(u,'uEnv',0,Tx.env);gl.uniform1f(u.uEnvR,D.range.env);gl.uniform1f(u.uT,time);gl.uniform1f(u.uExp,4.4);gl.uniform3fv(u.uEye,eye);gl.uniform4fv(u.uL,L);gl.uniform3fv(u.uLC,LC);gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uCam,false,cam);gl.uniform1f(u.uClip,clip);return u};
   const draw=(u,n)=>{const m=light()&&Me[n.replace('mesh','lite')]||Me[n];gl.uniform3fv(u.uLo,m.lo);gl.uniform3fv(u.uSz,m.sz);gl.uniform1f(u.uUs,m.us);gl.bindVertexArray(m.a);let a=-1,e=-1;const go=()=>{if(a>=0)gl.drawElements(gl.TRIANGLES,e-a,gl.UNSIGNED_INT,a*4)};for(const t of m.t)if(seen(t.b,VP)&&!walled(t.b,eye)){if(t.s!==e){go();a=t.s}e=t.s+t.n}go()};
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
-  let u=use('stat');for(const k of['a','b','c']){if(!Tx[k])continue;bind(u,'uTex',1,Tx[k]);gl.uniform1f(u.uR,D.range['atlas-'+k]);draw(u,'mesh-'+k)}
+  let u=use('stat');bind(u,'uFoot',10,foots.t);bind(u,'uFootC',11,foots.c);gl.uniform1f(u.uHasSim,sim?1:0);bind(u,'uSim',8,sim?sim[0].t:Tx.wl);for(const k of['a','b','c']){if(!Tx[k])continue;bind(u,'uTex',1,Tx[k]);gl.uniform1f(u.uR,D.range['atlas-'+k]);draw(u,'mesh-'+k)}
   u=use('glow');gl.uniform1f(u.uHasTub,tubSim?1:0);bind(u,'uTubSim',9,tubSim?tubSim.t[0].t:Tx.wl);draw(u,'mesh-glow');
   u=use('fir');bind(u,'uFir',2,Tx.fir,gl.TEXTURE_2D_ARRAY);gl.uniform1f(u.uR,D.range.fir);if(!mirrored&&!light())gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);if(level<2||!session)draw(u,'mesh-fir');gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   if(troop)paintMonkeys(use,mirrored,eye,VP);
@@ -227,8 +253,8 @@ function drawView(cam,P,fb,x,y,w,h,slot=0){
     const s=scene(cam,P,[eye[0],-eye[1],eye[2]],0,true);sky(s.use,cam,P,-1)}
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(x,y,w,h);if(bino.k>0)rounds(P,x,y,w,h,0);
   const{use,draw}=scene(cam,P,eye,-9,false);sky(use,cam,P,1);
-  let u=use('water');bind(u,'uLit',4,Tx.wl);bind(u,'uMir',6,m.t);gl.uniform1f(u.uHasMir,has);gl.uniform1f(u.uLitR,D.range.waterlight);gl.uniform2f(u.uRes,w,h);gl.uniform2f(u.uOrg,x,y);gl.uniform4fv(u.uRing,rings);gl.uniform1f(u.uHasSim,sim?1:0);bind(u,'uSim',8,sim?sim[0].t:Tx.wl);gl.uniform3f(u.uSpout,...SPLASH);if(shown.length)gl.depthMask(false);draw(u,'mesh-water');gl.depthMask(true);
-  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);if(shown.length&&HD)paintHands(use,1);gl.bindVertexArray(empty);u=use('pour');gl.uniform3f(u.uA,...SPOUT);gl.uniform3f(u.uDir,...FLOW);gl.uniform2f(u.uS,.40,1);gl.drawArrays(gl.TRIANGLES,0,14*22*6);gl.uniform3f(u.uA,5.70,1.158,4.66);gl.uniform3f(u.uDir,-.856,0,-.517);gl.uniform2f(u.uS,.248,.42);gl.drawArrays(gl.TRIANGLES,0,14*22*6);
+  let u=use('water');bind(u,'uLit',4,Tx.wl);bind(u,'uMir',6,m.t);gl.uniform1f(u.uHasMir,has);gl.uniform1f(u.uLitR,D.range.waterlight);gl.uniform2f(u.uRes,w,h);gl.uniform2f(u.uOrg,x,y);gl.uniform4fv(u.uRing,rings);gl.uniform1f(u.uHasSim,sim?1:0);bind(u,'uSim',8,sim?sim[0].t:Tx.wl);gl.uniform3f(u.uSpout,...SPLASH);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);draw(u,'mesh-water');gl.depthMask(true);
+  if(HD&&shown.some(h=>h.tub)){gl.disable(gl.BLEND);paintHands(use,1);gl.enable(gl.BLEND)}gl.bindVertexArray(empty);u=use('pour');gl.uniform3f(u.uA,...SPOUT);gl.uniform3f(u.uDir,...FLOW);gl.uniform2f(u.uS,.40,1);gl.drawArrays(gl.TRIANGLES,0,14*22*6);gl.uniform3f(u.uA,5.70,1.158,4.66);gl.uniform3f(u.uDir,-.856,0,-.517);gl.uniform2f(u.uS,.248,.42);gl.drawArrays(gl.TRIANGLES,0,14*22*6);
   gl.depthMask(false);if(!session||level<3){u=use('steam');bind(u,'uSmoke',7,Tx.smoke);const n=session&&level?[0,26,14][level]:light()?42:150;gl.uniform1f(u.uCount,n);gl.uniform1f(u.uThin,bino.k>0?.28:1);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n)}
   if(!calm){u=use('flake');gl.uniform1f(u.uH,h*P[5]/Math.sqrt(zoomed()));gl.drawArrays(gl.POINTS,0,session&&level?[0,5000,3200,1800][level]:light()?8000:22000)}
   gl.depthMask(true);gl.disable(gl.BLEND);if(bino.k>0)rounds(P,x,y,w,h,1)}
@@ -238,16 +264,17 @@ const SPOUT=[-2.63,.632,-1.285],FLOW=V.norm([1.73,0,.72]),SPLASH=[-2.63+FLOW[0]*
 const proj=()=>{const a=innerWidth/innerHeight,f=(session?1:zoomed())/Math.tan((a<1?76:58)*Math.PI/360),n=.05,r=90;return new Float32Array([f/a,0,0,0,0,f,0,0,0,0,(r+n)/(n-r),-1,0,0,2*r*n/(n-r),0])};
 function ray(e){const m=pose(me.yaw,me.pitch,me.p),P=proj(),x=(e.clientX/innerWidth*2-1)/P[0],y=(1-e.clientY/innerHeight*2)/P[5];return V.norm([m[0]*x+m[4]*y-m[8],m[1]*x+m[5]*y-m[9],m[2]*x+m[6]*y-m[10]])}
 const hitY=(d,y)=>{const t=(y-me.p[1])/d[1];return t>0&&t<14?[me.p[0]+d[0]*t,me.p[2]+d[2]*t]:null};
+const hitSnow=d=>{for(let t=.6;t<16;t+=.08){const x=me.p[0]+d[0]*t,y=me.p[1]+d[1]*t,z=me.p[2]+d[2]*t,h=snowAt(x,z);if(h!==null&&onSnow(x,z)&&y<h)return y>h-.35?[x,z]:null;if(y<0)return null}return null};
 canvas.onpointerdown=e=>{if(ptr)return;audio();canvas.focus();canvas.setPointerCapture(e.pointerId);ptr={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0};if(bino.on)return;const T=me.sit==='tub',w=hitY(ray(e),T?TUBY:0);ptr.stir=!!w&&(T?overTub(...w)&&me.p[1]<TUBY+.5:rim(me.p[0],me.p[2])<1&&rim(...w)<1&&reach(w)<REACH);stir.y=T?TUBY:0;if(ptr.stir)stir.to=w};
 const REACH=1.7,reach=w=>Math.hypot(w[0]-me.p[0],w[1]-me.p[2]),stir={to:null,p:null,up:0,yaw:0};
 canvas.onpointermove=e=>{if(!ptr||e.pointerId!==ptr.id)return;const dx=e.clientX-ptr.x,dy=e.clientY-ptr.y;ptr.x=e.clientX;ptr.y=e.clientY;ptr.moved+=Math.abs(dx)+Math.abs(dy);if(ptr.stir&&stir.y){const w=hitY(ray(e),TUBY);if(!w)return;const x=w[0]-TUB[0],z=w[1]-TUB[1],k=Math.min(1,.56/Math.hypot(x,z));stir.to=[TUB[0]+x*k,TUB[1]+z*k]}else if(ptr.stir){let w=hitY(ray(e),0);if(!w)return;const l=reach(w);if(l>REACH){const k=REACH/l;w=[me.p[0]+(w[0]-me.p[0])*k,me.p[2]+(w[1]-me.p[2])*k]}if(rim(...w)<.97)stir.to=w}else if(ptr.moved>6){const g=.0032/Math.pow(zoomed(),.9);me.yaw+=dx*g;me.pitch=clamp(me.pitch+dy*g,-1.4,1.4)}};
-canvas.onpointerup=canvas.onpointercancel=e=>{if(!ptr||e.pointerId!==ptr.id)return;if(ptr.moved<=6&&e.type==='pointerup'&&!bino.on){const d=ray(e),o=V.sub(pos(REST),me.p),t=o[0]*d[0]+o[1]*d[1]+o[2]*d[2];if(t>0&&t<5&&!walled([1.1,.5,4.2,1.4,.6,4.4],me.p)&&V.len(V.sub(o,d.map(v=>v*t)))<.13){setBino(true);ptr=null;return}const w=hitY(d,0),k=hitY(d,DECK),b=hitY(d,TUBY);if(b&&Math.hypot(b[0]-TUB[0],b[1]-TUB[1])<.72&&me.p[2]<6.6){if(me.sit!=='tub')sit('tub');else if(ring(b[0],b[1],.25))snd?.dip(b,.5,TUBY)}else if(w&&rim(...w)<.97&&me.p[2]<6.6){if(ring(w[0],w[1],.2))snd?.dip(w,.5);troop?.startle([w[0],0,w[1]],.3);if(!me.sit)go(w)}else if(k){if(me.sit){sit(false);me.after=k}else go(k)}}ptr=null;stir.to=null};
+canvas.onpointerup=canvas.onpointercancel=e=>{if(!ptr||e.pointerId!==ptr.id)return;if(ptr.moved<=6&&e.type==='pointerup'&&!bino.on){const d=ray(e),o=V.sub(pos(REST),me.p),t=o[0]*d[0]+o[1]*d[1]+o[2]*d[2];if(t>0&&t<5&&!walled([1.1,.5,4.2,1.4,.6,4.4],me.p)&&V.len(V.sub(o,d.map(v=>v*t)))<.13){setBino(true);ptr=null;return}const w=hitY(d,0),k=hitY(d,DECK),b=hitY(d,TUBY),n=hitSnow(d);if(n){if(me.sit){sit(false);me.after=n}else go(n)}else if(b&&Math.hypot(b[0]-TUB[0],b[1]-TUB[1])<.72&&me.p[2]<6.6){if(me.sit!=='tub')sit('tub');else if(ring(b[0],b[1],.25))snd?.dip(b,.5,TUBY)}else if(w&&rim(...w)<.97&&me.p[2]<6.6){if(ring(w[0],w[1],.2))snd?.dip(w,.5);troop?.startle([w[0],0,w[1]],.3);if(!me.sit)go(w)}else if(k){if(me.sit){sit(false);me.after=k}else go(k)}}ptr=null;stir.to=null};
 const go=w=>{const l=route(me.p,w);me.goal=l.shift()||null;me.route=l};
 // on a screen, dragging across water within arm's reach puts a hand in it
 function stirWater(dt){const s=stir;s.up+=((s.to&&ptr?.moved>2?0:1)-s.up)*(1-Math.exp(-dt*(s.to?16:7)));if(s.to){if(!s.p||s.up>.97)s.p=[...s.to];const k=1-Math.exp(-dt*20),dx=(s.to[0]-s.p[0])*k,dz=(s.to[1]-s.p[1])*k;s.p[0]+=dx;s.p[1]+=dz;
     const c=Math.cos(me.yaw),n=Math.sin(me.yaw);s.yaw+=(clamp((dx*c-dz*n)/Math.max(dt,.001)*.35,-.5,.5)-s.yaw)*(1-Math.exp(-dt*6))}
   if(!s.p||s.up>.97){if(s.h){snd?.swish('m',null,0);s.h=null}return}
-  const y=me.yaw-s.yaw*.6,f=V.norm([-Math.sin(y),-.27,-Math.cos(y)]),W=wrist(f,[-Math.sin(y)*.4,1,-Math.cos(y)*.4],V.add([s.p[0],(s.y||0)+s.up*.16+.022,s.p[1]],f,-.135));s.h||={};const v=Math.min(1,(s.h.v||0)*.5),t=time*1.3,c=[.12,.10,.12,.15,.2].map((b,i)=>clamp(b+v*.16+.05*Math.sin(t-i*.55)+s.up*.35,0,1));putHand('m','right',HD.right.bend(ease(s.h,c,dt)).map(m=>mmul(W,m)),dt,s.h)}
+  const y=me.yaw-s.yaw*.6,f=V.norm([-Math.sin(y),-.27,-Math.cos(y)]),W=wrist(f,[-Math.sin(y)*.4,1,-Math.cos(y)*.4],V.add([s.p[0],(s.y||0)+s.up*.20-.055,s.p[1]],f,-.135));s.h||={};const v=Math.min(1,(s.h.v||0)*.5),t=time*1.3,c=[.12,.10,.12,.15,.2].map((b,i)=>clamp(b+v*.16+.05*Math.sin(t-i*.55)+s.up*.35,0,1));putHand('m','right',HD.right.bend(ease(s.h,c,dt)).map(m=>mmul(W,m)),dt,s.h)}
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;keys.add(e.code);if(e.code==='KeyB')$('sit').click();if(e.code==='KeyF'&&!e.repeat)$('bino').click();if(e.code==='Escape'&&bino.on)setBino(false)});
 $('bino').onclick=()=>{audio();setBino(!bino.on)};$('zoom').onclick=()=>setZoom(bino.z<6?8:4);
 addEventListener('wheel',e=>{if(!bino.on||session||e.ctrlKey)return;e.preventDefault();setZoom(clamp(bino.z*Math.exp(-clamp(e.deltaY,-120,120)*.002),2.5,10))},{passive:false});
@@ -255,17 +282,21 @@ addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>key
 function sit(v){const was=me.sit;me.sit=v;$('tip').textContent=v==='tub'?'The wooden bath. Drag across the water to stir it. Drag higher up to look around.':v?'Drag across the water near you to run your hand through it. Drag higher up to look around.':TIP;$('sit').setAttribute('aria-pressed',v===true);$('tub').setAttribute('aria-pressed',v==='tub');me.route=[];me.after=null;if(v){me.goal=null;me.lead=me.p[2]>6.2?route(me.p,v==='tub'?[3.1,TUB[1]]:[.6,3.2]):[]}else{me.goal=was==='tub'?[2.7,TUB[1]]:[.6,3.6];me.lead=[]}}
 $('sit').onclick=()=>{audio();sit(me.sit!==true)};$('tub').onclick=()=>{audio();sit(me.sit==='tub'?false:'tub')};
 // footfalls: one each stride, by what lies underfoot
-let foot=null;function strides(p){if(!foot){foot={x:p[0],z:p[2],d:0,k:1};return}const l=Math.hypot(p[0]-foot.x,p[2]-foot.z);foot.x=p[0];foot.z=p[2];if(l>.4||inBath(p[0],p[2])||me.sit||rig.inTub){foot.d=0;return}foot.d+=l;if(foot.d<.64)return;foot.d=0;foot.k*=-1;const y=floor(p[0],p[2]);snd?.step([p[0]+foot.k*.08,y,p[2]],Math.abs(p[0])<3.8&&p[2]>1.7&&p[2]<12.1||troop?.boards([p[0],y,p[2]])?'wood':'snow')}
+let foot=null;function strides(p){if(!foot){foot={x:p[0],z:p[2],d:.5,k:1,fx:0,fz:-1};return}const dx=p[0]-foot.x,dz=p[2]-foot.z,l=Math.hypot(dx,dz);foot.x=p[0];foot.z=p[2];if(l>.4||inBath(p[0],p[2])||me.sit||rig.inTub){foot.d=0;return}
+  if(l>1e-4){const k=Math.min(1,l*9);foot.fx+=(dx/l-foot.fx)*k;foot.fz+=(dz/l-foot.fz)*k}foot.d+=l;const y=floor(p[0],p[2]),soft=onSnow(p[0],p[2])||p[2]>11.6&&way(p[0],p[2])!==null;if(foot.d<(soft?.52:.64))return;foot.d=0;foot.k*=-1;
+  const n=Math.hypot(foot.fx,foot.fz)||1,fx=foot.fx/n,fz=foot.fz/n,w=foot.k*.095,x=p[0]-fz*w+fx*.10,z=p[2]+fx*w+fz*.10,wood=Math.abs(p[0])<3.8&&p[2]>1.7&&p[2]<11.6&&!onSnow(p[0],p[2]);
+  if(!wood&&!(onDeck(x,z)||porch(x,z))){const t=foot.k*.14+(Math.random()-.5)*.08,c=Math.cos(t),s=Math.sin(t),h=onSnow(p[0],p[2]);stamp(x,z,h?snowAt(p[0],p[2]):y,fx*c-fz*s,fz*c+fx*s,.30,.112,h?.088+Math.random()*.02:.042,'boot')}
+  snd?.step([x,y,z],wood?'wood':'snow')}
 function walk(dt){
   const k=(a,b)=>keys.has(a)||keys.has(b)?1:0;let f=k('KeyW','ArrowUp')-k('KeyS','ArrowDown'),s=k('KeyD','')-k('KeyA','');me.yaw+=(k('ArrowLeft','KeyQ')-k('ArrowRight','KeyE'))*dt*1.5/zoomed();
-  if((f||s)&&me.sit)sit(false);const wet=inBath(me.p[0],me.p[2]),sp=(wet?.8:1.5)*dt;
-  if(me.sit&&me.lead?.length){const q=me.lead[0],x=q[0]-me.p[0],z=q[1]-me.p[2],l=Math.hypot(x,z),v=Math.min(l,1.5*dt);if(l<.05)me.lead.shift();else{me.p[0]+=x/l*v;me.p[2]+=z/l*v}me.p[1]+=(floor(me.p[0],me.p[2])+1.6-me.p[1])*(1-Math.exp(-dt*5));return}
-  if(me.sit==='tub'){const p=me.p,q=p[0]<3&&(Math.abs(p[2]-TUB[1])>.25)?[2.9,TUB[1]]:TUB,x=q[0]-p[0],z=q[1]-p[2],l=Math.hypot(x,z),d=Math.hypot(p[0]-TUB[0],p[2]-TUB[1]);if(l>.02){const v=Math.min(l,1.3*dt);p[0]+=x/l*v;p[2]+=z/l*v}p[1]+=((d>1.25?floor(p[0],p[2])+1.6:d>.35?2.02:TUBY+.40)-p[1])*(1-Math.exp(-dt*(d<.35?2.2:4)));if(d<.6&&p[1]<TUBY+.9){if(!me.wetTub){me.wetTub=true;snd?.dip(TUB,.9,TUBY);ring(TUB[0],TUB[1],.9,.2)}move('body',p[0]+.10,TUBY-.09+.018*Math.sin(time*1.5),p[2]+.05,.17,.05)}return}me.wetTub=false;
+  if((f||s)&&me.sit)sit(false);const wet=inBath(me.p[0],me.p[2]),sp=(wet?.8:onSnow(me.p[0],me.p[2])?1.05:1.5)*dt;
+  if(me.sit&&me.lead?.length){const q=me.lead[0],x=q[0]-me.p[0],z=q[1]-me.p[2],l=Math.hypot(x,z),v=Math.min(l,1.5*dt);if(l<.05)me.lead.shift();else{me.p[0]+=x/l*v;me.p[2]+=z/l*v}me.p[1]+=(floor(me.p[0],me.p[2])+EYE-me.p[1])*(1-Math.exp(-dt*5));return}
+  if(me.sit==='tub'){const p=me.p,q=p[0]<3&&(Math.abs(p[2]-TUB[1])>.25)?[2.9,TUB[1]]:TUB,x=q[0]-p[0],z=q[1]-p[2],l=Math.hypot(x,z),d=Math.hypot(p[0]-TUB[0],p[2]-TUB[1]);if(l>.02){const v=Math.min(l,1.3*dt);p[0]+=x/l*v;p[2]+=z/l*v}p[1]+=((d>1.25?floor(p[0],p[2])+EYE:d>.35?1.84:TUBY+.40)-p[1])*(1-Math.exp(-dt*(d<.35?2.2:4)));if(d<.6&&p[1]<TUBY+.9){if(!me.wetTub){me.wetTub=true;snd?.dip(TUB,.9,TUBY);ring(TUB[0],TUB[1],.9,.2)}move('body',p[0]+.10,TUBY-.09+.018*Math.sin(time*1.5),p[2]+.05,.17,.05)}return}me.wetTub=false;
   if(me.sit){const x=SEAT[0]-me.p[0],z=SEAT[1]-me.p[2],l=Math.hypot(x,z);if(l>.02){const v=Math.min(l,1.3*dt);me.p[0]+=x/l*v;me.p[2]+=z/l*v;if(wet&&!sim)ring(me.p[0],me.p[2],.12)}if(wet)move('body',me.p[0],-.1,me.p[2],.15,.05);me.p[1]+=(.50-me.p[1])*(1-Math.exp(-dt*(l<1.2?2.2:.6)));return}
   let moved=0;if(f||s){me.goal=me.after=null;const l=Math.hypot(f,s),v=sp/l,c=Math.cos(me.yaw),n=Math.sin(me.yaw);if(step(me.p,me.p[0]+(-n*f+c*s)*v,me.p[2]+(-c*f-n*s)*v))moved=1}
   else if(me.goal){const x=me.goal[0]-me.p[0],z=me.goal[1]-me.p[2],l=Math.hypot(x,z),v=Math.min(l,sp);if(l<.06||!step(me.p,me.p[0]+x/l*v,me.p[2]+z/l*v)){me.goal=l<.3&&me.route?.shift()||null;if(!me.goal&&me.after){const w=me.after;me.after=null;go(w)}}else moved=1}
   if(wet)move('body',me.p[0],-.1,me.p[2],.15,.05);if(moved&&wet){me.wake=(me.wake||0)+sp;if(me.wake>.28){me.wake=0;if(!sim)ring(me.p[0],me.p[2],.14);snd?.dip([me.p[0],me.p[2]],.35)}}
-  me.p[1]+=(floor(me.p[0],me.p[2])+1.6-me.p[1])*(1-Math.exp(-dt*5))}
+  me.p[1]+=(floor(me.p[0],me.p[2])+EYE-me.p[1])*(1-Math.exp(-dt*5))}
 
 // ---------- sound ----------
 let ac=null,snd=null,sound=true;
@@ -282,13 +313,13 @@ function readHands(frame,dt,head){
     if(J){if(putHand(side,side,J,dt,h)&&h.v>.25&&time>(h.next||0)){h.next=time+.07;h.buzz(clamp(h.v*.12,.03,.25),25)}}else snd?.swish(side,null,0);
     holdBino(s,h,J,frame,M);const b=s.gamepad?.buttons||[],a=!!(b[4]?.pressed||s.hand&&h.pinch&&!h.near&&bino.by!==s);if(a&&!h.b[0]){const p=pos(head),d=Math.hypot(p[0]-TUB[0],p[2]-TUB[1]);if(rig.to)rig.to=null;else if(inTub(p[0],p[2])){rig.to=[3.75,TUB[1]]}else if(d<1.9){rig.to=[...TUB]}else rig.down=!rig.down}h.b=[a];h.out=b[5]?.pressed?(h.out||0)+dt:0;if(h.out>.8){const z=session;h.out=-99;setTimeout(()=>z.end())}
     const ax=s.gamepad?.axes||[],x=ax[2]||0,y=ax[3]||0;
-    if(!s.hand&&s.handedness==='left'&&Math.hypot(x,y)>.15){rig.to=null;const f=fwd(head),l=Math.hypot(f[0],f[2])||1,fx=f[0]/l,fz=f[2]/l,p=pos(head),v=(inBath(p[0],p[2])?.8:1.5)*dt,r=[...p];step(r,p[0]+(-fx*y-fz*x)*v,p[2]+(-fz*y+fx*x)*v);rig.p[0]+=r[0]-p[0];rig.p[2]+=r[2]-p[2]}
+    if(!s.hand&&s.handedness==='left'&&Math.hypot(x,y)>.15){rig.to=null;const f=fwd(head),l=Math.hypot(f[0],f[2])||1,fx=f[0]/l,fz=f[2]/l,p=pos(head),v=(inBath(p[0],p[2])?.8:onSnow(p[0],p[2])?1.05:1.5)*dt,r=[...p];step(r,p[0]+(-fx*y-fz*x)*v,p[2]+(-fz*y+fx*x)*v);rig.p[0]+=r[0]-p[0];rig.p[2]+=r[2]-p[2]}
     if(!s.hand&&s.handedness==='right'){if(Math.abs(x)>.7&&!h.turned){h.turned=true;const a=-Math.sign(x)*Math.PI/6,p=pos(head),c=Math.cos(a),n=Math.sin(a),dx=rig.p[0]-p[0],dz=rig.p[2]-p[2];rig.p[0]=p[0]+c*dx+n*dz;rig.p[2]=p[2]-n*dx+c*dz;rig.yaw+=a}if(Math.abs(x)<.4)h.turned=false}
     return h})}
 const layer=(s,k)=>{const l=new XRWebGLLayer(s,gl,{antialias:true,depth:true,alpha:false,framebufferScaleFactor:k});try{l.fixedFoveation=1}catch{}s.updateRenderState({baseLayer:l,depthNear:.05,depthFar:90})};
 $('vr').onclick=async()=>{audio();try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking']});
     await gl.makeXRCompatible?.();layer(s,SHARP[0]);level=0;watch.t=0;watch.n=0;watch.skip=1500;try{const f=[...(s.supportedFrameRates||[])].filter(x=>x>=72).sort((a,b)=>a-b)[0];if(f)s.updateTargetFrameRate(f)?.catch?.(()=>{})}catch{}
-    rig.tall=0;try{refSpace=await s.requestReferenceSpace('local-floor')}catch{refSpace=await s.requestReferenceSpace('local');rig.tall=1.6}
+    rig.tall=0;try{refSpace=await s.requestReferenceSpace('local-floor')}catch{refSpace=await s.requestReferenceSpace('local');rig.tall=EYE}rig.top=-9
     session=s;rig.p=[0,DECK,7.5];rig.to=null;rig.inTub=false;rig.yaw=0;rig.sit=0;rig.down=false;hands=[];setBino(false);bino.k=0;bino.yaw=null;bino.by=null;last=0;slow=0;
     s.addEventListener('selectstart',e=>{const h=hands.find(h=>h.src===e.inputSource);if(h)h.pinch=true});s.addEventListener('selectend',e=>{const h=hands.find(h=>h.src===e.inputSource);if(h)h.pinch=false});
     s.addEventListener('end',()=>{session=null;hands=[];bino.m=REST;bino.by=null;setBino(false);bino.k=0;shown.length=0;for(const k of['left','right'])snd?.swish(k,null,0);last=0;requestAnimationFrame(loop)});s.requestAnimationFrame(xrLoop)}catch(e){console.error(e);$('tip').textContent='VR did not start. Allow VR for this page and try again.'}};
@@ -314,6 +345,8 @@ function loop(now){
   strides(pos(cam));snd?.listen(cam);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);drawView(cam,proj(),null,0,0,w,h)}
 function xrLoop(now,frame){
   const s=frame.session;if(s!==session)return;s.requestAnimationFrame(xrLoop);const ms=last?now-last:16,dt=tick(now);if(s.visibilityState==='hidden'){last=0;return}guard(s,ms);if(!ready||s!==session)return;const vp=frame.getViewerPose(refSpace);if(!vp)return;
+  // you are 5 ft tall here, whatever your own height: the tallest you have stood so far counts as standing straight. Bending and reaching stay your own
+  const hy=vp.transform.matrix[13];if(rig.top<-5){rig.top=hy;rig.tall=EYE-hy}else{rig.top=Math.max(rig.top,hy);rig.tall+=(EYE-rig.top-rig.tall)*(1-Math.exp(-dt*3))}
   const head=mmul(rigM(),vp.transform.matrix),p=pos(head);shown.length=0;readHands(frame,dt,head);carryBino(head,dt);lookThrough(dt);if(bino.k>0)shown.length=0;if(rim(p[0],p[2])<.95)move('body',p[0],-.1,p[2],.15,.05);
   if(rig.to){const x=rig.to[0]-p[0],z=rig.to[1]-p[2],l=Math.hypot(x,z),v=Math.min(l,1.1*dt);if(l<.04)rig.to=null;else{rig.p[0]+=x/l*v;rig.p[2]+=z/l*v}} // A or X beside the wooden bath carries you in or out of it
   const tub=inTub(p[0],p[2]);if(tub!==rig.inTub){rig.inTub=tub;rig.down=tub;if(tub){snd?.dip(TUB,.9,TUBY);ring(TUB[0],TUB[1],.9,.2);hands.forEach(h=>h.buzz(.35,60))}}if(tub)move('body',p[0],TUBY-.09+.018*Math.sin(time*1.5),p[2],.17,.05);monkeys(dt,p);flow(dt);strides(p);snd?.listen(head);
