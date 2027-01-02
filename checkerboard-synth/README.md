@@ -11,11 +11,20 @@ A VR keyboard you play with your hands, standing on a huge checkerboard plane wi
 | | How |
 |---|---|
 | Bare hands in VR | Press the keys and the touch screen with your fingertips. Faster is louder |
-| Controllers in VR | You hold two mallets. Grip holds notes, left stick moves, right stick turns |
+| Controllers in VR | Your hands point with one finger. Trigger opens the whole hand, grip holds notes. Mallets are an option in Setup |
 | Computer | Click, or A to ' on the keyboard. Z and X change octave, Space holds notes, left and right arrows change preset |
 | Phone | Tap |
 
-The screen has every preset, eight sliders (Tone, Attack, Release, Wobble, Chorus, Echo, Reverb, Volume), octave, Hold, and Lower and Raise. In VR the keys set themselves to your height when you start, sitting or standing.
+The screen has three pages. **Sounds** has every preset and eight sliders. **Songs** has the tunes. **Setup** changes how many keys there are (five notes to five octaves), their size, what flies out (music notes, balls or nothing), hands or mallets, and your height. Thumbsticks are locked at first, so a drifting stick can't move you. In VR the keys set themselves to your height when you start, sitting or standing.
+
+## Songs
+
+Notes fall down the screen onto the keys, and the next key lights up yellow.
+
+- **Wait for me** stops until you press the right key, **Keep time** doesn't, and **Listen** plays by itself. **Music box** plays it as a music box.
+- **Next part** picks which instrument you play. The rest plays along.
+- Ten tunes are built in, all old enough to be out of copyright.
+- **Add a MIDI** on the web page (or drop a file on it) adds your own. Inside Claude they are saved to your private storage, so they show up on your headset too. Anywhere else they stay in that browser.
 
 ## Running it
 

@@ -13,10 +13,10 @@ const O=[
  {t:'k',a:[1.6,3.8],p:[-8.6,1.9,-5.2],c:0xf26b8a},{t:'k',a:[2.6,6],p:[20,3,-9],c:0x3c6fd1},
  {t:'s',a:[1.5],p:[7,1.5,5.5],c:0,m:1},{t:'b',a:[3,3,3],p:[-8,1.5,7],c:0xe8412f},{t:'s',a:[2.4],p:[1,2.4,13],c:0x3c6fd1},{t:'c',a:[1.4,2.4],p:[11,1.2,-1],c:0x8f5bd0},{t:'s',a:[.6],p:[2.9,.6,-4.1],c:0,m:1},
 ];
-// the instrument, only for its shadow on the floor
+// the instrument: its shadow is kept apart, as a darkening, so it can change width with the keyboard
 const KEYS=[{t:'b',a:[1.02,.12,.42],p:[0,.92,-.52],c:0x555555},...[[-.44,-.38],[.44,-.38],[-.44,-.66],[.44,-.66]].map(([x,z])=>({t:'c',a:[.022,.88],p:[x,.44,z],c:0x555555}))];
-const lin=h=>{const c=new T.Color(h||0xcccccc);return[c.r,c.g,c.b]}, all=[...O,...KEYS].map(o=>({...o,C:lin(o.c),R2:(o.t=='s'?o.a[0]:o.t=='b'?Math.hypot(...o.a)/2:Math.hypot(o.a[0],o.a[1]/2))**2}));
-const N=[0,0,0]; let H=null;
+const lin=h=>{const c=new T.Color(h||0xcccccc);return[c.r,c.g,c.b]}, prep=l=>l.map(o=>({...o,C:lin(o.c),R2:(o.t=='s'?o.a[0]:o.t=='b'?Math.hypot(...o.a)/2:Math.hypot(o.a[0],o.a[1]/2))**2}));
+let all=prep(isMainThread||!workerData.body?O:KEYS);const N=[0,0,0]; let H=null;
 function hit(ox,oy,oz,dx,dy,dz,any){let best=1e9;H=null;
  for(const o of all){const [px,py,pz]=o.p,X=ox-px,Y=oy-py,Z=oz-pz,a=o.a,bb=X*dx+Y*dy+Z*dz,cc=X*X+Y*Y+Z*Z-o.R2;if(cc>0&&(bb>0||bb*bb<cc))continue;let t=-1,nx=0,ny=0,nz=0;
   if(o.t=='s'){const b=X*dx+Y*dy+Z*dz,d=b*b-(X*X+Y*Y+Z*Z-a[0]*a[0]);if(d<0)continue;t=-b-Math.sqrt(d);if(t>1e-3){nx=(X+t*dx)/a[0];ny=(Y+t*dy)/a[0];nz=(Z+t*dz)/a[0]}}
@@ -44,9 +44,9 @@ function light(x,y,z,n,ns,nh){const out=[0,0,0],e=.004;x+=n[0]*e;y+=n[1]*e;z+=n[
 const enc=v=>Math.max(0,Math.min(255,Math.round(Math.sqrt(v/2)*255)));
 const tmp=isMainThread&&fs.mkdtempSync(os.tmpdir()+'/bake-');
 // floor rows are shared out between the processor's cores
-function rows({size,cx,cz,px,ns,nh,w,W}){const b=[];for(let j=w;j<px;j+=W){const row=Buffer.alloc(px*3);for(let i=0;i<px;i++){const L=light(cx+((i+.5)/px-.5)*size,0,cz+((j+.5)/px-.5)*size,[0,1,0],ns,nh);for(let k=0;k<3;k++)row[i*3+k]=enc(L[k])}b.push([j,row])}return b}
-async function floor(name,size,cx,cz,px,ns,nh){const b=Buffer.alloc(px*px*3),W=os.cpus().length;
- await Promise.all([...Array(W).keys()].map(w=>new Promise((ok,no)=>new Worker(new URL(import.meta.url),{workerData:{size,cx,cz,px,ns,nh,w,W}}).on('message',m=>{for(const[j,r]of m)b.set(r,j*px*3);ok()}).on('error',no))));
+function rows({size,cx,cz,px,ns,nh,w,W,body}){const open=light(40,0,40,[0,1,0],64,4096)[1];const b=[];for(let j=w;j<px;j+=W){const row=Buffer.alloc(px*3);for(let i=0;i<px;i++){const L=light(cx+((i+.5)/px-.5)*size,0,cz+((j+.5)/px-.5)*size,[0,1,0],ns,nh);for(let k=0;k<3;k++)row[i*3+k]=body?Math.min(255,L[1]/open*255):enc(L[k])}b.push([j,row])}return b}
+async function floor(name,size,cx,cz,px,ns,nh,body){const b=Buffer.alloc(px*px*3),W=os.cpus().length;
+ await Promise.all([...Array(W).keys()].map(w=>new Promise((ok,no)=>new Worker(new URL(import.meta.url),{workerData:{size,cx,cz,px,ns,nh,w,W,body}}).on('message',m=>{for(const[j,r]of m)b.set(r,j*px*3);ok()}).on('error',no))));
  fs.writeFileSync(`${tmp}/${name}.ppm`,Buffer.concat([Buffer.from(`P6 ${px} ${px} 255\n`),b]));
  execFileSync('python3',['-c','import sys;from PIL import Image,ImageFilter as F;Image.open(sys.argv[1]).filter(F.GaussianBlur(1.1)).save(sys.argv[2],quality=90,subsampling=0)',`${tmp}/${name}.ppm`,`${tmp}/${name}.jpg`]);
  return'data:image/jpeg;base64,'+fs.readFileSync(`${tmp}/${name}.jpg`).toString('base64')}
@@ -57,7 +57,7 @@ const objs=O.map(o=>{const r={t:o.t,a:o.a,p:o.p,c:o.c};if(o.m){r.m=1;return r}
  const g=geo(o),P=g.attributes.position,Q=g.attributes.normal,b=Buffer.alloc(P.count*3);
  for(let i=0;i<P.count;i++){const L=light(P.getX(i)+o.p[0],Math.max(.01,P.getY(i)+o.p[1]),P.getZ(i)+o.p[2],[Q.getX(i),Q.getY(i),Q.getZ(i)],32,384);for(let k=0;k<3;k++)b[i*3+k]=enc(L[k])}
  r.v=b.toString('base64');return r});
-const data={sun:SUN,farSize:64,nearSize:5,near:await floor('near',5,0,-.5,512,48,160),far:await floor('far',64,0,-4,1024,24,96),objs};
+const data={sun:SUN,farSize:64,nearSize:5,near:await floor('near',5,0,-.5,512,48,128),shade:await floor('shade',2.5,0,-.52,384,64,160,true),far:await floor('far',64,0,-4,1024,24,96),objs};
 console.timeEnd('bake');
 const s=fs.readFileSync(page,'utf8');
 fs.writeFileSync(page,s.replace(/(<script id="baked" type="application\/json">)[^]*?(<\/script>)/,(_,a,b)=>a+JSON.stringify(data)+b));
