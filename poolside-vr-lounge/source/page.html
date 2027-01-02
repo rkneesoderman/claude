@@ -18,6 +18,7 @@ button:hover{background:#d6cfb4}button:focus-visible{outline:3px solid var(--acc
 #st{font-size:14px;margin:10px 0 0}
 details{margin-top:8px;font-size:14px}summary{cursor:pointer;font-weight:600}ul{margin:6px 0 0;padding-left:18px}
 #hide{position:absolute;top:8px;right:8px;font-size:14px;background:none}
+#mute{position:fixed;right:16px;top:16px;width:48px;height:48px;padding:0;display:grid;place-items:center;border-radius:24px}#mute .off,#mute[aria-pressed=true] .on{display:none}#mute[aria-pressed=true] .off{display:inline}
 #show{position:fixed;left:16px;bottom:16px;display:none}
 </style></head><body>
 <canvas id="c" aria-label="3D view of the pool hall and water tank"></canvas>
@@ -47,6 +48,7 @@ details{margin-top:8px;font-size:14px}summary{cursor:pointer;font-weight:600}ul{
 <li>Things to do: tap Play on the tablet, or use the buttons above. Tap one again to put it away. The last button changes with the room. Frame rate is in the Play menu too.</li>
 <li>Computer: drag the tank to slosh it, drag anywhere else to look around, click the tablet and type. In a game, click to throw, launch or tap; hold and drag to draw, blow bubbles or move the arm.</li></ul></details></div>
 <button id="show">Menu</button>
+<button id="mute" aria-pressed="false" aria-label="Mute the sound"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
 <input id="vrfield" autocomplete="off" tabindex="-1" aria-hidden="true">
 <script id="simsrc" type="text/plain">
 /*SIM*/
