@@ -6,17 +6,19 @@ A place to sit and relax in VR. You're in a chair, with a glass tank of water yo
 
 **18 rooms:** Pool hall, Level 0, Level 1, Flooded Windows, Waterslides, Blue Arches, The Train, Travel Bus, Empty Mall, The Flight, Airport, Dark Suburbs, Ray Lab, DORFic, Dark Aero, Aqua Aero, Frutiger Metro and Frutiger Aero.
 
-- **The Train** is a 47 km loop with five stops, a valley in Japan, screen games, outside views and a cab you can drive from.
-- **Travel Bus** is a 25 km road trip with Cry Man driving: a city, a suspension bridge, a beach town, rainy mountains, a Level 0 tunnel, a diner, desert and a night drive back. It has screen games, five views, a driver's seat, and a can of Tears of Lemon you can pick up and drink. It never runs out.
+- **The Train** is a 47 km loop with five stops, villages and farms, a terraced hill farm, a valley in Japan, trips through the Poolrooms and Level 0, nine screen games, outside views and a cab you can drive from.
+- **Travel Bus** is a 25 km road trip with Cry Man driving: a city, a suspension bridge, a beach town, rainy mountains, a tunnel through Level 0 and the Poolrooms, a diner, desert and a night drive back. It has the same nine games, five views, a driver's seat, and a can of Tears of Lemon you can pick up and drink. It never runs out.
 - **The Flight** is a window seat from the gate to landing, about 14 minutes, over the same city and countryside.
 
 ![Japan on the train line](japan.jpg)
 
 ![The Travel Bus](travel-bus.jpg)
 
-You can skip to any part of the train, bus or plane ride: press Skip ahead on the seat screen, point at the line on its map, or use the buttons on the page. Japan is on the train.
+You can skip to any part of the train, bus or plane ride: press Skip on the seat screen, point at the line on its map, or use the buttons on the page. Japan is on the train.
 
-![Lemonade, the train map and skipping](lemonade-and-skipping.jpg)
+![The seat screen and the nine games](seat-screen.jpg)
+
+![Level 0, the Poolrooms and the countryside on the rides](rides.jpg)
 
 ## Running it
 
@@ -42,7 +44,11 @@ Then open `http://localhost:8000` on that computer. It needs the internet once, 
 | `source/assets.json` | The first room and shared pictures, packed as text |
 | `source/build.py` | Puts those four together into `index.html` |
 | `source/rooms/` | Scripts that model the still rooms and work out their lighting |
+| `source/halls/` | The floor plans of Level 0 and the Poolrooms on the rides, and their lighting |
+| `source/mksounds.py`, `source/places.py` | Pack the sounds and the seat screen's pictures |
 | `source/world/` | Scripts that model the plane, train, airport, city and railway, the valley in Japan, the bus and its road trip, and the detailed props in the older rooms |
+
+The sounds are recordings by other people: [SOUNDS.md](SOUNDS.md) says who. [PROGRESS.md](PROGRESS.md) says what was done last and how each part is made.
 
 To change how something works, edit `source/main.js` and run `python3 source/build.py`.
 
