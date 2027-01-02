@@ -56,7 +56,7 @@ for n,(o,fire,about) in made.items():
     for im in I:im.pack()
     bpy.data.libraries.write(f'{d}/{n}.blend',{o,*fire},compress=True)
     # its picture, out in the same winter light
-    s=hi-lo;bpy.ops.mesh.primitive_plane_add(size=60,location=(0,0,.012 if s.z<3 else .5));g=vl.objects.active;g.data.materials.append(bpy.data.materials['snow']);cam=bpy.data.cameras.new('c');co=bpy.data.objects.new('c',cam);bpy.context.collection.objects.link(co);sc.camera=co;cam.lens=55
-    r=s.length;co.location=(r*.55,-r*1.25,s.z*.55+r*.28);co.rotation_euler=(V((0,0,s.z*.46))-co.location).to_track_quat('-Z','Y').to_euler();C.samples=40;C.use_denoising=True;sc.render.resolution_x=1200;sc.render.resolution_y=900;sc.view_settings.view_transform='AgX';sc.view_settings.exposure=1.1
+    s=hi-lo;bpy.ops.mesh.primitive_plane_add(size=60,location=(0,0,.012 if s.z<3 else .5));g=vl.objects.active;w=bpy.data.materials.new('floor');w.use_nodes=True;w.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.8,.83,.87,1);w.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=.9;g.data.materials.append(w);cam=bpy.data.cameras.new('c');co=bpy.data.objects.new('c',cam);bpy.context.collection.objects.link(co);sc.camera=co;cam.lens=55
+    r=s.length;co.location=(r*.72,-r*1.72,s.z*.55+r*.42);co.rotation_euler=(V((0,0,s.z*.46))-co.location).to_track_quat('-Z','Y').to_euler();C.samples=40;C.use_denoising=True;sc.render.resolution_x=1200;sc.render.resolution_y=900;sc.view_settings.view_transform='AgX';sc.view_settings.exposure=1.1
     sc.render.filepath=f'{d}/{n}_preview.png';bpy.ops.render.render(write_still=True);bpy.data.objects.remove(g);bpy.data.objects.remove(co)
     open(f'{d}/about.json','w').write(json.dumps(dict(name=n,about=about,metres=[round(v,2) for v in s],faces=len(o.data.polygons),texture=f'{SZ}x{SZ} colour, roughness, normal'),indent=1));print('made',n,len(o.data.polygons),flush=True)
