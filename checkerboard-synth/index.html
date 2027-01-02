@@ -465,31 +465,38 @@ function tip(id,p,r,dt,buzz){let t=tips.get(id);if(!t){t={key:null,y:null,inS:fa
 function dropTip(id){const t=tips.get(id);if(t){if(t.key)lift(t.key,id);grab.delete(id);tips.delete(id)}}
 
 /* ---- hands and controllers ---- */
-const skin=new THREE.MeshStandardMaterial({color:0xf4e9dc,roughness:.55}),F=['thumb','index-finger','middle-finger','ring-finger','pinky-finger'];
+const skin=new THREE.MeshStandardMaterial({color:0x62b6f2,roughness:.75,emissive:0x2a6ea6,emissiveIntensity:.35}),F=['thumb','index-finger','middle-finger','ring-finger','pinky-finger'];
 const chains=F.map((f,i)=>['wrist',...(i?['metacarpal','phalanx-proximal','phalanx-intermediate','phalanx-distal','tip']:['metacarpal','phalanx-proximal','phalanx-distal','tip']).map(j=>f+'-'+j)]);
-const showTool=H=>{H.mal.visible=!!H.src&&!H.src.hand&&set.ctl=='Mallets';H.js.visible=H.bs.visible=false;for(const id of[...tips.keys()])if(id.startsWith(H.i+':'))dropTip(id)};
-const hands=[0,1].map(i=>{const h=R.xr.getHand(i),c=R.xr.getController(i);rig.add(h,c);const js=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,10),skin,32),bs=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,10,1,true),skin,32);js.frustumCulled=bs.frustumCulled=false;js.visible=bs.visible=false;scene.add(js,bs);
+// soft cartoon gloves: one round palm, a white cuff, and smooth fingers of one thickness
+const FAT=[.0122,.0112,.0116,.011,.0098],palmG=new THREE.SphereGeometry(1,32,22);{const p=palmG.attributes.position,f=v=>Math.sign(v)*Math.pow(Math.abs(v),.72);for(let i=0;i<p.count;i++)p.setXYZ(i,f(p.getX(i)),p.getY(i),f(p.getZ(i)));palmG.computeVertexNormals()}
+const cuffG=new THREE.TorusGeometry(.021,.0105,14,32),cuffM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8});
+const showTool=H=>{H.palm.visible=H.cuff.visible=false;H.mal.visible=!!H.src&&!H.src.hand&&set.ctl=='Mallets';H.js.visible=H.bs.visible=false;for(const id of[...tips.keys()])if(id.startsWith(H.i+':'))dropTip(id)};
+const hands=[0,1].map(i=>{const h=R.xr.getHand(i),c=R.xr.getController(i);rig.add(h,c);const js=new THREE.InstancedMesh(new THREE.SphereGeometry(1,12,10),skin,32),bs=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,10,1,true),skin,32);js.frustumCulled=bs.frustumCulled=false;js.visible=bs.visible=false;const palm=new THREE.Mesh(palmG,skin),cuff=new THREE.Mesh(cuffG,cuffM);palm.visible=cuff.visible=false;palm.matrixAutoUpdate=cuff.matrixAutoUpdate=false;palm.frustumCulled=cuff.frustumCulled=false;scene.add(js,bs,palm,cuff);
   const mal=new THREE.Group(),st=new THREE.Mesh(new THREE.CylinderGeometry(.004,.005,.24,10).rotateX(Math.PI/2),mat(0xd9b27a,.5)),end=new THREE.Mesh(new THREE.SphereGeometry(.011,18,14),mat(i?0x3c6fd1:0xe8412f,.5));st.position.z=-.09;end.position.z=-.21;mal.add(st,end);mal.visible=false;c.add(mal);
-  const H={i,h,c,js,bs,mal,end,src:null,turned:false,open:0};c.addEventListener('connected',e=>{H.src=e.data;showTool(H)});c.addEventListener('disconnected',()=>{H.src=null;mal.visible=js.visible=bs.visible=false;grips.delete(i);syncHold();for(const id of[...tips.keys()])if(id.startsWith(i+':'))dropTip(id)});return H});
+  const H={i,h,c,js,bs,palm,cuff,mal,end,src:null,turned:false,open:0};c.addEventListener('connected',e=>{H.src=e.data;showTool(H)});c.addEventListener('disconnected',()=>{H.src=null;mal.visible=js.visible=bs.visible=palm.visible=cuff.visible=false;grips.delete(i);syncHold();for(const id of[...tips.keys()])if(id.startsWith(i+':'))dropTip(id)});return H});
 const a=new V3(),b=new V3(),up=new V3(0,1,0),Q=new THREE.Quaternion(),O4=new THREE.Matrix4();
 // hand shape for controllers, for a right hand pointing forward: [x, y, z, radius] from the knuckle to the tip, curled and stretched out
 const SHAPE=F.map((f,n)=>{if(!n)return[[[-.022,-.012,.055,.013],[-.036,-.022,.022,.0115],[-.03,-.034,-.002,.0095],[-.018,-.04,-.018,.0085]],[[-.024,-.012,.055,.013],[-.044,-.02,.022,.0115],[-.056,-.028,-.008,.0095],[-.064,-.036,-.03,.0085]]];
   const x=-.026+(n-1)*.0185,l=[0,1,1.08,1,.82][n],o=[[x*.6,-.004,.05,.0125],[x,0,-.002,.0108],[x*1.12-.001,-.003,-.002-.043*l,.0092],[x*1.24-.002,-.014,-.002-.068*l,.0082],[x*1.34-.003,-.029,-.002-.085*l,.0075]];
-  return[n==1?o:[o[0],o[1],[x,-.03,-.03*l,.0092],[x,-.05,-.008,.0082],[x,-.042,.012,.0075]],o]});
+  return n==1?[o,o]:[[o[0],o[1],[x,-.022,-.026*l],[x,-.038,-.006],[x,-.034,.012]],o.map((p,i)=>[p[0],p[1]+[0,0,.005,.012,.018][i],p[2]])]});
 const jp=new V3(),jm={};
-function drawHand(H,at){let nj=0,nb=0;for(const ch of chains){let pr=0;ch.forEach((n,i)=>{const r=at(n,b);H.js.setMatrixAt(nj++,O4.makeScale(r,r,r).setPosition(b));if(i){const l=a.distanceTo(b),w=Math.min(r,pr);Q.setFromUnitVectors(up,s3.subVectors(b,a).divideScalar(l||1));H.bs.setMatrixAt(nb++,O4.compose(jp.addVectors(a,b).multiplyScalar(.5),Q,s3.set(w,l,w)))}a.copy(b);pr=r})}
-  H.js.count=nj;H.bs.count=nb;H.js.instanceMatrix.needsUpdate=H.bs.instanceMatrix.needsUpdate=true}
+const hw=new V3(),hi1=new V3(),hp=new V3(),hx=new V3(),hy=new V3(),hz=new V3(),hc=new V3();
+function drawHand(H,at){let nj=0,nb=0;chains.forEach((ch,n)=>{const r=FAT[n];ch.slice(n?2:1).forEach((name,i)=>{at(name,b);H.js.setMatrixAt(nj++,O4.makeScale(r,r,r).setPosition(b));if(i){const l=a.distanceTo(b);Q.setFromUnitVectors(up,s3.subVectors(b,a).divideScalar(l||1));H.bs.setMatrixAt(nb++,O4.compose(jp.addVectors(a,b).multiplyScalar(.5),Q,s3.set(r,l,r)))}a.copy(b)})});
+  H.js.count=nj;H.bs.count=nb;H.js.instanceMatrix.needsUpdate=H.bs.instanceMatrix.needsUpdate=true;
+  at('wrist',hw);at('index-finger-phalanx-proximal',hi1);at('pinky-finger-phalanx-proximal',hp);hc.addVectors(hi1,hp).multiplyScalar(.5);hz.subVectors(hw,hc);const len=hz.length();hz.normalize();hx.subVectors(hi1,hp);const wid=hx.length();hx.addScaledVector(hz,-hx.dot(hz)).normalize();hy.crossVectors(hz,hx);
+  O4.makeBasis(hx,hy,hz);H.cuff.matrix.copy(O4).scale(s3.set(1.12,.82,1)).setPosition(hw);H.palm.matrix.copy(O4).scale(s3.set(wid/2+.0125,.0175,len/2+.008)).setPosition(hc.addScaledVector(hz,len/2-.002));
+  H.palm.visible=H.cuff.visible=true;H.palm.matrixWorldNeedsUpdate=H.cuff.matrixWorldNeedsUpdate=true}
 function stepHands(dt){for(const H of hands){const s=H.src;if(!s)continue;
-  if(s.hand){const J=H.h.joints,ok=J['wrist']&&J['index-finger-tip']&&H.h.visible&&J['wrist'].visible;H.js.visible=H.bs.visible=!!ok;if(!ok){F.forEach(f=>dropTip(H.i+':'+f));continue}
+  if(s.hand){const J=H.h.joints,ok=J['wrist']&&J['index-finger-tip']&&H.h.visible&&J['wrist'].visible;H.js.visible=H.bs.visible=!!ok;if(!ok){H.palm.visible=H.cuff.visible=false;F.forEach(f=>dropTip(H.i+':'+f));continue}
     H.h.updateMatrixWorld(true);drawHand(H,(n,o)=>{o.setFromMatrixPosition(J[n].matrixWorld);return(J[n].jointRadius||.008)*.95});
-    for(const f of F){const j=J[f+'-tip'];tip(H.i+':'+f,b.setFromMatrixPosition(j.matrixWorld),clamp(j.jointRadius||.007,.004,.01),dt)}}
+    for(const f of F){const j=J[f+'-tip'];tip(H.i+':'+f,b.setFromMatrixPosition(j.matrixWorld),FAT[F.indexOf(f)]*.9,dt)}}
   else{const gp=s.gamepad,buzz=(p,ms)=>{gp?.hapticActuators?.[0]?.pulse?.(p,ms)};
     if(set.ctl=='Mallets'){H.end.updateWorldMatrix(true,false);tip(H.i+':m',b.setFromMatrixPosition(H.end.matrixWorld),.011,dt,buzz)}
-    else{H.c.updateWorldMatrix(true,false);H.js.visible=H.bs.visible=H.c.visible;const sg=s.handedness=='left'?-1:1,want=gp?.buttons[0]?.value>.4?1:0;H.open+=(want-H.open)*Math.min(1,dt*16);
+    else{H.c.updateWorldMatrix(true,false);H.js.visible=H.bs.visible=H.c.visible;const sg=s.handedness=='left'?-1:1,want=1-Math.max(gp?.buttons[0]?.value||0,gp?.buttons[1]?.value||0);H.open+=(want-H.open)*Math.min(1,dt*16);
       chains.forEach((ch,n)=>ch.forEach((nm,i)=>{if(!i)return;const u=SHAPE[n][0][i-1],v=SHAPE[n][1][i-1],e=H.open;jm[nm]=[...u.map((c,k)=>c+(v[k]-c)*e)]}));jm.wrist=[0,-.006,.098,.021];
-      drawHand(H,(n,o)=>{const c=jm[n];o.set(c[0]*sg,c[1],c[2]).applyMatrix4(H.c.matrixWorld);return c[3]});
-      F.forEach((f,n)=>{if(n==1||H.open>.9){const c=jm[f+'-tip'];tip(H.i+':'+f,b.set(c[0]*sg,c[1],c[2]).applyMatrix4(H.c.matrixWorld),c[3],dt,buzz)}else dropTip(H.i+':'+f)})}
-    if(gp){const g=!!gp.buttons[1]?.pressed;if(g!=grips.has(H.i)){g?grips.add(H.i):grips.delete(H.i);syncHold()}
+      if(H.c.visible)drawHand(H,(n,o)=>{const c=jm[n];o.set(c[0]*sg,c[1],c[2]).applyMatrix4(H.c.matrixWorld);return c[3]});
+      const c=jm['index-finger-tip'];tip(H.i+':i',b.set(c[0]*sg,c[1],c[2]).applyMatrix4(H.c.matrixWorld),FAT[1],dt,buzz)}
+    if(gp){const g=set.ctl=='Mallets'&&!!gp.buttons[1]?.pressed;if(g!=grips.has(H.i)){g?grips.add(H.i):grips.delete(H.i);syncHold()}
       const x=gp.axes[2]||0,y=gp.axes[3]||0;if(set.move=='Locked in place');else if(s.handedness=='left'){if(Math.hypot(x,y)>.35){const r=camYaw();rig.position.x+=(Math.cos(r)*x+Math.sin(r)*y)*dt*2.2;rig.position.z+=(-Math.sin(r)*x+Math.cos(r)*y)*dt*2.2}}
       else if(Math.abs(x)>.7&&!H.turned){H.turned=true;spin(x>0?-Math.PI/6:Math.PI/6)}else if(Math.abs(x)<.4)H.turned=false}}}}
 const e1=new THREE.Euler();function camYaw(){cam.getWorldQuaternion(Q);return e1.setFromQuaternion(Q,'YXZ').y}
@@ -518,7 +525,7 @@ addEventListener('resize',fit);
 const btn=$('vr');let session=null;
 btn.onclick=async()=>{audio();if(session){session.end();return}try{const s=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['hand-tracking']});session=s;s.addEventListener('end',()=>{session=null;btn.textContent='Enter VR';tips.forEach((_,id)=>dropTip(id));rig.position.set(0,0,0);rig.rotation.set(0,0,0);setHeight(.94);setTimeout(fit,50)});await R.xr.setSession(s);btn.textContent='Leave VR';centre=.5;R.xr.getReferenceSpace()?.addEventListener('reset',()=>centre=.2)}catch(e){session=null;$('help').hidden=false;$('help').textContent='VR did not start: '+(e.message||e.name)}};
 const check=()=>navigator.xr?navigator.xr.isSessionSupported('immersive-vr').catch(()=>false):Promise.resolve(false);
-check().then(ok=>{btn.disabled=!ok;btn.textContent=ok?'Enter VR':'VR: open on a headset';if(ok)$('help').textContent='Press Enter VR, then play with your bare hands. With controllers, you point with one finger, and the trigger opens your whole hand. Squeeze the grip to hold notes.'});
+check().then(ok=>{btn.disabled=!ok;btn.textContent=ok?'Enter VR':'VR: open on a headset';if(ok)$('help').textContent='Press Enter VR, then play with your bare hands. With controllers, you play with your pointing finger. Squeeze to close the rest of your hand.'});
 
 /* ---- go ---- */
 const sv=store.get();oct=clamp(sv.oct|0,-2,2);pre=clamp((sv.pre??20)|0,0,PRESETS.length-1);cat=PRESETS[pre].cat;for(const k in DEF)if(sv.set&&[...Object.keys(RANGES),...ROWS.flatMap(r=>r[2])].includes(sv.set[k]))set[k]=sv.set[k];layout();MH.color.set(HUE(cat));MH.emissive.set(HUE(cat));

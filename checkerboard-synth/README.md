@@ -11,7 +11,7 @@ A VR keyboard you play with your hands, standing on a huge checkerboard plane wi
 | | How |
 |---|---|
 | Bare hands in VR | Press the keys and the touch screen with your fingertips. Faster is louder |
-| Controllers in VR | Your hands point with one finger. Trigger opens the whole hand, grip holds notes. Mallets are an option in Setup |
+| Controllers in VR | Gloves that play with the pointing finger. Trigger or grip closes the other fingers. Mallets are an option in Setup, and with those the grip holds notes |
 | Computer | Click, or A to ' on the keyboard. Z and X change octave, Space holds notes, left and right arrows change preset |
 | Phone | Tap |
 
