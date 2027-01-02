@@ -4,8 +4,7 @@ import bpy,sys,os,math,json,numpy as np;sys.path.insert(0,os.path.dirname(os.pat
 from mathutils import Vector as V
 SETS={'Snow_Viewing_Stone_Lantern':(['lantern138','snow_lan0'],['flame139'],'Yukimi-doro, the low wide-hatted garden lantern, with a cap of settled snow'),
  'Cedar_Soaking_Tub':(['taru','hoopstaru','spoutpipetaru','spouttrestletaru','spoutropetaru','snow_spout2'],[],'Coopered wooden bath with copper hoops, fed by a hollowed log on a trestle'),
- 'Hot_Spring_Source_Box':(['spoutbox','spoutpipe','spout','spouttrestle','spoutrope','snow_spout'],[],'Plank box over the source, with the trough that carries the water, rope lashings and snow'),
- 'Snow_Laden_Beech':(['maplebeech','snow_maple2','hsroots'],[],'Old bare beech with snow lying along every limb, roots gripping the bank')}
+ 'Hot_Spring_Source_Box':(['spoutbox','spoutpipe','spout','spouttrestle','spoutrope','snow_spout'],[],'Plank box over the source, with the trough that carries the water, rope lashings and snow')}
 OUTD=sys.argv[1];want=sys.argv[2:] or list(SETS);O=scene.build();sc=bpy.context.scene;sc.render.engine='CYCLES';sc.cycles.device='CPU';C=sc.cycles;vl=bpy.context.view_layer;SZ=2048
 def sel(l):
     bpy.ops.object.select_all(action='DESELECT')
