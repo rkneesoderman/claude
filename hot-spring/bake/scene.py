@@ -108,7 +108,7 @@ def mat(name,tex=None,scale=1.,color=(1,1,1),rough=1.,bump=1.,sat=1.,wet=0.,base
         s=N.new('ShaderNodeSeparateXYZ');K.new(geo.outputs['Position'],s.inputs[0]);nz=N.new('ShaderNodeTexNoise');nz.inputs['Scale'].default_value=5;K.new(geo.outputs['Position'],nz.inputs['Vector'])
         a=N.new('ShaderNodeMath');a.operation='MULTIPLY_ADD';a.inputs[1].default_value=-.3;K.new(nz.outputs[0],a.inputs[0]);K.new(s.outputs[2],a.inputs[2])
         r=N.new('ShaderNodeMapRange');r.interpolation_type='SMOOTHSTEP';r.inputs[1].default_value=-.05;r.inputs[2].default_value=wet;r.inputs[3].default_value=1;r.inputs[4].default_value=0;K.new(a.outputs[0],r.inputs[0])
-        c=mix(c,mix(c,(.33,.33,.35,1),1.,'MULTIPLY'),r.outputs[0]);q=N.new('ShaderNodeMix');q.inputs[3].default_value=.12;K.new(ro,q.inputs[2]);K.new(r.outputs[0],q.inputs[0]);ro=q.outputs[0]
+        c=mix(c,mix(c,(.46,.45,.44,1),1.,'MULTIPLY'),r.outputs[0]);q=N.new('ShaderNodeMix');q.inputs[3].default_value=.12;K.new(ro,q.inputs[2]);K.new(r.outputs[0],q.inputs[0]);ro=q.outputs[0]
     K.new(c,p.inputs['Base Color']);K.new(ro,p.inputs['Roughness'])
     if nor:K.new(nor,p.inputs['Normal'])
     if sss:p.inputs['Subsurface Weight'].default_value=sss;p.inputs['Subsurface Radius'].default_value=(.02,.026,.035);p.inputs['Subsurface Scale'].default_value=1
@@ -117,7 +117,8 @@ def mat(name,tex=None,scale=1.,color=(1,1,1),rough=1.,bump=1.,sat=1.,wet=0.,base
 def snowmat():
     m=mat('snow',base=(.86,.89,.93),r0=.55,sss=.0);t=m.node_tree;N=t.nodes;K=t.links;p=N['Principled BSDF']
     g=N.new('ShaderNodeNewGeometry');a=N.new('ShaderNodeTexNoise');a.inputs['Scale'].default_value=22;a.inputs['Detail'].default_value=9;a.inputs['Roughness'].default_value=.72;K.new(g.outputs['Position'],a.inputs['Vector'])
-    b=N.new('ShaderNodeBump');b.inputs['Distance'].default_value=.018;b.inputs['Strength'].default_value=.55;K.new(a.outputs[0],b.inputs['Height']);K.new(b.outputs[0],p.inputs['Normal']);return m
+    b=N.new('ShaderNodeBump');b.inputs['Distance'].default_value=.018;b.inputs['Strength'].default_value=.55;K.new(a.outputs[0],b.inputs['Height'])
+    a2=N.new('ShaderNodeTexNoise');a2.inputs['Scale'].default_value=5.5;a2.inputs['Detail'].default_value=5;a2.inputs['Roughness'].default_value=.5;K.new(g.outputs['Position'],a2.inputs['Vector']);b2=N.new('ShaderNodeBump');b2.inputs['Distance'].default_value=.07;b2.inputs['Strength'].default_value=.5;K.new(a2.outputs[0],b2.inputs['Height']);K.new(b2.outputs[0],b.inputs['Normal']);K.new(b.outputs[0],p.inputs['Normal']);return m
 
 # ---------- snow that settles ----------
 def tree_of(objs):
@@ -220,6 +221,117 @@ def ground(x,y):
     if y<-8:t=.30*max(0,abs(x-.4)-5.2-max(0,-y-20)*.35)**1.12+.34*max(0,-y-29)**1.1;z+=sm(-8,-13,y)*(t if t<2 else 2+4*(1-math.exp(-(t-2)/4))) # woods climbing on both sides of the way to the inn
     return z
 
+def bedz(x,y): # gravel washed into low banks, a little shallower along the stones
+    e=edge(x,y);return ground(x,y)+(.045+.045*fbm(x,y,1.1,4,31)+.014*fbm(x,y,5.,3,8)+.13*sm(-1.0,-.05,e))*sm(.22,-.12,e)-.03*sm(-.05,.25,e)
+def bed():
+    keep_=R.getstate();R.seed(77)
+    xs=np.linspace(-4.7,4.7,172);ys=np.linspace(-3.5,3.7,132);P=[(x,y,bedz(x,y)) for x in xs for y in ys];ny=len(ys);e=[edge(x,y) for x,y,_ in P]
+    F=[(i*ny+j,(i+1)*ny+j,(i+1)*ny+j+1,i*ny+j+1) for i in range(len(xs)-1) for j in range(ny-1)];F=[f for f in F if min(e[k] for k in f)<.16];u=sorted({k for f in F for k in f});n={k:i for i,k in enumerate(u)}
+    M=Mesh();M.add([P[k] for k in u],[[n[k] for k in f] for f in F],[[(P[k][0],P[k][1]) for k in f] for f in F]);M.make('bed',mat('gravel','ganges_river_pebbles',1/1.5,(1.55,1.50,1.25),.9,1.6,.55,noisec=.55),True,angle=180)
+    S=lib('rock_moss_set_02',lambda n:n.startswith('rock_moss'));m=scanmat('rock_moss_set_02',.01,(2.6,2.5,2.15),.5)
+    for o in S:o.data.materials.clear();o.data.materials.append(m)
+    pts=[];k=0
+    while len(pts)<58 and k<4000: # stones on the bottom: many small, a few you could sit on, gathered towards the sides
+        k+=1;a=R.uniform(0,2*PI);q=pool(a);t=R.random()**.55*.95;x=q.x*t;y=.15+(q.y-.15)*t;s=.11+.42*R.random()**2.6
+        if min([9]+[math.hypot(x-b[0],y-b[1])-(s+b[2])*.42 for b in pts])<0 or edge(x,y)>-.12 or(abs(x)<1.3 and y<-.9 and s>.2):continue
+        pts.append((x,y,s));rock(S,(x,y,bedz(x,y)),s,(R.uniform(-.25,.25),R.uniform(-.25,.25),R.uniform(0,6.28)),R.uniform(.22,.42),'bedstone')
+    for o in S:bpy.data.objects.remove(o)
+    R.setstate(keep_)
+
+def wild(snow,bark,rocks): # what a winter wood has besides snow and firs
+    keep_=R.getstate();R.seed(404);import colorsys
+    leaf=mat('sasa',base=(.17,.20,.065),r0=.5,noisec=.5);dry=mat('drygrass',base=(.36,.25,.13),r0=.8,noisec=.5)
+    def shore(x,y):return ground(x,y)+.27
+    Lf=Mesh();Dr=Mesh();K=Mesh()
+    def blade(M,p,d,l,w,droop,tint): # a leaf that bends under its own weight
+        side=V((-d.y,d.x,0)).normalized();c=V(p);vs=[];n=5
+        for i in range(n+1):
+            t=i/n;ww=w*math.sin(PI*min(1,.12+t*.88))**.7*(1 if i<n else 0);vs+=[c-side*ww,c+side*ww+V((0,0,.12*ww))];d=(d+V((0,0,-droop/n))).normalized();c=c+d*(l/n)
+        M.add(vs,[(2*i,2*i+1,2*i+3,2*i+2) for i in range(n)],[[(0,i/n),(1,i/n),(1,(i+1)/n),(0,(i+1)/n)] for i in range(n)],tint)
+    def dry_ok(x,y):return edge(x,y)>.95 and abs(x)<6.6 and not(abs(x)<4.3 and y<-2.2) and math.hypot(x-TUB[0],y-TUB[1])>1.5 and all(math.hypot(x-a,y-b)>.62 for a,b in((4.35,-2.2),(4.95,-1.35),(5.35,-.4),(5.6,.65)))
+    spots=[]
+    for o in rocks:
+        if o.name.startswith('boulder') and R.random()<.85:
+            a=R.uniform(0,6.28);d=max(o.dimensions[:2])*.52+.05;spots.append((o.location.x+math.cos(a)*d,o.location.y+math.sin(a)*d))
+    spots+=[(R.uniform(-6.4,6.4),R.uniform(1.5,7.2)) for _ in range(26)]
+    for x,y in((-3.0,-12.3),(-.9,-12.6),(-3.3,-14.2),(.2,-14.6),(-3.0,-16.4),(1.0,-16.2),(2.3,-18.4),(-1.3,-19.2)):spots.append((x,y))
+    for x,y in spots:
+        if y>-9 and not dry_ok(x,y):continue
+        if y<-9 and offway(x,y)<1.05:continue
+        z=shore(x,y);kind_=R.random()
+        if kind_<.55:
+            for s_ in range(R.randrange(3,7)): # bamboo grass, bent over by the last fall
+                b=V((x+R.gauss(0,.13),y+R.gauss(0,.13),z-.05));h=R.uniform(.12,.34);ln=V((R.gauss(0,.35),R.gauss(0,.35),1)).normalized();tip=b+ln*h;tube(Dr,[b,b+ln*h*.5,tip],[.0028,.0024,.0016],4,1.1)
+                for q in range(R.randrange(3,6)):a=R.uniform(0,6.28);blade(Lf,tip-ln*h*.3*q/5,V((math.cos(a),math.sin(a),R.uniform(.1,.6))).normalized(),R.uniform(.11,.20),R.uniform(.010,.017),R.uniform(.7,1.5),R.uniform(.6,1.25))
+        else:
+            for s_ in range(R.randrange(9,18)):a=R.uniform(0,6.28);blade(Dr,(x+R.gauss(0,.05),y+R.gauss(0,.05),z-.06),V((math.cos(a)*.35,math.sin(a)*.35,1)).normalized(),R.uniform(.20,.46),R.uniform(.0018,.0032),R.uniform(.4,1.6),R.uniform(.6,1.3))
+    Lf.make('hssasa',leaf,True,angle=180);Dr.make('hsgrass',dry,True,angle=180)
+    for i in range(150): # lumps that have dropped from the branches
+        x=R.uniform(-6.3,6.3);y=R.uniform(2.6,7.4) if R.random()<.7 else R.uniform(-22,-12)
+        if (y>0 and not dry_ok(x,y)) or (y<0 and not .8<offway(x,y)<4):continue
+        s=.014+.045*R.random()**2.5;lathe(K,[(0,s*.8),(s*.6,s*.62),(s,0),(s*.8,-s*.6)],7,Matrix.Translation((x,y,shore(x,y)+(.045 if y>0 else .02)+s*.1))@Matrix.Rotation(R.uniform(0,6),4,'Z')@Matrix.Diagonal((R.uniform(.7,1.3),R.uniform(.7,1.3),R.uniform(.6,1),1)))
+    K.make('snow_clods',snow,True,angle=180)
+    Rt=Mesh()
+    for bx,by,r0 in((.35,6.6,.20),(3.95,4.3,.125)): # roots gripping the bank
+        for k in range(6):
+            a=k*1.05+R.uniform(-.3,.3);pts=[];rs=[]
+            for i in range(7):t=i/6;d=r0*.45+t*(1.9+R.uniform(0,.5))*r0*3.2;a+=R.uniform(-.14,.14);x=bx+math.cos(a)*d;y=by+math.sin(a)*d;pts.append((x,y,ground(x,y)+.27+r0*(.55*(1-t)**3-.34*t)));rs.append(r0*(.30*(1-t)+.04))
+            tube(Rt,pts,rs,8,1.,(.8,.5))
+    Rt.make('hsroots',bark,True,angle=180)
+    # bare beech, birch and oak standing among the firs; near enough to see, too far to touch
+    V3=[]
+    for v in range(4):
+        M=Mesh();Sx=Mesh()
+        def grow(p,d,r,l,dep):
+            n=5 if dep<2 else 3;pts=[p];rs=[r];c=p.copy()
+            for i in range(n):d=(d+V((R.uniform(-.1,.1),R.uniform(-.1,.1),R.uniform(-.02,.10)))*(.6+.4*dep)).normalized();c=c+d*(l/n);pts.append(c.copy());rs.append(r*(1-(.5 if dep else .55)*(i+1)/n))
+            tube(M,pts,rs,max(4,9-dep*2),1.,(.8,.5),False)
+            for i in range(n):
+                q=pts[i+1]-pts[i]
+                if dep and abs(q.normalized().z)<.85:tube(Sx,[pts[i]+V((0,0,rs[i]*.8)),pts[i+1]+V((0,0,rs[i+1]*.8))],[rs[i]*.8+.004,rs[i+1]*.8+.004],4,1.,(1,1),False)
+            if dep<4:
+                for k in range((7,4,4,3)[dep]):
+                    i=R.randrange(2 if dep==0 else 1,n+1);a=R.uniform(0,6.28);ax=V((math.cos(a),math.sin(a),R.uniform(.25,.9))).normalized();grow(pts[i],(d*.55+ax*.9).normalized(),rs[i]*R.uniform(.4,.62),l*R.uniform(.36,.56),dep+1)
+        grow(V((0,0,-.2)),V((R.uniform(-.08,.08),R.uniform(-.08,.08),1)),.17+.03*v,7.5+v*.9,0)
+        a=M.make(f'tmpb{v}',mat(f'farbark{v}','chinese_cedar_bark',1,((.42,.40,.38),(.80,.79,.77),(.34,.30,.27),(.50,.47,.44))[v],1,1,.35),True,angle=180);b=Sx.make(f'tmps{v}',snow,True,angle=180);V3.append((a.data,b.data))
+        for o in(a,b):OUT.pop(o.name);bpy.data.objects.remove(o)
+    n=0
+    for i in range(400):
+        if n>=84:break
+        side=R.random()
+        x,y=(R.uniform(-26,26),R.uniform(10.5,36)) if side<.6 else (R.choice((-1,1))*R.uniform(11,26),R.uniform(-32,8)) if side<.85 else (R.uniform(-26,26),R.uniform(-48,-31))
+        if y<13.3 and abs(x)<11:continue
+        s=R.uniform(.75,1.35);r_=R.uniform(0,6.28);v=V3[R.randrange(4)]
+        for k,d in enumerate(v):o=bpy.data.objects.new(f'firf_bare{n:03}{"bs"[k]}',d);bpy.context.collection.objects.link(o);o.location=(x,y,ground(x,y));o.scale=(s,s,s);o.rotation_euler=(0,0,r_);OUT[o.name]=o
+        n+=1
+    R.setstate(keep_)
+
+def ridges(): # the valley beyond: forested slopes, white between the trees. Only ever seen from afar, in the painted distance
+    sn=mat('farsnow',base=(.80,.84,.90),r0=.9);t=sn.node_tree;N=t.nodes;K=t.links;p=N['Principled BSDF'];g=N.new('ShaderNodeNewGeometry')
+    def nz(sc,d,ro=.6):
+        m=N.new('ShaderNodeMapping');m.inputs['Scale'].default_value=(1,1,.30);K.new(g.outputs['Position'],m.inputs[0]);n=N.new('ShaderNodeTexNoise');n.inputs['Scale'].default_value=sc;n.inputs['Detail'].default_value=d;n.inputs['Roughness'].default_value=ro;K.new(m.outputs[0],n.inputs['Vector']);return n.outputs[0]
+    a=N.new('ShaderNodeMath');a.operation='MULTIPLY_ADD';a.inputs[1].default_value=.9;K.new(nz(.045,4),a.inputs[0]);K.new(nz(.9,5,.75),a.inputs[2]);q=N.new('ShaderNodeMapRange');q.inputs[1].default_value=.86;q.inputs[2].default_value=1.02;K.new(a.outputs[0],q.inputs[0])
+    x=N.new('ShaderNodeMix');x.data_type='RGBA';x.inputs[6].default_value=(.78,.82,.88,1);x.inputs[7].default_value=(.085,.095,.085,1);K.new(q.outputs[0],x.inputs[0]);K.new(x.outputs[2],p.inputs['Base Color'])
+    M=Mesh();na,nr=360,34;P=[]
+    for i in range(na):
+        a=i/na*2*PI;c,s=math.cos(a),math.sin(a);top=52+34*noise.fractal(V((c*1.6,s*1.6,3)),1,2,5)+26*max(0,s)+10*max(0,-s)
+        for j in range(nr):t=j/(nr-1);d=62+190*t;P.append((c*d,s*d,2+top*sm(0,1,t)**.9*(1+.16*noise.fractal(V((c*d*.035,s*d*.035,1)),1,2,5))-6*(1-sm(0,.12,t))))
+    M.add(P,[(i*nr+j,((i+1)%na)*nr+j,((i+1)%na)*nr+j+1,i*nr+j+1) for i in range(na) for j in range(nr-1)],[[(0,0)]*4]*(na*(nr-1)));return M.make('ridges',sn,True,angle=180)
+
+def walkable(): # where a visitor can tread the snow, and how high it lies. x right, y = -z in the browser
+    names=[n for n in OUT if n.startswith(('ground','snow','rim','wedge','boulder','base','deck','step','stone','lantern','spout','fence','post','shelter','hs','bed','oke','taru','maple'))and not n.startswith(('snow_clods','hssasa','hsgrass','snow_roof','snow_hsroof','snow_inn'))]
+    T,_=tree_of([OUT[n] for n in names]);S,_=tree_of([OUT[n] for n in('snowground','snowyard','snow_path')]);firs=[(o.location.x,o.location.y) for n,o in OUT.items() if n.startswith('fir')]
+    x0,y0,st,nx,ny=-8.,-24.,.1,161,321;H=np.zeros((ny,nx));up=V((0,0,1))
+    for j in range(ny):
+        for i in range(nx):
+            x=x0+i*st;y=y0+j*st;h=S.ray_cast(V((x,y,ground(x,y)+1.2)),-up)
+            if h[0] is None or edge(x,y)<.5:continue
+            z=h[0].z;t=T.ray_cast(V((x,y,z+1.9)),-up)
+            if t[0] is None or t[0].z>z+.05 or h[1].z<.72 and h[1].z>-.72:continue
+            if any((T.find_nearest(V((x,y,z+q)),.24)[0] is not None) for q in(.5,.95,1.5)) or any((x-a)**2+(y-b)**2<.16 for a,b in firs):continue
+            H[j,i]=z+1
+    import base64;return dict(x0=x0,y0=y0,step=st,nx=nx,ny=ny,h=base64.b64encode(np.round(H*4000).clip(0,65535).astype('<u2').tobytes()).decode())
+
 def build():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sn=snowmat()
@@ -229,14 +341,17 @@ def build():
     rope=mat('rope',base=(.022,.016,.012),r0=.9)
     bark=mat('barkroof','japanese_cedar_bark',1,(.8,.75,.7),1,1.6)
     gran=mat('granite','rock_boulder_dry',1.4,(.52,.53,.54),1,1.3,.25,noisec=.45)
-    paper=mat('paper',base=(.9,.8,.62),r0=.8,emit=(1,.52,.2,9));flame=mat('flame',base=(1,.8,.5),r0=1,emit=(1,.46,.15,75))
+    paper=mat('paper',base=(.9,.8,.62),r0=.8,emit=(1,.58,.27,2.6));flame=mat('flame',base=(1,.8,.5),r0=1,emit=(1,.46,.15,75))
     cop=mat('copper',base=(.62,.30,.17),r0=.35,metal=1);cloth=mat('towel',base=(.82,.83,.84),r0=.95)
     peb=mat('pebbles','ganges_river_pebbles',1/2.16,(.55,.56,.58),.8,1.4,.45,wet=.35)
 
     # ground: wet pebbles in the ring the bath keeps warm, snow beyond it
     xs=np.concatenate([np.linspace(-26,-7,24)[:-1],np.linspace(-7,7,176),np.linspace(7,26,24)[1:]]);ys=np.concatenate([np.linspace(-31,-6.8,120)[:-1],np.linspace(-6.8,7,172),np.linspace(7,34,40)[1:]])
     nx,ny=len(xs),len(ys);P=[(x,y,ground(x,y)) for x in xs for y in ys];F=[(i*ny+j,(i+1)*ny+j,(i+1)*ny+j+1,i*ny+j+1) for i in range(nx-1) for j in range(ny-1)]
-    M=Mesh();M.add(P,F,[[(P[k][0],P[k][1]) for k in f] for f in F]);g=M.make('ground',peb,True,angle=180)
+    E_=[edge(x,y) if abs(x)<5.2 and abs(y)<4 else 9 for x,y,_ in P];FG=[f for f in F if max(E_[k] for k in f)>-.4]
+    def fold(x,y,z): # down the steep sides the picture follows the slope, so pebbles stay round
+        n=V((x/3.75**2,(y-.15)/2.75**2));l=n.length;return(x+n.x/l*z*1.15,y+n.y/l*z*1.15) if z<.1 and l>.02 else(x,y)
+    M=Mesh();M.add(P,FG,[[fold(*P[k]) for k in f] for f in FG]);g=M.make('ground',peb,True,angle=180);bed()
     def snowline(x,y):return edge(x,y)-(.72+.35*fbm(x,y,.9,3,9))
     P2=[];ok=[]
     for x in xs:
@@ -254,7 +369,7 @@ def build():
 
     # stones around the bath: big ones set first, smaller ones wedged between, as a gardener would
     r1=lib('rock_moss_set_01',lambda n:n.startswith('rock_moss'));r2=lib('rock_moss_set_02',lambda n:n.startswith('rock_moss'))
-    m1=scanmat('rock_moss_set_01',.28,(.95,.98,1.05),.4);m2=scanmat('rock_moss_set_02',.28,(1.0,1.0,1.02),.6)
+    m1=scanmat('rock_moss_set_01',.16,(1.45,1.45,1.46),.42);m2=scanmat('rock_moss_set_02',.16,(1.5,1.49,1.48),.5)
     for o in r1:o.data.materials.clear();o.data.materials.append(m1)
     for o in r2:o.data.materials.clear();o.data.materials.append(m2)
     S=r1+r2;rocks=[];a=0
@@ -717,7 +832,7 @@ def build():
                 for k_ in range(2):
                     i=R.randrange(1,n+1);ax=V((R.gauss(0,1),R.gauss(0,1),R.gauss(.2,.5))).normalized();limb(pts[i],ax,rs[i]*.4,l*.5,max(depth+1,4))
     limb(V((3.95,4.3,ground(3.95,4.3)-.1)),V((-.42,-.34,.95)),.125,1.55,0)
-    br=mat('treebark','chinese_cedar_bark',1,(.36,.32,.31),1,1.2,.5);M.make('maple',br,True,angle=180);Sx.make('snow_maple',sn,True,angle=180)
+    br=mat('treebark','chinese_cedar_bark',1.6,(.92,.86,.80),1,2.6,.45,noisec=.5);M.make('maple',br,True,angle=180);Sx.make('snow_maple',sn,True,angle=180)
     # an old beech behind the boulders, with limbs stout enough to carry a monkey
     keep_=R.getstate();R.seed(5);M=Mesh();Sx=Mesh();g0=ground(.35,6.6)
     def bough(pts,r0,r1,key=None,twigs=3):
@@ -738,6 +853,7 @@ def build():
     bough([(.36,6.68,g0+2.45),(.85,6.62,g0+2.86),(1.5,6.45,g0+3.06),(2.2,6.38,g0+3.30)],.070,.028,None,4)
     M.make('maplebeech',br,True,angle=180);Sx.make('snow_maple2',sn,True,angle=180);R.setstate(keep_)
 
+    wild(sn,br,rocks)
     # water: milky with fine sulphur, so light goes a hand's depth into it and comes back pale blue
     M=Mesh();n=96;vs=[(0,.15,0)];
     for k_ in range(1,25):
@@ -747,16 +863,20 @@ def build():
     N=wm.node_tree.nodes;K=wm.node_tree.links;g_=N.new('ShaderNodeNewGeometry');z_=N.new('ShaderNodeTexNoise');z_.inputs['Scale'].default_value=5;z_.inputs['Detail'].default_value=3;K.new(g_.outputs['Position'],z_.inputs['Vector']);b=N.new('ShaderNodeBump');b.inputs['Distance'].default_value=.012;b.inputs['Strength'].default_value=.35;K.new(z_.outputs[0],b.inputs['Height']);K.new(b.outputs[0],p.inputs['Normal'])
     M.make('water',wm,True,angle=180)
 
-    # sky: the blue minutes after sunset, a last warm band behind the ridge
+    # sky: a winter morning under thin high cloud. Most of the light comes from all over; a low, veiled sun comes over the left shoulder of whoever looks at the bath
     w=bpy.data.worlds.new('w');bpy.context.scene.world=w;w.use_nodes=True;N=w.node_tree.nodes;K=w.node_tree.links;c=N.new('ShaderNodeTexCoord');s=N.new('ShaderNodeSeparateXYZ');K.new(c.outputs['Generated'],s.inputs[0]);r=N.new('ShaderNodeValToRGB');K.new(s.outputs[2],r.inputs[0])
-    e=r.color_ramp.elements;e[0].position=0;e[0].color=(.30,.27,.36,1);e[1].position=1;e[1].color=(.028,.060,.17,1)
-    for q_,cl in((.09,(.30,.31,.44,1)),(.22,(.16,.22,.40,1)),(.5,(.060,.11,.26,1))):x=e.new(q_);x.color=cl
-    K.new(r.outputs[0],N['Background'].inputs[0]);N['Background'].inputs[1].default_value=.85
-    q=bpy.data.lights.new('moon','SUN');q.energy=.22;q.color=(.62,.74,1);q.angle=.03;l=bpy.data.objects.new('moon',q);l.rotation_euler=(math.radians(48),0,math.radians(-140));bpy.context.collection.objects.link(l)
+    e=r.color_ramp.elements;e[0].position=0;e[0].color=(.80,.82,.84,1);e[1].position=1;e[1].color=(.50,.60,.76,1)
+    for q_,cl in((.10,(.82,.84,.86,1)),(.30,(.72,.77,.84,1)),(.6,(.58,.67,.80,1))):x=e.new(q_);x.color=cl
+    mp=N.new('ShaderNodeMapping');mp.inputs['Scale'].default_value=(1.6,1.6,5.5);K.new(c.outputs['Generated'],mp.inputs[0]);z=N.new('ShaderNodeTexNoise');z.inputs['Detail'].default_value=8;z.inputs['Roughness'].default_value=.58;z.inputs['Distortion'].default_value=.6;K.new(mp.outputs[0],z.inputs['Vector'])
+    q=N.new('ShaderNodeMapRange');q.inputs[1].default_value=.30;q.inputs[2].default_value=.72;q.inputs[3].default_value=.80;q.inputs[4].default_value=1.16;K.new(z.outputs[0],q.inputs[0]);x=N.new('ShaderNodeMix');x.data_type='RGBA';x.blend_type='MULTIPLY';x.inputs[0].default_value=1;K.new(r.outputs[0],x.inputs[6]);K.new(q.outputs[0],x.inputs[7])
+    K.new(x.outputs[2],N['Background'].inputs[0]);N['Background'].inputs[1].default_value=.42
+    q=bpy.data.lights.new('sun','SUN');q.energy=1.5;q.color=(1,.91,.78);q.angle=.09;l=bpy.data.objects.new('sun',q);l.rotation_euler=(math.radians(47),0,math.radians(-64));bpy.context.collection.objects.link(l)
+    for o in bpy.data.objects: # by day the lamps are only a glow, except under the roof of the changing house
+        if o.type=='LIGHT' and o.data.type=='POINT':o.data.energy*=.8 if -11.4<o.matrix_world.translation.y<-6.6 else .30
     return OUT
 
 def land(): # how high the snow and stone of the far bank stand, for the monkey's feet
-    names=[n for n in OUT if n.startswith(('ground','snowground','rim','wedge','boulder','base','seat','snow_rim','snow_big','snow_base','deck','step','snow_step'))];T,_=tree_of([OUT[n] for n in names]);x0,y0,st,nx,ny=-7.,-6.92,.08,176,244;H=np.zeros((ny,nx))
+    names=[n for n in OUT if n.startswith(('ground','bed','snowground','rim','wedge','boulder','base','seat','snow_rim','snow_big','snow_base','deck','step','snow_step'))];T,_=tree_of([OUT[n] for n in names]);x0,y0,st,nx,ny=-7.,-6.92,.08,176,244;H=np.zeros((ny,nx))
     for j in range(ny):
         for i in range(nx):h=T.ray_cast(V((x0+i*st,y0+j*st,9)),V((0,0,-1)));H[j,i]=h[0].z if h[0] else ground(x0+i*st,y0+j*st)
     import base64;return dict(x0=x0,y0=y0,step=st,nx=nx,ny=ny,h=base64.b64encode(np.round((H+1)*4000).clip(0,65535).astype('<u2').tobytes()).decode(),limbs={k:[[round(c,3) for c in p] for p in v] for k,v in PERCH.items()})

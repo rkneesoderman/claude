@@ -36,6 +36,14 @@ These were built from published measurements and one photograph.
 - [Positional behaviour of free-ranging Japanese macaques](https://pubmed.ncbi.nlm.nih.gov/12548331/): walks both on the ground and in trees, and leaps far.
 - [Kyoto University, 2018](https://www.kyoto-u.ac.jp/en/research-news/2018-04-04): why they bathe in winter.
 
+## Winter daylight at the monkeys' pool
+
+Photographs looked at for the light, the stones, the water and the steam. None of them is copied into the game.
+
+- [Jigokudani Yaen-koen, Japan National Tourism Organization](https://www.japan.travel/en/spot/1344/): even white daylight, tan-grey stones turned dark by the water, the far side lost in steam.
+- [The Jigokudani Wild Snow Monkey Park, go-nagano.net](https://www.go-nagano.net/en/trip-idea/id17978): neutral blue-grey water, wet rims, snow lying right down to the stones.
+- [Tsurunoyu onsen rotenburo](https://commons.wikimedia.org/wiki/File:Tsurunoyu_onsen_rotenburo.JPG), Markmark28, CC BY-SA 3.0: an open-air bath by day under deep, uneven snow.
+
 ## The inn, and what the monkeys do
 
 - [Tsuru no Yu, Japan Tourism Agency](https://www.mlit.go.jp/tagengo-db/en/R5-00438.html) and [the inn's own site](https://tsurunoyu.com/english.html): a remote bath with a long, single-storey thatched building of dark wood.
