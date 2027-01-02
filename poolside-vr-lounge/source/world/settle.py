@@ -94,10 +94,14 @@ rbox(m,(8,3.3,0),(6,.14,18),.02,RUS,1,rz(-.16));[rbox(m,(10.6,1.4,z),(.22,3.2,.2
 # ---- dry stone wall, post and rail fence, farm gate, footbridge, grain bins, pylon hut
 import random as _r
 r_=_r.Random(3);m=nd('swall')
-for y in range(4):
+for y in range(3):
     z=-2.0
-    while z<1.98: w_=min(r_.uniform(.28,.62),2.0-z);c=r_.uniform(.75,1.15);rbox(m,(r_.uniform(-.03,.03),.10+y*.25,z+w_/2),(.52-.05*y,.26,w_),.045,tuple(A((.44,.42,.37))*c),8,None,1);z+=w_
-for k in range(13): rbox(m,(0,1.14,-1.85+k*.308),(.40,.26,.16),.04,(.40,.39,.35),8,rx(.25),1)
+    while z<1.95:
+        w_=min(r_.uniform(.45,.85),2.0-z)
+        if 2.0-z-w_<.2: w_=2.0-z
+        c=r_.uniform(.78,1.12);rbox(m,(r_.uniform(-.03,.03),.14+y*.33,z+w_/2),(.52-.06*y,.325,w_-.015),.0,tuple(A((.44,.42,.37))*c),8,None,1);z+=w_
+for k in range(8): rbox(m,(0,1.16,-1.75+k*.5),(.42,.24,.40),.0,tuple(A((.40,.39,.35))*(.9+.06*(k%4))),8,rx(.10*(-1)**k),1)
+m=nd('swallb');rbox(m,(0,.50,0),(.48,1.06,4.02),.0,(.37,.355,.315),8,None,1);rbox(m,(0,1.14,0),(.42,.22,4.02),.0,(.43,.42,.38),8,None,1)
 m=nd('pfence');[rbox(m,(0,.55,z),(.13,1.5,.13),.02,WD,12) for z in(-2,0)];[rbox(m,(.08,y,0),(.05,.13,4.02),.01,(.42,.28,.15),12,seg=1) for y in(.42,.80,1.15)]
 m=nd('fgate');[rbox(m,(0,.65,z),(.22,1.8,.22),.03,WD,12) for z in(-1.9,1.9)];[rbox(m,(0,.35+k*.2,0),(.05,.09,3.5),.01,(.55,.55,.53),1,seg=1) for k in range(5)];rbox(m,(0,.75,0),(.06,.09,3.55),.01,(.55,.55,.53),1,rx(.23),1)
 m=nd('fbridge');n=17;G=[(0,1.0+1.1*math.cos((k/(n-1)-.5)*pi*.9),-8+16*k/(n-1)) for k in range(n)]

@@ -54,24 +54,33 @@ def lay(S,O,big):
         for dj in(-1,0,1):
             a,b=ci+di,cj+dj;px=(a+.15+.7*H(a,b,1))*cs;pz=(b+.15+.7*H(a,b,2))*cs;d=np.abs(wx-px)*.9+np.abs(wz-pz)*.9;d=np.where(True,np.hypot(wx-px,wz-pz),d).astype(np.float32);m=d<best;sec=np.where(m,best,np.minimum(sec,d));rid=np.where(m,((a.astype(np.int64)*7919+b.astype(np.int64)*104729)%99991).astype(np.int32),rid);best=np.where(m,d,best)
     edge=(sec-best)*.5
-    h1=lambda i,k:(lambda v:v-np.floor(v))(np.sin(i*12.9898+k*78.233)*43758.5453)
+    del sec,best,ci,cj,px,pz,d,m,a,b
+    def h1(i,k):
+        v=np.sin(i*12.9898+k*78.233)*43758.5453;v-=np.floor(v);return v.astype(np.float32)
     an=h1(rid.astype(np.float64),1)*pi;u=wx*np.cos(an)+wz*np.sin(an);v=-wx*np.sin(an)+wz*np.cos(an);cw=(190+240*h1(rid.astype(float),2));cd=(260+300*h1(rid.astype(float),3))
     iu=np.floor(u/cw);off=h1(iu+rid*.37,4)*cd;iv=np.floor((v+off)/cd);fu=(u/cw-iu)*cw;fv=((v+off)/cd-iv)*cd
     f=h1(iu*3.1+iv*17.7+(rid%977),5);sp=h1(iu*5.3+iv*2.9+(rid%911),6);half=(sp>.62)&(fv>cd*.5);f=np.where(half,h1(iu*8.1+iv*1.7+(rid%877),7),f)
     PAL=np.array([[66,96,38],[84,112,44],[98,122,52],[58,84,36],[122,130,62],[150,140,74],[176,158,92],[190,172,108],[128,104,72],[108,86,62],[92,74,54],[74,104,46],[112,128,56],[140,150,78],[146,140,66],[86,98,48]],np.float32)/255
-    col=PAL[(f*15.99).astype(int)]
+    del off,half;col=PAL[(f*15.99).astype(np.uint8)];del f
     row=np.where(sp>.4,np.sin(u*2*pi/26),np.sin(v*2*pi/30));col=col*(1+.05*row*(sp>.25))[...,None]
-    he=np.minimum(np.minimum(fu,cw-fu),np.minimum(fv,cd-fv));he=np.where(sp>.62,np.minimum(he,np.abs(fv-cd*.5)),he)
+    del row;he=np.minimum(np.minimum(fu,cw-fu),np.minimum(fv,cd-fv));he=np.where(sp>.62,np.minimum(he,np.abs(fv-cd*.5)),he)
+    hh=h1(iu+iv*2.3+rid%577,8)>.25;del u,v,fu,fv,cw,cd,iu,iv,sp,wx,wz
     n1=noise(x.shape,int(520/S),5,int(S));n2=noise(x.shape,max(3,int(60/S)),3,int(S)+5)
     # large scale noise must agree between the two maps: sampled from sines
     fo=np.sin(x/1310+1.9*np.sin(z/1730))+np.sin(z/1190+1.6*np.sin(x/1510+1))+.6*np.sin((x+z)/530)+.4*np.sin((x-z)/390+2);fo=fo+(n1-.5)*1.4
     y=height(x[::8,::8],z[::8,::8]).astype(np.float32);y=cv2.resize(y,(N,N),interpolation=cv2.INTER_LINEAR)
-    forest=(fo>1.45)|((y>210)&(y<760)&(fo>-1.2));
+    
+    # farming stays on the gentle land: small fields up to the foot of the hills, then rough pasture, then woods, then rock
+    gy,gx=np.gradient(cv2.GaussianBlur(y,(0,0),max(1,90/S)),S);sl=np.hypot(gx,gy)
+    up=np.clip((y-70+55*(n1-.5)+22*np.sin(x/310+1.3*np.sin(z/270)))/85,0,1)+np.clip((sl-.13)/.12,0,1);up=np.clip(up,0,1);past=np.clip((up-.16)/.34,0,1)
+    forest=(fo>1.45-2.9*np.clip((up-.42)/.5,0,1))&(y<640+120*(n1-.5))&(sl<.62);
     col*=(.90+.22*n1)[...,None]*(.93+.14*n2)[...,None]
-    hed=np.clip(1.4-(he-3)/S,0,1)*(h1(iu+iv*2.3+rid%577,8)>.25);col=col*(1-hed[...,None]*.62)+np.array([.10,.15,.06])*hed[...,None]*.62
+    hed=np.clip(1.4-(he-3)/S,0,1)*hh;col=col*(1-hed[...,None]*.62)+np.array([.10,.15,.06])*hed[...,None]*.62
     road=np.clip(1.2-np.abs(edge-0)/max(5.,S*.55),0,1)*(edge<30);RC=np.array([.42,.41,.39]);col=col*(1-road[...,None]*.8)+RC*road[...,None]*.8
     F=np.array([.150,.215,.095])*(.70+.75*n2[...,None]+.25*(n1[...,None]-.5));col=np.where(forest[...,None],F,col)
-    rock=np.clip((y-620)/260,0,1)[...,None];col=col*(1-rock)+np.array([.42,.40,.37])*(.75+.5*n2[...,None])*rock;snow=np.clip((y-860+90*(n1-.5))/70,0,1)[...,None];col=col*(1-snow)+.88*snow
+    g1=np.array([.335,.400,.185])*(.74+.5*n2[...,None])*(.86+.34*n1[...,None]);br=np.array([.385,.365,.215])*(.75+.5*n2[...,None]);g1=g1+(br-g1)*np.clip((y-260)/260,0,1)[...,None]
+    thin=(1-np.clip(hed*1.2,0,1)*.35)[...,None];col=np.where(forest[...,None],col,col+(g1*thin-col)*past[...,None])
+    rock=np.clip(np.clip((y-600+90*(n1-.5))/220,0,1)+np.clip((sl-.55)/.25,0,1)*np.clip((y-180)/120,0,1),0,1)[...,None];col=col*(1-rock)+np.array([.42,.40,.37])*(.75+.5*n2[...,None])*rock;snow=np.clip((y-860+90*(n1-.5))/70,0,1)[...,None];col=col*(1-snow)+.88*snow
     # city ground
     cr=np.hypot((x-C0[0]),(z-C0[1]))+900*(n1-.5)+300*np.sin(np.arctan2(z-C0[1],x-C0[0])*3+1);city=np.clip((3900-cr)/160,0,1);sub=.30+.12*n2;gc=np.stack([sub*.92+.02,sub*1.02+.03,sub*.72],-1);col=col*(1-city[...,None])+gc*city[...,None]
     return col.astype(np.float32),x,z,forest,edge,rid
@@ -204,7 +213,7 @@ if __name__=='__main__':
         cv2.imwrite(n+'.webp',a,[cv2.IMWRITE_WEBP_QUALITY,72]);cv2.imwrite(n+'_w.webp',cv2.resize(W,(2048,2048),interpolation=cv2.INTER_AREA),[cv2.IMWRITE_WEBP_QUALITY,60]);cv2.imwrite(n+'_v.jpg',cv2.resize(a,(1400,1400),interpolation=cv2.INTER_AREA))
         if S==SA: # forest trees near the route
             ys,xs=np.where(forest[::3,::3]);xs=OA[0]+(xs*3+1.5)*SA;ys=OA[1]+(ys*3+1.5)*SA
-            m=(((xs>-13500)&(xs<3500)))&(rng.random(len(xs))<.55)|(RR(xs,ys)<900);xs,ys=xs[m],ys[m];k=rng.permutation(len(xs))[:66000]
+            m=(((xs>-13500)&(xs<3500)))&(rng.random(len(xs))<.55)|(RR(xs,ys)<900);xs,ys=xs[m],ys[m];k=rng.permutation(len(xs))[:72000]
             for i in k:
               if not(abs(xs[i]+170)<920 and -2300<ys[i]<2700) and cityr(xs[i],ys[i])>4150: TREE.append((xs[i]+rng.uniform(-12,12),ys[i]+rng.uniform(-12,12),rng.uniform(15,27)))
     # pack
