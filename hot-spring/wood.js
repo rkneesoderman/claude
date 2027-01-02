@@ -6,7 +6,7 @@ const VS_CARD=HEAD+VCOMMON+HAZE+`
 layout(location=0)in vec4 aT;layout(location=1)in vec4 aR;layout(location=2)in vec4 aS; // where and how large; its place in the sheet; half width, height, which picture (below zero: mirrored), shade
 uniform mat4 uVP;uniform vec2 uEdge[200];out vec4 A;out vec2 U;out float S; // uEdge: how wide each picture is at ten heights
 void main(){int l=gl_VertexID>>1;vec2 g=uEdge[(int(abs(aS.z)+.5)-1)*10+l],c=vec2((gl_VertexID&1)==0?g.x:g.y,float(l)/9.);float X=aS.z<0.?1.-c.x:c.x;vec2 e=normalize(uEye.xz-aT.xz+1e-4);vec3 m=aT.xyz+vec3(0,aS.y*aT.w*.45,0),P=aT.xyz+vec3(e.y,0,-e.x)*(X*2.-1.)*aS.x*aT.w+vec3(0,c.y*aS.y*aT.w,0);
-  vec3 a;A.w=haze_(m,a).x;A.rgb=a;U=aR.xy+vec2(c.x,1.-c.y)*aR.zw;S=aS.w*mix(.50,1.,smoothstep(0.,.55,c.y));gl_Position=uVP*vec4(P,1.);}`;
+  vec3 a;A.w=haze_(m,a).x;A.rgb=a;U=vec2(aR.x+c.x*aR.z,1.-aR.y-c.y*aR.w);S=aS.w*mix(.50,1.,smoothstep(0.,.55,c.y));gl_Position=uVP*vec4(P,1.);}`;
 const FS_CARD=HEAD+COMMON+`in vec4 A;in vec2 U;in float S;uniform sampler2D uTex;uniform float uR,uCut;out vec4 o;
 void main(){vec4 t=texture(uTex,U,-.6);float a=uCut>0.?1.:clamp((t.a-.42)/max(fwidth(t.a),.0001)+.5,0.,1.);if(uCut>0.?t.a<uCut:a<.06)discard;o=vec4(out_(t.rgb*t.rgb*t.rgb*(uR*S*A.w)+A.rgb),a);}`;
 const VS_SLOPE=HEAD+VCOMMON+HAZE+`layout(location=0)in vec3 aP;uniform mat4 uVP;uniform vec4 uBox;out vec4 A;out vec2 U;void main(){U=vec2((aP.x-uBox.x)/uBox.z,1.-(-aP.z-uBox.y)/uBox.w);vec3 a;A.w=haze_(aP,a).x;A.rgb=a;gl_Position=uVP*vec4(aP,1.);}`;
