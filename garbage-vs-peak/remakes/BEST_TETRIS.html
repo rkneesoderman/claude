@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Auto Tetris</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:Inter,'Segoe UI',Arial,sans-serif;--bg:#020617;--fg:#e5f0ff;--acc:#22c55e}</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="tetris.js"></script>
+<script>
+let auto=true,best=store.get('best',0),sp=new Sparks(),shake=0,pop_=null,das={},touch=null,stars=Array.from({length:70},()=>({x:rnd(1),y:rnd(1),r:rnd(.4,1.6),p:rnd(TAU)}));
+const X=180,Y=30,Z=29;
+const T=new Tetris({sfx:n=>{if(!auto)tetSfx(n)},onLock(c,k,hard){snd.tone(hard?140:200,.08,{type:'triangle',vol:.1,to:60});if(hard){shake=4;c.forEach(([x,y])=>{if(y>1)sp.add(X+(x+.5)*Z,Y+(y-1)*Z,TC[k],2,80)})}},onClear(r,t){shake=3+r.length*3;clearSfx(r.length);r.forEach(y=>{for(let i=0;i<10;i++)sp.add(X+(i+.5)*Z,Y+(y-1.5)*Z,TC[(t.g[y][i]||1)-1],5,240)});pop_={s:['','Single','Double','Triple','TETRIS!'][r.length]+(t.combo>0?'  x'+(t.combo+1):''),l:1}},onOver(){if(auto)setTimeout(()=>{if(auto&&T.over)T.reset()},2000)}});
+const play=()=>{if(auto){auto=false;ab.set(false);T.reset();S.note('You are playing. Arrows move, Up turns, Space drops, C holds')}else if(T.over)T.reset()};
+const S=stage({title:'Auto Tetris',size:[650,640],label:'Tetris. Press Enter to take over from the computer',
+back(g,w,h){g.fillStyle=grad(g,0,0,0,h,'#0b1a3a','#0b1120','#020617');g.fillRect(0,0,w,h);for(const s of stars){g.globalAlpha=.3+.3*Math.sin(S.t+s.p);g.fillStyle='#cfe3ff';g.fillRect(s.x*w,s.y*h,s.r,s.r)}g.globalAlpha=1;glow(g,w/2,h*1.1,h*.7,'#22c55e',.13)},
+key(k,rep){if(k==='Enter')return play();if(auto||S.paused)return;if(T.over)return;if(k==='ArrowLeft'||k==='ArrowRight'){if(!rep){T.move(k==='ArrowLeft'?-1:1);das={k,t:0}}}else if(k==='ArrowDown')T.soft();else if(rep)return;else if(k==='ArrowUp'||k==='x')T.turn(1);else if(k==='z')T.turn(-1);else if(k===' ')T.hard();else if(k==='c')T.hold()},
+down(m){if(auto||T.over)return play();touch={x:m.x,y:m.y,px:m.x,moved:0,t:performance.now()}},
+move(m){if(!touch||!m.down)return;while(m.x-touch.px>Z){T.move(1);touch.px+=Z;touch.moved=1}while(touch.px-m.x>Z){T.move(-1);touch.px-=Z;touch.moved=1}if(m.y-touch.y>Z*1.2&&performance.now()-touch.t>180){T.soft();touch.y=m.y;touch.moved=1}},
+up(m){if(!touch)return;const dy=m.y-touch.y;if(dy>60&&performance.now()-touch.t<260)T.hard();else if(!touch.moved){m.x<X?T.hold():T.turn(1)}touch=null},
+draw(g,dt){if(!S.paused){if(auto)T.auto(dt,S.sp);else if(!T.over&&!T.clearing){if(S.keys.has(das.k)&&(das.t+=dt)>.16){while(das.t>.19){T.move(das.k==='ArrowLeft'?-1:1);das.t-=.03}}T.gravity(dt,1+T.level*.9*(S.sp/2))}T.tick(dt,auto?Math.max(1,S.sp/3):1)}
+  shake*=Math.exp(-dt*9);g.save();if(!calm)g.translate(0,shake*Math.sin(S.t*60)*.5);well(g,T,X,Y,Z);sp.draw(g,dt);g.restore();
+  if(T.score>best&&!auto){best=T.score;store.set('best',best)}
+  const card=(x,y,w,h,l)=>{rr(g,x,y,w,h,12,'#ffffff12');rr(g,x,y,w,h/2,12,'#ffffff0d');text(g,l,x+12,y+22,'#9fb3cc',13)};
+  card(24,30,130,100,'Hold');mini(g,T.held,89,92,20);card(24,144,130,70,'Score');text(g,T.score.toLocaleString(),36,198,'#fff',22);card(24,228,130,70,'Your best');text(g,best.toLocaleString(),36,282,'#22c55e',22);card(24,312,130,70,'Lines');text(g,T.lines,36,366,'#fff',22);card(24,396,130,70,'Level');text(g,T.level,36,450,'#fff',22);
+  card(496,30,130,350,'Next');T.q.slice(0,5).forEach((k,i)=>mini(g,k,561,86+i*62,i?17:21));
+  if(pop_){pop_.l-=dt;if(pop_.l<0)pop_=null;else{g.globalAlpha=Math.min(1,pop_.l*2);text(g,pop_.s,X+5*Z,Y+220-(1-pop_.l)*40,'#fff',30,'center',800);g.globalAlpha=1}}
+  if(auto){rr(g,X+30,Y+70,Z*10-60,54,14,'#06351bcc');text(g,'The computer is playing',X+5*Z,Y+93,'#bff5d1',14,'center');text(g,'Click or press Enter to take over',X+5*Z,Y+113,'#fff',13,'center',500)}
+  else if(T.over){rr(g,X+20,Y+220,Z*10-40,100,16,'#020617e8');text(g,'Game over',X+5*Z,Y+262,'#fff',28,'center');text(g,'Click or press Enter to play again',X+5*Z,Y+292,'#9fb3cc',13,'center')}}});
+S.sp=2;S.start();S.pauseBtn();const ab=S.tog('Computer plays',true,v=>{auto=v;T.reset()});S.rng('Speed',.6,10,.2,2,v=>S.sp=v);S.btn('Restart',()=>T.reset());S.soundBtn();
+</script>
+</body>
+</html>

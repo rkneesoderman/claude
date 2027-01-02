@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><title>Plinko Arcade</title>
+    <style>
+        body { margin: 0; background: #0f111a; color: #fff; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
+        .stats { font-size: 1.5rem; margin-bottom: 10px; font-weight: bold; }
+        canvas { background: #11131e; border: 2px solid #25293d; border-radius: 8px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="stats">Score: <span id="score">0</span></div>
+    <canvas id="plinko" width="600" height="700"></canvas>
+    <p style="color: #666;">Click top section to drop a ball</p>
+    <script>
+        const canvas = document.getElementById('plinko'), ctx = canvas.getContext('2d'), scoreEl = document.getElementById('score');
+        let score = 0, balls = [], pegs = [], buckets = [];
+        const GRAVITY = 0.16, BOUNCE = 0.5, B_RAD = 8, P_RAD = 5, bMults = [10, 5, 2, 1, 0.5, 0.2, 0.5, 1, 2, 5, 10];
+        const bColors = ['#ff2a5f', '#ff5e3a', '#ff9500', '#ffcc00', '#4cd964', '#5856d6', '#4cd964', '#ffcc00', '#ff9500', '#ff5e3a', '#ff2a5f'];
+        const bWidth = canvas.width / bMults.length, bY = canvas.height - 45;
+
+        // Generate Pegs Grid
+        for (let i = 0; i < 11; i++) {
+            let pCount = 3 + i, rWidth = (pCount - 1) * 42, sX = (canvas.width - rWidth) / 2;
+            for (let j = 0; j < pCount; j++) pegs.push({ x: sX + j * 42, y: 120 + i * 42, pulse: 0 });
+        }
+        // Generate Buckets
+        for (let i = 0; i < bMults.length; i++) buckets.push({ x: i * bWidth, mult: bMults[i], color: bColors[i], flash: 0 });
+
+        class Ball {
+            constructor(x) { this.x = x; this.y = 40; this.vx = (Math.random() - 0.5) * 1.5; this.vy = 0; this.color = `hsl(${Math.random() * 360}, 90%, 60%)`; }
+            update() {
+                this.vy += GRAVITY; this.x += this.vx; this.y += this.vy;
+                if (this.x - B_RAD < 0 || this.x + B_RAD > canvas.width) { this.vx *= -BOUNCE; this.x = this.x < B_RAD ? B_RAD : canvas.width - B_RAD; }
+                pegs.forEach(p => {
+                    let dx = this.x - p.x, dy = this.y - p.y, dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < B_RAD + P_RAD) {
+                        let overlap = (B_RAD + P_RAD) - dist;
+                        this.x += (dx / dist) * overlap; this.y += (dy / dist) * overlap;
+                        let dot = this.vx * (dx / dist) + this.vy * (dy / dist);
+                        this.vx = (this.vx - 2 * dot * (dx / dist)) * BOUNCE + (Math.random() - 0.5) * 0.3;
+                        this.vy = (this.vy - 2 * dot * (dy / dist)) * BOUNCE;
+                        p.pulse = 8;
+                    }
+                });
+                if (this.y + B_RAD >= bY) {
+                    let idx = Math.max(0, Math.min(Math.floor(this.x / bWidth), bMults.length - 1));
+                    score += buckets[idx].mult * 10; scoreEl.innerText = Math.floor(score);
+                    buckets[idx].flash = 10; return false;
+                }
+                return true;
+            }
+        }
+
+        canvas.addEventListener('click', (e) => {
+            let rect = canvas.getBoundingClientRect(), y = e.clientY - rect.top;
+            if (y < 80) balls.push(new Ball(e.clientX - rect.left));
+        });
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "rgba(255, 255, 255, 0.05)"; ctx.fillRect(0, 0, canvas.width, 80);
+            ctx.fillStyle = "#666"; ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.fillText("DROP ZONE", canvas.width / 2, 45);
+            
+            balls = balls.filter(b => {
+                let active = b.update();
+                if (active) {
+                    ctx.beginPath(); ctx.arc(b.x, b.y, B_RAD, 0, Math.PI * 2); ctx.fillStyle = b.color; ctx.fill();
+                }
+                return active;
+            });
+
+            pegs.forEach(p => {
+                ctx.beginPath(); ctx.arc(p.x, p.y, P_RAD + (p.pulse > 0 ? p.pulse * 0.4 : 0), 0, Math.PI * 2);
+                ctx.fillStyle = p.pulse > 0 ? "#fff" : "#4e547c"; ctx.fill(); if (p.pulse > 0) p.pulse--;
+            });
+
+            buckets.forEach(b => {
+                ctx.fillStyle = b.flash > 0 ? "#fff" : b.color; if (b.flash > 0) b.flash--;
+                ctx.fillRect(b.x + 2, bY, bWidth - 4, 45);
+                ctx.fillStyle = "#000"; ctx.font = "bold 12px sans-serif"; ctx.fillText(b.mult + "x", b.x + bWidth / 2, bY + 26);
+            });
+            requestAnimationFrame(animate);
+        }
+        animate();
+    </script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Level 37: The Poolrooms</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:'Courier New',Courier,monospace;--bg:#dfeeee;--fg:#16343a;--acc:#0d8f99}
+html,body{height:auto}body{overflow:auto;display:block;background:#dfeeee linear-gradient(#fff9 1px,#0000 1px) 0 0/40px 40px;background-image:linear-gradient(90deg,#b9d3d3 1px,#0000 1px),linear-gradient(#b9d3d3 1px,#0000 1px);background-size:40px 40px}
+.photo{height:min(62vh,460px);position:relative;background:#39969b;overflow:hidden}.photo canvas{width:100%;height:100%;display:block}.photo h1{position:absolute;left:0;right:0;bottom:0;margin:0;padding:60px 20px 20px;text-align:center;color:#fff;font-size:clamp(26px,6vw,46px);letter-spacing:2px;text-transform:uppercase;line-height:1.1;background:linear-gradient(#0000,#022c31cc)}
+article{max-width:800px;margin:-1px auto 40px;background:#fff;padding:28px clamp(16px,5vw,44px) 36px;box-shadow:0 14px 40px #0d454b33;font-size:17px;line-height:1.65}h2{font-size:22px;margin:32px 0 8px;padding-bottom:6px;border-bottom:2px solid #16343a}
+.cls{display:grid;grid-template-columns:auto 1fr;border:3px solid #1d8a4c;border-radius:6px;overflow:hidden}.cls b{background:#1d8a4c;color:#fff;font-size:44px;line-height:1;padding:18px 24px;display:grid;place-items:center;text-align:center}.cls b small{display:block;font-size:14px;letter-spacing:2px}.cls ul{margin:0;padding:12px 20px;list-style:none;font-weight:700;color:#146638;display:grid;align-content:center}.cls li::before{content:"➔ "}
+.water{border-left:6px solid #16a3ad;background:#e4f6f7;padding:14px 18px;font-style:italic;margin:20px 0}.hz{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:16px}.hz section{border:2px solid #9ec4c6;padding:14px;font-size:16px;background:linear-gradient(#fff,#eef8f8)}.hz svg{width:100%;height:96px;display:block;background:#dff1f2;margin-bottom:10px}.hz h3{margin:0 0 4px;font-size:17px;color:#a3271a}.warn{border:2px dashed #c0392b;background:#fff3f1;padding:14px 18px;margin-top:24px}
+#dr{position:absolute;right:12px;top:12px;z-index:2}
+</style>
+</head>
+<body>
+<div class="photo"><canvas id="c" role="img" aria-label="A flooded room of white tiles with a dark archway at the end"></canvas><button id="dr" type="button" aria-pressed="false">Hear the drips</button><h1>Level 37: The Poolrooms</h1></div>
+<article>
+<div class="cls"><b><span><small>CLASS</small>0</span></b><ul><li>Safe</li><li>Secure</li><li>Devoid of entities</li></ul></div>
+<h2>Description</h2>
+<p>Level 37, commonly referred to as "The Poolrooms", is an expansive, interconnected complex of rooms, corridors and architectural structures submerged in tepid, lukewarm water. Every visible surface, from walls to floors to ceilings, is meticulously covered in uniform, sterile white ceramic tiles.</p>
+<p class="water">The architecture of Level 37 is strictly non-Euclidean. Corridors may loop back on themselves, and the geometry often defies ordinary physics. The level is completely devoid of life and entities. The only sound is the rhythmic echo of dripping or sloshing water.</p>
+<h2>Environmental hazards</h2>
+<p>Level 37 is classified as safe because nothing hostile lives there. The place itself is still dangerous if you stay too long.</p>
+<div class="hz">
+<section><svg viewBox="0 0 200 96" aria-hidden="true" fill="none" stroke="#0d7f88" stroke-width="5"><path d="M20 78V18h70v42H50V40M110 78h70V18h-50v40h28"/><path d="M50 40l-7 9M50 40l8 9" stroke="#c0392b"/></svg><h3>Spatial disorientation</h3>The uniform tiles and lack of landmarks make it nearly impossible to keep track of your route.</section>
+<section><svg viewBox="0 0 200 96" aria-hidden="true"><path d="M0 30h200v66H0z" fill="#4cc3cb"/><path d="M0 52h70v44H0zM150 52h50v44h-50z" fill="#fff" stroke="#0d7f88" stroke-width="3"/><path d="M72 46h76v50H72z" fill="#06464d"/><path d="M110 50v34m0 0l-8-10m8 10l8-10" stroke="#fff" stroke-width="4" fill="none"/></svg><h3>Structural anomalies</h3>Sudden drop-offs under the surface can lead into deep water. Narrow passages can flood completely without warning.</section>
+<section><svg viewBox="0 0 200 96" aria-hidden="true" fill="none" stroke="#0d7f88" stroke-width="4"><path d="M30 48q70-54 140 0-70 54-140 0z" fill="#fff"/><circle cx="100" cy="48" r="23"/><circle cx="100" cy="48" r="13"/><circle cx="100" cy="48" r="4" fill="#c0392b" stroke="none"/></svg><h3>Psychological decline</h3>Silence and the endless sterile pattern cause sensory deprivation and mental fatigue over long stays.</section>
+</div>
+<p class="warn"><b>Do not drink the water.</b> It is always warm and heavily chlorinated. Drinking it speeds up dehydration and can poison you.</p>
+</article>
+<script src="kit.js"></script>
+<script src="poolart.js"></script>
+<script>
+const draw=shader(c,POOL);let ax=0,tx=0,dt;c.onpointermove=e=>tx=(e.offsetX/c.clientWidth-.5)*2;const fr=n=>{if(scrollY<innerHeight*.7){const k=Math.min(1,760/c.clientWidth),w=c.clientWidth*k|0,h=c.clientHeight*k|0;if(c.width!==w||c.height!==h){c.width=w;c.height=h}ax+=(tx-ax)*.04;draw(n/1000,[ax,0,0,0],0)}if(!calm)requestAnimationFrame(fr)};if(draw)requestAnimationFrame(fr);
+dr.onclick=()=>{const on=dr.getAttribute('aria-pressed')!=='true';dr.setAttribute('aria-pressed',on);snd.on=true;clearTimeout(dt);const drip=()=>{const f=rnd(700,1500);for(let i=0;i<4;i++)snd.tone(f,.13,{vol:.13/(i*1.6+1),to:f*1.7,at:i*.23});dt=setTimeout(drip,rnd(600,2600))};if(on)drip()};
+</script>
+</body>
+</html>

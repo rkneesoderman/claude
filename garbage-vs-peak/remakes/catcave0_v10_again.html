@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Level 0</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:Arial,sans-serif;--bg:#1a1606;--fg:#fff4c4;--acc:#ffe27a}</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="three.min.js"></script>
+<script src="walk.js"></script>
+<script>
+document.head.insertAdjacentHTML('beforeend','<style>.vhs{position:absolute;inset:0;pointer-events:none;z-index:4;color:#fff;font:700 20px "Courier New",monospace;text-shadow:2px 0 #f008,-2px 0 #0ff8;background:repeating-linear-gradient(#0000 0 2px,#0002 3px 4px),radial-gradient(#0000 60%,#0008)}.vhs span{position:absolute}.grain{position:absolute;inset:0;width:100%;height:100%;opacity:.07;image-rendering:pixelated;mix-blend-mode:screen}.rec::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;background:#f22;margin-right:9px}</style>');
+const bar=document.createElement('header');bar.className='bar';bar.innerHTML='<h1>Level 0</h1><button id="v" aria-pressed="true">VHS camera</button><button id="s" aria-pressed="true">Sound</button><output></output>';const box=document.createElement('div');box.className='stage';document.body.append(bar,box);
+const vhs=document.createElement('div');vhs.className='vhs';vhs.innerHTML='<canvas class="grain" width="200" height="140"></canvas><span class="rec" style="left:24px;top:20px">REC</span><span style="right:24px;top:20px">SP</span><span class="clk" style="left:24px;bottom:20px"></span>';const cover=document.createElement('div');cover.className='cover';cover.innerHTML='<h2>PLAY</h2><p>Click to walk. WASD to move, mouse to look, Shift to run.</p><p>On a phone: left side walks, right side looks.</p>';
+const gg=vhs.querySelector('canvas').getContext('2d'),im=gg.createImageData(200,140);let gt=0;const out=bar.querySelector('output'),clk=vhs.querySelector('.clk');
+if(!snd.on)s.setAttribute('aria-pressed',false);
+const w=walk('yellow',{box,hud:cover,tick({t,dist}){const q=t+1380;clk.textContent='PM 10:'+String((q/60|0)%60).padStart(2,'0')+':'+String(q%60|0).padStart(2,'0')+'  OCT 31 1996';const m='Walked '+(dist|0)+' m';if(out.textContent!==m)out.textContent=m;if(t-gt>.06&&!vhs.hidden&&!(calm&&gt)){gt=t;const d=im.data,y0=(t*40%170)|0;for(let i=0;i<d.length;i+=4){const y=i/800|0,v=rnd(255)*(Math.abs(y-y0)<5?2:1);d[i]=d[i+1]=d[i+2]=v;d[i+3]=255}gg.putImageData(im,0,0)}}});box.append(vhs,cover);
+v.onclick=()=>{vhs.hidden=!vhs.hidden;v.setAttribute('aria-pressed',!vhs.hidden)};s.onclick=()=>{snd.on=!snd.on;store.set('sound',snd.on);s.setAttribute('aria-pressed',snd.on);w.active(true);if(!snd.on){snd.ac.suspend()}else snd.ac.resume()};
+</script>
+</body>
+</html>

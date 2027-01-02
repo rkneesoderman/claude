@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Cascade Core Engine</title>
+    <style>
+        body{background:#0a1128;color:#fff;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;overflow:hidden;}
+        body.frutiger{background:linear-gradient(135deg,#eef9ff,#b2e2f7 50%,#7bc676);color:#0f4c11;}
+        .ui{display:flex;gap:12px;margin-bottom:8px;align-items:center;background:rgba(0,0,0,0.6);padding:8px 16px;border-radius:20px;font-size:12px;}
+        body.frutiger .ui{background:rgba(255,255,255,0.7);color:#1e531c;}
+        button, label{background:#222;color:#fff;border:1px solid #444;padding:4px 10px;border-radius:8px;cursor:pointer;font-size:11px;font-weight:bold;display:inline-block;}
+        body.frutiger button, body.frutiger label{background:linear-gradient(#fff,#dbeffa);color:#0066cc;border:1px solid #a1d7f7;}
+        #z{display:flex;gap:10px;}
+        canvas{background:#111b24;border:4px solid #334155;border-radius:12px;display:block;}
+        canvas.frutiger{background:linear-gradient(rgba(255,255,255,0.85),rgba(240,253,244,0.85));border:4px solid #fff;}
+        input[type="file"]{display:none;}
+    </style>
+</head>
+<body>
+<div class="ui"><strong>💥 CASCADE CORE</strong> Score:<span id="sVal">0</span>|High:<span id="hVal">0</span>|Balls:<span id="bVal">1</span>/2000
+<button id="bBtn">Wall: 1,000</button><button id="tBtn">Frutiger: OFF</button><button id="pBtn">Pause (P)</button><button id="rBtn">Restart</button>
+<label><input type="checkbox" id="cChk" checked> Cascade</label><label>Speed:<input type="range" id="sSld" min="2" max="15" value="7"></label>
+<label for="audIn">🎵 Load MP3</label><input type="file" id="audIn" accept="audio/*"></div>
+<div id="z"><canvas id="cL" width="130" height="520"></canvas><canvas id="gC" width="700" height="520"></canvas><canvas id="cR" width="130" height="520"></canvas></div>
+<script>
+    const cv=document.getElementById("gC"),ctx=cv.getContext("2d"),cL=document.getElementById("cL"),ctxL=cL.getContext("2d"),cR=document.getElementById("cR"),ctxR=cR.getContext("2d");
+    const sV=document.getElementById("sVal"),hV=document.getElementById("hVal"),bV=document.getElementById("bVal"),sS=document.getElementById("sSld"),cC=document.getElementById("cChk"),pB=document.getElementById("pBtn"),audIn=document.getElementById("audIn");
+    let score=0,broken=0,m10k=false,frutiger=false,gOver=false,paused=false,cols=40,rows=25,bricks=[],spd=7,pX=290,pW=120,pH=15,balls=[{x:350,y:480,dx:3,dy:-6,radius:6}],txts=[];
+    let hi=localStorage.getItem("b_hi")?parseInt(localStorage.getItem("b_hi")):0; hV.innerText=hi;
+
+    // --- REAL AUDIO CONTEXT DATA STREAMS IMPLEMENTATION ---
+    let audCtx, analyser, fData;
+    audIn.onchange = function(e){
+        if(!audCtx){ audCtx = new (window.AudioContext || window.webkitAudioContext)(); analyser = audCtx.createAnalyser(); analyser.fftSize = 64; fData = new Uint8Array(analyser.frequencyBinCount); }
+        const file = e.target.files[0]; if(!file) return;
+        const aud = new Audio(URL.createObjectURL(file)); aud.crossOrigin = "anonymous";
+        const src = audCtx.createMediaElementSource(aud); src.connect(analyser); analyser.connect(audCtx.destination); aud.play();
+    };
+
+    // --- RE-ENGINEERED COMPACT TETRIS MATRIX DATA STREAMS ---
+    const tR=20,tC=10,tG=Array.from({length:tR},()=>Array(tC).fill(0));
+    const sh=[[[1,1],[1,1]], [[1,1,1,1]], [[1,1,1],[0,1,0]], [[1,1,0],[0,1,1]], [[0,1,1],[1,1,0]], [[1,1,1],[1,0,0]], [[1,1,1],[0,0,1]]];
+    let cP={s:sh[0],x:3,y:0};
+    
+    function rTet(){
+        cP={s:sh[Math.floor(Math.random()*sh.length)],x:0,y:0}; let bS=-9e4,bX=0,bR=cP.s;
+        for(let rot=0;rot<4;rot++){
+            let p=cP.s; if(rot>0)p=p.map((_,i)=>p.map(w=>w[i]).reverse());
+            for(let x=0; x<=tC-p[0].length; x++){
+                let y=0; while(y+p.length<=tR&&!p.some((r,ri)=>r.some((v,ci)=>v&&tG[y+ri]?.[x+ci])))y++; y--;
+                let tm=tG.map(r=>[...r]); p.forEach((r,ri)=>r.forEach((v,ci)=>{if(v&&tm[y+ri])tm[y+ri][x+ci]=1;}));
+                let h=0; for(let c=0;c<tC;c++){let f=false;for(let r=0;r<tR;r++){if(tm[r][c])f=true;else if(f)h++;}}
+                let sc=y*10-h; if(sc>bS){bS=sc;bX=x;bR=p;}
+            }
+        } cP.s=bR; cP.x=bX;
+    }
+    function uTet(){
+        if(paused)return; let p=cP.s;
+        if(cP.y+p.length<tR&&!p.some((r,ri)=>r.some((v,ci)=>v&&tG[cP.y+1+ri]?.[cP.x+ci])))cP.y++;
+        else{
+            p.forEach((r,ri)=>r.forEach((v,ci)=>{if(v&&tG[cP.y+ri])tG[cP.y+ri][cP.x+ci]=1;}));
+            for(let r=tR-1;r>=0;r--)if(tG[r].every(v=>v===1)){tG.splice(r,1);tG.unshift(Array(tC).fill(0));r++;}
+            if(tG.some(v=>v===1))tG.forEach(r=>r.fill(0)); rTet();
+        }
+    } rTet(); setInterval(uTet,120);
+
+    // --- INTERACTIVE VERLET PHYSICS STRINGS ---
+    let pts=[],lks=[]; for(let i=0;i<10;i++)pts.push({x:65,y:20+i*20,oX:65,oY:20+i*20,p:i===0});
+    for(let i=0;i<9;i++)lks.push({p1:pts[i],p2:pts[i+1],l:20}); let dP=null;
+    cR.onmousedown=(e)=>{let r=cR.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top; pts.forEach(p=>{if(Math.hypot(p.x-mx,p.y-my)<15)dP=p;});};
+    window.onmousemove=(e)=>{if(dP){let r=cR.getBoundingClientRect();dP.x=e.clientX-r.left;dP.y=e.clientY-r.top;}}; window.onmouseup=()=>{dP=null;};
+    function uRop(){
+        if(paused)return; pts.forEach(p=>{if(!p.p){let vx=p.x-p.oX,vy=p.y-p.oY;p.oX=p.x;p.oY=p.y;p.x+=vx;p.y+=vy+0.4;}});
+        for(let i=0;i<5;i++)lks.forEach(l=>{let dx=l.p2.x-l.p1.x,dy=l.p2.y-l.p1.y,d=Math.hypot(dx,dy),df=l.l-d,pct=(df/d)/2,ox=dx*pct,oy=dy*pct;if(!l.p1.p){l.p1.x-=ox;l.p1.y-=oy;}if(!l.p2.p){l.p2.x+=ox;l.p2.y+=oy;}});
+    }
+    function init(){
+        cols=m10k?100:40; rows=m10k?100:25; bricks=[];
+        for(let c=0;c<cols;c++){bricks[c]= []; for(let r=0;r<rows;r++){
+            let mC=cols/2,mR=rows/3; 
+            let isTShaft=(c>=mC-2 && c<=mC+1 && r>=mR);
+            let isTBar=(r>=mR && r<=mR+1 && c>=cols*0.2 && c<=cols*0.8);
+            bricks[c][r]=(isTShaft || isTBar)?0:1;
+        }}
+    }
+    document.onmousemove=(e)=>{let r=cv.getBoundingClientRect();pX=Math.max(0,Math.min(cv.width-pW,(e.clientX-r.left)-pW/2));};
+    function togP(){paused=!paused;pB.innerText=paused?"Resume":"Pause (P)";} pB.onclick=togP;
+    document.getElementById("rBtn").onclick=reset; window.onkeydown=(e)=>{if(e.key==='p'||e.key===' '){e.preventDefault();togP();}};
+    document.getElementById("bBtn").onclick=(e)=>{m10k=!m10k;e.target.innerText=m10k?"Wall: 10,000":"Wall: 1,000";reset();};
+    document.getElementById("tBtn").onclick=(e)=>{frutiger=!frutiger;e.target.innerText=frutiger?"Frutiger: ON":"Frutiger: OFF";document.body.classList.toggle("frutiger",frutiger);[cv,cL,cR].forEach(c=>c.classList.toggle("frutiger",frutiger));};
+    sS.oninput=(e)=>{spd=parseInt(e.target.value);}; function reset(){score=0;broken=0;gOver=false;txts=[];balls=[{x:350,y:480,dx:0.5*spd,dy:-0.9*spd,radius:6}];init();sV.innerText=0;}
+
+    function phys(){
+        uRop(); // Rope physics runs regardless of breakout game-over state
+        if(gOver||paused)return; let bW=cv.width/cols,bH=160/rows; 
+        for(let i=txts.length-1;i>=0;i--){txts[i].y+=1.5;txts[i].a-=0.02;if(txts[i].a<=0)txts.splice(i,1);}
+        for(let i=balls.length-1;i>=0;i--){
+            let b=balls[i],cur=Math.hypot(b.dx,b.dy); if(Math.abs(cur-spd)>0.1&&cur>0){b.dx=(b.dx/cur)*spd;b.dy=(b.dy/cur)*spd;}
+            b.x+=b.dx;b.y+=b.dy; if(b.x<b.radius||b.x>cv.width-b.radius)b.dx=-b.dx; if(b.y<b.radius)b.dy=-b.dy; let pY=cv.height-pH-20;
+            if(b.y>=pY&&b.y<=pY+pH&&b.x>=pX&&b.x<=pW+pX){let a=((b.x-(pX+pW/2))/(pW/2))*(Math.PI*0.35);b.dx=spd*Math.sin(a);b.dy=-spd*Math.cos(a);b.y=pY-b.radius;}
+            if(b.y>cv.height){balls.splice(i,1);continue;} let c=Math.floor(b.x/bW),r=Math.floor(b.y/bH);
+            if(c>=0&&c<cols&&r>=0&&r<rows&&bricks[c]?.[r]===1){
+                bricks[c][r]=0;b.dy=-b.dy;score+=10;broken++;txts.push({x:(c*bW)+(bW/2),y:(r*bH)+(bH/2),a:1});
+                if(score>hi){hi=score;hV.innerText=hi;localStorage.setItem("b_hi",hi);}
+                if(cC.checked&&broken>=50&&balls.length<2000){let a=Math.random()*Math.PI*2;balls.push({x:b.x,y:b.y,dx:Math.cos(a)*spd,dy:Math.sin(a)*spd,radius:6});}
+            }
+        }if(!balls.length)gOver=true;
+    }
+
+    function draw(){
+        ctxL.fillStyle=frutiger?"#b2e2f7":"#080f21"; ctxL.fillRect(0,0,130,520);
+        let tw=110/tC,th=260/tR; ctxL.fillStyle=frutiger?"rgba(0,100,200,0.05)":"rgba(255,255,255,0.02)"; ctxL.fillRect(10,35,110,260);
+        for(let r=0;r<tR;r++)for(let c=0;c<tC;c++)if(tG[r][c]||(r>=cP.y&&r<cP.y+cP.s.length&&c>=cP.x&&c<cP.x+cP.s.length&&cP.s[r-cP.y][c-cP.x])){ctxL.fillStyle=frutiger?"#4ca841":"#ff007f";ctxL.fillRect(10+c*tw,35+r*th,tw-1,th-1);}
+        ctxL.font="bold 10px sans-serif"; ctxL.fillStyle=frutiger?"#0f4c11":"#00d2d3"; ctxL.fillText("AI TETRIS",10,22); ctxL.fillText("AUDIO WAVE",10,320);
+        
+        // Process Real Microphone/Audio frequency buffers or use fallback sine movements
+        if(analyser){ analyser.getByteFrequencyData(fData); }
+        for(let i=0;i<10;i++){
+            let audioMultiplier = fData ? fData[i * 2] * 0.5 : (Math.sin(i+Date.now()*0.01)*35)+45+(balls.length*0.1);
+            let h=Math.min(140,Math.max(10, audioMultiplier)); 
+            ctxL.fillStyle=frutiger?"#0077cc":`hsl(${i*36},85%,55%)`;ctxL.fillRect(12+i*11,500-h,8,h);
+        }
+
+        ctx.clearRect(0,0,cv.width,cv.height); let bW=cv.width/cols,bH=160/rows;
+        for(let c=0;c<cols;c++)for(let r=0;r<rows;r++)if(bricks[c]?.[r]===1){
+            let x=c*bW,y=r*bH; if(frutiger){let g=ctx.createLinearGradient(x,y,x,y+bH);g.addColorStop(0,'#fff');g.addColorStop(0.2,'#72d667');g.addColorStop(1,'#0f4c11');ctx.fillStyle=g;ctx.fillRect(x,y,bW,bH);ctx.fillStyle="rgba(255,255,255,0.4)";ctx.fillRect(x,y,bW,bH/3);}
+            else{ctx.fillStyle=`hsl(${(r/rows)*280},90%,55%)`;ctx.fillRect(x,y,bW,bH);}
+        }
+        txts.forEach(t=>{ctx.save();ctx.globalAlpha=t.a;ctx.font="bold 12px sans-serif";ctx.fillStyle="#ffd700";ctx.textAlign="center";ctx.fillText("+10",t.x,t.y);ctx.restore();});
+        ctx.fillStyle=frutiger?"#3d8734":"#00d2d3"; ctx.fillRect(pX,cv.height-pH-20,pW,pH);
+        balls.forEach(b=>{ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);if(frutiger){let rg=ctx.createRadialGradient(b.x-2,b.y-2,0,b.x,b.y,b.radius);rg.addColorStop(0,'#fff');rg.addColorStop(0.3,'#a6f09e');rg.addColorStop(1,'#1b6113');ctx.fillStyle=rg;}else ctx.fillStyle="#fff";ctx.fill();});
+
+        ctxR.fillStyle=frutiger?"#b2e2f7":"#080f21"; ctxR.fillRect(0,0,130,520);
+        ctxR.font="bold 10px sans-serif"; ctxR.fillStyle=frutiger?"#0f4c11":"#00d2d3"; ctxR.fillText("VERLET ROPE",10,22);
+        ctxR.strokeStyle=frutiger?"#1b6113":"#fff"; ctxR.lineWidth=3; ctxR.beginPath(); ctxR.moveTo(pts[0].x,pts[0].y); for(let i=1;i<pts.length;i++)ctxR.lineTo(pts[i].x,pts[i].y); ctxR.stroke();
+        ctxR.fillStyle="#ffd700"; pts.forEach(p=>{ctxR.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);ctxR.fill();});
+
+        sV.innerText=score; bV.innerText=balls.length;
+        if(paused){ctx.fillStyle="rgba(0,0,0,0.5)";ctx.fillRect(0,0,cv.width,cv.height);ctx.font="bold 40px sans-serif";ctx.fillStyle="#fff";ctx.textAlign="center";ctx.fillText("PAUSED",cv.width/2,cv.height/2);}
+        if(gOver){ctx.fillStyle="rgba(0,0,0,0.85)";ctx.fillRect(0,0,cv.width,cv.height);ctx.font="bold 45px sans-serif";ctx.fillStyle=frutiger?"#1e531c":"#ff4757";ctx.textAlign="center";ctx.fillText("GAME OVER",cv.width/2,cv.height/2);}
+    }
+
+    init(); setInterval(phys,16); function run(){draw();requestAnimationFrame(run);} requestAnimationFrame(run);
+</script></body></html>

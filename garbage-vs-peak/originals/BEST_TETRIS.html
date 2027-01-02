@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Auto Tetris – Full Screen</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  :root{
+    --bg:#020617; --panel:#020617; --muted:#9aa6b2; --accent:#22c55e;
+  }
+  html,body{margin:0; height:100%; background:radial-gradient(circle at top,#0b1120,#020617); color:#e5f0ff; font-family:Inter,Segoe UI,Arial;}
+  .root{display:flex; flex-direction:column; height:100%;}
+  header{padding:10px 16px; display:flex; align-items:center; gap:16px; background:rgba(15,23,42,0.9); box-shadow:0 4px 12px rgba(0,0,0,0.6);}
+  .title{font-size:16px; font-weight:600;}
+  .small{font-size:12px; color:var(--muted);}
+  main{flex:1; display:flex; align-items:center; justify-content:center; padding:12px;}
+  canvas{background:#020617; border-radius:10px; box-shadow:0 18px 40px rgba(0,0,0,0.8);}
+  input[type=range]{width:160px;}
+</style>
+</head>
+<body>
+<div class="root">
+  <header>
+    <div>
+      <div class="title">Auto Tetris</div>
+      <div class="small">AI plays forever, trying to clear as many lines as possible.</div>
+    </div>
+    <div style="flex:1"></div>
+    <div class="small">Speed</div>
+    <input id="speed" type="range" min="1" max="10" value="4" />
+    <div class="small">Lines: <span id="lines">0</span></div>
+    <div class="small">Level: <span id="level">1</span></div>
+    <button id="pauseBtn" style="margin-left:12px; padding:4px 10px; border-radius:6px; border:none; background:#1f2937; color:#e5f0ff; cursor:pointer;">Pause</button>
+  </header>
+  <main>
+    <canvas id="tetris" width="300" height="600"></canvas>
+  </main>
+</div>
+
+<script>
+const canvas = document.getElementById('tetris');
+const ctx = canvas.getContext('2d');
+const speedSlider = document.getElementById('speed');
+const linesEl = document.getElementById('lines');
+const levelEl = document.getElementById('level');
+const pauseBtn = document.getElementById('pauseBtn');
+
+let TW = 10, TH = 20;
+let cellSize = 30;
+let grid = createGrid(TW, TH);
+let current = null;
+let nextPiece = null;
+let linesCleared = 0;
+let level = 1;
+let dropInterval = 1000;
+let dropTimer = null;
+let paused = false;
+let tetrisAnim = null;
+
+const PIECES = {
+  I: [
+    [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+    [[0,0,1,0],[0,0,1,0],[0,0,1,0],[0,0,1,0]]
+  ],
+  O: [
+    [[1,1],[1,1]]
+  ],
+  T: [
+    [[0,1,0],[1,1,1],[0,0,0]],
+    [[0,1,0],[0,1,1],[0,1,0]],
+    [[0,0,0],[1,1,1],[0,1,0]],
+    [[0,1,0],[1,1,0],[0,1,0]]
+  ],
+  S: [
+    [[0,1,1],[1,1,0],[0,0,0]],
+    [[0,1,0],[0,1,1],[0,0,1]]
+  ],
+  Z: [
+    [[1,1,0],[0,1,1],[0,0,0]],
+    [[0,0,1],[0,1,1],[0,1,0]]
+  ],
+  J: [
+    [[1,0,0],[1,1,1],[0,0,0]],
+    [[0,1,1],[0,1,0],[0,1,0]],
+    [[0,0,0],[1,1,1],[0,0,1]],
+    [[0,1,0],[0,1,0],[1,1,0]]
+  ],
+  L: [
+    [[0,0,1],[1,1,1],[0,0,0]],
+    [[0,1,0],[0,1,0],[0,1,1]],
+    [[0,0,0],[1,1,1],[1,0,0]],
+    [[1,1,0],[0,1,0],[0,1,0]]
+  ]
+};
+const PIECE_KEYS = Object.keys(PIECES);
+const COLORS = {
+  I:'#00f0f0', O:'#f0f000', T:'#a000f0', S:'#00f000', Z:'#f00000', J:'#0000f0', L:'#f09000'
+};
+
+function createGrid(w,h){
+  const g = [];
+  for (let y=0;y<h;y++){ g[y]=new Array(w).fill(0); }
+  return g;
+}
+function spawnPiece(){
+  const key = PIECE_KEYS[Math.floor(Math.random()*PIECE_KEYS.length)];
+  const rots = PIECES[key];
+  const rot = 0;
+  const shape = rots[rot];
+  const x = Math.floor((TW - shape[0].length)/2);
+  const y = -shape.length;
+  return {key, rot, x, y, shape};
+}
+function placePiece(piece){
+  const shape = piece.shape;
+  for (let sy=0; sy<shape.length; sy++){
+    for (let sx=0; sx<shape[0].length; sx++){
+      if (!shape[sy][sx]) continue;
+      const px = piece.x + sx;
+      const py = piece.y + sy;
+      if (py >= 0 && py < TH && px >=0 && px < TW) grid[py][px] = piece.key;
+    }
+  }
+}
+function clearLines(){
+  let cleared = 0;
+  for (let y=TH-1; y>=0; y--){
+    if (grid[y].every(c => c !== 0)){
+      grid.splice(y,1);
+      grid.unshift(new Array(TW).fill(0));
+      cleared++;
+      y++;
+    }
+  }
+  return cleared;
+}
+function gameOver(){
+  for (let x=0;x<TW;x++) if (grid[0][x]) return true;
+  return false;
+}
+function evaluateGrid(simGrid){
+  const heights = new Array(TW).fill(0);
+  for (let x=0;x<TW;x++){
+    for (let y=0;y<TH;y++){
+      if (simGrid[y][x]) { heights[x] = TH - y; break; }
+    }
+  }
+  const aggHeight = heights.reduce((a,b)=>a+b,0);
+  let holes = 0;
+  for (let x=0;x<TW;x++){
+    let blockSeen = false;
+    for (let y=0;y<TH;y++){
+      if (simGrid[y][x]) blockSeen = true;
+      else if (blockSeen && !simGrid[y][x]) holes++;
+    }
+  }
+  let bumpiness = 0;
+  for (let x=0;x<TW-1;x++) bumpiness += Math.abs(heights[x]-heights[x+1]);
+  return {aggHeight, holes, bumpiness};
+}
+function simulatePlacement(piece, rotIndex, xPos){
+  const rots = PIECES[piece.key];
+  const shape = rots[rotIndex];
+  let py = -shape.length;
+  while (true){
+    let collision = false;
+    for (let sy=0; sy<shape.length; sy++){
+      for (let sx=0; sx<shape[0].length; sx++){
+        if (!shape[sy][sx]) continue;
+        const px = xPos + sx;
+        const y = py + sy + 1;
+        if (px < 0 || px >= TW) { collision = true; break; }
+        if (y >= TH) { collision = true; break; }
+        if (y >= 0 && grid[y][px]) { collision = true; break; }
+      }
+      if (collision) break;
+    }
+    if (collision) break;
+    py++;
+  }
+  if (py < -shape.length+1) return null;
+  const sim = grid.map(r => r.slice());
+  for (let sy=0; sy<shape.length; sy++){
+    for (let sx=0; sx<shape[0].length; sx++){
+      if (!shape[sy][sx]) continue;
+      const px = xPos + sx;
+      const py2 = py + sy;
+      if (py2 >= 0 && py2 < TH && px >=0 && px < TW) sim[py2][px] = piece.key;
+    }
+  }
+  let cleared = 0;
+  for (let y=0;y<TH;y++){
+    if (sim[y].every(c => c !== 0)) cleared++;
+  }
+  const heur = evaluateGrid(sim);
+  return {sim, cleared, heur, finalY:py};
+}
+function chooseBestMove(piece){
+  let best = null;
+  const rots = PIECES[piece.key];
+  for (let r=0;r<rots.length;r++){
+    for (let x= -2; x<=TW; x++){
+      const res = simulatePlacement(piece, r, x);
+      if (!res) continue;
+      const score = res.cleared * 1000 - res.heur.holes*50 - res.heur.aggHeight*2 - res.heur.bumpiness*1;
+      if (!best || score > best.score) best = {r, x, score, res};
+    }
+  }
+  return best;
+}
+
+function startGame(){
+  resizeCanvas();
+  grid = createGrid(TW, TH);
+  current = spawnPiece();
+  current.shape = PIECES[current.key][current.rot];
+  nextPiece = spawnPiece();
+  linesCleared = 0; level = 1;
+  linesEl.textContent = linesCleared;
+  levelEl.textContent = level;
+  dropInterval = Math.max(100, 1000 - (speedSlider.value-1)*80);
+  if (dropTimer) clearInterval(dropTimer);
+  dropTimer = setInterval(tick, dropInterval);
+  paused = false;
+  pauseBtn.textContent = 'Pause';
+  tetrisAnim = null;
+  draw();
+}
+
+function tick(){
+  if (paused) return;
+  if (tetrisAnim) return;
+
+  if (!current) {
+    current = nextPiece || spawnPiece();
+    current.shape = PIECES[current.key][current.rot];
+    nextPiece = spawnPiece();
+  }
+  const best = chooseBestMove(current);
+  if (!best) {
+    startGame();
+    return;
+  }
+
+  current.rot = best.r;
+  current.shape = PIECES[current.key][current.rot];
+  current.x = best.x;
+
+  const finalY = best.res.finalY;
+  const startY = -current.shape.length;
+  current.y = startY;
+
+  const duration = 350;
+  const startTime = performance.now();
+  tetrisAnim = {piece: current, startY, endY: finalY, startTime, duration};
+
+  function easeOutQuad(x){ return 1 - (1 - x)*(1 - x); }
+
+  function animStep(){
+    if (!tetrisAnim) return;
+    const now = performance.now();
+    let t = (now - tetrisAnim.startTime) / tetrisAnim.duration;
+    if (t > 1) t = 1;
+    const e = easeOutQuad(t);
+    current.y = tetrisAnim.startY + (tetrisAnim.endY - tetrisAnim.startY)*e;
+    draw();
+    if (t < 1) {
+      requestAnimationFrame(animStep);
+    } else {
+      current.y = tetrisAnim.endY;
+      placePiece(current);
+      const cleared = clearLines();
+      if (cleared > 0) {
+        linesCleared += cleared;
+        linesEl.textContent = linesCleared;
+        level = 1 + Math.floor(linesCleared / 10);
+        levelEl.textContent = level;
+      }
+      current = nextPiece;
+      if (current) current.shape = PIECES[current.key][current.rot];
+      nextPiece = spawnPiece();
+      if (gameOver()) {
+        setTimeout(startGame, 300);
+        tetrisAnim = null;
+        return;
+      }
+      tetrisAnim = null;
+      draw();
+    }
+  }
+  requestAnimationFrame(animStep);
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = '#020617';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  for (let y=0;y<TH;y++){
+    for (let x=0;x<TW;x++){
+      const c = grid[y][x];
+      if (c) {
+        ctx.fillStyle = COLORS[c] || '#888';
+        ctx.fillRect(x*cellSize, y*cellSize, cellSize-1, cellSize-1);
+      } else {
+        ctx.fillStyle = '#030712';
+        ctx.fillRect(x*cellSize, y*cellSize, cellSize-1, cellSize-1);
+      }
+    }
+  }
+
+  if (current){
+    const shape = current.shape;
+    for (let sy=0; sy<shape.length; sy++){
+      for (let sx=0; sx<shape[0].length; sx++){
+        if (!shape[sy][sx]) continue;
+        const px = current.x + sx;
+        const py = current.y + sy;
+        if (py >= 0 && py < TH && px >=0 && px < TW){
+          ctx.fillStyle = COLORS[current.key] || '#fff';
+          ctx.fillRect(px*cellSize, py*cellSize, cellSize-1, cellSize-1);
+        }
+      }
+    }
+  }
+}
+
+function resizeCanvas(){
+  const w = window.innerWidth - 40;
+  const h = window.innerHeight - 100;
+  const size = Math.min(w / TW, h / TH);
+  cellSize = Math.floor(size);
+  canvas.width = cellSize * TW;
+  canvas.height = cellSize * TH;
+  draw();
+}
+
+window.addEventListener('resize', resizeCanvas);
+
+speedSlider.addEventListener('input', ()=>{
+  dropInterval = Math.max(80, 1000 - (speedSlider.value-1)*90);
+  if (dropTimer) { clearInterval(dropTimer); dropTimer = setInterval(tick, dropInterval); }
+});
+pauseBtn.addEventListener('click', ()=>{
+  paused = !paused;
+  pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+});
+
+startGame();
+</script>
+</body>
+</html>

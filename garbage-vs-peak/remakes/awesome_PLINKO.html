@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plinko Arcade</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:sans-serif;--bg:#0f111a;--fg:#ffffff;--acc:#4cd964}</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="plinko.js"></script>
+<script>
+const P=new Plinko({x:10,y:10,w:600,h:680,rows:11,gap:46,r:9,mults:[10,5,2,1,.5,.2,.5,1,2,5,10],cols:['#ff2a5f','#ff5e3a','#ff9500','#ffcc00','#4cd964','#8d8bff','#4cd964','#ffcc00','#ff9500','#ff5e3a','#ff2a5f']});
+let idle=1;const S=stage({title:'Plinko Arcade',size:[620,700],label:'Plinko board. Click to drop a ball',back(g,w,h){g.fillStyle=grad(g,0,0,w,h,'#1a1d33','#0f111a');g.fillRect(0,0,w,h)},
+down(m){idle=0;P.aim=clamp(m.x,30,590);P.drop()},move(m){if(m.in)P.aim=clamp(m.x,30,590)},key(k,rep){if(k==='ArrowLeft')P.aim=Math.max(30,P.aim-12);if(k==='ArrowRight')P.aim=Math.min(590,P.aim+12);if(k===' '&&!rep){idle=0;P.drop()}},
+draw(g,dt,t){if(idle&&dt&&(idle+=dt)>1.8){idle=1;P.drop(310+rnd(-60,60))}P.draw(g,dt);S.stat('Score '+Math.round(P.score).toLocaleString()+'   Balls '+P.n+(P.n?'   Average '+(P.score/P.n).toFixed(1):''))}}).start();
+S.btn('Drop 10',()=>{idle=0;P.queue+=10});S.btn('Drop 100',()=>{idle=0;P.queue+=100});S.btn('Reset',()=>{P.score=P.n=0;P.hits.fill(0);P.queue=0;P.balls=[]});S.soundBtn();S.note('Click anywhere to drop. The bars at the bottom count where balls land.');
+</script>
+</body>
+</html>

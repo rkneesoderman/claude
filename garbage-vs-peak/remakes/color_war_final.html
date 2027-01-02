@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chain Reaction</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:sans-serif;--bg:#dfe7f2;--fg:#14233a;--acc:#3b82f6}</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script>
+const N=5,D=[[0,1],[0,-1],[1,0],[-1,0]],NB=Array.from({length:25},(_,i)=>D.map(([r,c])=>[(i/5|0)+r,i%5+c]).filter(([r,c])=>r>=0&&r<5&&c>=0&&c<5).map(([r,c])=>r*5+c)),COL=['','#3b82f6','#ef4444'],DK=['','#1d4fb8','#b01f1f'];
+let v,o,turn,n,busy,over,level='Medium',mode='Computer',fly=[],anim=Array(25).fill(1),hist=[],wins=store.get('war',[0,0]),waitT=0,sp=new Sparks(),hover=-1,bestSoFar;
+const X=35,Y=70,Z=86;const cen=i=>({x:X+(i%5+.5)*Z,y:Y+((i/5|0)+.5)*Z});
+function reset(){v=new Int8Array(25);o=new Int8Array(25);turn=1;n=0;busy=false;over=0;fly=[];hist=[];anim.fill(1)}reset();
+const legal=(o,n,p)=>{const m=[];for(let i=0;i<25;i++)if(o[i]===p||(n<2&&!o[i]))m.push(i);return m};
+// plays a move to the end on copies, no animation
+function sim(v,o,i,p,n){v=v.slice();o=o.slice();v[i]++;o[i]=p;const st=[i];let k=0;while(st.length&&k++<400){const j=st.pop();if(v[j]<4)continue;v[j]-=4;if(!v[j])o[j]=0;for(const q of NB[j]){v[q]++;o[q]=p;if(v[q]>3)st.push(q)}if(v[j]>3)st.push(j);if(n>1&&!o.includes(3-p))break}return[v,o]}
+const val=(v,o,p)=>{let s=0;for(let i=0;i<25;i++){if(!o[i])continue;let a=v[i]+.6+(v[i]===3?1.1:0);if(v[i]===3)for(const q of NB[i])if(o[q]===3-o[i]&&v[q]===3)a-=.9;s+=o[i]===p?a:-a}return s};
+function search(v,o,n,p,d,a,b){if(n>1){if(!o.includes(3-p))return 1000+d;if(!o.includes(p))return-1000-d}if(!d)return val(v,o,p);const ms=legal(o,n,p).map(i=>{const r=sim(v,o,i,p,n+1);return[r,val(r[0],r[1],p)]}).sort((x,y)=>y[1]-x[1]);let best=-1e9;for(const[r]of ms){const s=-search(r[0],r[1],n+1,3-p,d-1,-b,-a);if(s>best)best=s;if(s>a)a=s;if(a>=b)break}return best}
+function ai(){const ms=legal(o,n,2);if(level==='Easy'&&Math.random()<.65||n<2)return pick(ms);const d=level==='Hard'?4:level==='Medium'?1:0;let best=-1e9,m=ms[0];for(const i of ms){const r=sim(v,o,i,2,n+1),s=-search(r[0],r[1],n+1,1,d,-1e9,1e9)+Math.random()*.2;if(s>best){best=s;m=i}}return m}
+async function play(i){busy=true;const p=turn;hist.push([v.slice(),o.slice(),turn,n]);v[i]++;o[i]=p;anim[i]=0;n++;snd.tone(p===1?520:390,.1,{type:'triangle',vol:.14});await wait(.24);let c=0;
+  for(;;){const e=[];for(let j=0;j<25;j++)if(v[j]>3)e.push(j);if(!e.length||over)break;c++;for(const j of e){v[j]-=4;if(!v[j])o[j]=0;const a=cen(j);sp.add(a.x,a.y,COL[p],14,200);for(const q of NB[j])fly.push({a,b:cen(q),q,p,t:0})}snd.tone(260*2**(Math.min(c,14)/12),.14,{type:'square',vol:.06});snd.noise(.1,{freq:600,vol:.12});await wait(.27);for(const f of fly){v[f.q]++;o[f.q]=p;anim[f.q]=0}fly=[];await wait(.06);if(n>1&&!o.includes(3-p))break}
+  if(n>1&&!o.includes(3-p)){over=p;wins[p-1]++;if(mode==='Computer')store.set('war',wins);[0,4,7,12].forEach((s,k)=>snd.tone((p===1||mode!=='Computer'?440:220)*2**(s/12),.3,{vol:.13,at:k*.1}));for(let k=0;k<6;k++)sp.add(rnd(60,440),rnd(100,400),COL[p],30,320);busy=false;return}
+  turn=3-p;busy=false;if(turn===2&&mode==='Computer'){busy=true;const G=++gen;await wait(.45);if(G===gen&&!over)play(ai())}}
+let gen=0,waits=[];const wait=s=>new Promise(r=>waits.push({s,r,g:gen}));const clean=()=>{gen++;waits=[];reset()};
+const cell=m=>{const c=Math.floor((m.x-X)/Z),r=Math.floor((m.y-Y)/Z);return c>=0&&c<5&&r>=0&&r<5?r*5+c:-1};
+const pips={1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[1,-1],[-1,1],[1,1]]};
+const die=(g,x,y,s,p,k)=>{rr(g,x-s/2,y-s/2+5,s,s,s*.24,DK[p]);rr(g,x-s/2,y-s/2,s,s,s*.24,grad(g,0,y-s/2,0,y+s/2,p===1?'#7db4ff':'#ff8d8d',COL[p]));rr(g,x-s*.42,y-s*.45,s*.84,s*.36,s*.16,'#ffffff4a');for(const[a,b]of pips[Math.min(4,k)]||[]){g.fillStyle='#fff';g.beginPath();g.arc(x+a*s*.24,y+b*s*.24,s*.095,0,TAU);g.fill()}};
+const S=stage({title:'Chain Reaction',size:[500,560],label:'Chain reaction board game, five by five',back(g,w,h){g.fillStyle=grad(g,0,0,0,h,'#f5f9ff','#cfdcee');g.fillRect(0,0,w,h)},
+down(m){if(over)return clean();const i=cell(m);if(i<0||busy)return;if(!legal(o,n,turn).includes(i)){snd.tone(160,.1,{vol:.1});S.note(n<2?'That square is taken':'Pick one of your own squares',1500);return}play(i)},move(m){hover=cell(m)},
+draw(g,dt,t){for(const w of[...waits])if((w.s-=dt)<=0){waits.splice(waits.indexOf(w),1);w.r()}
+  const c1=v.reduce((a,x,i)=>a+(o[i]===1?x:0),0),c2=v.reduce((a,x,i)=>a+(o[i]===2?x:0),0),tot=c1+c2||1;text(g,over?(mode==='Computer'?over===1?'You win!':'Red wins':COL[over]==='#3b82f6'?'Blue wins!':'Red wins!'):turn===1?(mode==='Computer'?'Your turn':'Blue to move'):mode==='Computer'?'Red is thinking':'Red to move',250,32,DK[over||turn],24,'center',800);
+  rr(g,X,44,Z*5,12,6,'#ef4444');rr(g,X,44,Math.max(12,Z*5*(c1||(c2?0:.5))/(c1+c2?tot:1)),12,6,'#3b82f6');
+  rr(g,X-10,Y-4,Z*5+20,Z*5+14,22,'#b9c8de');for(let i=0;i<25;i++){const{x,y}=cen(i);rr(g,x-Z/2+4,y-Z/2+4,Z-8,Z-8,14,'#fff');rr(g,x-Z/2+4,y-Z/2+4,Z-8,Z/2,14,'#f3f7fd');if(hover===i&&S.m.in&&!busy&&!over&&legal(o,n,turn).includes(i)){rr(g,x-Z/2+4,y-Z/2+4,Z-8,Z-8,14);g.strokeStyle=COL[turn];g.lineWidth=4;g.stroke()}anim[i]=Math.min(1,anim[i]+dt*6);if(v[i]>0){const a=anim[i],s=60*(1+.25*Math.sin(a*Math.PI)*(a<1?1:0)),w=v[i]>=3&&!calm?Math.sin(t*26+i)*1.3:0;die(g,x+w,y-2,s,o[i],v[i])}}
+  for(const f of fly){f.t=Math.min(1,f.t+dt/.26);const e=f.t*f.t*(3-2*f.t);ball(g,lerp(f.a.x,f.b.x,e),lerp(f.a.y,f.b.y,e)-Math.sin(e*Math.PI)*16,13,COL[f.p])}sp.draw(g,dt);
+  text(g,'A square with four dots bursts and takes its neighbours',250,532,'#3b4d68',14,'center',500);if(over){rr(g,110,232,280,76,18,'#fffffff2');g.strokeStyle=COL[over];g.lineWidth=3;g.stroke();text(g,'Click to play again',250,277,DK[over],20,'center')}S.stat('Blue '+wins[0]+'   Red '+wins[1])}}).start();
+S.sel('Difficulty',['Easy','Medium','Hard'],level,x=>{level=x;clean()});S.sel('Opponent',['Computer','Two players'],mode,x=>{mode=x;clean()});S.btn('Undo',()=>{if(busy||!hist.length)return;let h;do h=hist.pop();while(hist.length&&mode==='Computer'&&h[2]!==1);v=h[0];o=h[1];turn=h[2];n=h[3];over=0});S.btn('Restart',clean);S.soundBtn();
+</script>
+</body>
+</html>

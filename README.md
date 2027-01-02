@@ -25,3 +25,4 @@ project-name/
 - [`level-94-train`](level-94-train): **Level 94 Line train**, a detailed double-decker train with an engine, five coaches, the upstairs and a driver's cab.
 - [`poolside-vr-lounge`](poolside-vr-lounge): **Poolside VR lounge**, a VR chair in 18 rooms, with a train ride, a bus trip, a flight, games and a tank of water.
 - [`tiny-twenty`](tiny-twenty): **Twenty tiny pages**, small playable versions of 20 HTML experiments on one page, with a guess at which AI wrote each one.
+- [`garbage-vs-peak`](garbage-vs-peak): **Garbage vs Peak**, the same 20 experiments next to fixed, high quality remakes on a Frutiger Aero desktop.

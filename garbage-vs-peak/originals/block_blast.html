@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Block Blast Clone</title>
+    <style>
+        * { box-sizing: border-box; touch-action: none; user-select: none; }
+        body { background: #0f172a; color: #fff; display: flex; flex-direction: column; align-items: center; font-family: sans-serif; margin: 0; padding: 20px; }
+        #board-container { position: relative; }
+        #board { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; background: #1e293b; padding: 8px; border-radius: 12px; }
+        .cell { width: 40px; height: 40px; background: #334155; border-radius: 6px; }
+        #fx-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+        #rack { display: flex; gap: 15px; margin-top: 25px; width: 100%; max-width: 400px; height: 110px; background: rgba(255,255,255,0.03); border-radius: 12px; padding: 10px; }
+        .slot { flex: 1; height: 90px; display: flex; justify-content: center; align-items: center; position: relative; }
+        .piece { display: grid; gap: 2px; cursor: grab; position: absolute; z-index: 10; }
+        .piece.dragging { cursor: grabbing; z-index: 100; }
+        .p-cell { width: 18px; height: 18px; border-radius: 4px; }
+        .piece.dragging .p-cell { width: 40px; height: 40px; }
+        .c-empty { background: #334155; }
+        .c1 { background: #ef4444; } .c2 { background: #3b82f6; } .c3 { background: #10b981; }
+        .c4 { background: #f59e0b; } .c5 { background: #a855f7; } .c6 { background: #06b6d4; } .c7 { background: #ec4899; }
+        #over { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.95); z-index: 100; flex-direction: column; justify-content: center; align-items: center; }
+        #over button { margin-top: 20px; padding: 12px 24px; font-weight: bold; background: #38bdf8; border: none; border-radius: 6px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div style="text-align:center; margin-bottom:15px;"><h1>BLOCK BLAST</h1><h3>SCORE: <span id="score">0</span></h3></div>
+    <div id="board-container">
+        <div id="board"></div>
+        <canvas id="fx-canvas"></canvas>
+    </div>
+    <div id="rack"><div class="slot" id="s0"></div><div class="slot" id="s1"></div><div class="slot" id="s2"></div></div>
+    <div id="over"><h2>GAME OVER</h2><div id="f-score"></div><button onclick="reset()">Play Again</button></div>
+    <script>
+        const B_SIZE = 8, boardEl = document.getElementById('board'), scoreEl = document.getElementById('score'), overEl = document.getElementById('over');
+        const canvas = document.getElementById('fx-canvas'), ctx = canvas.getContext('2d');
+        let score = 0, grid = Array(B_SIZE).fill(0).map(() => Array(B_SIZE).fill(0)), particles = [];
+        
+        const COLOR_MAP = {
+            'c1': '#ef4444', 'c2': '#3b82f6', 'c3': '#10b981',
+            'c4': '#f59e0b', 'c5': '#a855f7', 'c6': '#06b6d4', 'c7': '#ec4899'
+        };
+        
+        const SHAPES = [
+            {s:[[1]], c:'c1'}, {s:[[1,1]], c:'c2'}, {s:[[1],[1]], c:'c2'}, 
+            {s:[[1,1,1]], c:'c3'}, {s:[[1],[1],[1]], c:'c3'}, {s:[[1,1],[1,1]], c:'c5'},
+            {s:[[1,1,1],[1,1,1]], c:'c6'}, {s:[[1,1,1],[0,1,0]], c:'c7'}, {s:[[1,1,1,1]], c:'c4'}
+        ];
+
+        function init() {
+            boardEl.innerHTML = '';
+            for (let r=0; r<B_SIZE; r++) for (let c=0; c<B_SIZE; c++) {
+                let cell = document.createElement('div'); cell.className = 'cell c-empty'; cell.dataset.r = r; cell.dataset.c = c; boardEl.appendChild(cell);
+            }
+            resizeCanvas();
+            spawn();
+            requestAnimationFrame(updateParticles);
+        }
+
+        function resizeCanvas() {
+            canvas.width = boardEl.offsetWidth;
+            canvas.height = boardEl.offsetHeight;
+        }
+
+        function draw() {
+            let cells = boardEl.children;
+            for (let r=0; r<B_SIZE; r++) for (let c=0; c<B_SIZE; c++) cells[r*B_SIZE+c].className = `cell ${grid[r][c] || 'c-empty'}`;
+        }
+
+        function spawn() {
+            for (let i=0; i<3; i++) {
+                let slot = document.getElementById(`s${i}`), data = SHAPES[Math.floor(Math.random()*SHAPES.length)], p = document.createElement('div');
+                slot.innerHTML = ''; p.className = 'piece'; p.style.gridTemplateColumns = `repeat(${data.s[0].length}, 1fr)`;
+                p.dataset.matrix = JSON.stringify(data.s); p.dataset.color = data.c;
+                data.s.forEach(row => row.forEach(v => { let d = document.createElement('div'); d.className = v ? `p-cell ${data.c}` : 'p-cell'; d.style.opacity = v?1:0; p.appendChild(d); }));
+                slot.appendChild(p); drag(p);
+            }
+        }
+
+        function drag(p) {
+            let ox, oy;
+            p.onpointerdown = (e) => {
+                e.preventDefault(); p.setPointerCapture(e.pointerId); p.classList.add('dragging');
+                p.style.position = 'fixed';
+                ox = 20; oy = 20;
+                p.style.left = (e.clientX - ox) + 'px'; p.style.top = (e.clientY - oy) + 'px';
+            };
+            p.onpointermove = (e) => { if (p.classList.contains('dragging')) { p.style.left = (e.clientX - ox) + 'px'; p.style.top = (e.clientY - oy) + 'px'; }};
+            p.onpointerup = (e) => {
+                if (!p.classList.contains('dragging')) return;
+                p.classList.remove('dragging'); p.releasePointerCapture(e.pointerId);
+                p.style.visibility = 'hidden';
+                let rect = p.getBoundingClientRect();
+                let target = document.elementFromPoint(rect.left + 10, rect.top + 10);
+                let cell = target ? target.closest('.cell') : null; 
+                p.style.visibility = 'visible';
+                let m = JSON.parse(p.dataset.matrix), col = p.dataset.color, placed = false;
+                if (cell) {
+                    let tr = parseInt(cell.dataset.r), tc = parseInt(cell.dataset.c);
+                    if (valid(m, tr, tc)) {
+                        m.forEach((row, r) => row.forEach((v, c) => { if(v) { grid[tr+r][tc+c] = col; score++; } }));
+                        p.remove(); placed = true; draw(); clearLines(); checkOver();
+                    }
+                }
+                if (!placed) { p.style.position = 'absolute'; p.style.left = p.style.top = 'auto'; }
+            };
+        }
+
+        function valid(m, sr, sc) {
+            return m.every((row, r) => row.every((v, c) => !v || (sr+r < B_SIZE && sc+c < B_SIZE && sr+r >= 0 && sc+c >= 0 && !grid[sr+r][sc+c])));
+        }
+
+        function spawnParticlesForCell(r, c, colorClass) {
+            let cells = boardEl.children;
+            let targetCell = cells[r * B_SIZE + c];
+            if (!targetCell) return;
+            
+            let color = COLOR_MAP[colorClass] || '#ffffff';
+            let x = targetCell.offsetLeft + targetCell.offsetWidth / 2;
+            let y = targetCell.offsetTop + targetCell.offsetHeight / 2;
+
+            for (let i = 0; i < 12; i++) {
+                let angle = Math.random() * Math.PI * 2;
+                let speed = 1 + Math.random() * 4;
+                particles.push({
+                    x: x, y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    size: 3 + Math.random() * 4,
+                    color: color,
+                    alpha: 1,
+                    decay: 0.02 + Math.random() * 0.03
+                });
+            }
+        }
+
+        function updateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx; p.y += p.vy;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) { particles.splice(i, 1); continue; }
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+            requestAnimationFrame(updateParticles);
+        }
+
+        function clearLines() {
+            let rC = [], cC = [];
+            for (let r=0; r<B_SIZE; r++) if (grid[r].every(v => v!==0)) rC.push(r);
+            for (let c=0; c<B_SIZE; c++) { let f=true; for (let r=0; r<B_SIZE; r++) if (!grid[r][c]) f=false; if (f) cC.push(c); }
+            
+            rC.forEach(r => { for(let c=0; c<B_SIZE; c++) spawnParticlesForCell(r, c, grid[r][c]); });
+            cC.forEach(c => { for(let r=0; r<B_SIZE; r++) if (!rC.includes(r)) spawnParticlesForCell(r, c, grid[r][c]); });
+
+            rC.forEach(r => grid[r] = Array(B_SIZE).fill(0)); 
+            cC.forEach(c => { for(let r=0; r<B_SIZE; r++) grid[r][c]=0; });
+            
+            if (rC.length + cC.length > 0) score += (rC.length + cC.length) * 15;
+            scoreEl.textContent = score; draw();
+        }
+
+        function checkOver() {
+            let active = document.querySelectorAll('#rack .piece');
+            if (!active.length) return spawn();
+            let moves = false;
+            active.forEach(p => {
+                let m = JSON.parse(p.dataset.matrix);
+                for (let r=0; r<B_SIZE; r++) for (let c=0; c<B_SIZE; c++) if (valid(m, r, c)) moves = true;
+            });
+            if (!moves) { document.getElementById('f-score').textContent = 'Final Score: ' + score; overEl.style.display = 'flex'; }
+        }
+
+        function reset() { score = 0; grid = Array(B_SIZE).fill(0).map(() => Array(B_SIZE).fill(0)); scoreEl.textContent = 0; overEl.style.display = 'none'; particles = []; draw(); spawn(); }
+        
+        window.addEventListener('resize', resizeCanvas);
+        init();
+    </script>
+</body>
+</html>

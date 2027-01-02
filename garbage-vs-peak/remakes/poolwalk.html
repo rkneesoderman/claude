@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poolrooms</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:'Courier New',monospace;--bg:#cfe9ea;--fg:#0b3a40;--acc:#0d8f99}</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="three.min.js"></script>
+<script src="walk.js"></script>
+<script>
+const box=document.createElement('div');box.className='stage';document.body.append(box);const cover=document.createElement('div');cover.className='cover';cover.innerHTML='<h2 style="letter-spacing:3px;text-indent:3px;font-size:28px">POOLROOMS</h2><p>Click to wade. WASD to move, mouse to look.</p>';walk('pool',{box,hud:cover});box.append(cover);
+</script>
+</body>
+</html>

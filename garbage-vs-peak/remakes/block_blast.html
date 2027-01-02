@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Block Blast</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:sans-serif;--bg:#0f172a;--fg:#ffffff;--acc:#38bdf8}</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script>
+const C=['#ef4444','#3b82f6','#10b981','#f59e0b','#a855f7','#06b6d4','#ec4899'],shp=a=>a.split(' ').map(s=>s.split('/').map(r=>[...r].map(Number)));
+const SH=shp('1 11 1/1 111 1/1/1 1111 1/1/1/1 11111 11/11 11/11 111/111 11/11/11 111/111/111 111/010 010/111 10/11/10 01/11/01 10/10/11 01/01/11 111/100 111/001 110/011 011/110 10/11/01 11/10 11/01 10/11 01/11 100/100/111 111/100/100');
+const Z=54,X=14,Y=70,N=8,sp=new Sparks();let b,rack,score,combo,over,held,undo,fx=[],pops=[],best=store.get('blast',0),shown=0;
+const fits=(b,m,r,c)=>m.every((q,j)=>q.every((v,i)=>!v||b[r+j]?.[c+i]===0)),spots=(b,m)=>{const o=[];for(let r=0;r<=N-m.length;r++)for(let c=0;c<=N-m[0].length;c++)if(fits(b,m,r,c))o.push([r,c]);return o};
+const full=b=>({R:[...Array(N).keys()].filter(r=>b[r].every(Boolean)),K:[...Array(N).keys()].filter(c=>b.every(q=>q[c]))});
+const apply=(b,m,r,c,v)=>{const n=b.map(q=>[...q]);m.forEach((q,j)=>q.forEach((w,i)=>{if(w)n[r+j][c+i]=v}));return n},wipe=(b,f)=>b.map((q,r)=>q.map((v,c)=>f.R.includes(r)||f.K.includes(c)?0:v));
+// a deal is only handed out if all three pieces can be placed in some order
+const can=(b,ms)=>{if(!ms.length)return true;for(let i=0;i<ms.length;i++){let s=spots(b,ms[i]);s=s.map(p=>[p,(()=>{const f=full(apply(b,ms[i],...p,1));return f.R.length+f.K.length})()]).sort((a,b)=>b[1]-a[1]).slice(0,6);for(const[p]of s){const n=apply(b,ms[i],...p,1);if(can(wipe(n,full(n)),ms.filter((_,j)=>j!==i)))return true}}return false};
+function deal(){let t=0,d;do d=[0,1,2].map(()=>({m:pick(SH),c:1+(Math.random()*7|0)}));while(!can(b,d.map(p=>p.m))&&++t<80);rack=d.map(p=>({...p,s:0}))}
+function reset(){b=Array.from({length:N},()=>Array(N).fill(0));score=combo=shown=0;over=false;held=undo=null;deal()}reset();
+const cellAt=()=>held&&[Math.round((held.y-Y-held.m.length*Z/2)/Z),Math.round((held.x-X-held.m[0].length*Z/2)/Z)];
+const tile=(g,x,y,s,c,a=1)=>{g.globalAlpha=a;rr(g,x+1.5,y+1.5,s-3,s-3,s*.16,C[c-1]);rr(g,x+1.5,y+1.5,s-3,s-3,s*.16,grad(g,0,y,0,y+s,'#fff7','#fff0','#0005'));rr(g,x+s*.16,y+s*.1,s*.68,s*.24,s*.12,'#ffffff50');g.globalAlpha=1};
+const slot=i=>({x:84+i*146,y:566});
+const S=stage({title:'Block Blast',size:[460,636],label:'Block puzzle. Drag the three pieces onto the board',back(g,w,h){g.fillStyle=grad(g,0,0,0,h,'#1b2b52','#0f172a');g.fillRect(0,0,w,h)},
+down(m){if(over)return reset();rack.forEach((p,i)=>{if(p&&Math.abs(m.x-slot(i).x)<72&&Math.abs(m.y-slot(i).y)<70){held=p;held.i=i;held.lift=m.touch?70+p.m.length*Z/2:0;held.x=m.x;held.y=m.y-held.lift;snd.tone(400,.06,{vol:.08,to:600})}})},
+move(m){if(held){held.x=m.x;held.y=m.y-held.lift}},
+up(){if(!held)return;const[r,c]=cellAt(),p=held;held=null;if(!fits(b,p.m,r,c)){snd.tone(180,.1,{vol:.08});return}
+  undo={b:b.map(q=>[...q]),rack:rack.map(q=>q&&{...q}),score,combo};b=apply(b,p.m,r,c,p.c);rack[p.i]=null;score+=p.m.flat().filter(Boolean).length;snd.tone(220,.09,{type:'triangle',vol:.14,to:160});
+  const f=full(b),n=f.R.length+f.K.length;if(n){combo++;const pts=n*n*15*combo;score+=pts;b.forEach((q,j)=>q.forEach((v,i)=>{if(f.R.includes(j)||f.K.includes(i)){fx.push({x:X+i*Z,y:Y+j*Z,c:v,l:1,d:(f.R.includes(j)?Math.abs(i-c):Math.abs(j-r))*.035});sp.add(X+(i+.5)*Z,Y+(j+.5)*Z,C[v-1],6,230)}}));b=wipe(b,f);for(let i=0;i<Math.min(8,n+combo);i++)snd.tone(440*2**([0,4,7,12,16,19,24,28][i]/12),.25,{type:'triangle',vol:.1,at:i*.06});pops.push({s:(n>1?n+' lines  ':'')+(combo>1?'Combo x'+combo+'  ':'')+'+'+pts,l:1.4,y:Y+(r+.5)*Z});if(b.every(q=>q.every(v=>!v))){score+=300;pops.push({s:'Board clear +300',l:2,y:Y+4*Z})}}else combo=0;
+  if(!rack.some(Boolean))deal();if(!rack.some(p=>p&&spots(b,p.m).length)){over=true;snd.tone(300,.8,{type:'sawtooth',vol:.07,to:80})}if(score>best){best=score;store.set('blast',best)}},
+key(k){if(k==='Enter'&&over)reset();if(k==='u')back()},
+draw(g,dt){shown=lerp(shown,score,1-Math.exp(-dt*10));text(g,Math.round(shown).toLocaleString(),230,48,'#fff',38,'center',800);text(g,'Best '+best.toLocaleString(),446,40,'#8fb4e8',14,'right');
+  rr(g,X-8,Y-8,N*Z+16,N*Z+16,16,'#0a1122');rr(g,X-8,Y-8,N*Z+16,60,16,'#ffffff08');let ok=false,r,c,f=null;if(held){[r,c]=cellAt();ok=fits(b,held.m,r,c);if(ok)f=full(apply(b,held.m,r,c,1))}
+  b.forEach((q,j)=>q.forEach((v,i)=>{const x=X+i*Z,y=Y+j*Z;rr(g,x+1.5,y+1.5,Z-3,Z-3,8,'#26344f');rr(g,x+1.5,y+1.5,Z-3,8,6,'#0003');if(v)tile(g,x,y,Z,v,over?.4:1);if(f&&(f.R.includes(j)||f.K.includes(i))){rr(g,x+1.5,y+1.5,Z-3,Z-3,8,'#ffffff4d')}}));
+  if(ok)held.m.forEach((q,j)=>q.forEach((v,i)=>{if(v)tile(g,X+(c+i)*Z,Y+(r+j)*Z,Z,held.c,.45)}));
+  fx=fx.filter(p=>p.l>0);for(const p of fx){if((p.d-=dt)>0){tile(g,p.x,p.y,Z,p.c);continue}p.l-=dt*4;const s=Z*Math.max(.05,p.l);tile(g,p.x+(Z-s)/2,p.y+(Z-s)/2,s,p.c,Math.max(0,p.l))}
+  rack.forEach((p,i)=>{if(!p||p===held)return;p.s=Math.min(1,p.s+dt*5);const z=25*(1-(1-p.s)**3),q=slot(i),dead=!spots(b,p.m).length;p.m.forEach((w,j)=>w.forEach((v,k)=>{if(v)tile(g,q.x+(k-p.m[0].length/2)*z,q.y+(j-p.m.length/2)*z,z,p.c,dead?.3:1)}))});
+  sp.draw(g,dt);if(held)held.m.forEach((q,j)=>q.forEach((v,i)=>{if(v)tile(g,held.x+(i-held.m[0].length/2)*Z,held.y+(j-held.m.length/2)*Z,Z,held.c)}));
+  pops=pops.filter(p=>(p.l-=dt)>0);for(const p of pops){g.globalAlpha=Math.min(1,p.l*2);g.lineWidth=5;g.strokeStyle='#0f172a';g.font=`800 26px sans-serif`;g.textAlign='center';g.strokeText(p.s,230,p.y+p.l*30);text(g,p.s,230,p.y+p.l*30,'#fff',26,'center',800)}g.globalAlpha=1;
+  if(over){rr(g,50,210,360,130,20,'#0f172af2');g.strokeStyle='#38bdf8';g.lineWidth=2;g.stroke();text(g,'No room left',230,262,'#fff',30,'center',800);text(g,'Score '+score.toLocaleString()+'. Click to play again',230,300,'#b9d8f5',16,'center')}}}).start();
+const back=()=>{if(!undo)return S.note('Nothing to undo yet',1500);({b,rack,score,combo}=undo);undo=null;over=false};
+S.btn('Undo',back);S.btn('New game',reset);S.soundBtn();
+</script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><title>Neon Arcade Studio</title>
+    <style>
+        body { margin:0; background:#08090f; color:#fff; font-family:sans-serif; display:flex; flex-direction:column; align-items:center; min-height:100vh; }
+        .floor { display:flex; gap:20px; padding:20px; }
+        canvas { background:#0b0c13; border:2px solid #222; border-radius:8px; cursor:pointer; }
+        .hud { font-weight:bold; margin-bottom:5px; font-size:1.2rem; }
+    </style>
+</head>
+<body>
+    <h2>Neon Arcade Studio - Unclippable</h2>
+    <div class="floor">
+        <div><div class="hud" style="color:#0ff">Plinko: <span id="ps">0</span></div><canvas id="plinko" width="360" height="500"></canvas></div>
+        <div><div class="hud" style="color:#f0f">Pinball: <span id="pbs">0</span></div><canvas id="pinball" width="360" height="500"></canvas></div>
+    </div>
+    <script>
+        const pC = document.getElementById('plinko'), pCtx = pC.getContext('2d'), pbC = document.getElementById('pinball'), pbCtx = pbC.getContext('2d');
+        let pScore = 0, pbScore = 0, pBalls = [], pPegs = [], pParts = [], pbParts = [], pBuckets = [], pbBall = { x: 342, y: 450, vx: 0, vy: 0, r: 7 };
+        const pMults = [5, 2, 1, 0.2, 1, 2, 5], pBWidth = pC.width / pMults.length, pBY = pC.height - 35, glow = (c, col, b) => { c.shadowColor = col; c.shadowBlur = b; };
+        
+        for (let i = 0; i < 9; i++) {
+            let cnt = 3 + i, w = (cnt - 1) * 32, sX = (pC.width - w) / 2;
+            for (let j = 0; j < cnt; j++) pPegs.push({ x: sX + j * 32, y: 90 + i * 34, glow: 0 });
+        }
+        for (let i = 0; i < pMults.length; i++) pBuckets.push({ x: i * pBWidth, m: pMults[i], c: ['#f05','#f50','#fc0','#0fc','#fc0','#f50','#f05'][i] });
+        const spawnP = (arr, x, y, col) => { for(let i=0; i<6; i++) arr.push({ x, y, vx: (Math.random()-0.5)*4, vy: (Math.random()-0.5)*4, l: 1, c: col }); };
+
+        class PlinkoBall {
+            constructor(x) { this.x = x; this.y = 30; this.vx = (Math.random()-0.5)*1.5; this.vy = 0; }
+            update() {
+                this.vy += 0.22; this.x += this.vx; this.y += this.vy;
+                if (this.x - 7 < 0 || this.x + 7 > pC.width) { this.vx *= -0.5; this.x = this.x < 7 ? 7 : pC.width - 7; }
+                pPegs.forEach(p => {
+                    let dx = this.x - p.x, dy = this.y - p.y, d = Math.sqrt(dx*dx + dy*dy);
+                    if (d < 11) {
+                        this.x += (dx/d)*(11-d); this.y += (dy/d)*(11-d);
+                        let dot = this.vx*(dx/d) + this.vy*(dy/d);
+                        this.vx = (this.vx - 2*dot*(dx/d))*0.5 + (Math.random()-0.5)*0.3; this.vy = (this.vy - 2*dot*(dy/d))*0.5;
+                        p.glow = 8; spawnP(pParts, p.x, p.y, '#0ff');
+                    }
+                });
+                if (this.y + 7 >= pBY) {
+                    let idx = Math.max(0, Math.min(Math.floor(this.x / pBWidth), pMults.length - 1));
+                    pScore += pBuckets[idx].m * 10; document.getElementById('ps').innerText = Math.floor(pScore);
+                    spawnP(pParts, this.x, pBY, pBuckets[idx].c); return false;
+                }
+                return true;
+            }
+        }
+        pC.addEventListener('click', (e) => { if(e.clientY - pC.getBoundingClientRect().top < 50) pBalls.push(new PlinkoBall(e.clientX - pC.getBoundingClientRect().left)); });
+
+        // --- PINBALL ---
+        const bumpers = [{x: 95, y: 155, r: 20, col: '#f0f'}, {x: 230, y: 155, r: 20, col: '#f0f'}, {x: 162, y: 225, r: 16, col: '#0ff'}];
+        const lines = [{x1:0,y1:0,x2:360,y2:0},{x1:0,y1:0,x2:0,y2:500},{x1:325,y1:350,x2:325,y2:500},{x1:360,y1:0,x2:360,y2:500},{x1:0,y1:420,x2:75,y2:455},{x1:325,y1:420,x2:250,y2:455}];
+        for(let i=0; i<15; i++) {
+            let a1 = (i / 15) * (Math.PI / 2), a2 = ((i + 1) / 15) * (Math.PI / 2);
+            lines.push({ x1: 325 + Math.sin(a1)*35, y1: 115 - Math.cos(a1)*35, x2: 325 + Math.sin(a2)*35, y2: 115 - Math.cos(a2)*35 });
+        }
+        
+        // Solid Flipper States
+        let leftFlipped = false, rightFlipped = false;
+        window.addEventListener('keydown', e => {
+            if(e.key.toLowerCase()==='a') leftFlipped = true; if(e.key.toLowerCase()==='d') rightFlipped = true;
+            if(e.key===' ' && pbBall.y>460) { pbBall.vx=-7; pbBall.vy=-18; pbBall.x=342; pbBall.y=450; }
+        });
+        window.addEventListener('keyup', e => { if(e.key.toLowerCase()==='a') leftFlipped = false; if(e.key.toLowerCase()==='d') rightFlipped = false; });
+
+        // Absolute Line Segment Collision Wrapper
+        function checkLineCollision(l, b, isFlipper, isUp) {
+            let dx = l.x2 - l.x1, dy = l.y2 - l.y1, len = Math.sqrt(dx*dx + dy*dy), ldx = dx/len, ldy = dy/len;
+            let t = ((b.x - l.x1)*ldx + (b.y - l.y1)*ldy);
+            if (t >= 0 && t <= len) {
+                let cx = l.x1 + t*ldx, cy = l.y1 + t*ldy, d = Math.sqrt((b.x-cx)**2 + (b.y-cy)**2);
+                if (d < b.r + (isFlipper ? 6 : 0)) {
+                    let nx = (b.x-cx)/d, ny = (b.y-cy)/d;
+                    b.x = cx + nx * (b.r + (isFlipper ? 7 : 1)); b.y = cy + ny * (b.r + (isFlipper ? 7 : 1));
+                    let dot = b.vx*nx + b.vy*ny;
+                    
+                    if (isFlipper && isUp) {
+                        // Apply powerful upward launch impulse velocity vector directly if swung active
+                        b.vx = nx * 5 + (Math.random() - 0.5) * 3; b.vy = -13; 
+                    } else {
+                        b.vx = (b.vx - 2*dot*nx) * (isFlipper ? 0.3 : 0.55);
+                        b.vy = (b.vy - 2*dot*ny) * (isFlipper ? 0.3 : 0.55);
+                    }
+                }
+            }
+        }
+
+        function loop() {
+            pCtx.clearRect(0, 0, pC.width, pC.height); pCtx.fillStyle = "rgba(0,255,255,0.05)"; pCtx.fillRect(0,0,pC.width,45);
+            pBalls = pBalls.filter(b => { let act = b.update(); if (act) { pCtx.beginPath(); pCtx.arc(b.x, b.y, 7, 0, Math.PI*2); pCtx.fillStyle = '#0ff'; glow(pCtx, '#0ff', 10); pCtx.fill(); } return act; });
+            pPegs.forEach(p => { pCtx.beginPath(); pCtx.arc(p.x, p.y, 4 + (p.glow>0?2:0), 0, Math.PI*2); pCtx.fillStyle = p.glow>0 ? "#fff" : "#334"; glow(pCtx, p.glow>0?'#0ff':'transparent', p.glow>0?10:0); pCtx.fill(); if(p.glow>0) p.glow--; });
+            pBuckets.forEach(b => { pCtx.fillStyle = b.c; glow(pCtx, b.c, 6); pCtx.fillRect(b.x+2, pBY, pBWidth-4, 35); pCtx.fillStyle="#000"; glow(pCtx,'transparent',0); pCtx.font="10px sans-serif"; pCtx.textAlign="center"; pCtx.fillText(b.m+"x", b.x+pBWidth/2, pBY+22); });
+
+            // 6x Sub-stepping completely rules out high-velocity line clipping errors
+            for (let step = 0; step < 6; step++) {
+                pbBall.vy += 0.23 / 6; pbBall.x += pbBall.vx / 6; pbBall.y += pbBall.vy / 6;
+                if(pbBall.y > pbC.height || pbBall.x < 0 || pbBall.x > pbC.width) { pbBall.x=342; pbBall.y=470; pbBall.vx=0; pbBall.vy=0; break; }
+
+                // Dynamic flipper vector coordinate re-mappings
+                let lf = leftFlipped ? {x1:75, y1:455, x2:125, y2:415} : {x1:75, y1:455, x2:125, y2:475};
+                let rf = rightFlipped ? {x1:250, y1:455, x2:200, y2:415} : {x1:250, y1:455, x2:200, y2:475};
+                
+                checkLineCollision(lf, pbBall, true, leftFlipped); checkLineCollision(rf, pbBall, true, rightFlipped);
+                lines.forEach(l => checkLineCollision(l, pbBall, false, false));
+
+                bumpers.forEach(bump => {
+                    let dx = pbBall.x - bump.x, dy = pbBall.y - bump.y, d = Math.sqrt(dx*dx + dy*dy);
+                    if (d < pbBall.r + bump.r) { pbBall.x = bump.x + (dx/d)*(pbBall.r+bump.r + 1); let dot = pbBall.vx*(dx/d) + pbBall.vy*(dy/d); pbBall.vx = (pbBall.vx - 2*dot*(dx/d))*1.4; pbBall.vy = (pbBall.vy - 2*dot*(dy/d))*1.4; pbScore += 10; document.getElementById('pbs').innerText = pbScore; bump.g = 10; spawnP(pbParts, bump.x, bump.y, bump.col); }
+                });
+            }
+
+            pbCtx.clearRect(0,0,pbC.width,pbC.height);
+            lines.forEach(l => { pbCtx.strokeStyle="#334"; pbCtx.lineWidth=2; glow(pbCtx,'transparent',0); pbCtx.beginPath(); pbCtx.moveTo(l.x1,l.y1); pbCtx.lineTo(l.x2,l.y2); pbCtx.stroke(); });
+            bumpers.forEach(b => { pbCtx.beginPath(); pbCtx.arc(b.x, b.y, b.r, 0, Math.PI*2); pbCtx.strokeStyle = b.col; pbCtx.lineWidth=3; pbCtx.fillStyle = b.g>0?"#fff":"transparent"; glow(pbCtx,b.col,b.g>0?15:6); pbCtx.fill(); pbCtx.stroke(); if(b.g>0) b.g--; });
+            
+            // Render Active Flippers
+            let lfDraw = leftFlipped ? {x1:75, y1:455, x2:125, y2:415} : {x1:75, y1:455, x2:125, y2:475};
+            let rfDraw = rightFlipped ? {x1:250, y1:455, x2:200, y2:415} : {x1:250, y1:455, x2:200, y2:475};
+            
+            [[lfDraw, "#f0f"], [rfDraw, "#0ff"]].forEach(([f, cl]) => { pbCtx.strokeStyle=cl; pbCtx.lineWidth=10; pbCtx.lineCap="round"; glow(pbCtx,cl,12); pbCtx.beginPath(); pbCtx.moveTo(f.x1,f.y1); pbCtx.lineTo(f.x2,f.y2); pbCtx.stroke(); });
+            pbCtx.beginPath(); pbCtx.arc(pbBall.x, pbBall.y, pbBall.r, 0, Math.PI*2); pbCtx.fillStyle="#fff"; glow(pbCtx,"#f0f",12); pbCtx.fill();
+
+            pParts = pParts.filter(p => { p.x += p.vx; p.y += p.vy; p.l -= 0.03; if (p.l > 0) { pCtx.beginPath(); pCtx.arc(p.x, p.y, 2, 0, Math.PI*2); pCtx.fillStyle=p.c; glow(pCtx,p.c,6); pCtx.fill(); } return p.l > 0; });
+            pbParts = pbParts.filter(p => { p.x += p.vx; p.y += p.vy; p.l -= 0.03; if (p.l > 0) { pbCtx.beginPath(); pbCtx.arc(p.x, p.y, 2, 0, Math.PI*2); pbCtx.fillStyle=p.c; glow(pbCtx,p.c,6); pbCtx.fill(); } return p.l > 0; });
+            requestAnimationFrame(loop);
+        }
+        loop();
+    </script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BPM Visualizer</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--bg:#050510;--fg:#fff;--acc:#4f4fff}</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="audio.js"></script>
+<script>
+const vid=document.createElement('video');vid.playsInline=true;vid.loop=true;let W,H,pk=[],taps=[],tap=0,rings=[],last=null;const tl=()=>({x:24,y:H-52,w:W-48,h:34});
+const S=stage({title:'BPM Visualizer',label:'Bar visualizer with tempo finder',resize(w,h){W=w;H=h},down(m){const q=tl();if(m.y>q.y-14)Player.seek((m.x-q.x)/q.w)},key(k,r){if(k==='t'&&!r)doTap();if(k===' '&&!r)src.pause.click()},
+draw(g,dt,t){const N=64,v=Player.bars(N,t),b=Player.beat(),p=Player.playing&&Player.bpm?Math.exp(-b.f*5):0,cx=W/2,base=H-112,top=Math.min(150,H*.28);if(b.n!==last&&Player.playing&&Player.bpm){last=b.n;rings.push({l:1,big:b.n%4===0})}
+ g.fillStyle=grad(g,0,0,0,H,'#1b1b3c','#050510');g.fillRect(0,0,W,H);rings=rings.filter(r=>(r.l-=dt*1.4)>0);for(const r of rings){g.strokeStyle=r.big?`rgba(255,120,220,${r.l*.6})`:`rgba(110,130,255,${r.l*.5})`;g.lineWidth=3;g.beginPath();g.arc(cx,top*.52,42+(1-r.l)*W*.3,0,TAU);g.stroke()}
+ glow(g,cx,top*.52,110+p*60,'#5a4bff',.5+p*.5);const n=tap||Player.bpm;text(g,n?String(Math.round(n*10)/10):Player.kind?'...':'BPM',cx,top*.52+18,'#fff',54+p*9,'center',800);text(g,tap?'Tapped':Player.kind==='mic'?'Tap T to count the microphone':Player.bpm?'Found from the song':Player.kind?'Listening for the beat':'Play something to find its tempo',cx,top*.52+44,'#c3c7ff',14,'center',500);
+ for(let i=0;i<4;i++){const on=Player.playing&&Player.bpm&&((b.n%4)+4)%4===i;ball(g,cx-45+i*30,top*.52+68,on?9+p*4:7,on?(i?'#8fa2ff':'#ff7adf'):'#30325e')}
+ const bw=(W-48)/N,mh=base-top-34;for(let i=0;i<N;i++){const h=Math.max(4,v[i]*mh),x=24+i*bw;pk[i]=Math.max(h,(pk[i]||0)-dt*H*.3);const hue=235+i/N*95;if(v[i]>.4)glow(g,x+bw/2,base-h,bw*2.4,hsl(Math.round(hue/8)*8,95,60),v[i]*.6);rr(g,x+1.5,base-h,bw-3,h,bw/3,grad(g,0,base-h,0,base,hsl(hue,100,82),hsl(hue,95,60),hsl(hue,90,36)));rr(g,x+1.5,base-pk[i]-6,bw-3,3,1.5,'#ffffffd0');g.globalAlpha=.2;rr(g,x+1.5,base+4,bw-3,h*.16,3,hsl(hue,90,55));g.globalAlpha=1}
+ const q=tl();timeline(g,q.x,q.y,q.w,q.h,'#8f8bff','#ffffff38');if(Player.bpm&&Player.dur<90&&Player.dur){const s=60/Player.bpm;g.fillStyle='#ff7adf99';for(let x=Player.phase,i=0;x<Player.dur;x+=s,i++)if(i%4===0)g.fillRect(q.x+x/Player.dur*q.w,q.y+q.h+2,1.5,6)}}}).start();
+const doTap=()=>{const n=performance.now();if(n-(taps.at(-1)||0)>2000)taps=[];taps.push(n);if(taps.length>12)taps.shift();if(taps.length>2)tap=60000*(taps.length-1)/(taps.at(-1)-taps[0]);rings.push({l:1,big:false})};
+const src=source(S,vid,()=>{tap=0;src.pause.lab()});src.mic();S.btn('Tap tempo (T)',doTap);
+</script>
+</body>
+</html>

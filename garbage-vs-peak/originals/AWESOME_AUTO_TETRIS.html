@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Optimal AI Tetris</title>
+    <style>
+        body { background: #111; color: #fff; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; box-sizing: border-box; padding: 10px; }
+        #container { display: flex; gap: 20px; background: #222; padding: 20px; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.5); max-height: 95vh; align-items: center; }
+        canvas { border: 4px solid #333; background: #000; max-height: 80vh; aspect-ratio: 1 / 2; }
+        .box { background: #333; padding: 12px; border-radius: 5px; text-align: center; min-width: 120px; margin-bottom: 10px; }
+        .val { font-size: 1.5rem; font-weight: bold; color: #0f0; }
+        .slider-label { font-size: 0.8rem; color: #aaa; text-transform: uppercase; margin-bottom: 5px; }
+        input[type="range"] { width: 100%; margin-top: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h2 style="margin: 0 0 10px 0;">Max-Efficiency AI Tetris</h2>
+    <div id="container">
+        <canvas id="canvas" width="240" height="480"></canvas>
+        <div>
+            <div class="box"><div>Lines</div><div id="lines" class="val">0</div></div>
+            <div class="box">
+                <div class="slider-label">Animation Speed</div>
+                <input type="range" id="speedSlider" min="1" max="10" value="7">
+            </div>
+        </div>
+    </div>
+<script>
+const canvas = document.getElementById('canvas'), ctx = canvas.getContext('2d');
+const linesEl = document.getElementById('lines'), speedSlider = document.getElementById('speedSlider');
+const R = 20, C = 10, S = 24;
+
+let board = Array.from({length: R}, () => Array(C).fill(0));
+let lines = 0, gameOver = false;
+
+const SHAPES = [
+    [[1,1,1,1]], // I
+    [[0,1,0],[1,1,1]], // T
+    [[1,0,0],[1,1,1]], // L
+    [[0,0,1],[1,1,1]], // J
+    [[1,1,0],[0,1,1]], // Z
+    [[0,1,1],[1,1,0]], // S
+    [[1,1],[1,1]] // O
+];
+const COLORS = ['#0ff', '#a0f', '#f70', '#00f', '#f00', '#0f0', '#ff0'];
+
+function getRotations(matrix) {
+    let rots = [matrix];
+    for (let i = 0; i < 3; i++) {
+        let m = rots[rots.length - 1];
+        let w = m[0].length, h = m.length;
+        let next = Array.from({length: w}, () => Array(h));
+        for (let r = 0; r < h; r++)
+            for (let c = 0; c < w; c++)
+                next[c][h - 1 - r] = m[r][c];
+        if (JSON.stringify(next) === JSON.stringify(rots[0])) break;
+        rots.push(next);
+    }
+    return rots;
+}
+
+const PIECES = SHAPES.map((shape, i) => ({ rots: getRotations(shape), color: COLORS[i] }));
+
+function getPiece(id) {
+    let p = PIECES[id];
+    return { id, rots: p.rots, color: p.color, rIdx: 0, x: 3, y: 0 };
+}
+
+let curr = getPiece(Math.floor(Math.random() * 7));
+let target = null;
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    board.forEach((row, r) => row.forEach((cell, c) => {
+        if (cell) drawSq(c, r, cell);
+    }));
+    let m = curr.rots[curr.rIdx];
+    m.forEach((row, r) => row.forEach((val, c) => {
+        if (val) drawSq(curr.x + c, curr.y + r, curr.color);
+    }));
+}
+
+function drawSq(x, y, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x * S, y * S, S, S);
+    ctx.strokeStyle = '#111';
+    ctx.strokeRect(x * S, y * S, S, S);
+}
+
+function collide(x, y, matrix, b) {
+    for (let r = 0; r < matrix.length; r++) {
+        for (let c = 0; c < matrix[r].length; c++) {
+            if (matrix[r][c]) {
+                let nx = x + c, ny = y + r;
+                if (nx < 0 || nx >= C || ny >= R) return true;
+                if (ny >= 0 && b[ny][nx]) return true;
+            }
+        }
+    }
+    return false;
+}
+
+function evaluate(b) {
+    let holes = 0, aggregateHeight = 0, bumpiness = 0, completedRows = 0;
+    let heights = Array(C).fill(0);
+
+    for (let r = 0; r < R; r++) {
+        if (b[r].every(cell => cell !== 0)) completedRows++;
+    }
+
+    for (let c = 0; c < C; c++) {
+        let found = false;
+        for (let r = 0; r < R; r++) {
+            if (b[r][c] !== 0) {
+                if (!found) { heights[c] = R - r; found = true; }
+            } else if (found) {
+                holes++;
+            }
+        }
+        aggregateHeight += heights[c];
+    }
+
+    for (let c = 0; c < C - 1; c++) {
+        bumpiness += Math.abs(heights[c] - heights[c + 1]);
+    }
+
+    return (-0.510066 * aggregateHeight) + 
+           (0.760666 * completedRows) + 
+           (-0.35663 * holes) + 
+           (-0.184483 * bumpiness);
+}
+
+function getBestMove() {
+    let best = { score: -Infinity, x: 0, rIdx: 0, y: 0 };
+    curr.rots.forEach((matrix, rIdx) => {
+        let minX = 0, maxX = C - matrix[0].length;
+        for (let x = minX; x <= maxX; x++) {
+            if (collide(x, 0, matrix, board)) continue;
+            
+            let y = 0;
+            while (!collide(x, y + 1, matrix, board)) y++;
+
+            let sandbox = board.map(row => [...row]);
+            let outOfBounds = false;
+            
+            matrix.forEach((row, r) => row.forEach((val, c) => {
+                if (val) {
+                    if (y + r < 0) outOfBounds = true;
+                    else sandbox[y + r][x + c] = curr.color;
+                }
+            }));
+
+            if (outOfBounds) continue;
+
+            let score = evaluate(sandbox);
+            if (score > best.score) {
+                best = { score, x, rIdx, y };
+            }
+        }
+    });
+    return best;
+}
+
+function step() {
+    if (gameOver) return;
+
+    if (!target) {
+        target = getBestMove();
+    }
+
+    if (curr.rIdx !== target.rIdx) {
+        curr.rIdx = target.rIdx;
+    } 
+    else if (curr.x < target.x && !collide(curr.x + 1, curr.y, curr.rots[curr.rIdx], board)) {
+        curr.x++;
+    } else if (curr.x > target.x && !collide(curr.x - 1, curr.y, curr.rots[curr.rIdx], board)) {
+        curr.x--;
+    } 
+    else {
+        if (!collide(curr.x, curr.y + 1, curr.rots[curr.rIdx], board)) {
+            curr.y++;
+        } else {
+            lockPiece();
+        }
+    }
+
+    draw();
+
+    let speedVal = parseInt(speedSlider.value);
+    let delay = Math.max(5, 310 - (speedVal * 30)); 
+    setTimeout(step, delay);
+}
+
+function lockPiece() {
+    let matrix = curr.rots[curr.rIdx];
+    matrix.forEach((row, r) => row.forEach((val, c) => {
+        if (val) {
+            if (curr.y + r < 0) { gameOver = true; alert("Game Over!"); return; }
+            board[curr.y + r][curr.x + c] = curr.color;
+        }
+    }));
+
+    let cleared = 0;
+    for (let r = R - 1; r >= 0; r--) {
+        if (board[r].every(cell => cell !== 0)) {
+            board.splice(r, 1);
+            board.unshift(Array(C).fill(0));
+            cleared++;
+            r++;
+        }
+    }
+
+    if (cleared > 0) {
+        lines += cleared;
+        linesEl.innerText = lines;
+    }
+
+    curr = getPiece(Math.floor(Math.random() * 7));
+    target = null;
+
+    if (collide(curr.x, curr.y, curr.rots[curr.rIdx], board)) {
+        gameOver = true;
+        alert("Game Over!");
+    }
+}
+
+draw();
+step();
+</script>
+</body>
+</html>

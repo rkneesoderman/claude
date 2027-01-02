@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>MP3/MP4 Bar Music Visualizer</title>
+  <style>
+    body {
+      margin: 0;
+      background: #050510;
+      color: #fff;
+      font-family: system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+
+    h1 {
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    .controls {
+      margin-bottom: 15px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+    }
+
+    input[type="file"] {
+      color: #fff;
+    }
+
+    button {
+      background: #1f1fff;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:disabled {
+      background: #444;
+      cursor: not-allowed;
+    }
+
+    #canvas {
+      border-radius: 8px;
+      background: radial-gradient(circle at top, #222 0, #050510 60%);
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.7);
+      width: 90vw;
+      max-width: 900px;
+      height: 260px;
+    }
+
+    .info {
+      margin-top: 8px;
+      font-size: 13px;
+      opacity: 0.8;
+      text-align: center;
+    }
+
+    /* Hide media elements; we only use their audio */
+    audio, video {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <h1>MP3 / MP4 Bar Music Visualizer</h1>
+
+  <div class="controls">
+    <input id="fileInput" type="file" accept="audio/*,video/mp4" />
+    <button id="playBtn" disabled>Play</button>
+    <button id="pauseBtn" disabled>Pause</button>
+  </div>
+
+  <canvas id="canvas"></canvas>
+  <div class="info" id="status">Choose an MP3 or MP4 file to start.</div>
+
+  <!-- Hidden media elements -->
+  <audio id="audioEl" crossorigin="anonymous"></audio>
+  <video id="videoEl" crossorigin="anonymous"></video>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const playBtn = document.getElementById('playBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const canvas = document.getElementById('canvas');
+    const statusEl = document.getElementById('status');
+    const audioEl = document.getElementById('audioEl');
+    const videoEl = document.getElementById('videoEl');
+
+    const ctx = canvas.getContext('2d');
+    let audioContext;
+    let analyser;
+    let dataArray;
+    let sourceNode;
+    let currentMediaEl = null;
+    let animationId;
+
+    function resizeCanvas() {
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function initAudioContext(mediaElement) {
+      if (!audioContext) {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      }
+
+      if (sourceNode) {
+        sourceNode.disconnect();
+      }
+
+      sourceNode = audioContext.createMediaElementSource(mediaElement);
+
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 256; // number of bars depends on this
+      const bufferLength = analyser.frequencyBinCount;
+      dataArray = new Uint8Array(bufferLength);
+
+      sourceNode.connect(analyser);
+      analyser.connect(audioContext.destination);
+    }
+
+    function draw() {
+      animationId = requestAnimationFrame(draw);
+
+      if (!analyser) return;
+
+      analyser.getByteFrequencyData(dataArray);
+
+      const width = canvas.width;
+      const height = canvas.height;
+      ctx.clearRect(0, 0, width, height);
+
+      const barCount = 64;
+      const step = Math.floor(dataArray.length / barCount);
+      const barWidth = width / barCount;
+
+      for (let i = 0; i < barCount; i++) {
+        const value = dataArray[i * step];
+        const barHeight = (value / 255) * height;
+
+        const x = i * barWidth;
+        const y = height - barHeight;
+
+        const gradient = ctx.createLinearGradient(x, y, x, height);
+        gradient.addColorStop(0, '#4cffd7');
+        gradient.addColorStop(0.5, '#1f8bff');
+        gradient.addColorStop(1, '#7b1fff');
+
+        ctx.fillStyle = gradient;
+        ctx.fillRect(x + 1, y, barWidth - 2, barHeight);
+      }
+    }
+
+    function stopDrawing() {
+      if (animationId) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+      }
+    }
+
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      const url = URL.createObjectURL(file);
+      const isVideo = file.type.startsWith('video');
+
+      // Stop previous media
+      if (currentMediaEl) {
+        currentMediaEl.pause();
+        currentMediaEl.currentTime = 0;
+      }
+
+      if (isVideo) {
+        currentMediaEl = videoEl;
+      } else {
+        currentMediaEl = audioEl;
+      }
+
+      currentMediaEl.src = url;
+      currentMediaEl.load();
+
+      initAudioContext(currentMediaEl);
+      statusEl.textContent = `Loaded: ${file.name}`;
+      playBtn.disabled = false;
+      pauseBtn.disabled = false;
+    });
+
+    playBtn.addEventListener('click', async () => {
+      if (!currentMediaEl) return;
+
+      try {
+        if (audioContext && audioContext.state === 'suspended') {
+          await audioContext.resume();
+        }
+        await currentMediaEl.play();
+        statusEl.textContent = 'Playing...';
+        draw();
+      } catch (e) {
+        console.error(e);
+        statusEl.textContent = 'Playback failed (browser blocked autoplay?). Click Play again.';
+      }
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      if (!currentMediaEl) return;
+      currentMediaEl.pause();
+      statusEl.textContent = 'Paused.';
+      stopDrawing();
+    });
+
+    // Optional: stop animation when media ends
+    audioEl.addEventListener('ended', () => {
+      statusEl.textContent = 'Finished.';
+      stopDrawing();
+    });
+    videoEl.addEventListener('ended', () => {
+      statusEl.textContent = 'Finished.';
+      stopDrawing();
+    });
+  </script>
+</body>
+</html>

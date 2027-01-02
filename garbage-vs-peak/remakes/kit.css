@@ -1,0 +1,22 @@
+/* Shared frame for every remake. Each page sets --bg, --fg, --acc and its original's font. */
+:root{--bg:#0b1020;--fg:#eef6ff;--acc:#38bdf8;--font:system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--font);display:flex;flex-direction:column;overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 12px;background:linear-gradient(#ffffff2e,#ffffff12 48%,#0000 50%,#ffffff14);border-bottom:1px solid #ffffff30;position:relative;z-index:3}
+.bar h1{font-size:18px;line-height:1.2;margin:0 8px 0 0;font-weight:700}
+.bar output{font-size:14px;font-variant-numeric:tabular-nums;margin-left:auto;white-space:pre-wrap}
+button,select,.file{font:600 14px var(--font);min-height:40px;padding:0 13px;border-radius:9px;border:1px solid #0006;color:#07202e;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+ background:linear-gradient(#fff,#dfeffa 49%,#b9dcf2 51%,#e6f6ff);box-shadow:inset 0 1px #fff,0 1px 3px #0007}
+button:hover,.file:hover{filter:brightness(1.07)}button:active{transform:translateY(1px)}
+[aria-pressed=true]{background:linear-gradient(#bff3ff,#4cc6f0 49%,#1697cf 51%,#5fdcff);color:#001a28}
+select{font-size:16px}
+.rng{display:inline-flex;align-items:center;gap:8px;font-size:14px}input[type=range]{width:110px;accent-color:var(--acc);height:40px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+:focus-visible,.file:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.stage{flex:1;position:relative;min-height:0}.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline-offset:-3px;touch-action:none;-webkit-user-select:none;user-select:none}
+.note{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#000a;color:#fff;padding:7px 14px;border-radius:20px;font-size:14px;pointer-events:none;transition:opacity .6s;text-align:center;width:max-content;max-width:92%;z-index:4}
+.note.off{opacity:0}
+.walk{position:absolute;inset:0;overflow:hidden;background:#000}.walk canvas{width:100%;height:100%;display:block;touch-action:none;outline-offset:-3px}
+.cover{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;color:#fff;background:#0009;padding:22px 30px;border-radius:16px;width:max-content;max-width:90%;z-index:5;pointer-events:none;transition:opacity .4s}.cover.off{opacity:0}.cover h2{margin:0 0 6px;font-size:34px;letter-spacing:10px;text-indent:10px}.cover p{margin:4px 0;font-size:15px}
+@media(max-width:600px){.bar{flex-wrap:nowrap;overflow-x:auto}.bar>*{flex:none}.bar button,.bar select,.bar .file{min-height:44px}}

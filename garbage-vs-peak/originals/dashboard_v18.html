@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SimHub Pro - Full Modular Suite</title>
+    <style>
+        :root { --bg: #0a0a0a; --panel: #161616; --accent: #4CAF50; --text: #ececec; }
+        body { background: var(--bg); color: var(--text); font-family: 'Consolas', monospace; margin: 0; display: flex; height: 100vh; overflow: hidden; }
+        
+        /* Sidebar */
+        #sidebar { width: 240px; background: var(--panel); border-right: 1px solid #333; display: flex; flex-direction: column; padding: 20px; gap: 10px; z-index: 100; }
+        h2 { font-size: 0.9rem; color: var(--accent); margin-bottom: 20px; text-transform: uppercase; letter-spacing: 2px; opacity: 0.8; }
+        .nav-btn { background: #222; border: 1px solid #444; color: #bbb; padding: 12px; text-align: left; cursor: pointer; border-radius: 4px; transition: 0.2s; font-size: 0.8rem; }
+        .nav-btn:hover { background: #2a2a2a; color: #fff; border-color: var(--accent); }
+        .nav-btn.active { background: var(--accent); color: #000; font-weight: bold; border-color: #fff; }
+
+        /* Viewport */
+        #viewport { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; position: relative; }
+        
+        /* Standard Containers */
+        .canvas-container { background: #000; border-radius: 12px; border: 1px solid #333; box-shadow: 0 10px 40px rgba(0,0,0,0.9); display: none; flex-direction: column; align-items: center; padding: 25px; width: 90%; max-width: 900px; position: relative; }
+        .canvas-container.active { display: flex; }
+        
+        /* IFrame Specific Containers */
+        .iframe-mode { padding: 0; width: 95%; height: 90vh; max-width: 1400px; display: none; background: #000; border-radius: 12px; border: 1px solid #333; box-shadow: 0 10px 40px rgba(0,0,0,0.9); overflow: hidden; }
+        .iframe-mode.active { display: block; }
+        .iframe-mode iframe { width: 100%; height: 100%; border: none; }
+
+        pre { font-family: 'Courier New', monospace; line-height: 8px; font-size: 8px; margin: 0; cursor: default; white-space: pre; }
+        .controls { margin-top: 20px; display: flex; gap: 15px; font-size: 0.8rem; align-items: center; justify-content: center; flex-wrap: wrap; background: #111; padding: 10px 20px; border-radius: 30px; border: 1px solid #222; }
+        button.action { background: var(--accent); color: #000; border: none; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-weight: bold; text-transform: uppercase; font-size: 0.75rem; }
+        button.action:hover { filter: brightness(1.2); }
+        input[type="range"] { accent-color: var(--accent); }
+        
+        /* Video & ASCII Styling */
+        .video-wrapper { position: relative; width: 100%; height: 50vh; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid #333; display: flex; justify-content: center; align-items: center; }
+        #main-video { width: 100%; height: 100%; object-fit: contain; }
+        #ascii-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; color: #00ff41; font-family: 'Courier New', monospace; font-size: 9px; line-height: 7px; white-space: pre; pointer-events: none; display: none; margin: 0; overflow: hidden; text-align: center; }
+        .toggle-label { color: #ffeb3b; font-weight: bold; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+        .rainbow-text { background: linear-gradient(90deg, #ff0000, #ffeb3b, #00ff41, #0081ff, #ff00fb); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 900; }
+        #v-canvas { display: none; }
+    </style>
+</head>
+<body>
+
+<div id="sidebar">
+    <h2>System Core</h2>
+    <button class="nav-btn" onclick="show('raytracer', event)">3D Raytracer</button>
+    <button class="nav-btn" onclick="show('nballs', event)">Physics Playground</button>
+    <button class="nav-btn" onclick="show('fire', event)">Fast Burn Fire</button>
+    <button class="nav-btn" onclick="show('typing', event)">Delayed Input</button>
+    <button class="nav-btn active" style="color: #4CAF50;" onclick="show('video-player', event)">Video Player</button>
+    
+    <h2 style="margin-top: 20px;">Virtual Spaces</h2>
+    <button class="nav-btn" onclick="show('catcave0', event)">catcave0 (Level 0)</button>
+    <button class="nav-btn" onclick="show('catcave37', event)">catcave37 (Poolrooms)</button>
+</div>
+
+<div id="viewport">
+    <div id="raytracer" class="canvas-container">
+        <pre id="rt-screen"></pre>
+        <div class="controls">
+            <label><input type="checkbox" id="rt-check" checked> Checkerboard</label>
+            <label><input type="checkbox" id="rt-rainbow" checked> 24-Bit TrueColor</label>
+            <label><input type="checkbox" id="rt-unicode" checked> Unicode</label>
+        </div>
+    </div>
+
+    <div id="nballs" class="canvas-container">
+        <canvas id="ballCanvas" width="700" height="400" style="background: #050505; border-radius: 4px;"></canvas>
+        <div class="controls">
+            <button class="action" onclick="addBall()">+ Spawn Ball</button>
+            <button class="action" style="background:#444; color:#fff" onclick="initBalls()">Clear</button>
+            <label>Gravity: <input type="range" id="gravitySlider" min="-0.6" max="1.6" step="0.1" value="0.4"></label>
+        </div>
+    </div>
+
+    <div id="fire" class="canvas-container">
+        <pre id="fire-screen" style="line-height: 12px; font-size: 12px;"></pre>
+    </div>
+
+    <div id="typing" class="canvas-container">
+        <div id="typing-box" style="width: 100%; height: 250px; background:#000; color:#0f0; padding:15px; border:1px solid #333; overflow-y:auto; white-space:pre-wrap;">[3s Input Delay Active] Type here...</div>
+    </div>
+
+    <div id="video-player" class="canvas-container active">
+        <div class="video-wrapper">
+            <video id="main-video" crossorigin="anonymous" loop>
+                <source src="videoplayback (18).mp4" type="video/mp4">
+            </video>
+            <pre id="ascii-overlay"></pre>
+        </div>
+
+        <div class="controls">
+            <input type="file" id="video-upload" accept="video/*" style="display: none;">
+            <button class="action" onclick="document.getElementById('video-upload').click()">📂 Load File</button>
+            <button class="action" onclick="togglePlay()">Play / Pause</button>
+            
+            <label class="toggle-label">
+                <input type="checkbox" id="ascii-toggle"> ASCII Mode
+            </label>
+            <label class="toggle-label">
+                <input type="checkbox" id="rainbow-toggle"> <span class="rainbow-text">24-BIT RAINBOW</span>
+            </label>
+        </div>
+        <canvas id="v-canvas" width="100" height="50"></canvas>
+    </div>
+
+    <div id="catcave0" class="iframe-mode">
+        <iframe id="frame-catcave0" sandbox="allow-scripts allow-same-origin allow-pointer-lock"></iframe>
+    </div>
+    
+    <div id="catcave37" class="iframe-mode">
+        <iframe id="frame-catcave37" sandbox="allow-scripts allow-same-origin allow-pointer-lock"></iframe>
+    </div>
+</div>
+
+<script>
+    // --- Modular Navigation ---
+    function show(id, event) {
+        document.querySelectorAll('.canvas-container, .iframe-mode').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        
+        document.getElementById(id).classList.add('active');
+        if(event) event.target.classList.add('active');
+        
+        if(id !== 'video-player') document.getElementById('main-video').pause();
+    }
+
+    // --- IFrame Virtual Space Injection ---
+    const catcave0_src = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Level 0 // Perspective Fix</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #f0f0f0; font-family: 'Arial', sans-serif; user-select: none; }
+        #hud { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #fdfdfd; color: #444; z-index: 30; cursor: pointer; text-align: center; }
+        #vhs-ui { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; font-family: 'Courier New', monospace; color: rgba(255, 255, 255, 0.95); display: none; padding: 50px; box-sizing: border-box; text-shadow: 2px 2px 3px rgba(0,0,0,0.5); }
+        .rec-dot { color: #ff0000; animation: blink 1s step-end infinite; }
+        .vhs-data { position: absolute; bottom: 50px; left: 50px; font-size: 28px; line-height: 1.2; font-weight: bold; }
+        @keyframes blink { 50% { opacity: 0; } }
+    </style>
+    <script type="importmap">
+        { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+    <\/script>
+</head>
+<body>
+    <div id="hud">
+        <h1 style="letter-spacing: 15px;">PLAY</h1>
+        <p>RECOVERED TAPE: 11/15/98</p>
+        <p>[ CLICK TO INITIALIZE ]</p>
+    </div>
+    <div id="vhs-ui">
+        <div style="font-size: 32px;"><span class="rec-dot">●</span> REC  PLAY</div>
+        <div class="vhs-data">NOV. 15 1998<br><span id="vhs-clock">PM 10:42:08</span></div>
+    </div>
+
+<script type="module">
+    import * as THREE from 'three';
+    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+    const CFG = { chunkSize: 20, renderDist: 3, ceilHeight: 3.5, wallColor: '#e3d9b1', floorColor: '#7a6b4a', hazeColor: 0xeae2c1 };
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(CFG.hazeColor); scene.fog = new THREE.Fog(CFG.hazeColor, 15, 65);
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 100);
+    const cameraGroup = new THREE.Group(); cameraGroup.add(camera); scene.add(cameraGroup);
+    const renderer = new THREE.WebGLRenderer({ antialias: false }); renderer.setSize(window.innerWidth, window.innerHeight); document.body.appendChild(renderer.domElement);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8)); scene.add(new THREE.HemisphereLight(0xffffff, 0xbbbbbb, 0.6));
+
+    function createTexture(color) {
+        const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 512; const ctx = canvas.getContext('2d');
+        ctx.fillStyle = color; ctx.fillRect(0,0,512,512);
+        for(let i=0; i<1500; i++) { ctx.fillStyle = \`rgba(0,0,0,\${Math.random() * 0.01})\`; ctx.fillRect(Math.random()*512, Math.random()*512, 2, 2); }
+        const tex = new THREE.CanvasTexture(canvas); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; return tex;
+    }
+    const wallMat = new THREE.MeshLambertMaterial({ map: createTexture(CFG.wallColor) });
+    const floorMat = new THREE.MeshLambertMaterial({ map: createTexture(CFG.floorColor) });
+    const ceilMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+
+    const vhsShader = {
+        uniforms: { "tDiffuse": { value: null }, "time": { value: 0.0 } },
+        vertexShader: \`varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }\`,
+        fragmentShader: \`uniform sampler2D tDiffuse; uniform float time; varying vec2 vUv; float rand(vec2 co){ return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453); } void main() { vec2 uv = vUv; float jitter = sin(uv.y * 60.0 + time * 15.0) * 0.001; uv.x += jitter * rand(vec2(time, uv.y)) * 0.5; vec3 color = texture2D(tDiffuse, uv).rgb; color += (rand(uv * time) - 0.5) * 0.08; gl_FragColor = vec4(color, 1.0); }\`
+    };
+    const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+    const vPass = new ShaderPass(vhsShader); composer.addPass(vPass);
+
+    const chunks = new Map(); const walls = [];
+    function createChunk(cx, cz) {
+        const group = new THREE.Group(); const xO = cx * CFG.chunkSize; const zO = cz * CFG.chunkSize;
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(CFG.chunkSize, CFG.chunkSize), floorMat); floor.rotation.x = -Math.PI/2; floor.position.set(xO, 0, zO); group.add(floor);
+        const ceil = new THREE.Mesh(new THREE.PlaneGeometry(CFG.chunkSize, CFG.chunkSize), ceilMat); ceil.rotation.x = Math.PI/2; ceil.position.set(xO, CFG.ceilHeight, zO); group.add(ceil);
+        const lightPanel = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5), new THREE.MeshBasicMaterial({ color: 0xffffff })); lightPanel.rotation.x = Math.PI/2; lightPanel.position.set(xO, CFG.ceilHeight - 0.01, zO); group.add(lightPanel);
+        const pLight = new THREE.PointLight(0xffffff, 5.0, 30, 1.1); pLight.position.set(xO, CFG.ceilHeight - 0.5, zO); group.add(pLight);
+        
+        const seed = Math.abs(Math.sin(cx * 12.98 + cz * 78.23));
+        if(cx !== 0 || cz !== 0) {
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(CFG.chunkSize, CFG.ceilHeight, 0.6), wallMat);
+            if(seed > 0.5) wall.position.set(xO, CFG.ceilHeight/2, zO - CFG.chunkSize/2); else { wall.rotation.y = Math.PI/2; wall.position.set(xO - CFG.chunkSize/2, CFG.ceilHeight/2, zO); }
+            group.add(wall); walls.push(wall);
+        }
+        scene.add(group); return group;
+    }
+
+    function checkCollision(targetPos) {
+        const playerBox = new THREE.Box3().setFromCenterAndSize(targetPos, new THREE.Vector3(0.6, 2, 0.6));
+        for(let wall of walls) { if(playerBox.intersectsBox(new THREE.Box3().setFromObject(wall))) return true; }
+        return false;
+    }
+
+    const controls = new PointerLockControls(cameraGroup, document.body);
+    const hud = document.getElementById('hud'); const vhsUI = document.getElementById('vhs-ui'); const clockDisplay = document.getElementById('vhs-clock');
+    hud.addEventListener('click', () => controls.lock()); controls.addEventListener('lock', () => { hud.style.opacity = 0; vhsUI.style.display = 'block'; }); controls.addEventListener('unlock', () => { hud.style.opacity = 1; vhsUI.style.display = 'none'; });
+
+    let move = { f: false, b: false, l: false, r: false, shift: false };
+    document.addEventListener('keydown', (e) => { if(e.code === 'KeyW') move.f = true; if(e.code === 'KeyS') move.b = true; if(e.code === 'KeyA') move.l = true; if(e.code === 'KeyD') move.r = true; if(e.shiftKey) move.shift = true; });
+    document.addEventListener('keyup', (e) => { if(e.code === 'KeyW') move.f = false; if(e.code === 'KeyS') move.b = false; if(e.code === 'KeyA') move.l = false; if(e.code === 'KeyD') move.r = false; if(!e.shiftKey) move.shift = false; });
+
+    cameraGroup.position.set(0, 1.7, 0); const clock = new THREE.Clock(); let currentTilt = 0;
+
+    function animate() {
+        requestAnimationFrame(animate); const time = clock.getElapsedTime(); vPass.uniforms["time"].value = time;
+        const totalSeconds = 42 * 60 + 8 + Math.floor(time); const s = String(totalSeconds % 60).padStart(2, '0'); const m = String(Math.floor(totalSeconds / 60) % 60).padStart(2, '0');
+        clockDisplay.innerText = \`PM 10:\${m}:\${s}\`;
+
+        const cx = Math.floor(cameraGroup.position.x / CFG.chunkSize + 0.5); const cz = Math.floor(cameraGroup.position.z / CFG.chunkSize + 0.5);
+        for(let x = cx - CFG.renderDist; x <= cx + CFG.renderDist; x++) { for(let z = cz - CFG.renderDist; z <= cz + CFG.renderDist; z++) { if(!chunks.has(\`\${x},\${z}\`)) chunks.set(\`\${x},\${z}\`, createChunk(x, z)); } }
+
+        if (controls.isLocked) {
+            const isMoving = move.f || move.b || move.l || move.r; const isRunning = move.shift && isMoving; const speed = move.shift ? 0.16 : 0.08;
+            const dir = new THREE.Vector3(); cameraGroup.getWorldDirection(dir); dir.y = 0; dir.normalize();
+            const side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0,1,0)).normalize();
+            let wishDir = new THREE.Vector3(0,0,0);
+            if(move.f) wishDir.sub(dir); if(move.b) wishDir.add(dir); if(move.l) wishDir.add(side); if(move.r) wishDir.sub(side);
+            wishDir.normalize().multiplyScalar(speed);
+
+            let nextPos = cameraGroup.position.clone(); nextPos.x += wishDir.x; if(!checkCollision(nextPos)) cameraGroup.position.x = nextPos.x;
+            nextPos = cameraGroup.position.clone(); nextPos.z += wishDir.z; if(!checkCollision(nextPos)) cameraGroup.position.z = nextPos.z;
+
+            const targetY = 1.7 + (isRunning ? Math.sin(time * 14) * 0.06 : 0); cameraGroup.position.y = THREE.MathUtils.lerp(cameraGroup.position.y, targetY, 0.2);
+            let targetTilt = 0; if (move.l) targetTilt = 0.04; if (move.r) targetTilt = -0.04; currentTilt = THREE.MathUtils.lerp(currentTilt, targetTilt, 0.08);
+            camera.rotation.x = Math.sin(time * 0.8) * 0.005; camera.rotation.y = Math.cos(time * 0.7) * 0.005; camera.rotation.z = currentTilt;
+        }
+        composer.render();
+    }
+    
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    animate();
+<\/script>
+</body>
+</html>`;
+
+    const catcave37_src = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Poolrooms: Infinite Level 37 (Collision Fixed)</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #88ccee; font-family: 'Segoe UI', sans-serif; user-select: none; }
+        #hud { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; color: #004455; background: rgba(255,255,255,0.9); padding: 25px 45px; border-radius: 12px; box-shadow: 0 0 40px rgba(0,255,255,0.3); transition: opacity 0.5s; z-index: 10; }
+        h1 { font-size: 28px; margin: 0 0 10px 0; letter-spacing: 6px; text-transform: uppercase; }
+        .toggle-container { margin-top: 20px; display: flex; align-items: center; justify-content: center; gap: 10px; background: #e0f4f8; padding: 12px; border-radius: 8px; border: 1px solid #bce4ee; }
+        #crosshair { position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; background: rgba(255,255,255,0.5); border-radius: 50%; transform: translate(-50%, -50%); z-index: 5; display: none; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"><\/script>
+</head>
+<body>
+    <div id="hud">
+        <h1>INFINITE POOLROOMS</h1>
+        <p>A procedural liminal space</p>
+        <div class="toggle-container"><input type="checkbox" id="realistic-toggle" checked><label for="realistic-toggle">Realistic Shading & PBR</label></div>
+        <p style="font-size: 12px; margin-top: 15px; opacity: 0.6;">CLICK TO START</p>
+    </div>
+    <div id="crosshair"></div>
+
+<script>
+    const CHUNK_SIZE = 20; const CHUNK_RADIUS = 2; const CEILING_HEIGHT = 8; const WATER_HEIGHT = 1.5; const PLAYER_HEIGHT = 3.5; const PLAYER_HITBOX_SIZE = 0.8; 
+
+    function createTileTextures() {
+        const size = 512; const tiles = 8; const tileSize = size / tiles;
+        const cColor = document.createElement('canvas'); cColor.width = cColor.height = size; const ctxColor = cColor.getContext('2d');
+        const cNormal = document.createElement('canvas'); cNormal.width = cNormal.height = size; const ctxNormal = cNormal.getContext('2d');
+        const cRough = document.createElement('canvas'); cRough.width = cRough.height = size; const ctxRough = cRough.getContext('2d');
+
+        ctxColor.fillStyle = "#d8edf7"; ctxColor.fillRect(0,0,size,size); ctxNormal.fillStyle = "#8080ff"; ctxNormal.fillRect(0,0,size,size); ctxRough.fillStyle = "#111111"; ctxRough.fillRect(0,0,size,size);
+        for(let i=0; i<=tiles; i++) { const pos = i * tileSize; ctxColor.fillStyle = "#aabccc"; ctxColor.fillRect(pos-2, 0, 4, size); ctxColor.fillRect(0, pos-2, size, 4); ctxRough.fillStyle = "#ffffff"; ctxRough.fillRect(pos-2, 0, 4, size); ctxRough.fillRect(0, pos-2, size, 4); }
+        return { albedo: new THREE.CanvasTexture(cColor), normal: new THREE.CanvasTexture(cNormal), rough: new THREE.CanvasTexture(cRough) };
+    }
+    const tex = createTileTextures(); [tex.albedo, tex.normal, tex.rough].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
+
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x88ccee); scene.fog = new THREE.FogExp2(0x88ccee, 0.04);
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(window.innerWidth, window.innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(renderer.domElement);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+
+    const chunks = new Map(); const wallGroup = new THREE.Group(); scene.add(wallGroup); let collisionBoxes = []; 
+
+    function getSeededRandom(x, z) { const seed = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return seed - Math.floor(seed); }
+
+    function createChunk(cx, cz) {
+        const group = new THREE.Group(); const isReal = document.getElementById('realistic-toggle').checked;
+        const mat = isReal ? new THREE.MeshStandardMaterial({ map: tex.albedo, normalMap: tex.normal, roughnessMap: tex.rough }) : new THREE.MeshBasicMaterial({ map: tex.albedo });
+        const xPos = cx * CHUNK_SIZE; const zPos = cz * CHUNK_SIZE;
+
+        const planeGeo = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE);
+        const floor = new THREE.Mesh(planeGeo, mat); floor.rotation.x = -Math.PI/2; floor.position.set(xPos, 0, zPos); group.add(floor);
+        const ceil = new THREE.Mesh(planeGeo, mat); ceil.rotation.x = Math.PI/2; ceil.position.set(xPos, CEILING_HEIGHT, zPos); group.add(ceil);
+
+        const wallMat = mat.clone(); const rand = getSeededRandom(cx, cz); const wallLocs = [];
+        if (cx !== 0 || cz !== 0) { if (rand > 0.3) wallLocs.push({ x: xPos, z: zPos - CHUNK_SIZE/2, w: CHUNK_SIZE, d: 1 }); if (rand > 0.6) wallLocs.push({ x: xPos + CHUNK_SIZE/2, z: zPos, w: 1, d: CHUNK_SIZE, light: true }); }
+
+        wallLocs.forEach(loc => {
+            const wGeo = new THREE.BoxGeometry(loc.w, CEILING_HEIGHT, loc.d); const wMesh = new THREE.Mesh(wGeo, wallMat); wMesh.position.set(loc.x, CEILING_HEIGHT/2, loc.z); group.add(wMesh);
+            collisionBoxes.push({ box: new THREE.Box3().setFromObject(wMesh), key: \`\${cx},\${cz}\` });
+            if (loc.light) {
+                const lGeo = new THREE.CylinderGeometry(0.8, 0.8, 0.2, 16); lGeo.rotateX(Math.PI/2);
+                const lMat = isReal ? new THREE.MeshStandardMaterial({ color: 0xffffee, emissive: 0xffffee, emissiveIntensity: 2 }) : new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const lMesh = new THREE.Mesh(lGeo, lMat); lMesh.position.set(loc.x - loc.w/2 - 0.1, CEILING_HEIGHT * 0.7, loc.z); lMesh.rotation.y = Math.PI/2; group.add(lMesh);
+                if (isReal) { const pLight = new THREE.PointLight(0xffffee, 1.2, 15); pLight.position.copy(lMesh.position); group.add(pLight); }
+            }
+        });
+        wallGroup.add(group); return group;
+    }
+
+    function updateChunks() {
+        const pX = Math.floor(camera.position.x / CHUNK_SIZE + 0.5); const pZ = Math.floor(camera.position.z / CHUNK_SIZE + 0.5);
+        for (let x = pX - CHUNK_RADIUS; x <= pX + CHUNK_RADIUS; x++) { for (let z = pZ - CHUNK_RADIUS; z <= pZ + CHUNK_RADIUS; z++) { const key = \`\${x},\${z}\`; if (!chunks.has(key)) chunks.set(key, createChunk(x, z)); } }
+        for (const [key, group] of chunks) {
+            const [cx, cz] = key.split(',').map(Number);
+            if (Math.abs(cx - pX) > CHUNK_RADIUS || Math.abs(cz - pZ) > CHUNK_RADIUS) { wallGroup.remove(group); group.traverse(obj => { if(obj.geometry) obj.geometry.dispose(); }); chunks.delete(key); collisionBoxes = collisionBoxes.filter(item => item.key !== key); }
+        }
+    }
+
+    function checkWallCollision(newPos) {
+        const playerBox = new THREE.Box3().setFromCenterAndSize(newPos, new THREE.Vector3(PLAYER_HITBOX_SIZE, 2, PLAYER_HITBOX_SIZE));
+        for (let i = 0; i < collisionBoxes.length; i++) { if (playerBox.intersectsBox(collisionBoxes[i].box)) return true; } return false;
+    }
+
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(150, 150, 40, 40), new THREE.MeshPhysicalMaterial({ color: 0x88ccff, transmission: 0.9, roughness: 0.1, transparent: true, opacity: 0.7 }));
+    water.rotation.x = -Math.PI/2; water.position.y = WATER_HEIGHT; scene.add(water);
+
+    const controls = new THREE.PointerLockControls(camera, document.body);
+    document.body.addEventListener('click', () => controls.lock()); controls.addEventListener('lock', () => { hud.style.opacity = 0; crosshair.style.display = 'block'; }); controls.addEventListener('unlock', () => { hud.style.opacity = 1; crosshair.style.display = 'none'; });
+
+    let move = { f: false, b: false, l: false, r: false };
+    document.addEventListener('keydown', (e) => { if(e.code === 'KeyW') move.f = true; if(e.code === 'KeyS') move.b = true; if(e.code === 'KeyA') move.l = true; if(e.code === 'KeyD') move.r = true; });
+    document.addEventListener('keyup', (e) => { if(e.code === 'KeyW') move.f = false; if(e.code === 'KeyS') move.b = false; if(e.code === 'KeyA') move.l = false; if(e.code === 'KeyD') move.r = false; });
+
+    camera.position.set(0, PLAYER_HEIGHT, 0); const clock = new THREE.Clock();
+
+    function animate() {
+        requestAnimationFrame(animate); const time = clock.getElapsedTime(); updateChunks();
+        water.position.x = camera.position.x; water.position.z = camera.position.z; const wPos = water.geometry.attributes.position;
+        for(let i=0; i<wPos.count; i++) { wPos.setZ(i, Math.sin(time + wPos.getX(i)*0.2) * 0.1 + Math.cos(time + wPos.getY(i)*0.2) * 0.1); } wPos.needsUpdate = true;
+
+        if (controls.isLocked) {
+            const speed = 0.08; const dir = new THREE.Vector3(); camera.getWorldDirection(dir); dir.y = 0; dir.normalize(); const side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0,1,0)).normalize();
+            let moveX = 0; let moveZ = 0;
+            if(move.f) { moveX += dir.x * speed; moveZ += dir.z * speed; } if(move.b) { moveX -= dir.x * speed; moveZ -= dir.z * speed; } if(move.l) { moveX -= side.x * speed; moveZ -= side.z * speed; } if(move.r) { moveX += side.x * speed; moveZ += side.z * speed; }
+
+            const nextX = camera.position.clone().setX(camera.position.x + moveX); if (!checkWallCollision(nextX)) { camera.position.x += moveX; }
+            const nextZ = camera.position.clone().setZ(camera.position.z + moveZ); if (!checkWallCollision(nextZ)) { camera.position.z += moveZ; }
+            camera.position.y = PLAYER_HEIGHT + Math.sin(time * 5) * 0.1;
+        }
+        renderer.render(scene, camera);
+    }
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    animate();
+<\/script>
+</body>
+</html>`;
+
+    // Initialize iframes when the DOM is ready
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('frame-catcave0').srcdoc = catcave0_src;
+        document.getElementById('frame-catcave37').srcdoc = catcave37_src;
+    });
+
+    // --- 1. Raytracer ---
+    const rtScreen = document.getElementById('rt-screen');
+    function runRaytracer() {
+        const t = Date.now() / 1000; const useRainbow = document.getElementById('rt-rainbow').checked; const charSet = document.getElementById('rt-unicode').checked ? " ░▒▓█" : " .:-=+*#%@";
+        let frame = "";
+        for (let y = 0; y < 40; y++) {
+            let py = (y / 40) * 2 - 1;
+            for (let x = 0; x < 80; x++) {
+                let px = ((x / 80) * 2 - 1) * 2.1; let rd = [px, py, 1.5]; let m = Math.sqrt(rd[0]**2 + rd[1]**2 + rd[2]**2); rd = [rd[0]/m, rd[1]/m, rd[2]/m];
+                let b = 2 * (rd[2] * -3), h = b*b - 32;
+                if (h > 0) {
+                    let hitT = (-b - Math.sqrt(h)) / 2; let n = [rd[0]*hitT, rd[1]*hitT, rd[2]*hitT - 3]; let nm = Math.sqrt(n[0]**2 + n[1]**2 + n[2]**2); n = [n[0]/nm, n[1]/nm, n[2]/nm];
+                    let intensity = Math.max(0.1, n[0]*Math.cos(t) + n[2]*Math.sin(t));
+                    if(document.getElementById('rt-check').checked) {
+                        let u = 0.5 + (Math.atan2(n[2], n[0]) / (2 * Math.PI)); let v = 0.5 - (Math.asin(n[1]) / Math.PI);
+                        intensity *= (Math.floor((u - t*0.15)*12) + Math.floor(v*8)) % 2 == 0 ? 0.3 : 1;
+                    }
+                    let char = charSet[Math.floor(intensity * (charSet.length-1))];
+                    if(useRainbow) { let r = Math.floor((n[0] * 0.5 + 0.5) * 255); let g = Math.floor((n[1] * 0.5 + 0.5) * 255); let b_chan = Math.floor((Math.sin(t) * 0.5 + 0.5) * 255); frame += `<span style="color:rgb(${r},${g},${b_chan})">${char}</span>`; } else { frame += char; }
+                } else { frame += " "; }
+            }
+            frame += "\n";
+        }
+        rtScreen.innerHTML = frame;
+        if(document.getElementById('raytracer').classList.contains('active')) requestAnimationFrame(runRaytracer); else setTimeout(runRaytracer, 200);
+    }
+    
+    // --- 2. Physics ---
+    const bCanvas = document.getElementById('ballCanvas'), bCtx = bCanvas.getContext('2d');
+    let balls = [], blocks = [{x:150, y:280, w:150, h:15}, {x:400, y:180, w:150, h:15}], grabbedBall = null; let mouse = {x:0, y:0};
+    function addBall() { balls.push({x: Math.random()*600+50, y: 50, vx: (Math.random()-0.5)*15, vy: 5, r: 10, c: `hsl(${Math.random()*360},80%,60%)`}); }
+    function initBalls() { balls = []; for(let i=0; i<6; i++) addBall(); }
+    bCanvas.addEventListener('mousedown', e => { const rect = bCanvas.getBoundingClientRect(); mouse.x = e.clientX - rect.left; mouse.y = e.clientY - rect.top; grabbedBall = balls.find(b => Math.hypot(b.x-mouse.x, b.y-mouse.y) < b.r); });
+    window.addEventListener('mouseup', () => grabbedBall = null);
+    bCanvas.addEventListener('mousemove', e => { const rect = bCanvas.getBoundingClientRect(); mouse.x = e.clientX - rect.left; mouse.y = e.clientY - rect.top; });
+    function runBalls() {
+        bCtx.clearRect(0,0,700,400); const grav = parseFloat(document.getElementById('gravitySlider').value); bCtx.fillStyle = "#222"; blocks.forEach(blk => bCtx.fillRect(blk.x, blk.y, blk.w, blk.h));
+        if(grabbedBall) { grabbedBall.vx = (mouse.x - grabbedBall.x)*0.3; grabbedBall.vy = (mouse.y - grabbedBall.y)*0.3; }
+        balls.forEach((b, i) => {
+            b.vy += grav; b.x += b.vx; b.y += b.vy;
+            if(b.y > 400-b.r) { b.y=400-b.r; b.vy*=-0.7; b.vx*=0.98; } if(b.y < b.r) { b.y=b.r; b.vy*=-0.7; } if(b.x > 700-b.r || b.x < b.r) b.vx*=-0.8;
+            blocks.forEach(blk => {
+                let tx = Math.max(blk.x, Math.min(b.x, blk.x + blk.w)), ty = Math.max(blk.y, Math.min(b.y, blk.y + blk.h)); let d = Math.hypot(b.x-tx, b.y-ty);
+                if(d < b.r) { let nx = 0, ny = -1; if (d > 0.001) { nx = (b.x-tx)/d; ny = (b.y-ty)/d; } else { d = 0.1; } b.x += nx*(b.r-d); b.y += ny*(b.r-d); let dot = b.vx*nx + b.vy*ny; b.vx -= 1.7*dot*nx; b.vy -= 1.7*dot*ny; }
+            });
+            for(let j=i+1; j<balls.length; j++){
+                let b2 = balls[j]; let d = Math.hypot(b.x-b2.x, b.y-b2.y);
+                if(d < b.r+b2.r){ let nx = (b2.x-b.x)/d, ny = (b2.y-b.y)/d, p = (b.vx*nx + b.vy*ny - b2.vx*nx - b2.vy*ny); b.vx -= p*nx; b.vy -= p*ny; b2.vx += p*nx; b2.vy += p*ny; let overlap = (b.r+b2.r-d)/2; b.x -= nx*overlap; b.y -= ny*overlap; b2.x += nx*overlap; b2.y += ny*overlap; }
+            }
+            bCtx.fillStyle = b.c; bCtx.beginPath(); bCtx.arc(b.x, b.y, b.r, 0, 7); bCtx.fill();
+        });
+        requestAnimationFrame(runBalls);
+    }
+
+    // --- 3. Fire ---
+    const fireScreen = document.getElementById('fire-screen'); let fPix = new Array(60*20).fill(0);
+    function runFire() {
+        for(let x=0; x<60; x++) fPix[19*60+x] = Math.random() > 0.15 ? 6 : 0;
+        for(let y=0; y<19; y++) { for(let x=0; x<60; x++) { let f = ((y+1)*60 + (x + Math.floor(Math.random()*3)-1 + 60)%60); fPix[y*60+x] = Math.max(0, fPix[f] - (Math.random()>0.4?1:0)); } }
+        let out = ""; fPix.forEach((v, i) => { out += `<span style="color:${["#000","#500","#b00","#e60","#f90","#ff0","#fff"][v]}">${[" ","░","▒","▓","█","█","█"][v]}</span>`; if((i+1)%60 == 0) out += "\n"; });
+        fireScreen.innerHTML = out; setTimeout(runFire, 55);
+    }
+
+    // --- 4. Typing ---
+    const tBox = document.getElementById('typing-box'); let tQueue = [];
+    window.addEventListener('keydown', (e) => { if(document.getElementById('typing').classList.contains('active') && (e.key.length===1 || e.key==="Enter")) tQueue.push({c: e.key=="Enter"?"\n":e.key, t: Date.now()+3000}); });
+    setInterval(() => { while(tQueue.length > 0 && Date.now() >= tQueue[0].t) { let item = tQueue.shift(); if(tBox.innerText.includes("Type here")) tBox.innerText = ""; tBox.innerText += item.c; tBox.scrollTop = tBox.scrollHeight; } }, 50);
+
+    // --- 5. Video Player ASCII Engine ---
+    const video = document.getElementById('main-video'); const asciiOverlay = document.getElementById('ascii-overlay'); const asciiToggle = document.getElementById('ascii-toggle'); const rainbowToggle = document.getElementById('rainbow-toggle'); const vCanvas = document.getElementById('v-canvas'); const vCtx = vCanvas.getContext('2d', { willReadFrequently: true }); const chars = " .:-=+*#%@█";
+    document.getElementById('video-upload').addEventListener('change', function(e) { const file = e.target.files[0]; if (file) { video.src = URL.createObjectURL(file); video.play(); } });
+    function togglePlay() { video.paused ? video.play() : video.pause(); }
+    function renderASCII() {
+        if (!video.paused && asciiToggle.checked) {
+            asciiOverlay.style.display = "block"; vCtx.drawImage(video, 0, 0, vCanvas.width, vCanvas.height); const data = vCtx.getImageData(0, 0, vCanvas.width, vCanvas.height).data; const time = Date.now() / 1000; let frame = "";
+            for (let y = 0; y < vCanvas.height; y++) {
+                for (let x = 0; x < vCanvas.width; x++) {
+                    const i = (y * vCanvas.width + x) * 4; const brightness = (0.2126 * data[i] + 0.7152 * data[i+1] + 0.0722 * data[i+2]); const charIdx = Math.floor((brightness / 255) * (chars.length - 1)); const char = chars[charIdx];
+                    if (rainbowToggle.checked) { const r = Math.floor(Math.sin(0.1 * x + 0.05 * y + time) * 127 + 128); const g = Math.floor(Math.sin(0.1 * x + 0.05 * y + time + 2) * 127 + 128); const b = Math.floor(Math.sin(0.1 * x + 0.05 * y + time + 4) * 127 + 128); frame += `<span style="color:rgb(${r},${g},${b})">${char}</span>`; } else { frame += char; }
+                }
+                frame += "\n";
+            }
+            asciiOverlay.innerHTML = frame;
+        } else if (!asciiToggle.checked) { asciiOverlay.style.display = "none"; }
+        requestAnimationFrame(renderASCII);
+    }
+
+    initBalls(); runRaytracer(); runBalls(); runFire(); renderASCII();
+</script>
+</body>
+</html>

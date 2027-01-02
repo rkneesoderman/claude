@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Neon Sandbox</title>
+    <style>
+        body { background: #050510; color: #fff; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        #wrapper { border: 2px solid #00ffff; box-shadow: 0 0 20px #00ffff; border-radius: 8px; overflow: hidden; background: #000; }
+        canvas { display: block; cursor: crosshair; }
+        #btns { display: flex; gap: 8px; margin-top: 15px; }
+        button { background: #111; color: #00ffff; border: 1px solid #00ffff; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        button:hover, button.active { background: #00ffff; color: #000; box-shadow: 0 0 10px #00ffff; }
+    </style>
+</head>
+<body>
+    <div id="wrapper"><canvas id="c" width="600" height="400"></canvas></div>
+    <div id="btns">
+        <button class="active" onclick="set('sand',this)">Sand</button>
+        <button onclick="set('water',this)">Water</button>
+        <button onclick="set('fire',this)">Fire</button>
+        <button onclick="set('wall',this)">Wall</button>
+        <button onclick="grid.fill(null)">Clear</button>
+    </div>
+    <script>
+        const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+        const SCALE = 4, W = canvas.width / SCALE, H = canvas.height / SCALE;
+        let grid = new Array(W * H).fill(null), type = 'sand', hue = 0, drawing = false;
+        
+        const set = (t, b) => { type = t; document.querySelectorAll('#btns button').forEach(btn => btn.classList.remove('active')); if(b) b.classList.add('active'); };
+        const getIdx = (x, y) => (x >= 0 && x < W && y >= 0 && y < H) ? y * W + x : -1;
+
+        const add = (e) => {
+            const rect = canvas.getBoundingClientRect(), mx = Math.floor((e.clientX - rect.left) / SCALE), my = Math.floor((e.clientY - rect.top) / SCALE);
+            for(let dx = -2; dx <= 2; dx++) for(let dy = -2; dy <= 2; dy++) {
+                let idx = getIdx(mx + dx, my + dy);
+                if (idx !== -1 && (!grid[idx] || type === 'wall')) {
+                    hue = (hue + 0.2) % 360;
+                    grid[idx] = type === 'wall' ? {t:'wall', c:'#3a4454'} : type === 'fire' ? {t:'fire', l:30, c:`hsl(${Math.random()*30},100%,60%)`} : {t:type, c:`hsl(${type==='sand'?hue:200},100%,60%)`};
+                }
+            }
+        };
+
+        ['mousedown', 'mousemove'].forEach(evt => canvas.addEventListener(evt, (e) => { if(evt==='mousedown') drawing=true; if(drawing) add(e); }));
+        window.addEventListener('mouseup', () => drawing = false);
+
+        function update() {
+            let next = [...grid];
+            for (let y = H - 1; y >= 0; y--) {
+                for (let x = 0; x < W; x++) {
+                    let i = y * W + x, p = grid[i];
+                    if (!p) continue;
+                    let d = getIdx(x, y + 1), dl = getIdx(x - 1, y + 1), dr = getIdx(x + 1, y + 1), l = getIdx(x - 1, y), r = getIdx(x + 1, y);
+                    
+                    if (p.t === 'sand') {
+                        if (d !== -1 && !grid[d] && !next[d]) { next[d] = p; next[i] = null; }
+                        else if (Math.random() > 0.5 && dl !== -1 && !grid[dl] && !next[dl]) { next[dl] = p; next[i] = null; }
+                        else if (dr !== -1 && !grid[dr] && !next[dr]) { next[dr] = p; next[i] = null; }
+                    } else if (p.t === 'water') {
+                        if (d !== -1 && !grid[d] && !next[d]) { next[d] = p; next[i] = null; }
+                        else {
+                            let side = Math.random() > 0.5 ? l : r;
+                            if (side !== -1 && !grid[side] && !next[side]) { next[side] = p; next[i] = null; }
+                        }
+                    } else if (p.t === 'fire') {
+                        p.l--; p.c = `hsl(${p.l*2}, 100%, 50%)`;
+                        let u = getIdx(x + Math.floor(Math.random()*3)-1, y - 1);
+                        if (p.l <= 0) next[i] = null;
+                        else if (u !== -1 && !grid[u] && !next[u]) { next[u] = p; next[i] = null; }
+                    }
+                }
+            }
+            grid = next;
+        }
+
+        (function loop() {
+            update();
+            ctx.fillStyle = 'rgba(5, 5, 16, 0.25)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.shadowBlur = 6;
+            for (let i = 0; i < grid.length; i++) if (grid[i]) {
+                ctx.fillStyle = ctx.shadowColor = grid[i].c;
+                ctx.fillRect((i % W) * SCALE, Math.floor(i / W) * SCALE, SCALE, SCALE);
+            }
+            ctx.shadowBlur = 0; requestAnimationFrame(loop);
+        })();
+    </script>
+</body>
+</html>

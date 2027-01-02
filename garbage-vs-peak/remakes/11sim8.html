@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimHub</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:system-ui,sans-serif;--bg:#03060f;--fg:#d9fbff;--acc:#00ffff}</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="sand.js"></script>
+<script src="verlet.js"></script>
+<script src="sims.js"></script>
+<script>
+let cur=store.get('sim','Neon Fountain');if(!SIM[cur])cur='Neon Fountain';
+const S=stage({title:'SimHub',label:'Simulation. Use the buttons above to switch',resize(w,h){W=w;H=h;SIM[cur].init()},down(m){SIM[cur].down?.(m)},move(m){SIM[cur].move?.(m)},up(m){SIM[cur].up?.(m)},draw(g,dt,t){g.save();SIM[cur].draw(g,dt,t);g.restore()}});
+const tabs={};const go=n=>{cur=n;store.set('sim',n);for(const k in tabs)tabs[k].set(k===n);SIM[n].init();S.note(SIM[n].tip,5000)};
+S.start();for(const n in SIM)tabs[n]=S.tog(n,n===cur,()=>go(n));S.btn('Reset',()=>SIM[cur].init());S.pauseBtn();S.soundBtn();S.note(SIM[cur].tip);
+</script>
+</body>
+</html>

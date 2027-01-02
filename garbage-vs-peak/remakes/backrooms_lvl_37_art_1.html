@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Level 37, the Poolrooms</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:'Courier New',monospace;--bg:#cfe3e3;--fg:#0d3b40;--acc:#0e7f88}</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="poolart.js"></script>
+<script>
+const S=stage({title:'Level 37, the Poolrooms',gl:true,maxDpr:1,label:'Ray traced poolroom. Move the pointer to look around',draw(g,dt,t){const m=S.m;ax+=((m.in?(m.x/S.w-.5)*2:Math.sin(t*.12)*.5)-ax)*.04;ay+=((m.in?(m.y/S.h-.5)*2:Math.sin(t*.17)*.25)-ay)*.04;if(R)R(t,[ax,ay,0,0],night);else S.note('This picture needs WebGL',0)}});let ax=0,ay=0,night=0;
+const R=shader(S.cv,POOL);
+S.start();S.tog('Lights off',false,v=>night=v?1:0);S.pauseBtn();S.note('Move the pointer to look around');
+</script>
+</body>
+</html>

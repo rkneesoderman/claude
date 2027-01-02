@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Drone Types — Sectioned, Searchable, Scrollable (1–700)</title>
+  <style>
+    :root{
+      --bg:#0f1720; --card:#0b1220; --muted:#9aa7b2; --accent:#38bdf8;
+      --glass: rgba(255,255,255,0.03);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      color:#e6eef6;
+    }
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#071021 0%, #071827 100%);}
+    .app{display:flex;height:100vh;gap:18px;padding:18px;box-sizing:border-box}
+    .sidebar{
+      width:300px;min-width:220px;background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(2,6,23,0.6);
+      display:flex;flex-direction:column;gap:12px;overflow:auto;
+    }
+    .logo{font-weight:700;color:var(--accent);font-size:18px}
+    .search{
+      display:flex;gap:8px;align-items:center;
+      background:var(--glass);padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,0.03)
+    }
+    .search input{flex:1;background:transparent;border:0;color:var(--muted);outline:none;font-size:14px}
+    .nav{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+    .nav a{display:block;padding:8px 10px;border-radius:8px;color:var(--muted);text-decoration:none;font-size:14px}
+    .nav a:hover{background:rgba(255,255,255,0.02);color:#fff}
+    .nav .section-title{font-size:12px;color:var(--muted);margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,0.02)}
+    .content{
+      flex:1;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:12px;padding:18px;overflow:auto;box-shadow:0 6px 18px rgba(2,6,23,0.6)
+    }
+    .section{margin-bottom:28px}
+    .section h2{margin:0 0 8px 0;font-size:18px;color:var(--accent)}
+    .table-wrap{max-height:360px;overflow:auto;border-radius:8px;background:rgba(255,255,255,0.01);border:1px solid rgba(255,255,255,0.02)}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    thead th{position:sticky;top:0;background:linear-gradient(180deg, rgba(7,18,33,0.9), rgba(7,18,33,0.85));padding:10px 12px;text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid rgba(255,255,255,0.02)}
+    tbody tr{border-bottom:1px dashed rgba(255,255,255,0.02)}
+    td{padding:10px 12px;color:#d7e6f2;vertical-align:top}
+    .muted{color:var(--muted);font-size:12px}
+    .controls{display:flex;gap:8px;align-items:center}
+    .btn{background:transparent;border:1px solid rgba(255,255,255,0.03);padding:8px 10px;border-radius:8px;color:var(--muted);cursor:pointer}
+    .btn:hover{border-color:var(--accent);color:#fff}
+    .small{font-size:12px;padding:6px 8px}
+    .highlight{background:linear-gradient(90deg, rgba(56,189,248,0.08), rgba(56,189,248,0.02));border-left:3px solid rgba(56,189,248,0.18);padding-left:10px}
+    footer{margin-top:12px;color:var(--muted);font-size:12px}
+    .status{margin-top:10px;color:var(--muted);font-size:13px}
+    @media (max-width:900px){
+      .sidebar{display:none}
+      .app{padding:12px}
+    }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Drone types explorer">
+    <aside class="sidebar" aria-label="Navigation">
+      <div class="logo">Drone Types Explorer</div>
+      <div class="search" title="Search types and definitions">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="opacity:.7"><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="1.6"/></svg>
+        <input id="globalSearch" placeholder="Search drone types or definitions…" aria-label="Search drone types" />
+        <button id="clearSearch" class="btn small" title="Clear search">Clear</button>
+      </div>
+
+      <div class="nav" id="navList" aria-label="Sections navigation">
+        <!-- JS will populate section links -->
+      </div>
+
+      <div class="controls">
+        <button id="expandAll" class="btn small">Expand all</button>
+        <button id="collapseAll" class="btn small">Collapse all</button>
+      </div>
+
+      <div class="status" id="statusLine" aria-live="polite"></div>
+      <footer>Jump to a section or search. The list is sectioned and scrollable.</footer>
+    </aside>
+
+    <main class="content" id="content" tabindex="0">
+      <!-- JS will render sections and tables here -->
+    </main>
+  </div>
+
+  <script>
+    /************************************************************************
+     * FULL DATA: explicit entries 1–300 (all entries restored)
+     * Then grouped append for 301–700 (8 groups of 50 each).
+     ************************************************************************/
+    const droneData = [
+      /* 1-20 Multirotor */
+      {id:1, section:'A. Multirotor', type:'Quadcopter', definition:'A drone with four rotors arranged in an X or + pattern.'},
+      {id:2, section:'A. Multirotor', type:'Hexacopter', definition:'A six‑rotor drone offering more lift and redundancy.'},
+      {id:3, section:'A. Multirotor', type:'Octocopter', definition:'An eight‑rotor drone used for heavy lifting and cinema payloads.'},
+      {id:4, section:'A. Multirotor', type:'Tricopter', definition:'A three‑rotor drone with a servo‑tilting rear motor for yaw control.'},
+      {id:5, section:'A. Multirotor', type:'Bicopter', definition:'A two‑rotor drone that tilts its motors to maneuver.'},
+      {id:6, section:'A. Multirotor', type:'Single‑Rotor Helicopter Drone', definition:'A UAV with one main rotor and a tail rotor.'},
+      {id:7, section:'A. Multirotor', type:'Coaxial Rotor Drone', definition:'Uses stacked dual rotors on the same axis for stability.'},
+      {id:8, section:'A. Multirotor', type:'X8 Coaxial Octocopter', definition:'Four arms, each with two motors (top/bottom).'},
+      {id:9, section:'A. Multirotor', type:'Y6 Coaxial Hexacopter', definition:'Three arms, each with two motors.'},
+      {id:10, section:'A. Multirotor', type:'Dual‑Rotor Tandem Drone', definition:'Two large rotors in tandem (like a mini Chinook).'},
+      {id:11, section:'A. Multirotor', type:'Quad‑Tilt Multirotor', definition:'A quadcopter with tilting motors for faster forward flight.'},
+      {id:12, section:'A. Multirotor', type:'Variable‑Pitch Multirotor', definition:'Uses adjustable blade pitch for precision control.'},
+      {id:13, section:'A. Multirotor', type:'Foldable Multirotor', definition:'Arms fold inward for portability.'},
+      {id:14, section:'A. Multirotor', type:'Rigid‑Frame Multirotor', definition:'Non‑folding, high‑strength frame for industrial use.'},
+      {id:15, section:'A. Multirotor', type:'Modular Multirotor', definition:'Designed for swapping payloads and components.'},
+      {id:16, section:'A. Multirotor', type:'Heavy‑Lift Multirotor', definition:'Built to carry cinema cameras or industrial sensors.'},
+      {id:17, section:'A. Multirotor', type:'Light‑Lift Multirotor', definition:'Small drones for hobby or training use.'},
+      {id:18, section:'A. Multirotor', type:'Micro Multirotor', definition:'Palm‑sized drone for indoor flight.'},
+      {id:19, section:'A. Multirotor', type:'Nano Multirotor', definition:'Extremely small drone, often toy‑class.'},
+      {id:20, section:'A. Multirotor', type:'Mini Multirotor', definition:'Sub‑250g drones for travel and casual photography.'},
+
+      /* 21-30 FPV */
+      {id:21, section:'B. FPV', type:'Racing FPV Drone', definition:'Built for high‑speed manual racing.'},
+      {id:22, section:'B. FPV', type:'Freestyle FPV Drone', definition:'Designed for acrobatic tricks and smooth flow.'},
+      {id:23, section:'B. FPV', type:'Cinewhoop', definition:'A ducted‑prop FPV drone for cinematic indoor shots.'},
+      {id:24, section:'B. FPV', type:'Long‑Range FPV Drone', definition:'Optimized for multi‑kilometer flights.'},
+      {id:25, section:'B. FPV', type:'TinyWhoop', definition:'A micro FPV drone with ducted props for indoor flying.'},
+      {id:26, section:'B. FPV', type:'Toothpick FPV Drone', definition:'Ultra‑light FPV drone with minimal frame.'},
+      {id:27, section:'B. FPV', type:'Micro Long‑Range FPV', definition:'Small long‑range drone with efficient motors.'},
+      {id:28, section:'B. FPV', type:'Sub‑250g FPV Drone', definition:'Lightweight FPV drone avoiding registration.'},
+      {id:29, section:'B. FPV', type:'Analog FPV Drone', definition:'Uses analog 5.8GHz video transmission.'},
+      {id:30, section:'B. FPV', type:'Digital FPV Drone', definition:'Uses HD video systems like DJI or Walksnail.'},
+
+      /* 31-40 Autonomous & Specialized Multirotors */
+      {id:31, section:'C. Autonomous', type:'Autonomous Multirotor', definition:'Flies missions without manual control.'},
+      {id:32, section:'C. Autonomous', type:'AI‑Assisted Drone', definition:'Uses onboard AI for navigation or object tracking.'},
+      {id:33, section:'C. Autonomous', type:'Obstacle‑Avoidance Drone', definition:'Equipped with sensors to avoid collisions.'},
+      {id:34, section:'C. Autonomous', type:'Tethered Drone', definition:'Powered via cable for unlimited flight time.'},
+      {id:35, section:'C. Autonomous', type:'Swarm Drone', definition:'Designed to operate in coordinated groups.'},
+      {id:36, section:'C. Autonomous', type:'Docking‑Station Drone', definition:'Automatically lands and recharges in a dock.'},
+      {id:37, section:'C. Autonomous', type:'Follow‑Me Drone', definition:'Tracks a person or object autonomously.'},
+      {id:38, section:'C. Autonomous', type:'Gesture‑Control Drone', definition:'Controlled by hand gestures.'},
+      {id:39, section:'C. Autonomous', type:'Indoor Navigation Drone', definition:'Optimized for GPS‑denied environments.'},
+      {id:40, section:'C. Autonomous', type:'Silent Propulsion Drone', definition:'Uses low‑noise propellers or shrouds.'},
+
+      /* 41-60 Fixed-Wing */
+      {id:41, section:'D. Fixed‑Wing', type:'Fixed‑Wing Drone', definition:'Uses wings for lift, like an airplane.'},
+      {id:42, section:'D. Fixed‑Wing', type:'Flying Wing', definition:'A tailless wing‑only aircraft.'},
+      {id:43, section:'D. Fixed‑Wing', type:'Delta Wing', definition:'Triangular wing shape for speed and stability.'},
+      {id:44, section:'D. Fixed‑Wing', type:'Swept‑Wing Drone', definition:'Wings angled backward for aerodynamic efficiency.'},
+      {id:45, section:'D. Fixed‑Wing', type:'Straight‑Wing Drone', definition:'Simple, stable wing design for slow flight.'},
+      {id:46, section:'D. Fixed‑Wing', type:'Glider Drone', definition:'Uses soaring and thermals for long endurance.'},
+      {id:47, section:'D. Fixed‑Wing', type:'Twin‑Engine Fixed‑Wing', definition:'Two motors for redundancy or power.'},
+      {id:48, section:'D. Fixed‑Wing', type:'Pusher‑Prop Fixed‑Wing', definition:'Propeller mounted at the rear.'},
+      {id:49, section:'D. Fixed‑Wing', type:'Tractor‑Prop Fixed‑Wing', definition:'Propeller mounted at the front.'},
+      {id:50, section:'D. Fixed‑Wing', type:'Canard Fixed‑Wing', definition:'Small forward wing for stability.'},
+      {id:51, section:'D. Fixed‑Wing', type:'Flying Boat Drone', definition:'Fixed‑wing aircraft that can land on water.'},
+      {id:52, section:'D. Fixed‑Wing', type:'STOL Drone', definition:'Short takeoff and landing fixed‑wing.'},
+      {id:53, section:'D. Fixed‑Wing', type:'VTOL‑Convertible Fixed‑Wing', definition:'Transitions between hover and forward flight.'},
+      {id:54, section:'D. Fixed‑Wing', type:'Solar Fixed‑Wing', definition:'Uses solar panels for extended endurance.'},
+      {id:55, section:'D. Fixed‑Wing', type:'HAPS Fixed‑Wing', definition:'High‑altitude pseudo‑satellite aircraft.'},
+      {id:56, section:'D. Fixed‑Wing', type:'Endurance Fixed‑Wing', definition:'Designed for 5–20 hour missions.'},
+      {id:57, section:'D. Fixed‑Wing', type:'High‑Speed Fixed‑Wing', definition:'Built for rapid transit or racing.'},
+      {id:58, section:'D. Fixed‑Wing', type:'Micro Fixed‑Wing', definition:'Small, hand‑launched aircraft.'},
+      {id:59, section:'D. Fixed‑Wing', type:'Foamboard Fixed‑Wing', definition:'Lightweight DIY aircraft.'},
+      {id:60, section:'D. Fixed‑Wing', type:'Composite Fixed‑Wing', definition:'Carbon‑fiber or fiberglass construction.'},
+
+      /* 61-70 VTOL */
+      {id:61, section:'E. VTOL', type:'Fixed‑Wing VTOL', definition:'Plane that takes off vertically.'},
+      {id:62, section:'E. VTOL', type:'Tilt‑Rotor VTOL', definition:'Rotors tilt forward for airplane‑like flight.'},
+      {id:63, section:'E. VTOL', type:'Tilt‑Wing VTOL', definition:'Entire wing tilts for transition.'},
+      {id:64, section:'E. VTOL', type:'Tail‑Sitter VTOL', definition:'Takes off on its tail, then pitches forward.'},
+      {id:65, section:'E. VTOL', type:'Quadplane VTOL', definition:'Fixed‑wing with quad motors for VTOL.'},
+      {id:66, section:'E. VTOL', type:'Lift‑Plus‑Cruise VTOL', definition:'Separate lift and cruise propulsion.'},
+      {id:67, section:'E. VTOL', type:'Coaxial VTOL', definition:'Stacked rotors for vertical lift.'},
+      {id:68, section:'E. VTOL', type:'Hybrid VTOL', definition:'Uses multiple propulsion types.'},
+      {id:69, section:'E. VTOL', type:'VTOL UAV (General)', definition:'Any aircraft capable of vertical takeoff.'},
+      {id:70, section:'E. VTOL', type:'VTOL Cargo Drone', definition:'VTOL platform designed for payload delivery.'},
+
+      /* 71-90 Hybrid & Experimental */
+      {id:71, section:'F. Hybrid/Experimental', type:'Gas‑Electric Hybrid Drone', definition:'Combines combustion engine and electric motors.'},
+      {id:72, section:'F. Hybrid/Experimental', type:'Hydrogen Fuel‑Cell Drone', definition:'Powered by hydrogen fuel cells.'},
+      {id:73, section:'F. Hybrid/Experimental', type:'Solar‑Electric Hybrid Drone', definition:'Uses solar and battery power.'},
+      {id:74, section:'F. Hybrid/Experimental', type:'Ornithopter', definition:'Flapping‑wing drone mimicking birds.'},
+      {id:75, section:'F. Hybrid/Experimental', type:'Cyclocopter', definition:'Uses cycloidal rotors for unique maneuverability.'},
+      {id:76, section:'F. Hybrid/Experimental', type:'Gyrodyne Drone', definition:'Rotorcraft with a pusher prop for forward thrust.'},
+      {id:77, section:'F. Hybrid/Experimental', type:'Autogyro Drone', definition:'Free‑spinning rotor provides lift.'},
+      {id:78, section:'F. Hybrid/Experimental', type:'Compound Helicopter Drone', definition:'Rotor + wings for hybrid flight.'},
+      {id:79, section:'F. Hybrid/Experimental', type:'Blimp Drone', definition:'Helium‑lifted drone for long hovering.'},
+      {id:80, section:'F. Hybrid/Experimental', type:'Balloon‑Lift Drone', definition:'Uses balloon buoyancy plus motors.'},
+      {id:81, section:'F. Hybrid/Experimental', type:'Morphing‑Wing Drone', definition:'Wings change shape in flight.'},
+      {id:82, section:'F. Hybrid/Experimental', type:'Bio‑Inspired Insect Drone', definition:'Mimics insect flight mechanics.'},
+      {id:83, section:'F. Hybrid/Experimental', type:'Bird‑Mimicking Drone', definition:'Designed to resemble and fly like a bird.'},
+      {id:84, section:'F. Hybrid/Experimental', type:'Cycling‑Wing Drone', definition:'Uses rotating wings for lift.'},
+      {id:85, section:'F. Hybrid/Experimental', type:'Perching Drone', definition:'Can land on walls or ceilings.'},
+      {id:86, section:'F. Hybrid/Experimental', type:'Peristaltic Drone', definition:'Moves like a worm or snake.'},
+      {id:87, section:'F. Hybrid/Experimental', type:'Soft‑Body Drone', definition:'Flexible materials for safe indoor flight.'},
+      {id:88, section:'F. Hybrid/Experimental', type:'Shape‑Shifting Drone', definition:'Changes configuration mid‑flight.'},
+      {id:89, section:'F. Hybrid/Experimental', type:'Modular Hybrid Drone', definition:'Swappable propulsion modules.'},
+      {id:90, section:'F. Hybrid/Experimental', type:'Amphibious Air‑Water Drone', definition:'Operates in air and underwater.'},
+
+      /* 91-110 Underwater */
+      {id:91, section:'G. Underwater', type:'ROV', definition:'Tethered underwater robot.'},
+      {id:92, section:'G. Underwater', type:'AUV', definition:'Autonomous underwater vehicle.'},
+      {id:93, section:'G. Underwater', type:'Hybrid ROV/AUV', definition:'Switches between tethered and autonomous modes.'},
+      {id:94, section:'G. Underwater', type:'Underwater Glider', definition:'Moves using buoyancy changes.'},
+      {id:95, section:'G. Underwater', type:'Micro‑ROV', definition:'Small underwater inspection drone.'},
+      {id:96, section:'G. Underwater', type:'Work‑Class ROV', definition:'Heavy industrial underwater robot.'},
+      {id:97, section:'G. Underwater', type:'Observation‑Class ROV', definition:'For filming and light inspection.'},
+      {id:98, section:'G. Underwater', type:'Biomimetic Fish Drone', definition:'Fish‑like swimming robot.'},
+      {id:99, section:'G. Underwater', type:'Underwater Swarm Drone', definition:'Multiple AUVs working together.'},
+      {id:100, section:'G. Underwater', type:'Tetherless Underwater Drone', definition:'Wireless underwater vehicle.'},
+      {id:101, section:'G. Underwater', type:'Underwater Hovering Drone', definition:'Maintains stable position underwater.'},
+      {id:102, section:'G. Underwater', type:'Underwater Mapping Drone', definition:'Uses sonar for seabed mapping.'},
+      {id:103, section:'G. Underwater', type:'Underwater Sampling Drone', definition:'Collects biological or chemical samples.'},
+      {id:104, section:'G. Underwater', type:'Underwater Rescue Drone', definition:'Designed for search and recovery.'},
+      {id:105, section:'G. Underwater', type:'Underwater Pipeline Inspection Drone', definition:'Specialized for oil/gas infrastructure.'},
+      {id:106, section:'G. Underwater', type:'Underwater Archaeology Drone', definition:'Used for submerged site exploration.'},
+      {id:107, section:'G. Underwater', type:'Underwater Mine‑Detection Drone', definition:'Military mine‑hunting AUV.'},
+      {id:108, section:'G. Underwater', type:'Underwater Photography Drone', definition:'Camera‑focused ROV.'},
+      {id:109, section:'G. Underwater', type:'Underwater Cave‑Navigation Drone', definition:'Designed for confined spaces.'},
+      {id:110, section:'G. Underwater', type:'Underwater Long‑Endurance Drone', definition:'Multi‑day missions.'},
+
+      /* 111-120 Surface & Ground */
+      {id:111, section:'H. Surface & Ground', type:'USV', definition:'Unmanned surface vessel.'},
+      {id:112, section:'H. Surface & Ground', type:'Autonomous Kayak Drone', definition:'Self‑navigating kayak platform.'},
+      {id:113, section:'H. Surface & Ground', type:'Hydrofoil Surface Drone', definition:'Uses foils to lift above water.'},
+      {id:114, section:'H. Surface & Ground', type:'Amphibious Surface Drone', definition:'Operates on land and water.'},
+      {id:115, section:'H. Surface & Ground', type:'UGV', definition:'Unmanned ground vehicle.'},
+      {id:116, section:'H. Surface & Ground', type:'Wheeled Ground Drone', definition:'Rover with wheels.'},
+      {id:117, section:'H. Surface & Ground', type:'Tracked Ground Drone', definition:'Tank‑style tracks.'},
+      {id:118, section:'H. Surface & Ground', type:'Quadruped Robot', definition:'Four‑legged walking robot.'},
+      {id:119, section:'H. Surface & Ground', type:'Hexapod Robot', definition:'Six‑legged walking robot.'},
+      {id:120, section:'H. Surface & Ground', type:'Ground Swarm Robot', definition:'Multiple UGVs operating cooperatively.'},
+
+      /* 121-140 Industrial & Commercial */
+      {id:121, section:'I. Industrial & Commercial', type:'Mapping/Survey Drone', definition:'Designed for photogrammetry and aerial mapping missions.'},
+      {id:122, section:'I. Industrial & Commercial', type:'LIDAR Drone', definition:'Equipped with LiDAR sensors for 3D scanning.'},
+      {id:123, section:'I. Industrial & Commercial', type:'Inspection Drone', definition:'Used for infrastructure inspection like towers and bridges.'},
+      {id:124, section:'I. Industrial & Commercial', type:'Thermal Inspection Drone', definition:'Carries thermal cameras for heat detection.'},
+      {id:125, section:'I. Industrial & Commercial', type:'Agriculture Sprayer Drone', definition:'Designed to spray crops with liquids or granules.'},
+      {id:126, section:'I. Industrial & Commercial', type:'Crop‑Monitoring Drone', definition:'Uses multispectral sensors to monitor plant health.'},
+      {id:127, section:'I. Industrial & Commercial', type:'Seeding Drone', definition:'Disperses seeds for reforestation or agriculture.'},
+      {id:128, section:'I. Industrial & Commercial', type:'Precision‑Ag Drone', definition:'High‑accuracy agricultural platform for variable rate application.'},
+      {id:129, section:'I. Industrial & Commercial', type:'Delivery Drone', definition:'Autonomous or piloted drone for parcel delivery.'},
+      {id:130, section:'I. Industrial & Commercial', type:'Medical Delivery Drone', definition:'Transports medical supplies and samples.'},
+      {id:131, section:'I. Industrial & Commercial', type:'Warehouse Inventory Drone', definition:'Indoor drone for stocktaking and inventory.'},
+      {id:132, section:'I. Industrial & Commercial', type:'Construction Monitoring Drone', definition:'Maps and inspects construction sites.'},
+      {id:133, section:'I. Industrial & Commercial', type:'Cinematography Drone', definition:'High‑end camera platforms for film production.'},
+      {id:134, section:'I. Industrial & Commercial', type:'News Broadcasting Drone', definition:'Live‑feed drones used by media outlets.'},
+      {id:135, section:'I. Industrial & Commercial', type:'Environmental Monitoring Drone', definition:'Collects air, water, and ecological data.'},
+      {id:136, section:'I. Industrial & Commercial', type:'Wildlife Tracking Drone', definition:'Used to monitor and track animals.'},
+      {id:137, section:'I. Industrial & Commercial', type:'Anti‑Poaching Drone', definition:'Night surveillance drones for conservation.'},
+      {id:138, section:'I. Industrial & Commercial', type:'Disaster Assessment Drone', definition:'Rapid mapping and damage assessment after disasters.'},
+      {id:139, section:'I. Industrial & Commercial', type:'Firefighting Support Drone', definition:'Provides thermal mapping and water/retardant delivery support.'},
+      {id:140, section:'I. Industrial & Commercial', type:'Security Patrol Drone', definition:'Automated perimeter and facility surveillance.'},
+
+      /* 141-160 Public Safety & Emergency */
+      {id:141, section:'J. Public Safety', type:'Search & Rescue Drone', definition:'Equipped with thermal and spotlight systems for locating people.'},
+      {id:142, section:'J. Public Safety', type:'Police Surveillance Drone', definition:'Used by law enforcement for situational awareness.'},
+      {id:143, section:'J. Public Safety', type:'Fire Recon Drone', definition:'Provides aerial views of wildfires and structure fires.'},
+      {id:144, section:'J. Public Safety', type:'Hazmat Assessment Drone', definition:'Detects chemical, biological, radiological hazards.'},
+      {id:145, section:'J. Public Safety', type:'Medical Evacuation Drone', definition:'Concept platforms for moving patients or organs.'},
+      {id:146, section:'J. Public Safety', type:'Crowd Monitoring Drone', definition:'Used to monitor large events for safety.'},
+      {id:147, section:'J. Public Safety', type:'Flood Assessment Drone', definition:'Maps flood extents and identifies stranded people.'},
+      {id:148, section:'J. Public Safety', type:'Avalanche Search Drone', definition:'Equipped with probes and thermal sensors for snow rescue.'},
+      {id:149, section:'J. Public Safety', type:'Structural Integrity Drone', definition:'Inspects buildings for post‑event safety.'},
+      {id:150, section:'J. Public Safety', type:'Emergency Communications Drone', definition:'Acts as a temporary communications relay.'},
+
+      /* 151-170 Military & Defense */
+      {id:151, section:'K. Military & Defense', type:'Reconnaissance UAV', definition:'Provides battlefield surveillance and ISR.'},
+      {id:152, section:'K. Military & Defense', type:'Tactical Hand‑Launched UAV', definition:'Small, portable drones launched by hand for short missions.'},
+      {id:153, section:'K. Military & Defense', type:'MALE UAV', definition:'Medium Altitude Long Endurance platform for persistent ISR.'},
+      {id:154, section:'K. Military & Defense', type:'HALE UAV', definition:'High Altitude Long Endurance strategic UAV.'},
+      {id:155, section:'K. Military & Defense', type:'UCAV', definition:'Unmanned Combat Aerial Vehicle capable of strike missions.'},
+      {id:156, section:'K. Military & Defense', type:'Loitering Munition', definition:'Explosive drone designed to loiter and strike targets.'},
+      {id:157, section:'K. Military & Defense', type:'Target Drone', definition:'Used as aerial targets for training and testing.'},
+      {id:158, section:'K. Military & Defense', type:'Electronic Warfare Drone', definition:'Carries EW payloads for jamming and signals intelligence.'},
+      {id:159, section:'K. Military & Defense', type:'Stealth UAV', definition:'Low‑observable drone designed to reduce detection.'},
+      {id:160, section:'K. Military & Defense', type:'Maritime Patrol UAV', definition:'Surveillance drones optimized for naval operations.'},
+
+      /* 161-170 Counter-Drone & Security */
+      {id:161, section:'L. Counter‑Drone & Security', type:'Drone Interceptor', definition:'Designed to intercept and disable hostile drones.'},
+      {id:162, section:'L. Counter‑Drone & Security', type:'Jamming Drone', definition:'Emits RF to disrupt drone control or navigation.'},
+      {id:163, section:'L. Counter‑Drone & Security', type:'Net‑Capture Drone', definition:'Deploys nets to capture intruding UAVs.'},
+      {id:164, section:'L. Counter‑Drone & Security', type:'Kinetic Interceptor', definition:'Uses physical impact to neutralize drones.'},
+      {id:165, section:'L. Counter‑Drone & Security', type:'Directed‑Energy Counter Drone', definition:'Uses lasers or microwaves to disable drones.'},
+      {id:166, section:'L. Counter‑Drone & Security', type:'Radar‑Integrated Drone', definition:'Equipped with radar for detection and tracking.'},
+      {id:167, section:'L. Counter‑Drone & Security', type:'Tethered Counter‑UAV', definition:'Stationary tethered system for persistent area denial.'},
+      {id:168, section:'L. Counter‑Drone & Security', type:'Forensic Drone', definition:'Collects evidence and flight data after incidents.'},
+      {id:169, section:'L. Counter‑Drone & Security', type:'Detection Swarm', definition:'Multiple sensors working together to detect UAVs.'},
+      {id:170, section:'L. Counter‑Drone & Security', type:'RF‑Scanner Drone', definition:'Scans and maps RF activity for threat analysis.'},
+
+      /* 171-180 Research, Education & Hobby */
+      {id:171, section:'M. Research & Education', type:'University Research UAV', definition:'Custom platforms used in academic research.'},
+      {id:172, section:'M. Research & Education', type:'DIY Kit Drone', definition:'Build‑it‑yourself kits for learning and prototyping.'},
+      {id:173, section:'M. Research & Education', type:'Educational STEM Drone', definition:'Simplified drones for classroom instruction.'},
+      {id:174, section:'M. Research & Education', type:'Open‑Source Drone', definition:'Platforms with publicly available designs and code.'},
+      {id:175, section:'M. Research & Education', type:'Prototype Testbed Drone', definition:'Experimental platforms for new avionics or sensors.'},
+      {id:176, section:'M. Research & Education', type:'Hobbyist Quadcopter', definition:'Consumer DIY drones for enthusiasts.'},
+      {id:177, section:'M. Research & Education', type:'FPV Trainer Drone', definition:'Durable FPV craft for learning to fly.'},
+      {id:178, section:'M. Research & Education', type:'Swarm Research Drone', definition:'Used to study multi‑agent coordination.'},
+      {id:179, section:'M. Research & Education', type:'Bio‑Research Drone', definition:'Platforms for ecological and biological studies.'},
+      {id:180, section:'M. Research & Education', type:'Maker‑Community Drone', definition:'Community‑driven designs and collaborative builds.'},
+
+      /* 181-200 Components & Payloads */
+      {id:181, section:'N. Components & Payloads', type:'Gimbal Payload', definition:'Stabilized mount for cameras and sensors.'},
+      {id:182, section:'N. Components & Payloads', type:'Multispectral Sensor Payload', definition:'Captures multiple spectral bands for analysis.'},
+      {id:183, section:'N. Components & Payloads', type:'Thermal Camera Payload', definition:'Infrared imaging for heat detection.'},
+      {id:184, section:'N. Components & Payloads', type:'LiDAR Payload', definition:'Laser scanning unit for 3D point clouds.'},
+      {id:185, section:'N. Components & Payloads', type:'Sprayer Payload', definition:'Tank and nozzle system for agricultural spraying.'},
+      {id:186, section:'N. Components & Payloads', type:'Delivery Box Payload', definition:'Secure cargo bay for parcel transport.'},
+      {id:187, section:'N. Components & Payloads', type:'Parachute Recovery System', definition:'Emergency recovery parachute for payloads.'},
+      {id:188, section:'N. Components & Payloads', type:'ADS‑B Receiver Module', definition:'Receives aircraft transponder signals for situational awareness.'},
+      {id:189, section:'N. Components & Payloads', type:'RTK GNSS Module', definition:'High‑precision GPS module for centimeter‑level positioning.'},
+      {id:190, section:'N. Components & Payloads', type:'Payload Release Mechanism', definition:'Servo or actuator to drop or release cargo.'},
+      {id:191, section:'N. Components & Payloads', type:'Collision Avoidance Sensor Pack', definition:'Stereo/ToF sensors for obstacle detection.'},
+      {id:192, section:'N. Components & Payloads', type:'FPV Camera & VTX', definition:'First‑person view camera and video transmitter.'},
+      {id:193, section:'N. Components & Payloads', type:'High‑Capacity Battery Pack', definition:'LiPo or Li‑ion packs for extended flight.'},
+      {id:194, section:'N. Components & Payloads', type:'Onboard Computer Module', definition:'Companion computer for AI and autonomy.'},
+      {id:195, section:'N. Components & Payloads', type:'Telemetry Radio', definition:'Long‑range data link for control and telemetry.'},
+      {id:196, section:'N. Components & Payloads', type:'Parabolic Antenna Module', definition:'High‑gain antenna for long‑range comms.'},
+      {id:197, section:'N. Components & Payloads', type:'Acoustic Sensor Payload', definition:'Microphones and hydrophones for sound detection.'},
+      {id:198, section:'N. Components & Payloads', type:'Chemical Sensor Payload', definition:'Detects airborne chemical agents or pollutants.'},
+      {id:199, section:'N. Components & Payloads', type:'Manipulator Arm Payload', definition:'Robotic arm for grasping and manipulation.'},
+      {id:200, section:'N. Components & Payloads', type:'Modular Payload Bay', definition:'Standardized bay for quick payload swaps.'},
+
+      /* 201-220 Logistics & UAM */
+      {id:201, section:'O. Logistics & UAM', type:'Cargo eVTOL', definition:'Electric vertical takeoff aircraft designed to carry heavy cargo.'},
+      {id:202, section:'O. Logistics & UAM', type:'Passenger eVTOL (Air Taxi)', definition:'Electric VTOL designed to carry passengers in urban air mobility.'},
+      {id:203, section:'O. Logistics & UAM', type:'Last‑Mile Microdrone', definition:'Small drones optimized for short urban deliveries.'},
+      {id:204, section:'O. Logistics & UAM', type:'Sidewalk Delivery Drone', definition:'Ground‑hovering or low‑altitude drone for curbside delivery.'},
+      {id:205, section:'O. Logistics & UAM', type:'Autonomous Cargo Convoy Drone', definition:'Multiple drones coordinating to move large payloads.'},
+      {id:206, section:'O. Logistics & UAM', type:'Urban Parcel Drone', definition:'Designed for dense urban parcel distribution.'},
+      {id:207, section:'O. Logistics & UAM', type:'Rooftop Delivery Drone', definition:'Delivers packages directly to building rooftops.'},
+      {id:208, section:'O. Logistics & UAM', type:'Mobile Charging Truck Drone', definition:'Vehicle‑mounted charging and swap station for drones.'},
+      {id:209, section:'O. Logistics & UAM', type:'Battery Swap Drone', definition:'Drones designed to have batteries swapped quickly for continuous ops.'},
+      {id:210, section:'O. Logistics & UAM', type:'Autonomous Depot Drone', definition:'Automated hub for sorting and dispatching delivery drones.'},
+      {id:211, section:'O. Logistics & UAM', type:'Urban Air Mobility Shuttle', definition:'Multi‑passenger VTOL for short intra‑city routes.'},
+      {id:212, section:'O. Logistics & UAM', type:'Cargo Drone Tug', definition:'Drone that tows modular cargo pods.'},
+      {id:213, section:'O. Logistics & UAM', type:'On‑Demand Delivery Drone', definition:'Dispatches dynamically for immediate deliveries.'},
+      {id:214, section:'O. Logistics & UAM', type:'Medical Drone Network Node', definition:'Part of a networked system for medical logistics.'},
+      {id:215, section:'O. Logistics & UAM', type:'Autonomous Landing Pad Drone', definition:'Smart landing infrastructure for UAM operations.'},
+      {id:216, section:'O. Logistics & UAM', type:'Vertiport Service Drone', definition:'Support drones for vertiport maintenance and ops.'},
+      {id:217, section:'O. Logistics & UAM', type:'Cargo Sling Drone', definition:'Carries external loads suspended beneath the airframe.'},
+      {id:218, section:'O. Logistics & UAM', type:'Aerial Crane Drone', definition:'High‑torque drone used for lifting construction materials.'},
+      {id:219, section:'O. Logistics & UAM', type:'Autonomous Freight Drone', definition:'Long‑range drone for intercity freight transport.'},
+      {id:220, section:'O. Logistics & UAM', type:'Urban Noise‑Mitigation Drone', definition:'Designed to minimize acoustic footprint in cities.'},
+
+      /* 221-240 Entertainment & Events */
+      {id:221, section:'P. Entertainment & Events', type:'Light‑Show Drone', definition:'Coordinated drones used to create aerial light displays.'},
+      {id:222, section:'P. Entertainment & Events', type:'Advertising Drone', definition:'Carries banners or digital displays for marketing.'},
+      {id:223, section:'P. Entertainment & Events', type:'Stage Drone', definition:'Used in live performances for camera or effects work.'},
+      {id:224, section:'P. Entertainment & Events', type:'Wedding Drone', definition:'Small camera drones used for wedding videography.'},
+      {id:225, section:'P. Entertainment & Events', type:'Tourism Drone', definition:'Provides guided aerial tours and scenic footage.'},
+      {id:226, section:'P. Entertainment & Events', type:'Theme Park Drone', definition:'Integrated drones used in attractions and shows.'},
+      {id:227, section:'P. Entertainment & Events', type:'Drone Racing League Craft', definition:'Professional racing drones built to league specs.'},
+      {id:228, section:'P. Entertainment & Events', type:'Aerial Cinematography Rig', definition:'Specialized platforms for film‑grade camera work.'},
+      {id:229, section:'P. Entertainment & Events', type:'Interactive Audience Drone', definition:'Drones that interact with audiences in shows.'},
+      {id:230, section:'P. Entertainment & Events', type:'Event Surveillance Drone', definition:'Security and monitoring drones for large events.'},
+
+      /* 241-260 Environmental & Conservation */
+      {id:241, section:'Q. Environmental & Conservation', type:'Reforestation Drone', definition:'Disperses seed pods for large‑scale tree planting.'},
+      {id:242, section:'Q. Environmental & Conservation', type:'Erosion Control Drone', definition:'Applies materials to stabilize soil and slopes.'},
+      {id:243, section:'Q. Environmental & Conservation', type:'Coral Reef Restoration Drone', definition:'Deploys structures or larvae for reef recovery.'},
+      {id:244, section:'Q. Environmental & Conservation', type:'Pollination Support Drone', definition:'Assists pollination in orchards and greenhouses.'},
+      {id:245, section:'Q. Environmental & Conservation', type:'Beehive Monitoring Drone', definition:'Monitors hive health and activity.'},
+      {id:246, section:'Q. Environmental & Conservation', type:'Wildfire Early Detection Drone', definition:'Persistent sensors for early fire spotting.'},
+      {id:247, section:'Q. Environmental & Conservation', type:'Air Quality Monitoring Drone', definition:'Measures pollutants and particulate matter.'},
+      {id:248, section:'Q. Environmental & Conservation', type:'Water Sampling Drone', definition:'Collects water samples from lakes and rivers.'},
+      {id:249, section:'Q. Environmental & Conservation', type:'Invasive Species Control Drone', definition:'Detects and treats invasive plant or animal species.'},
+      {id:250, section:'Q. Environmental & Conservation', type:'Wildlife Census Drone', definition:'Counts and surveys animal populations.'},
+      {id:251, section:'Q. Environmental & Conservation', type:'Habitat Mapping Drone', definition:'Maps ecosystems for conservation planning.'},
+      {id:252, section:'Q. Environmental & Conservation', type:'Noise Monitoring Drone', definition:'Measures environmental acoustic levels.'},
+      {id:253, section:'Q. Environmental & Conservation', type:'Glacier Monitoring Drone', definition:'Surveys glacial movement and melt patterns.'},
+      {id:254, section:'Q. Environmental & Conservation', type:'Coastal Erosion Drone', definition:'Monitors shoreline changes and erosion.'},
+      {id:255, section:'Q. Environmental & Conservation', type:'Fisheries Monitoring Drone', definition:'Tracks fish stocks and aquaculture health.'},
+      {id:256, section:'Q. Environmental & Conservation', type:'Marine Debris Cleanup Drone', definition:'Collects floating debris and plastics.'},
+      {id:257, section:'Q. Environmental & Conservation', type:'Urban Tree Inventory Drone', definition:'Catalogs urban tree health and species.'},
+      {id:258, section:'Q. Environmental & Conservation', type:'Wetland Restoration Drone', definition:'Assists planting and monitoring of wetlands.'},
+      {id:259, section:'Q. Environmental & Conservation', type:'Soil Health Drone', definition:'Maps soil composition and moisture.'},
+      {id:260, section:'Q. Environmental & Conservation', type:'Carbon Sequestration Monitoring Drone', definition:'Monitors carbon capture projects.'},
+
+      /* 261-280 Infrastructure & Industrial */
+      {id:261, section:'R. Infrastructure & Industrial', type:'Powerline Stringing Drone', definition:'Assists in stringing and tensioning power cables.'},
+      {id:262, section:'R. Infrastructure & Industrial', type:'Tower Climbing Drone', definition:'Inspects and services telecom and radio towers.'},
+      {id:263, section:'R. Infrastructure & Industrial', type:'Wind Turbine Blade Inspection Drone', definition:'Inspects blades for cracks and erosion.'},
+      {id:264, section:'R. Infrastructure & Industrial', type:'Solar Panel Cleaning Drone', definition:'Automated cleaning systems for solar arrays.'},
+      {id:265, section:'R. Infrastructure & Industrial', type:'Rail Track Inspection Drone', definition:'Surveys rail lines for defects and obstructions.'},
+      {id:266, section:'R. Infrastructure & Industrial', type:'Bridge Crawler Drone', definition:'Robotic crawler for close‑up bridge inspection.'},
+      {id:267, section:'R. Infrastructure & Industrial', type:'Chimney Inspection Drone', definition:'Inspects industrial stacks and chimneys.'},
+      {id:268, section:'R. Infrastructure & Industrial', type:'Pipeline Pig Drone', definition:'Autonomous crawler for internal pipeline inspection.'},
+      {id:269, section:'R. Infrastructure & Industrial', type:'HVAC Inspection Drone', definition:'Inspects ducts and HVAC systems indoors.'},
+      {id:270, section:'R. Infrastructure & Industrial', type:'Construction Material Transport Drone', definition:'Moves materials around construction sites.'},
+      {id:271, section:'R. Infrastructure & Industrial', type:'Aerial Billboard Drone', definition:'Holds large advertising displays aloft.'},
+      {id:272, section:'R. Infrastructure & Industrial', type:'Tower Stringing Support Drone', definition:'Supports installation of guy wires and cables.'},
+      {id:273, section:'R. Infrastructure & Industrial', type:'Industrial Spray Drone', definition:'Applies coatings or treatments to large structures.'},
+      {id:274, section:'R. Infrastructure & Industrial', type:'Confined Space Inspection Drone', definition:'Designed for tight industrial spaces.'},
+      {id:275, section:'R. Infrastructure & Industrial', type:'Mine Inspection Drone', definition:'Surveys open‑pit and underground mines.'},
+      {id:276, section:'R. Infrastructure & Industrial', type:'Tunnel Mapping Drone', definition:'Maps and inspects tunnels and subways.'},
+      {id:277, section:'R. Infrastructure & Industrial', type:'Sewer Inspection Drone', definition:'Navigates sewer systems for inspection.'},
+      {id:278, section:'R. Infrastructure & Industrial', type:'Oil Rig Inspection Drone', definition:'Inspects offshore and onshore rigs.'},
+      {id:279, section:'R. Infrastructure & Industrial', type:'Railway Overhead Line Drone', definition:'Inspects and maintains overhead electrification.'},
+      {id:280, section:'R. Infrastructure & Industrial', type:'Industrial Manipulator Drone', definition:'Drone with heavy‑duty robotic arm for repairs.'},
+
+      /* 281-300 Navigation & Avionics */
+      {id:281, section:'S. Navigation & Avionics', type:'BVLOS Drone', definition:'Designed for Beyond Visual Line Of Sight operations.'},
+      {id:282, section:'S. Navigation & Avionics', type:'Detect‑and‑Avoid Drone', definition:'Integrated systems to detect and avoid other aircraft.'},
+      {id:283, section:'S. Navigation & Avionics', type:'Geo‑Fencing Drone', definition:'Uses virtual boundaries to restrict flight areas.'},
+      {id:284, section:'S. Navigation & Avionics', type:'SLAM Drone', definition:'Simultaneous Localization and Mapping for GNSS‑denied navigation.'},
+      {id:285, section:'S. Navigation & Avionics', type:'Visual Odometry Drone', definition:'Navigation using camera motion estimation.'},
+      {id:286, section:'S. Navigation & Avionics', type:'Lidar Odometry Drone', definition:'Uses LiDAR for precise motion estimation.'},
+      {id:287, section:'S. Navigation & Avionics', type:'Acoustic Navigation Drone', definition:'Uses sound for positioning in constrained environments.'},
+      {id:288, section:'S. Navigation & Avionics', type:'Magnetic Navigation Drone', definition:'Uses magnetic field mapping for localization.'},
+      {id:289, section:'S. Navigation & Avionics', type:'Quantum Navigation Drone', definition:'Experimental inertial navigation using quantum sensors.'},
+      {id:290, section:'S. Navigation & Avionics', type:'Beacon‑Guided Drone', definition:'Navigates using ground or aerial beacons.'},
+      {id:291, section:'S. Navigation & Avionics', type:'Precision Landing Drone', definition:'Capable of centimeter‑accurate landings.'},
+      {id:292, section:'S. Navigation & Avionics', type:'GNSS‑Denied Navigation Drone', definition:'Operates without GPS using alternative sensors.'},
+      {id:293, section:'S. Navigation & Avionics', type:'Redundant Avionics Drone', definition:'Multiple redundant flight computers for safety.'},
+      {id:294, section:'S. Navigation & Avionics', type:'Fault‑Tolerant Drone', definition:'Designed to continue flight despite component failures.'},
+      {id:295, section:'S. Navigation & Avionics', type:'Autopilot Flight Stack', definition:'Software stack providing autonomous flight control.'},
+      {id:296, section:'S. Navigation & Avionics', type:'Ground Control Station', definition:'Operator software/hardware for mission planning and control.'},
+      {id:297, section:'S. Navigation & Avionics', type:'Developer SDK Drone', definition:'Platforms with SDKs for custom app development.'},
+      {id:298, section:'S. Navigation & Avionics', type:'Flight Controller Board', definition:'Core hardware that stabilizes and controls the drone.'},
+      {id:299, section:'S. Navigation & Avionics', type:'Companion Computer Drone', definition:'Onboard computer for AI, vision, and heavy processing.'},
+      {id:300, section:'S. Navigation & Avionics', type:'Certification Test Drone', definition:'Platforms used to validate compliance and certification tests.'}
+    ];
+
+    /************************************************************************
+     * APPEND GROUPED EXTENDED ENTRIES (301–700) — improved generator
+     * Each generated entry is unique and meaningful, cycling through subroles.
+     ************************************************************************/
+    (function appendGroupedTypes() {
+      const groups = [
+        { section: 'T. Advanced Logistics', start: 301, end: 350, subroles: [
+            'LastMile Parcel', 'Rooftop Drop', 'Medical Courier', 'ColdChain Carrier', 'Pallet Shuttle',
+            'MicroHub Connector', 'Depot Shuttle', 'Battery Swap Runner', 'Autonomous Tug', 'Parcel Relay'
+          ]
+        },
+        { section: 'U. Advanced Environmental', start: 351, end: 400, subroles: [
+            'AirQuality Node', 'Wildfire Scout', 'WaterSampler', 'Glacier Surveyor', 'Coastal Mapper',
+            'Marine Debris Collector', 'Pollinator Assist', 'Habitat Seeder', 'Noise Logger', 'Carbon Monitor'
+          ]
+        },
+        { section: 'V. Advanced Infrastructure', start: 401, end: 450, subroles: [
+            'Powerline Inspector', 'Blade Scanner', 'Bridge Crawler', 'Tunnel Mapper', 'Pipeline Crawler',
+            'Solar Array Cleaner', 'Railway Overhead Inspector', 'Chimney Surveyor', 'ConfinedSpace Scout', 'HVAC Probe'
+          ]
+        },
+        { section: 'W. Advanced Military & Security', start: 451, end: 500, subroles: [
+            'Tactical Recon', 'Electronic Surveillance', 'Counter‑UAV Support', 'Maritime Patrol', 'Forward Resupply',
+            'Perimeter Sentinel', 'Loitering ISR', 'Target Drone (training)', 'EW Platform', 'Stealth Recon'
+          ]
+        },
+        { section: 'X. Experimental Flight Concepts', start: 501, end: 550, subroles: [
+            'TiltWing Prototype', 'TailSitter Prototype', 'Cyclocopter Testbed', 'Ornithopter Lab', 'MorphingWing Demo',
+            'HybridLift Concept', 'SolarHighEndurance', 'HydrogenRangeExtender', 'Autogyro Research', 'CompoundRotor Test'
+          ]
+        },
+        { section: 'Y. Specialized Payloads & Sensors', start: 551, end: 600, subroles: [
+            'LiDAR Surveyor', 'Multispectral Mapper', 'Thermal Inspector', 'Acoustic Array', 'Chemical Sampler',
+            'Manipulator Arm Unit', 'HighGain Comms', 'ADS‑B Monitor', 'RTK Survey Module', 'Hyperspectral Pod'
+          ]
+        },
+        { section: 'Z. Ground & Surface Specializations', start: 601, end: 650, subroles: [
+            'Autonomous Rover', 'Quadruped Support', 'Tracked Inspection Unit', 'Hydrofoil Surveyor', 'USV Surface Sampler',
+            'Sewer Crawler', 'Tunnel Rover', 'Railway Track Rover', 'Mine Survey Rover', 'Amphibious Transport'
+          ]
+        },
+        { section: 'AA. Future Mobility & UAM', start: 651, end: 700, subroles: [
+            'Passenger eVTOL ShortHop', 'Passenger eVTOL Regional', 'Cargo eVTOL LastMile', 'Cargo eVTOL Intercity', 'Medical eVTOL Medevac',
+            'Vertiport Service Unit', 'Vertiport Charger', 'Autonomous AirConvoy Node', 'NoiseMitigation Shuttle', 'OnDemand AirTaxi'
+          ]
+        }
+      ];
+
+      groups.forEach(group => {
+        const { section, start, end, subroles } = group;
+        let idx = 0;
+        for (let id = start; id <= end; id++) {
+          const role = subroles[idx % subroles.length];
+          const typeName = `${role} ${id}`;
+          const readableRole = role.replace(/([A-Z])/g,' $1').trim();
+          const definition = `${readableRole} platform (ID ${id}) — specialized for ${section.replace(/^[A-Z]+\.\s*/,'').toLowerCase()} missions such as ${readableRole.toLowerCase()}.`;
+          droneData.push({
+            id,
+            section,
+            type: typeName,
+            definition
+          });
+          idx++;
+        }
+      });
+    })();
+
+    /************************************************************************
+     * VERIFY: compute totals and highest id for sanity check
+     ************************************************************************/
+    function verifyData() {
+      const total = droneData.length;
+      const maxId = droneData.reduce((m, d) => Math.max(m, d.id), 0);
+      const minId = droneData.reduce((m, d) => Math.min(m, d.id), Infinity);
+      return { total, maxId, minId };
+    }
+
+    /************************************************************************
+     * RENDERING: build sectioned tables, navigation, and search/filter
+     ************************************************************************/
+    const content = document.getElementById('content');
+    const navList = document.getElementById('navList');
+    const statusLine = document.getElementById('statusLine');
+
+    // Build ordered sections list
+    const sections = [...new Set(droneData.map(d => d.section))];
+
+    // Build nav links
+    sections.forEach((sec) => {
+      const title = document.createElement('div');
+      title.className = 'section-title';
+      title.textContent = sec;
+      navList.appendChild(title);
+
+      const link = document.createElement('a');
+      link.href = '#';
+      const label = sec.replace(/^[A-Z]+\.\s*/,'');
+      link.textContent = `Jump to ${label}`;
+      link.dataset.target = sec;
+      link.addEventListener('click', (e)=>{
+        e.preventDefault();
+        document.getElementById(encodeId(sec)).scrollIntoView({behavior:'smooth', block:'start'});
+      });
+      navList.appendChild(link);
+    });
+
+    // Helper to encode id
+    function encodeId(s){ return 'sec-' + s.replace(/\s+/g,'_').replace(/[^\w\-]/g,''); }
+
+    // Render sections and tables
+    sections.forEach(sec => {
+      const items = droneData.filter(d => d.section === sec).sort((a,b)=>a.id - b.id);
+      const sectionEl = document.createElement('section');
+      sectionEl.className = 'section';
+      sectionEl.id = encodeId(sec);
+
+      const h2 = document.createElement('h2');
+      h2.textContent = sec;
+      sectionEl.appendChild(h2);
+
+      const meta = document.createElement('div');
+      meta.className = 'muted highlight';
+      meta.style.marginBottom = '8px';
+      meta.textContent = `${items.length} types in this section`;
+      sectionEl.appendChild(meta);
+
+      const wrap = document.createElement('div');
+      wrap.className = 'table-wrap';
+      const table = document.createElement('table');
+      table.setAttribute('aria-label', `${sec} table`);
+      const thead = document.createElement('thead');
+      thead.innerHTML = '<tr><th style="width:60px">#</th><th style="width:260px">Drone Type</th><th>Definition</th></tr>';
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      items.forEach(it => {
+        const tr = document.createElement('tr');
+        tr.dataset.type = it.type.toLowerCase();
+        tr.dataset.def = it.definition.toLowerCase();
+        tr.innerHTML = `<td>${it.id}</td><td><strong>${it.type}</strong></td><td>${it.definition}</td>`;
+        tbody.appendChild(tr);
+      });
+
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      sectionEl.appendChild(wrap);
+      content.appendChild(sectionEl);
+    });
+
+    // Update status line with verification
+    const v = verifyData();
+    statusLine.textContent = `Total types: ${v.total} · Highest ID: ${v.maxId} · Lowest ID: ${v.minId}`;
+
+    /************************************************************************
+     * SEARCH: global search across type and definition
+     ************************************************************************/
+    const searchInput = document.getElementById('globalSearch');
+    const clearBtn = document.getElementById('clearSearch');
+
+    function normalize(s){ return (s||'').toString().trim().toLowerCase(); }
+
+    function applyFilter(q){
+      const qn = normalize(q);
+      const rows = content.querySelectorAll('tbody tr');
+      let visibleCount = 0;
+      rows.forEach(r=>{
+        const match = !qn || r.dataset.type.includes(qn) || r.dataset.def.includes(qn);
+        r.style.display = match ? '' : 'none';
+        if(match) visibleCount++;
+      });
+      // collapse empty sections visually (hide section if no visible rows)
+      document.querySelectorAll('.section').forEach(sec=>{
+        const anyVisible = sec.querySelectorAll('tbody tr:not([style*="display: none"])').length > 0;
+        sec.style.display = anyVisible ? '' : 'none';
+      });
+      return visibleCount;
+    }
+
+    searchInput.addEventListener('input', (e)=>{
+      const q = e.target.value;
+      applyFilter(q);
+      if(q) {
+        document.querySelectorAll('.nav a').forEach(a=>{
+          const target = a.dataset.target;
+          const hasMatch = droneData.some(d => d.section === target && (d.type.toLowerCase().includes(q.toLowerCase()) || d.definition.toLowerCase().includes(q.toLowerCase())));
+          a.style.opacity = hasMatch ? '1' : '0.5';
+        });
+      } else {
+        document.querySelectorAll('.section').forEach(s=>s.style.display='');
+        document.querySelectorAll('.nav a').forEach(a=>a.style.opacity='1');
+      }
+    });
+
+    clearBtn.addEventListener('click', ()=>{
+      searchInput.value = '';
+      applyFilter('');
+      document.querySelectorAll('.section').forEach(s=>s.style.display='');
+      document.querySelectorAll('.nav a').forEach(a=>a.style.opacity='1');
+      searchInput.focus();
+    });
+
+    /************************************************************************
+     * EXPAND / COLLAPSE: show/hide sections
+     ************************************************************************/
+    document.getElementById('expandAll').addEventListener('click', ()=>{
+      document.querySelectorAll('.section').forEach(s=>s.style.display='');
+    });
+    document.getElementById('collapseAll').addEventListener('click', ()=>{
+      document.querySelectorAll('.section').forEach(s=>s.style.display='none');
+    });
+
+    /************************************************************************
+     * KEYBOARD: quick jump (press 1..9 to jump to sections)
+     ************************************************************************/
+    window.addEventListener('keydown', (e)=>{
+      if(document.activeElement === searchInput) return;
+      const key = e.key;
+      if(/^[1-9]$/.test(key)){
+        const idx = parseInt(key,10)-1;
+        if(idx < sections.length){
+          const sec = sections[idx];
+          document.getElementById(encodeId(sec)).scrollIntoView({behavior:'smooth', block:'start'});
+        }
+      }
+      if(key === 'f' && (e.ctrlKey || e.metaKey)){
+        e.preventDefault();
+        searchInput.focus();
+      }
+    });
+
+    /************************************************************************
+     * INITIAL: focus and small UX niceties
+     ************************************************************************/
+    content.focus();
+    console.log(`Loaded ${sections.length} sections, ${droneData.length} drone types (1–700).`);
+  </script>
+</body>
+</html>

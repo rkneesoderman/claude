@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Backrooms Levels 0–400</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:system-ui,sans-serif;--bg:#111;--fg:#eee;--acc:#e9cf62}
+.app{flex:1;min-height:0;display:grid;grid-template-columns:minmax(210px,290px) 1fr}#list{overflow:auto;border-right:1px solid #444;background:#151515}#list button{display:grid;grid-template-columns:46px 1fr;gap:2px 8px;width:100%;text-align:left;border:0;border-bottom:1px solid #2c2c2c;border-radius:0;box-shadow:none;background:none;color:#ddd;padding:8px 12px;font-weight:400}#list button:hover{background:#242424}#list button[aria-current=true]{background:#4a3f16;color:#fff}#list b{font-size:20px;grid-row:span 2;align-self:center}#list span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#list i{font-style:normal;font-size:13px}
+.k1{color:#7fe08a}.k2{color:#e6dc6a}.k3{color:#ffb45e}.k4{color:#ff8a70}.k5{color:#ff7ab0}
+#view{overflow:auto}#pic{width:100%;height:min(46vh,360px);display:block;background:#000}#txt{padding:16px clamp(14px,3vw,30px) 30px;max-width:76ch}#txt h2{margin:0;font-size:30px;line-height:1.2}#txt .t{font-weight:700;margin:4px 0 12px}#txt p{font-size:17px;line-height:1.6}.same{border-top:1px solid #444;padding-top:12px;margin-top:20px}.same button{min-height:36px;padding:0 10px;margin:3px}
+#q{width:150px;min-height:40px;border-radius:8px;border:1px solid #777;background:#000;color:#fff;font:16px var(--font);padding:0 12px}
+@media(max-width:700px){.app{grid-template-columns:1fr;grid-template-rows:minmax(0,1.7fr) minmax(0,1fr)}#list{order:2;border:0;border-top:2px solid #777}#pic{height:190px}.bar{flex-wrap:wrap}.bar h1{width:100%}}
+</style>
+</head>
+<body>
+<header class="bar"><h1>Backrooms Levels 0–400</h1><input id="q" type="search" placeholder="Search" aria-label="Search levels"><select id="cl" aria-label="Danger class"><option value="0">All classes</option><option value="1">Class 1</option><option value="2">Class 2</option><option value="3">Class 3</option><option value="4">Class 4</option><option value="5">Class 5</option></select><button id="un" type="button" aria-pressed="false">Hide repeats</button><button id="ra" type="button">Random</button><output id="st" aria-live="polite"></output></header>
+<div class="app"><div id="list"></div><div id="view"><canvas id="pic" role="img" aria-label="Drawing of the level"></canvas><div id="txt"></div></div></div>
+<script src="kit.js"></script>
+<script src="levels.js"></script>
+<script src="scene.js"></script>
+<script>
+const key=d=>d.replace(/This level|Level \d+/g,'L'),grp={};for(const l of LEVELS)(grp[key(l[3])]??=[]).push(l[0]);const byN=new Map(LEVELS.map(l=>[l[0],l]));
+const short=l=>{let s=l[3].split(/(?<=\.) /)[0].replace(/^(This level|Level \d+)(, commonly called.*?,)? (is made up of|is composed of|consists of|resembles|appears as|continues|features|is|transitions into)?\s*/,'');return s[0].toUpperCase()+s.slice(1).replace(/\.$/,'')};
+let cur=0,shown=[],hide=false;const el=(t,p,o={})=>p.appendChild(Object.assign(document.createElement(t),o));
+function build(){const t=q.value.trim().toLowerCase(),c=+cl.value;shown=LEVELS.filter(l=>(!c||l[1]===c)&&(!t||(''+l[0]===t)||(isNaN(t)&&l.slice(2).join(' ').toLowerCase().includes(t))||(t.startsWith('level ')&&t.slice(6)===''+l[0]))&&(!hide||grp[key(l[3])][0]===l[0]));list.textContent='';for(const l of shown){const b=el('button',list,{type:'button'});b.dataset.n=l[0];el('b',b,{textContent:l[0]});el('span',b,{textContent:short(l)});el('i',b,{textContent:'Class '+l[1],className:'k'+l[1]});b.onclick=()=>go(l[0]);b.setAttribute('aria-current',l[0]===cur)}if(!shown.length)el('p',list,{textContent:'No level matches.'}).style.padding='14px';st.textContent=shown.length+' of '+LEVELS.length}
+function go(n,scroll){cur=n;const l=byN.get(n);list.querySelectorAll('button').forEach(b=>{const on=+b.dataset.n===n;b.setAttribute('aria-current',on);if(on&&scroll)b.scrollIntoView({block:'center'})});txt.textContent='';el('h2',txt,{textContent:'Level '+n});el('p',txt,{className:'t k'+l[1],textContent:'Class '+l[1]+'. '+l[2]});el('p',txt,{textContent:l[3]});const s=grp[key(l[3])].filter(x=>x!==n);if(s.length){const d=el('div',txt,{className:'same'});el('p',d,{textContent:'The original reused this exact description for '+(s.length===1?'another level':s.length+' other levels')+'. Jump to one:'});for(const x of s){const b=el('button',d,{type:'button',textContent:x});b.onclick=()=>go(x,true)}}view.scrollTop=0;Scene.set(l)}
+q.oninput=build;cl.onchange=build;un.onclick=()=>{hide=!hide;un.setAttribute('aria-pressed',hide);build()};ra.onclick=()=>{const l=pick(shown.length?shown:LEVELS);go(l[0],true)};addEventListener('keydown',e=>{if(!/^Arrow(Up|Down)$/.test(e.key)||/INPUT|SELECT/.test(e.target.tagName))return;const i=shown.findIndex(l=>l[0]===cur)+(e.key==='ArrowDown'?1:-1);if(shown[i]){e.preventDefault();go(shown[i][0],true)}});
+Scene.start(pic);build();go(0);
+</script>
+</body>
+</html>

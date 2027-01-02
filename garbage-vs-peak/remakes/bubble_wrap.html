@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Virtual Bubble Wrap</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--bg:#1e1e2e;--fg:#cdd6f4;--acc:#89b4fa}</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script>
+let R=27,bs=[],count=store.get('pops',0),col='Clear',fill=0,W,H,left=0;const TINT={Clear:['#8fb3e8','#cfe2ff'],Pink:['#e58fc0','#ffd9ee'],Mint:['#6fcfae','#d5ffee'],Gold:['#dfae55','#fff0c9']};
+function lay(w,h){W=w;H=h;const old=bs;bs=[];const dx=R*2+5,dy=dx*.866,rows=Math.max(1,(h-14)/dy|0),cols=Math.max(1,(w-dx/2-6)/dx|0),ox=(w-(cols-.5)*dx)/2,oy=(h-(rows-1)*dy)/2;for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)bs.push({x:ox+i*dx+(j%2?dx/2:0),y:oy+j*dy,pop:0,t:1,w:null,d:0});left=bs.length}
+function pop(b,x,y){if(b.pop||b.t<1)return;b.pop=1;b.t2=0;b.w=Array.from({length:5},()=>({a:rnd(TAU),l:rnd(.3,.8),b:rnd(-.6,.6)}));b.sq=1;count++;left--;store.set('pops',count);const p=rnd(.8,1.25);snd.noise(.035,{freq:2200*p,vol:.5,q:.7});snd.tone(210*p,.07,{vol:.35,to:50});if(navigator.vibrate)navigator.vibrate(8);rings.push({x:b.x,y:b.y,l:1});if(!left)setTimeout(()=>fresh(),900)}
+let rings=[];const fresh=()=>{bs.forEach(b=>{if(b.pop){b.pop=0;b.t=-(b.x+b.y)/(W+H)*1.6}});left=bs.length;snd.tone(200,.7,{vol:.06,to:600})};
+const at=m=>{const n=Math.max(1,hyp(m.x-m.px,m.y-m.py)/8|0);for(let i=0;i<=n;i++){const x=lerp(m.px,m.x,i/n),y=lerp(m.py,m.y,i/n);for(const b of bs)if(hyp(b.x-x,b.y-y)<R)pop(b)}};
+const S=stage({title:'Virtual Bubble Wrap',label:'Sheet of bubble wrap. Click or drag to pop. Space pops one',resize:lay,down(m){m.px=m.x;m.py=m.y;at(m)},move(m){if(m.down)at(m)},key(k){if(k===' '){const b=bs.find(b=>!b.pop);if(b)pop(b)}},
+draw(g,dt,t){const[c,l]=TINT[col];g.fillStyle=grad(g,0,0,W,H,'#2a2a40','#1e1e2e','#26263a');g.fillRect(0,0,W,H);g.fillStyle=c+'18';g.fillRect(0,0,W,H);
+  const lx=S.m.in?S.m.x:W*.3+Math.sin(t*.4)*W*.2,ly=S.m.in?S.m.y:H*.1;
+  for(const b of bs){b.t=Math.min(1,b.t+dt*2);const s=b.t<0?0:b.t;if(b.pop||s<=0){g.fillStyle='#0000002e';g.beginPath();g.arc(b.x,b.y,R,0,TAU);g.fill();g.strokeStyle=l+'40';g.lineWidth=1.2;g.stroke();g.beginPath();g.arc(b.x,b.y+1.5,R-2,.2,Math.PI-.2);g.strokeStyle=l+'55';g.stroke();if(b.w)for(const w of b.w){g.beginPath();const x=b.x+Math.cos(w.a)*R*.75,y=b.y+Math.sin(w.a)*R*.75;g.moveTo(x,y);g.quadraticCurveTo(b.x+w.b*R*.6,b.y+w.b*R*.5,b.x-Math.cos(w.a+w.b)*R*w.l,b.y-Math.sin(w.a+w.b)*R*w.l);g.strokeStyle=l+'70';g.lineWidth=1.3;g.stroke()}continue}
+    const r=R*(1-(1-s)**3),a=Math.atan2(ly-b.y,lx-b.x),hx=b.x+Math.cos(a)*r*.38,hy=b.y+Math.sin(a)*r*.38;g.fillStyle='#0004';g.beginPath();g.ellipse(b.x-Math.cos(a)*4,b.y-Math.sin(a)*4+2,r*1.03,r*1.03,0,0,TAU);g.fill();
+    const d=g.createRadialGradient(hx,hy,r*.05,b.x,b.y,r);d.addColorStop(0,l+'e6');d.addColorStop(.3,c+'a0');d.addColorStop(.75,c+'50');d.addColorStop(.93,l+'90');d.addColorStop(1,c+'50');g.fillStyle=d;g.beginPath();g.arc(b.x,b.y,r,0,TAU);g.fill();
+    g.fillStyle='#ffffffd9';g.beginPath();g.ellipse(b.x+Math.cos(a)*r*.52,b.y+Math.sin(a)*r*.52,r*.24,r*.12,a+Math.PI/2,0,TAU);g.fill();g.strokeStyle='#ffffff66';g.lineWidth=1.6;g.beginPath();g.arc(b.x,b.y,r*.78,a+Math.PI-.6,a+Math.PI+.6);g.stroke()}
+  rings=rings.filter(r=>(r.l-=dt*4)>0);for(const r of rings){g.strokeStyle=`rgba(255,255,255,${r.l*.7})`;g.lineWidth=2;g.beginPath();g.arc(r.x,r.y,R*(1.7-r.l*.7),0,TAU);g.stroke()}S.stat(left+' left   '+count.toLocaleString()+' popped')}}).start();
+S.sel('Colour',Object.keys(TINT),col,v=>col=v);S.rng('Size',16,46,1,R,v=>{R=v;lay(W,H)});S.btn('New sheet',()=>{lay(W,H);bs.forEach(b=>b.t=-(b.x+b.y)/(W+H)*1.2)});S.soundBtn();S.note('Drag to pop a whole row');
+</script>
+</body>
+</html>

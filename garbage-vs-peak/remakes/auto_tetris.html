@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Auto-Tetris AI</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:monospace;--bg:#07070d;--fg:#ffffff;--acc:#ff0d72}</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="tetris.js"></script>
+<script>
+const sp=new Sparks();let shake=0,pps=1.6,thoughts=true,best=store.get('auto',0),games=1;
+const X=170,Y=40,Z=28;
+const T=new Tetris({onLock(c,k){shake=Math.min(5,shake+1.5);snd.tone(110,.07,{type:'triangle',vol:.1,to:60});c.forEach(([x,y])=>{if(y>1)sp.add(X+(x+.5)*Z,Y+(y-1)*Z,TC[k],2,70,{g:200})})},onClear(r,t){shake=4+r.length*3;clearSfx(r.length);r.forEach(y=>{for(let i=0;i<10;i++)sp.add(X+(i+.5)*Z,Y+(y-1.5)*Z,TC[(t.g[y][i]||1)-1],6,260)})},onOver(){setTimeout(()=>{T.reset();games++},1800)}});
+const S=stage({title:'Auto-Tetris AI',size:[620,640],label:'A computer playing Tetris',
+back(g,w,h){g.fillStyle=grad(g,0,0,0,h,'#0d0b1a','#16081c','#07070d');g.fillRect(0,0,w,h);glow(g,w*.2,h*.9,h*.6,'#ff0d72',.16);glow(g,w*.85,h*.15,h*.6,'#0d7bff',.16)},
+draw(g,dt){if(!S.paused){T.auto(dt,pps);T.tick(dt,Math.max(1,pps/2))}shake*=Math.exp(-dt*9);g.save();if(!calm)g.translate(rnd(-shake,shake)*.5,rnd(-shake,shake)*.5);well(g,T,X,Y,Z);
+  if(thoughts&&T.plan&&T.ideas&&!T.clearing){const a=T.ideas.slice(1,5);a.forEach((o,i)=>{for(const[x,y]of TS[T.p.k][o.r])if(y+o.y>1){g.globalAlpha=.32-i*.06;g.strokeStyle='#fff';g.lineWidth=1;g.setLineDash([3,3]);g.strokeRect(X+(x+o.x)*Z+4,Y+(y+o.y-2)*Z+4,Z-8,Z-8)}});g.setLineDash([]);g.globalAlpha=1}
+  sp.draw(g,dt);g.restore();
+  if(T.score>best){best=T.score;store.set('auto',best)}
+  const L=(a,b,y,c='#fff')=>{text(g,a,20,y,'#aab',13);text(g,b,20,y+26,c,24)};L('Score',T.score.toLocaleString(),60);L('Best',best.toLocaleString(),125,'#ffe138');L('Lines',T.lines,190,'#0dff9a');L('Pieces',T.pieces,255);L('Tetrises',T.tetrises,320,'#22d8f0');
+  text(g,'Next',475,60,'#aab',13);T.q.slice(0,5).forEach((k,i)=>mini(g,k,530,100+i*66,i?18:22));
+  if(T.combo>0&&T.clearing)text(g,'Combo x'+(T.combo+1),X+140,Y+230,'#fff',26,'center');
+  if(T.over)text(g,'Board full. Starting again',X+140,Y+270,'#fff',16,'center');
+  text(g,'Dotted boxes: other moves it considered',X+140,630,'#99a',12,'center',400)}}).start();
+S.pauseBtn();S.rng('Speed',.5,14,.1,pps,v=>pps=v);S.tog('Show thinking',true,v=>thoughts=v);S.soundBtn();
+</script>
+</body>
+</html>

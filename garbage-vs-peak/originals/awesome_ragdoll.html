@@ -1,0 +1,73 @@
+<!DOCTYPE html><html><body style="margin:0;background:#1a1a24;overflow:hidden">
+<canvas id="c" style="background:#252530;display:block;width:100vw;height:100vh"></style>
+<script>
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+let pts = [], sticks = [], drag = null, floorY = window.innerHeight - 40;
+function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; floorY = canvas.height - 40; }
+window.addEventListener('resize', resize); resize();
+const addPt = (x, y, r) => { let p = {x, y, oldX:x, oldY:y, r, pinned:false}; pts.push(p); return p; };
+const addStk = (p1, p2, w, c) => { let s = {p1, p2, len:Math.hypot(p2.x-p1.x, p2.y-p1.y), w, c}; sticks.push(s); return s; };
+// Create Ragdoll
+const cx = canvas.width / 2, cy = canvas.height / 3;
+const hd = addPt(cx, cy-80, 18), nk = addPt(cx, cy-50, 5), ch = addPt(cx, cy-15, 5), pv = addPt(cx, cy+25, 5);
+const rs = addPt(cx+35, cy-35, 6), re = addPt(cx+65, cy-35, 5), rh = addPt(cx+95, cy-35, 7);
+const ls = addPt(cx-35, cy-35, 6), le = addPt(cx-65, cy-35, 5), lh = addPt(cx-95, cy-35, 7);
+const rhp = addPt(cx+20, cy+40, 6), rkn = addPt(cx+25, cy+85, 5), rf = addPt(cx+30, cy+130, 7);
+const lhp = addPt(cx-20, cy+40, 6), lkn = addPt(cx-25, cy+85, 5), lf = addPt(cx-30, cy+130, 7);
+addStk(hd, nk, 30, '#ffb6c1'); addStk(nk, ch, 32, '#2e0854'); addStk(ch, pv, 28, '#2e0854');
+addStk(nk, rs, 14, '#2e0854'); addStk(nk, ls, 14, '#2e0854'); addStk(pv, rhp, 16, '#2e0854'); addStk(pv, lhp, 16, '#2e0854');
+addStk(rs, re, 14, '#4b0082'); addStk(re, rh, 11, '#4b0082'); addStk(ls, le, 14, '#4b0082'); addStk(le, lh, 11, '#4b0082');
+addStk(rhp, rkn, 16, '#4b0082'); addStk(rkn, rf, 13, '#4b0082'); addStk(lhp, lkn, 16, '#4b0082'); addStk(lkn, lf, 13, '#4b0082');
+const rigid = (s1, s2) => {
+    if (s1.p1 === s2.p1 || s1.p1 === s2.p2 || s1.p2 === s2.p1 || s1.p2 === s2.p2) return;
+    let d1x = s1.p2.x - s1.p1.x, d1y = s1.p2.y - s1.p1.y, d2x = s2.p2.x - s2.p1.x, d2y = s2.p2.y - s2.p1.y;
+    let rX = s1.p1.x - s2.p1.x, rY = s1.p1.y - s2.p1.y, a = d1x*d1x + d1y*d1y, e = d2x*d2x + d2y*d2y, f = d2x*rX + d2y*rY;
+    let t = 0, s = 0, c = d1x*rX + d1y*rY, b = d1x*d2x + d1y*d2y, denom = a*e - b*b;
+    if (denom !== 0) t = Math.max(0, Math.min(1, (b*f - c*e) / denom));
+    s = Math.max(0, Math.min(1, (b*t + f) / e));
+    let c1x = s1.p1.x + d1x*t, c1y = s1.p1.y + d1y*t, c2x = s2.p1.x + d2x*s, c2y = s2.p1.y + d2y*s;
+    let distX = c2x - c1x, distY = c2y - c1y, dist = Math.hypot(distX, distY), minDist = (s1.w + s2.w) / 2;
+    if (dist < minDist && dist > 0) {
+        let overlap = minDist - dist, nx = distX / dist, ny = distY / dist;
+        let m1 = (s1.p1.pinned || s1.p2.pinned) ? 0 : 0.5, m2 = (s2.p1.pinned || s2.p2.pinned) ? 0 : 0.5;
+        if (m1 > 0) { s1.p1.x -= nx*overlap*m1*(1-t); s1.p1.y -= ny*overlap*m1*(1-t); s1.p2.x -= nx*overlap*m1*t; s1.p2.y -= ny*overlap*m1*t; }
+        if (m2 > 0) { s2.p1.x += nx*overlap*m2*(1-s); s2.p1.y += ny*overlap*m2*(1-s); s2.p2.x += nx*overlap*m2*s; s2.p2.y += ny*overlap*m2*s; }
+    }
+};
+const getEvt = (e) => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX || e.touches.clientX) - r.left, y: (e.clientY || e.touches.clientY) - r.top }; };
+const start = (e) => { const m = getEvt(e); for(let p of pts) if(Math.hypot(p.x-m.x, p.y-m.y) < p.r+15) { drag = p; p.pinned = true; break; } };
+const move = (e) => { if(drag) { const m = getEvt(e); drag.x = m.x; drag.y = m.y; } };
+const end = () => { if(drag) { drag.pinned = false; drag = null; } };
+canvas.addEventListener('mousedown', start); window.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+canvas.addEventListener('touchstart', start, {passive:false}); window.addEventListener('touchmove', move, {passive:false}); window.addEventListener('touchend', end);
+function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height); ctx.fillStyle = '#444454'; ctx.fillRect(0, floorY, canvas.width, 40);
+    for (let p of pts) {
+        if (!p.pinned) {
+            let vx = (p.x - p.oldX)*0.98, vy = (p.y - p.oldY)*0.98;
+            p.oldX = p.x; p.oldY = p.y; p.x += vx; p.y += vy + 0.35;
+            if (p.x > canvas.width-p.r) { p.x = canvas.width-p.r; p.oldX = p.x + vx*0.3; } else if (p.x < p.r) { p.x = p.r; p.oldX = p.x + vx*0.3; }
+        }
+    }
+    for (let i = 0; i < 6; i++) {
+        for (let s of sticks) {
+            let dx = s.p2.x - s.p1.x, dy = s.p2.y - s.p1.y, d = Math.hypot(dx, dy);
+            if (d > 0) {
+                let offX = dx * ((s.len - d) / d) / 2, offY = dy * ((s.len - d) / d) / 2;
+                if (!s.p1.pinned) { s.p1.x -= offX; s.p1.y -= offY; }
+                if (!s.p2.pinned) { s.p2.x += offX; s.p2.y += offY; }
+            }
+        }
+        for (let j = 0; j < sticks.length; j++) for (let k = j + 1; k < sticks.length; k++) rigid(sticks[j], sticks[k]);
+        for (let s of sticks) {
+            let rad = s.w / 2;
+            if (s.p1.y + rad > floorY && !s.p1.pinned) s.p1.y = floorY - rad;
+            if (s.p2.y + rad > floorY && !s.p2.pinned) s.p2.y = floorY - rad;
+        }
+    }
+    for (let s of sticks) { ctx.beginPath(); ctx.moveTo(s.p1.x, s.p1.y); ctx.lineTo(s.p2.x, s.p2.y); ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.lineCap = 'round'; ctx.stroke(); }
+    for (let p of pts) { ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fillStyle = p.c || '#c8a2c8'; ctx.fill(); }
+    requestAnimationFrame(draw);
+}
+draw();
+</script></body></html>

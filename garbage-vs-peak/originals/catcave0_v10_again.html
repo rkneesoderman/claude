@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Level 0 // PBR Overhaul</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #f0f0f0; font-family: 'Arial', sans-serif; user-select: none; }
+        #hud {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: #fdfdfd; color: #444; z-index: 30; cursor: pointer; text-align: center;
+        }
+        #vhs-ui {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 20; font-family: 'Courier New', monospace;
+            color: rgba(255, 255, 255, 0.95); display: none; padding: 50px; box-sizing: border-box;
+            text-shadow: 2px 2px 3px rgba(0,0,0,0.5);
+        }
+        .rec-dot { color: #ff0000; animation: blink 1s step-end infinite; }
+        .vhs-data { position: absolute; bottom: 50px; left: 50px; font-size: 28px; line-height: 1.2; font-weight: bold; }
+        @keyframes blink { 50% { opacity: 0; } }
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="hud">
+        <h1 style="letter-spacing: 15px;">PLAY</h1>
+        <p>RECOVERED TAPE: 11/15/98</p>
+        <p>[ CLICK TO INITIALIZE PBR ENVIRONMENT ]</p>
+    </div>
+
+    <div id="vhs-ui">
+        <div style="font-size: 32px;"><span class="rec-dot">●</span> REC  PLAY</div>
+        <div class="vhs-data">
+            NOV. 15 1998<br>
+            <span id="vhs-clock">PM 10:42:08</span>
+        </div>
+    </div>
+
+<script type="module">
+    import * as THREE from 'three';
+    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+    const CFG = {
+        chunkSize: 20,
+        renderDist: 3,
+        ceilHeight: 3.5,
+        hazeColor: 0xeae2c1
+    };
+
+    // --- SCENE SETUP ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(CFG.hazeColor);
+    scene.fog = new THREE.Fog(CFG.hazeColor, 10, 55);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 100);
+    const cameraGroup = new THREE.Group(); 
+    cameraGroup.add(camera);
+    scene.add(cameraGroup);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    // Tone mapping helps PBR reflections look realistic without blowing out to pure white
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.3));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 0.5));
+
+    // --- PBR TEXTURE GENERATOR ---
+    function createPBRMaterial(type) {
+        const size = 512;
+        const cAlbedo = document.createElement('canvas'); cAlbedo.width = cAlbedo.height = size;
+        const cBump = document.createElement('canvas'); cBump.width = cBump.height = size;
+        const cRough = document.createElement('canvas'); cRough.width = cRough.height = size;
+        
+        const ctxA = cAlbedo.getContext('2d');
+        const ctxB = cBump.getContext('2d');
+        const ctxR = cRough.getContext('2d');
+
+        if (type === 'wall') {
+            // Albedo: Sickly Yellow
+            ctxA.fillStyle = '#e3d9b1'; ctxA.fillRect(0,0,size,size);
+            
+            // Bump: Vertical wallpaper seams
+            ctxB.fillStyle = '#888888'; ctxB.fillRect(0,0,size,size);
+            ctxB.strokeStyle = '#ffffff'; ctxB.lineWidth = 2;
+            for(let i=0; i<size; i+=128) { ctxB.strokeRect(i, 0, 2, size); }
+            
+            // Roughness: Mostly rough (gray), slightly glossy sheen
+            ctxR.fillStyle = '#bbbbbb'; ctxR.fillRect(0,0,size,size);
+            for(let i=0; i<1000; i++) {
+                ctxR.fillStyle = `rgba(100,100,100,${Math.random() * 0.1})`; // Glossy grime patches
+                ctxR.fillRect(Math.random()*size, Math.random()*size, 20, 20);
+            }
+        } 
+        else if (type === 'floor') {
+            // Albedo: Old Carpet
+            ctxA.fillStyle = '#7a6b4a'; ctxA.fillRect(0,0,size,size);
+            
+            // Bump: High frequency static for fibers
+            for(let i=0; i<size; i+=2) {
+                for(let j=0; j<size; j+=2) {
+                    const val = Math.floor(Math.random() * 255);
+                    ctxB.fillStyle = `rgb(${val},${val},${val})`;
+                    ctxB.fillRect(i, j, 2, 2);
+                }
+            }
+
+            // Roughness: Very rough overall, but with glossy "wet" spots
+            ctxR.fillStyle = '#eeeeee'; ctxR.fillRect(0,0,size,size);
+            for(let i=0; i<50; i++) {
+                ctxR.fillStyle = 'rgba(50,50,50,0.8)'; // Dark = glossy/reflective
+                ctxR.beginPath();
+                ctxR.arc(Math.random()*size, Math.random()*size, Math.random()*40, 0, Math.PI*2);
+                ctxR.fill();
+            }
+        }
+        else if (type === 'ceil') {
+            // Albedo: Acoustic Tiles
+            ctxA.fillStyle = '#e8e8e8'; ctxA.fillRect(0,0,size,size);
+            
+            // Bump: Grid pattern and dots
+            ctxB.fillStyle = '#888888'; ctxB.fillRect(0,0,size,size);
+            ctxB.strokeStyle = '#444444'; ctxB.lineWidth = 4;
+            ctxB.strokeRect(0,0,size,size);
+            for(let i=0; i<2000; i++) {
+                ctxB.fillStyle = '#222222';
+                ctxB.fillRect(Math.random()*size, Math.random()*size, 3, 3);
+            }
+
+            // Roughness: Completely matte
+            ctxR.fillStyle = '#ffffff'; ctxR.fillRect(0,0,size,size);
+        }
+
+        const mapAlbedo = new THREE.CanvasTexture(cAlbedo); mapAlbedo.wrapS = mapAlbedo.wrapT = THREE.RepeatWrapping;
+        const mapBump = new THREE.CanvasTexture(cBump); mapBump.wrapS = mapBump.wrapT = THREE.RepeatWrapping;
+        const mapRough = new THREE.CanvasTexture(cRough); mapRough.wrapS = mapRough.wrapT = THREE.RepeatWrapping;
+
+        return new THREE.MeshStandardMaterial({
+            map: mapAlbedo,
+            bumpMap: mapBump,
+            bumpScale: type === 'floor' ? 0.05 : 0.02,
+            roughnessMap: mapRough,
+            metalness: 0.0 // Non-metallic surfaces
+        });
+    }
+
+    const wallMat = createPBRMaterial('wall');
+    const floorMat = createPBRMaterial('floor');
+    const ceilMat = createPBRMaterial('ceil');
+
+    // --- VHS SHADER ---
+    const vhsShader = {
+        uniforms: { "tDiffuse": { value: null }, "time": { value: 0.0 } },
+        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+            uniform sampler2D tDiffuse; uniform float time; varying vec2 vUv;
+            float rand(vec2 co){ return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453); }
+            void main() {
+                vec2 uv = vUv;
+                float jitter = sin(uv.y * 60.0 + time * 15.0) * 0.001;
+                uv.x += jitter * rand(vec2(time, uv.y)) * 0.5;
+                vec3 color = texture2D(tDiffuse, uv).rgb;
+                color += (rand(uv * time) - 0.5) * 0.08;
+                gl_FragColor = vec4(color, 1.0);
+            }
+        `
+    };
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const vPass = new ShaderPass(vhsShader);
+    composer.addPass(vPass);
+
+    // --- CHUNKS & COLLISION ---
+    const chunks = new Map();
+    const walls = [];
+    function createChunk(cx, cz) {
+        const group = new THREE.Group();
+        const xO = cx * CFG.chunkSize; const zO = cz * CFG.chunkSize;
+        
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(CFG.chunkSize, CFG.chunkSize), floorMat);
+        floor.rotation.x = -Math.PI/2; floor.position.set(xO, 0, zO);
+        group.add(floor);
+        
+        const ceil = new THREE.Mesh(new THREE.PlaneGeometry(CFG.chunkSize, CFG.chunkSize), ceilMat);
+        ceil.rotation.x = Math.PI/2; ceil.position.set(xO, CFG.ceilHeight, zO);
+        group.add(ceil);
+        
+        const lightPanel = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5), new THREE.MeshBasicMaterial({ color: 0xffffee }));
+        lightPanel.rotation.x = Math.PI/2; 
+        lightPanel.position.set(xO, CFG.ceilHeight - 0.01, zO);
+        group.add(lightPanel);
+        
+        const pLight = new THREE.PointLight(0xfffaea, 6.0, 35, 1.0);
+        pLight.position.set(xO, CFG.ceilHeight - 0.5, zO);
+        group.add(pLight);
+        
+        const seed = Math.abs(Math.sin(cx * 12.98 + cz * 78.23));
+        if(cx !== 0 || cz !== 0) {
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(CFG.chunkSize, CFG.ceilHeight, 0.6), wallMat);
+            if(seed > 0.5) wall.position.set(xO, CFG.ceilHeight/2, zO - CFG.chunkSize/2);
+            else { wall.rotation.y = Math.PI/2; wall.position.set(xO - CFG.chunkSize/2, CFG.ceilHeight/2, zO); }
+            group.add(wall);
+            walls.push(wall);
+        }
+        scene.add(group);
+        return group;
+    }
+
+    function checkCollision(targetPos) {
+        const playerBox = new THREE.Box3().setFromCenterAndSize(targetPos, new THREE.Vector3(0.6, 2, 0.6));
+        for(let wall of walls) {
+            if(playerBox.intersectsBox(new THREE.Box3().setFromObject(wall))) return true;
+        }
+        return false;
+    }
+
+    // --- CONTROLS ---
+    const controls = new PointerLockControls(cameraGroup, document.body);
+    const hud = document.getElementById('hud');
+    const vhsUI = document.getElementById('vhs-ui');
+    const clockDisplay = document.getElementById('vhs-clock');
+
+    hud.addEventListener('click', () => controls.lock());
+    controls.addEventListener('lock', () => { hud.style.opacity = 0; vhsUI.style.display = 'block'; });
+    controls.addEventListener('unlock', () => { hud.style.opacity = 1; vhsUI.style.display = 'none'; });
+
+    let move = { f: false, b: false, l: false, r: false, shift: false };
+    document.addEventListener('keydown', (e) => {
+        if(e.code === 'KeyW') move.f = true; if(e.code === 'KeyS') move.b = true;
+        if(e.code === 'KeyA') move.l = true; if(e.code === 'KeyD') move.r = true;
+        if(e.shiftKey) move.shift = true;
+    });
+    document.addEventListener('keyup', (e) => {
+        if(e.code === 'KeyW') move.f = false; if(e.code === 'KeyS') move.b = false;
+        if(e.code === 'KeyA') move.l = false; if(e.code === 'KeyD') move.r = false;
+        if(!e.shiftKey) move.shift = false;
+    });
+
+    cameraGroup.position.set(0, 1.7, 0);
+    const clock = new THREE.Clock();
+    let currentTilt = 0;
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const time = clock.getElapsedTime();
+        vPass.uniforms["time"].value = time;
+
+        const totalSeconds = 42 * 60 + 8 + Math.floor(time);
+        const s = String(totalSeconds % 60).padStart(2, '0');
+        const m = String(Math.floor(totalSeconds / 60) % 60).padStart(2, '0');
+        clockDisplay.innerText = `PM 10:${m}:${s}`;
+
+        const cx = Math.floor(cameraGroup.position.x / CFG.chunkSize + 0.5);
+        const cz = Math.floor(cameraGroup.position.z / CFG.chunkSize + 0.5);
+        for(let x = cx - CFG.renderDist; x <= cx + CFG.renderDist; x++) {
+            for(let z = cz - CFG.renderDist; z <= cz + CFG.renderDist; z++) {
+                if(!chunks.has(`${x},${z}`)) chunks.set(`${x},${z}`, createChunk(x, z));
+            }
+        }
+
+        if (controls.isLocked) {
+            const isMoving = move.f || move.b || move.l || move.r;
+            const isRunning = move.shift && isMoving;
+            const speed = move.shift ? 0.16 : 0.08;
+            
+            const dir = new THREE.Vector3(); cameraGroup.getWorldDirection(dir); dir.y = 0; dir.normalize();
+            const side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0,1,0)).normalize();
+            let wishDir = new THREE.Vector3(0,0,0);
+            
+            if(move.f) wishDir.sub(dir); 
+            if(move.b) wishDir.add(dir);
+            if(move.l) wishDir.add(side); 
+            if(move.r) wishDir.sub(side);
+            
+            wishDir.normalize().multiplyScalar(speed);
+
+            let nextPos = cameraGroup.position.clone();
+            nextPos.x += wishDir.x; if(!checkCollision(nextPos)) cameraGroup.position.x = nextPos.x;
+            nextPos = cameraGroup.position.clone();
+            nextPos.z += wishDir.z; if(!checkCollision(nextPos)) cameraGroup.position.z = nextPos.z;
+
+            const targetY = 1.7 + (isRunning ? Math.sin(time * 14) * 0.06 : 0);
+            cameraGroup.position.y = THREE.MathUtils.lerp(cameraGroup.position.y, targetY, 0.2);
+
+            let targetTilt = 0;
+            if (move.l) targetTilt = 0.04;
+            if (move.r) targetTilt = -0.04;
+            currentTilt = THREE.MathUtils.lerp(currentTilt, targetTilt, 0.08);
+
+            camera.rotation.x = Math.sin(time * 0.8) * 0.005;
+            camera.rotation.y = Math.cos(time * 0.7) * 0.005;
+            camera.rotation.z = currentTilt;
+        }
+        composer.render();
+    }
+    animate();
+</script>
+</body>
+</html>

@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Neon Physics Dashboard</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at top, #050816 0, #020308 40%, #000 100%);
+    color: #0ff;
+    font-family: system-ui, sans-serif;
+    overflow: hidden;
+  }
+  #ui {
+    position: fixed;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    z-index: 10;
+  }
+  .btn {
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid #0ff;
+    color: #0ff;
+    background: rgba(0,0,0,0.4);
+    cursor: pointer;
+    font-size: 12px;
+    text-shadow: 0 0 6px #0ff;
+    box-shadow: 0 0 8px rgba(0,255,255,0.5);
+    transition: background 0.15s, box-shadow 0.15s, transform 0.1s;
+  }
+  .btn:hover {
+    background: rgba(0,255,255,0.1);
+    box-shadow: 0 0 14px rgba(0,255,255,0.9);
+    transform: translateY(-1px);
+  }
+  .btn.active {
+    background: rgba(0,255,255,0.2);
+    box-shadow: 0 0 18px rgba(0,255,255,1);
+  }
+  #canvas {
+    position: fixed;
+    inset: 0;
+    display: block;
+  }
+</style>
+</head>
+<body>
+<div id="ui"></div>
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const ui = document.getElementById('ui');
+const demoNames = [
+  'Neon Fountain',
+  'Pixel Sand',
+  'Soft Rope',
+  'Slime Mold',
+  'Breakable Glass',
+  'Marble Run',
+  'Domino Line',
+  'Slingshot',
+  'Ray March',
+  '3D Cube',
+  'Empty Slot'
+];
+
+let currentDemo = null;
+let lastTime = performance.now();
+const demos = {};
+let mouse = {x:0,y:0,down:false};
+window.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = e.clientX - rect.left;
+  mouse.y = e.clientY - rect.top;
+});
+window.addEventListener('mousedown', () => mouse.down = true);
+window.addEventListener('mouseup', () => mouse.down = false);
+
+/* left->right hard pixel wipe */
+let transition = {
+  active: false,
+  t: 0,
+  duration: 0.3,
+  oldImage: null,
+  nextDemo: null
+};
+
+/* ---------- DEMO 1: NEON PARTICLE FOUNTAIN ---------- */
+demos['Neon Fountain'] = (() => {
+  let particles = [];
+  function init() { particles = []; }
+  function update(dt) {
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.fillRect(0,0,W,H);
+    for (let i=0;i<6;i++) {
+      particles.push({
+        x: W/2 + (Math.random()-0.5)*40,
+        y: H,
+        vx: (Math.random()-0.5)*80,
+        vy: - (180 + Math.random()*180),
+        life: 1
+      });
+    }
+    particles = particles.filter(p => p.life>0);
+    for (const p of particles) {
+      p.vy += 220*dt;
+      p.x += p.vx*dt;
+      p.y += p.vy*dt;
+      p.life -= dt*0.4;
+      const hue = (200 + p.y*0.1 + performance.now()/20)%360;
+      ctx.fillStyle = `hsla(${hue},100%,60%,${p.life})`;
+      ctx.shadowBlur = 20;
+      ctx.shadowColor = ctx.fillStyle;
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,4,0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+  return {init,update};
+})();
+
+/* ---------- DEMO 2: PIXEL SAND ---------- */
+demos['Pixel Sand'] = (() => {
+  let cellSize = 6;
+  let cols, rows, grid;
+  function resetGrid() {
+    cols = Math.floor(W/cellSize);
+    rows = Math.floor(H/cellSize);
+    grid = Array.from({length: rows}, () => new Uint8Array(cols));
+  }
+  function init() { resetGrid(); }
+  function update(dt) {
+    if (Math.floor(W/cellSize)!==cols || Math.floor(H/cellSize)!==rows) resetGrid();
+    if (mouse.down) {
+      const cx = Math.floor(mouse.x/cellSize);
+      const cy = Math.floor(mouse.y/cellSize);
+      for (let y=-1;y<=1;y++) for (let x=-1;x<=1;x++) {
+        const gx = cx+x, gy = cy+y;
+        if (gx>=0&&gx<cols&&gy>=0&&gy<rows) grid[gy][gx]=1;
+      }
+    }
+    for (let y=rows-2;y>=0;y--) {
+      for (let x=0;x<cols;x++) {
+        if (grid[y][x]===1 && grid[y+1][x]===0) {
+          grid[y][x]=0; grid[y+1][x]=1;
+        } else if (grid[y][x]===1) {
+          const dir = Math.random()<0.5?-1:1;
+          if (x+dir>=0&&x+dir<cols && grid[y+1][x+dir]===0) {
+            grid[y][x]=0; grid[y+1][x+dir]=1;
+          }
+        }
+      }
+    }
+    ctx.fillStyle = 'black';
+    ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#f5d76e';
+    for (let y=0;y<rows;y++) {
+      for (let x=0;x<cols;x++) {
+        if (grid[y][x]) ctx.fillRect(x*cellSize,y*cellSize,cellSize,cellSize);
+      }
+    }
+  }
+  return {init,update};
+})();
+
+/* ---------- DEMO 3: SOFT ROPE ---------- */
+demos['Soft Rope'] = (() => {
+  let points, segments, gravity, dragIndex;
+  function init() {
+    gravity = 500;
+    const n = 20;
+    points = [];
+    for (let i=0;i<n;i++) {
+      const x = W*0.5;
+      const y = H*0.2 + i*18;
+      points.push({x, y, px:x, py:y});
+    }
+    segments = [];
+    for (let i=0;i<n-1;i++) segments.push({a:i,b:i+1,rest:18});
+    dragIndex = -1;
+  }
+  canvas.addEventListener('mousedown', () => {
+    if (currentDemo!=='Soft Rope') return;
+    let best = -1, bestD = 9999;
+    for (let i=0;i<points.length;i++) {
+      const p = points[i];
+      const d = Math.hypot(mouse.x-p.x,mouse.y-p.y);
+      if (d<bestD && d<30) { bestD=d; best=i; }
+    }
+    if (best>0) dragIndex = best;
+  });
+  canvas.addEventListener('mouseup', () => {
+    if (currentDemo!=='Soft Rope') return;
+    dragIndex = -1;
+  });
+  function verlet(p,dt) {
+    const vx = p.x - p.px;
+    const vy = p.y - p.py;
+    p.px = p.x;
+    p.py = p.y;
+    p.x += vx;
+    p.y += vy + gravity*dt*dt;
+  }
+  function satisfy() {
+    for (let k=0;k<5;k++) {
+      for (const s of segments) {
+        const a = points[s.a], b = points[s.b];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        const dist = Math.hypot(dx,dy) || 0.0001;
+        const diff = (dist - s.rest)/dist;
+        const offx = dx*0.5*diff;
+        const offy = dy*0.5*diff;
+        if (s.a!==0 && s.a!==dragIndex) { a.x += offx; a.y += offy; }
+        if (s.b!==0 && s.b!==dragIndex) { b.x -= offx; b.y -= offy; }
+      }
+      const head = points[0];
+      head.x = W*0.5;
+      head.y = H*0.2;
+    }
+  }
+  function update(dt) {
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(0,0,W,H);
+    for (let i=0;i<points.length;i++) {
+      if (i===0) continue;
+      if (i===dragIndex && mouse.down) {
+        points[i].x = mouse.x;
+        points[i].y = mouse.y;
+        continue;
+      }
+      verlet(points[i],dt);
+    }
+    satisfy();
+    ctx.strokeStyle = '#0ff';
+    ctx.lineWidth = 4;
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = '#0ff';
+    ctx.beginPath();
+    ctx.moveTo(points[0].x,points[0].y);
+    for (let i=1;i<points.length;i++) ctx.lineTo(points[i].x,points[i].y);
+    ctx.stroke();
+    ctx.fillStyle = '#0ff';
+    ctx.beginPath();
+    ctx.arc(points[0].x,points[0].y,6,0,Math.PI*2);
+    ctx.fill();
+  }
+  return {init,update};
+})();
+
+/* ---------- DEMO 4: SLIME MOLD ---------- */
+demos['Slime Mold'] = (() => {
+  let agents;
+  function init() {
+    agents = [];
+    for (let i=0;i<500;i++) {
+      agents.push({
+        x: W/2 + (Math.random()-0.5)*50,
+        y: H/2 + (Math.random()-0.5)*50,
+        angle: Math.random()*Math.PI*2
+      });
+    }
+  }
+  function update(dt) {
+    ctx.fillStyle = 'rgba(0,0,0,0.1)';
+    ctx.fillRect(0,0,W,H);
+    const target = {x: mouse.x, y: mouse.y};
+    ctx.fillStyle = '#4cff4c';
+    ctx.beginPath();
+    ctx.arc(target.x,target.y,4,0,Math.PI*2);
+    ctx.fill();
+    for (const a of agents) {
+      const dx = target.x - a.x;
+      const dy = target.y - a.y;
+      const targetAngle = Math.atan2(dy,dx);
+      const diff = ((targetAngle - a.angle + Math.PI*3)%(Math.PI*2))-Math.PI;
+      a.angle += diff*0.08 + (Math.random()-0.5)*0.1;
+      const speed = 70;
+      a.x += Math.cos(a.angle)*speed*dt;
+      a.y += Math.sin(a.angle)*speed*dt;
+      ctx.fillStyle = 'rgba(0,255,128,0.5)';
+      ctx.fillRect(a.x,a.y,1.5,1.5);
+    }
+  }
+  return {init,update};
+})();
+
+/* ---------- DEMO 5: BREAKABLE GLASS (TRIANGLES) ---------- */
+demos['Breakable Glass'] = (() => {
+  let shards, intact;
+  function init() {
+    shards = [];
+    intact = true;
+  }
+  function makeTri(a,b,c,cx,cy) {
+    const tri = {
+      x1:a.x,y1:a.y,
+      x2:b.x,y2:b.y,
+      x3:c.x,y3:c.y,
+      vx:0,vy:0,ang:0,angVel:0
+    };
+    const mx = (a.x+b.x+c.x)/3;
+    const my = (a.y+b.y+c.y)/3;
+    let vx = mx - cx;
+    let vy = my - cy;
+    const len = Math.hypot(vx,vy)||1;
+    vx = vx/len*(80+Math.random()*140);
+    vy = vy/len*(40+Math.random()*120);
+    tri.vx = vx;
+    tri.vy = vy;
+    tri.angVel = (Math.random()-0.5)*6;
+    return tri;
+  }
+  function fracture(cx,cy) {
+    shards = [];
+    const radius = Math.min(W,H)*0.35;
+    const seeds = [];
+    const count = 35;
+    for (let i=0;i<count;i++) {
+      const ang = Math.random()*Math.PI*2;
+      const r = radius*(0.3+0.7*Math.random());
+      seeds.push({x:cx+Math.cos(ang)*r,y:cy+Math.sin(ang)*r});
+    }
+    // simple pseudo-Voronoi: sort by angle around center and triangulate
+    seeds.sort((p,q)=>Math.atan2(p.y-cy,p.x-cx)-Math.atan2(q.y-cy,q.x-cx));
+    for (let i=0;i<seeds.length;i++) {
+      const a = seeds[i];
+      const b = seeds[(i+1)%seeds.length];
+      const mid = {x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+      const jitter = {
+        x: mid.x + (Math.random()-0.5)*radius*0.1,
+        y: mid.y + (Math.random()-0.5)*radius*0.1
+      };
+      shards.push(makeTri({x:cx,y:cy},a,jitter,cx,cy));
+      shards.push(makeTri({x:cx,y:cy},jitter,b,cx,cy));
+    }
+    intact = false;
+  }
+  canvas.addEventListener('mousedown', () => {
+    if (currentDemo!=='Breakable Glass') return;
+    fracture(mouse.x,mouse.y);
+  });
+  function update(dt) {
+    ctx.fillStyle = '#020308';
+    ctx.fillRect(0,0,W,H);
+    const x0 = W*0.15, y0 = H*0.15;
+    const w = W*0.7, h = H*0.7;
+    ctx.strokeStyle = 'rgba(200,255,255,0.8)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x0,y0,w,h);
+    if (intact) {
+      ctx.strokeStyle = 'rgba(150,220,255,0.4)';
+      ctx.lineWidth = 1;
+      const cols = 14, rows = 10;
+      const cw = w/cols, ch = h/rows;
+      for (let i=1;i<cols;i++) {
+        ctx.beginPath();
+        ctx.moveTo(x0+i*cw,y0);
+        ctx.lineTo(x0+i*cw,y0+h);
+        ctx.stroke();
+      }
+      for (let j=1;j<rows;j++) {
+        ctx.beginPath();
+        ctx.moveTo(x0,y0+j*ch);
+        ctx.lineTo(x0+w,y0+j*ch);
+        ctx.stroke();
+      }
+    }
+    for (const s of shards) {
+      s.vy += 500*dt;
+      s.x1 += s.vx*dt; s.y1 += s.vy*dt;
+      s.x2 += s.vx*dt; s.y2 += s.vy*dt;
+      s.x3 += s.vx*dt; s.y3 += s.vy*dt;
+      s.ang += s.angVel*dt;
+      const cx = (s.x1+s.x2+s.x3)/3;
+      const cy = (s.y1+s.y2+s.y3)/3;
+      function rot(x,y) {
+        const dx = x-cx, dy = y-cy;
+        const c = Math.cos(s.ang), si = Math.sin(s.ang);
+        return {x:cx+dx*c-dy*si,y:cy+dx*si+dy*c};
+      }
+      const p1 = rot(s.x1,s.y1);
+      const p2 = rot(s.x2,s.y2);
+      const p3 = rot(s.x3,s.y3);
+      ctx.fillStyle = 'rgba(200,255,255,0.18)';
+      ctx.strokeStyle = 'rgba(200,255,255,0.9)';
+      ctx.beginPath();
+      ctx.moveTo(p1.x,p1.y);
+      ctx.lineTo(p2.x,p2.y);
+      ctx.lineTo(p3.x,p3.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  return {init,update};
+})();
+
+/* ---------- DEMO 6: MARBLE RUN (REMADE BALL PHYSICS) ---------- */
+demos['Marble Run'] = (() => {
+  let ball, segments, placing, tempStart;
+  function resetBall() {
+    ball = {
+      x: W*0.15,
+      y: H*0.2,
+      vx: 0,
+      vy: 0,
+      r: 10
+    };
+  }
+  function init() {
+    segments = [
+      {x1: W*0.1, y1: H*0.3, x2: W*0.8, y2: H*0.35},
+      {x1: W*0.2, y1: H*0.45, x2: W*0.9, y2: H*0.5},
+      {x1: W*0.1, y1: H*0.6, x2: W*0.7, y2: H*0.65}
+    ];
+    placing = false;
+    tempStart = null;
+    resetBall();
+  }
+  canvas.addEventListener('mousedown', () => {
+    if (currentDemo!=='Marble Run') return;
+    if (!placing) {
+      placing = true;
+      tempStart = {x: mouse.x, y: mouse.y};
+    } else {
+      const dx = mouse.x - tempStart.x;
+      const dy = mouse.y - tempStart.y;
+      if (Math.hypot(dx,dy)>20) {
+        segments.push({x1: tempStart.x, y1: tempStart.y, x2: mouse.x, y2: mouse.y});
+      } else {
+        let best = -1, bestD = 9999;
+        segments.forEach((s,idx)=>{
+          const vx = s.x2-s.x1, vy = s.y2-s.y1;
+          const len2 = vx*vx+vy*vy;
+          const t = ((mouse.x-s.x1)*vx+(mouse.y-s.y1)*vy)/len2;
+          const cl = Math.max(0,Math.min(1,t));
+          const px = s.x1 + vx*cl;
+          const py = s.y1 + vy*cl;
+          const d = Math.hypot(mouse.x-px,mouse.y-py);
+          if (d<bestD) {bestD=d;best=idx;}
+        });
+        if (bestD<15 && best>=0) segments.splice(best,1);
+      }
+      placing = false;
+      tempStart = null;
+    }
+  });
+  window.addEventListener('keydown', e => {
+    if (currentDemo!=='Marble Run') return;
+    if (e.key==='r' || e.key==='R') resetBall();
+  });
+  function collideCircleSegment(b,s) {
+    const vx = s.x2-s.x1, vy = s.y2-s.y1;
+    const len2 = vx*vx+vy*vy;
+    if (!len2) return;
+    const t = ((b.x-s.x1)*vx+(b.y-s.y1)*vy)/len2;
+    const cl = Math.max(0,Math.min(1,t));
+    const px = s.x1 + vx*cl;
+    const py = s.y1 + vy*cl;
+    const dx = b.x - px;
+    const dy = b.y - py;
+    const dist = Math.hypot(dx,dy);
+    if (dist < b.r) {
+      const nx = dx/(dist||1);
+      const ny = dy/(dist||1);
+      const pen = b.r - dist;
+      b.x += nx*pen;
+      b.y += ny*pen;
+      const dot = b.vx*nx + b.vy*ny;
+      b.vx -= dot*nx;
+      b.vy -= dot*ny;
+      b.vx *= 0.98;
+      b.vy *= 0.98;
+    }
+  }
+  function update(dt) {
+    ctx.fillStyle = '#020308';
+    ctx.fillRect(0,0,W,H);
+    const steps = 8;
+    const subDt = dt/steps;
+    for (let i=0;i<steps;i++) {
+      ball.vy += 600*subDt;
+      ball.x += ball.vx*subDt;
+      ball.y += ball.vy*subDt;
+      for (const s of segments) collideCircleSegment(ball,s);
+    }
+    if (ball.y>H+50 || ball.x>W+50) resetBall();
+    ctx.strokeStyle = '#0ff';
+    ctx.lineWidth = 4;
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = '#0ff';
+    for (const s of segments) {
+      ctx.beginPath();
+      ctx.moveTo(s.x1,s.y1);
+      ctx.lineTo(s.x2,s.y2);
+      ctx.stroke();
+    }
+    if (placing && tempStart) {
+      ctx.strokeStyle = 'rgba(0,255,255,0.5)';
+      ctx.setLineDash([6,4]);
+      ctx.beginPath();
+      ctx.moveTo(tempStart.x,tempStart.y);
+      ctx.lineTo(mouse.x,mouse.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.fillStyle = '#ff0';
+    ctx.beginPath();
+    ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#0ff';
+    ctx.font = '12px system-ui';
+    ctx.fillText('Click: add/remove segment | R: reset ball', 10, 20);
+  }
+  return {init,update};
+})();
+
+/* ---------- DEMO 7: DOMINO LINE (FALL RIGHT) ---------- */
+demos['Domino Line'] = (() => {
+  let dominos, dragging;
+  const width = 10, height = 40, spacing = 26;
+  function init() {
+    dominos = [];
+    const n = 18;
+    for (let i=0;i<n;i++) {
+      dominos.push({
+        x: W*0.2 + i*spacing,
+        y: H*0.7,
+        angle: 0,
+        angVel: 0,
+        falling: false
+      });
+    }
+    dragging = false;
+  }
+  canvas.addEventListener('mousedown', () => {
+    if (currentDemo!=='Domino Line') return;
+    const d0 = dominos[0];
+    const dx = mouse.x - d0.x;
+    const dy = mouse.y - d0.y;
+    if (Math.abs(dx)<20 && Math.abs(dy)<50) {
+      dragging = true;
+      d0.angVel = 0;
+    }
+  });
+  canvas.addEventListener('mouseup', () => {
+    if (currentDemo!=='Domino Line') return;
+    if (dragging) {
+      const d0 = dominos[0];
+      d0.falling = true;
+      d0.angVel = 4;
+    }
+    dragging = false;
+  });
+  function update(dt) {
+    ctx.fillStyle = '#020308';
+    ctx.fillRect(0,0,W,H);
+    const g = 20;
+    for (let i=0;i<dominos.length;i++) {
+      const d = dominos[i];
+      if (i===0 && dragging) {
+        const dy = mouse.y - d.y;
+        d.angle = Math.max(0, Math.min(Math.PI/2, dy/80));
+        d.angVel = 0;
+      } else {
+        if (d.falling || d.angle>0.001) {
+          d.angVel += g*dt;
+          d.angle += d.angVel*dt;
+          if (d.angle>Math.PI/2) {
+            d.angle = Math.PI/2;
+            d.angVel *= -0.2;
+          }
+        }
+      }
+      if (i<dominos.length-1) {
+        const next = dominos[i+1];
+        const tipX = d.x + Math.sin(d.angle)*height;
+        const tipY = d.y - Math.cos(d.angle)*height;
+        const dx = next.x - tipX;
+        const dy = next.y - tipY;
+        if (Math.hypot(dx,dy)<spacing*0.9 && d.angle>0.1) {
+          if (!next.falling) {
+            next.falling = true;
+            next.angVel += 2;
+          }
+        }
+      }
+      ctx.save();
+      ctx.translate(d.x,d.y);
+      ctx.rotate(d.angle); // fall to the right
+      ctx.fillStyle = '#0ff';
+      ctx.fillRect(-width/2,-height,width,height);
+      ctx.restore();
+    }
+  }
+  return {init,update};
+})();
+
+/* ---------- DEMO 8: SLINGSHOT (LAUNCH BALL) ---------- */
+demos['Slingshot'] = (() => {
+  let ball, dragging, anchor;
+  function init() {
+    anchor = {x: W*0.2, y: H*0.7};
+    ball = {x: anchor.x, y: anchor.y, vx:0, vy:0, flying:false};
+    dragging = false;
+  }
+  canvas.addEventListener('mousedown', () => {
+    if (currentDemo!=='Slingshot') return;
+    if (Math.hypot(mouse.x-ball.x,mouse.y-ball.y)<20 && !ball.flying) dragging=true;
+  });
+  canvas.addEventListener('mouseup', () => {
+    if (currentDemo!=='Slingshot') return;
+    if (dragging) {
+      ball.vx = (anchor.x - ball.x)*3;
+      ball.vy = (anchor.y - ball.y)*3;
+      ball.flying = true;
+    }
+    dragging=false;
+  });
+  function resetBall() {
+    ball.x = anchor.x;
+    ball.y = anchor.y;
+    ball.vx = ball.vy = 0;
+    ball.flying = false;
+  }
+  function update(dt) {
+    ctx.fillStyle = '#020308';
+    ctx.fillRect(0,0,W,H);
+    if (dragging) {
+      ball.x = mouse.x;
+      ball.y = mouse.y;
+    } else if (ball.flying) {
+      ball.vy += 500*dt;
+      ball.x += ball.vx*dt;
+      ball.y += ball.vy*dt;
+      if (ball.y>H-10) {
+        ball.y = H-10;
+        ball.vy *= -0.4;
+        ball.vx *= 0.8;
+      }
+      if (Math.abs(ball.vx)<5 && Math.abs(ball.vy)<5 && ball.y>H-15) {
+        resetBall();
+      }
+      if (ball.x<-50 || ball.x>W+50 || ball.y>H+50) resetBall();
+    }
+    ctx.strokeStyle = '#0ff';
+    ctx.lineWidth = 3;
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = '#0ff';
+    ctx.beginPath();
+    ctx.moveTo(anchor.x-15,anchor.y);
+    ctx.lineTo(ball.x,ball.y);
+    ctx.lineTo(anchor.x+15,anchor.y);
+    ctx.stroke();
+    ctx.fillStyle = '#0ff';
+    ctx.beginPath();
+    ctx.arc(anchor.x-15,anchor.y,5,0,Math.PI*2);
+    ctx.arc(anchor.x+15,anchor.y,5,0,Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ball.x,ball.y,12,0,Math.PI*2);
+    ctx.fill();
+  }
+  return {init,update};
+})();
+
+/* ---------- DEMO 9: RAY MARCH (LOW-RES SDF + SHADOWS) ---------- */
+demos['Ray March'] = (() => {
+  function sdCircle(p, r) {
+    return Math.hypot(p.x,p.y) - r;
+  }
+  function sdBox(p, b) {
+    const dx = Math.max(Math.abs(p.x)-b.x,0);
+    const dy = Math.max(Math.abs(p.y)-b.y,0);
+    return Math.hypot(dx,dy);
+  }
+  function map(p) {
+    const room = sdBox(p,{x:1.2,y:0.8});
+    const circle = sdCircle(p,0.4);
+    if (circle < room) return {d:circle,id:1};
+    return {d:room,id:0};
+  }
+  function normal(p) {
+    const e = 0.002;
+    const dx = map({x:p.x+e,y:p.y}).d - map({x:p.x-e,y:p.y}).d;
+    const dy = map({x:p.x,y:p.y+e}).d - map({x:p.x,y:p.y-e}).d;
+    const l = Math.hypot(dx,dy)||1;
+    return {x:dx/l,y:dy/l};
+  }
+  function softShadow(ro, rd) {
+    let t = 0.02;
+    let res = 1.0;
+    for (let i=0;i<25;i++) {
+      const p = {x: ro.x+rd.x*t, y: ro.y+rd.y*t};
+      const h = map(p).d;
+      if (h<0.001) return 0.0;
+      res = Math.min(res, 10*h/t);
+      t += h;
+      if (t>4) break;
+    }
+    return res;
+  }
+  function init() {}
+  function update(dt) {
+    ctx.fillStyle = 'black';
+    ctx.fillRect(0,0,W,H);
+    const step = 8; // low-res
+    const t = performance.now()/1000;
+    const light = {x: Math.cos(t)*0.6, y: Math.sin(t*1.3)*0.5};
+    for (let y=0;y<H;y+=step) {
+      for (let x=0;x<W;x+=step) {
+        const nx = (x/W)*2-1;
+        const ny = (y/H)*2-1;
+        const p = {x:nx*1.2,y:ny*0.9};
+        const m = map(p);
+        if (m.id===1 && m.d<0.01) {
+          const n = normal(p);
+          const ldir = {x:light.x-p.x,y:light.y-p.y};
+          const ll = Math.hypot(ldir.x,ldir.y)||1;
+          ldir.x/=ll; ldir.y/=ll;
+          let diff = Math.max(0, n.x*ldir.x + n.y*ldir.y);
+          const sh = softShadow(p,ldir);
+          diff *= sh;
+          const c = 220*diff + 40;
+          ctx.fillStyle = `rgb(${c},${c},${c})`;
+          ctx.fillRect(x,y,step,step);
+        } else if (m.id===0 && m.d<0.02) {
+          const n = normal(p);
+          const ldir = {x:light.x-p.x,y:light.y-p.y};
+          const ll = Math.hypot(ldir.x,ldir.y)||1;
+          ldir.x/=ll; ldir.y/=ll;
+          let diff = Math.max(0, n.x*ldir.x + n.y*ldir.y);
+          const sh = softShadow(p,ldir);
+          diff *= sh;
+          const c = 160*diff + 20;
+          ctx.fillStyle = `rgb(${c},${c},${c})`;
+          ctx.fillRect(x,y,step,step);
+        } else {
+          ctx.fillStyle = 'rgb(5,5,10)';
+          ctx.fillRect(x,y,step,step);
+        }
+      }
+    }
+  }
+  return {init,update};
+})();
+
+/* ---------- DEMO 10: 3D CUBE ---------- */
+demos['3D Cube'] = (() => {
+  let angle, camYaw, camPitch, dragging, lastX, lastY;
+  function init() {
+    angle = 0;
+    camYaw = 0.6;
+    camPitch = 0.4;
+    dragging = false;
+  }
+  canvas.addEventListener('mousedown', e => {
+    if (currentDemo!=='3D Cube') return;
+    dragging = true;
+    lastX = mouse.x;
+    lastY = mouse.y;
+  });
+  canvas.addEventListener('mouseup', e => {
+    if (currentDemo!=='3D Cube') return;
+    dragging = false;
+  });
+  function update(dt) {
+    if (dragging) {
+      const dx = mouse.x - lastX;
+      const dy = mouse.y - lastY;
+      lastX = mouse.x;
+      lastY = mouse.y;
+      camYaw += dx*0.005;
+      camPitch += dy*0.005;
+      camPitch = Math.max(-Math.PI/2+0.1,Math.min(Math.PI/2-0.1,camPitch));
+    }
+    angle += dt;
+    ctx.fillStyle = '#020308';
+    ctx.fillRect(0,0,W,H);
+    const size = 1;
+    const verts = [
+      [-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],
+      [-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]
+    ];
+    const rotated = [];
+    for (const v of verts) {
+      let [x,y,z] = v;
+      let x1 = x*Math.cos(angle)-z*Math.sin(angle);
+      let z1 = x*Math.sin(angle)+z*Math.cos(angle);
+      let y1 = y;
+      rotated.push({x:x1,y:y1,z:z1});
+    }
+    const camDist = 4;
+    const cam = {
+      x: Math.cos(camYaw)*Math.cos(camPitch)*camDist,
+      y: Math.sin(camPitch)*camDist,
+      z: Math.sin(camYaw)*Math.cos(camPitch)*camDist
+    };
+    const cx = W/2, cy = H/2;
+    const pts = [];
+    for (const p of rotated) {
+      const vx = p.x - cam.x;
+      const vy = p.y - cam.y;
+      const vz = p.z - cam.z;
+      const yaw = -camYaw;
+      const pitch = -camPitch;
+      let vx1 = vx*Math.cos(yaw)-vz*Math.sin(yaw);
+      let vz1 = vx*Math.sin(yaw)+vz*Math.cos(yaw);
+      let vy1 = vy*Math.cos(pitch)-vz1*Math.sin(pitch);
+      let vz2 = vy*Math.sin(pitch)+vz1*Math.cos(pitch);
+      const f = 1/(vz2+5);
+      pts.push({x:cx + vx1*size*80*f, y:cy + vy1*size*80*f});
+    }
+    const edges = [
+      [0,1],[1,2],[2,3],[3,0],
+      [4,5],[5,6],[6,7],[7,4],
+      [0,4],[1,5],[2,6],[3,7]
+    ];
+    ctx.strokeStyle = '#0ff';
+    ctx.lineWidth = 3;
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = '#0ff';
+    for (const [a,b] of edges) {
+      ctx.beginPath();
+      ctx.moveTo(pts[a].x,pts[a].y);
+      ctx.lineTo(pts[b].x,pts[b].y);
+      ctx.stroke();
+    }
+  }
+  return {init,update};
+})();
+
+/* ---------- DEMO 11: EMPTY SLOT ---------- */
+demos['Empty Slot'] = (() => {
+  function init() {}
+  function update(dt) {
+    ctx.fillStyle = '#020308';
+    ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#0ff';
+    ctx.font = '20px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('Empty slot – ready for another idea', W/2, H/2);
+  }
+  return {init,update};
+})();
+
+/* ---------- UI + DEMO SWITCHING ---------- */
+demoNames.forEach(name => {
+  const btn = document.createElement('button');
+  btn.textContent = name;
+  btn.className = 'btn';
+  btn.onclick = () => requestDemoChange(name, btn);
+  ui.appendChild(btn);
+});
+
+function requestDemoChange(name, btn) {
+  if (name === currentDemo) return;
+  const oldImage = ctx.getImageData(0,0,W,H);
+  transition.active = true;
+  transition.t = 0;
+  transition.oldImage = oldImage;
+  transition.nextDemo = name;
+  [...ui.children].forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentDemo = name;
+  if (demos[name] && demos[name].init) demos[name].init();
+}
+
+function setInitialDemo(name) {
+  currentDemo = name;
+  [...ui.children].forEach(b => {
+    if (b.textContent === name) b.classList.add('active');
+  });
+  if (demos[name] && demos[name].init) demos[name].init();
+}
+setInitialDemo('Neon Fountain');
+
+/* ---------- MAIN LOOP + PIXEL WIPE ---------- */
+function loop(t) {
+  const dt = Math.min(0.033, (t-lastTime)/1000);
+  lastTime = t;
+
+  if (currentDemo && demos[currentDemo]) {
+    demos[currentDemo].update(dt);
+  }
+
+  if (transition.active && transition.oldImage) {
+    transition.t += dt;
+    const p = Math.min(1, transition.t/transition.duration);
+    const cutX = Math.floor(p*W);
+    ctx.putImageData(
+      transition.oldImage,
+      0, 0,
+      cutX, 0,
+      W - cutX, H
+    );
+    if (p >= 1) {
+      transition.active = false;
+      transition.oldImage = null;
+      transition.nextDemo = null;
+    }
+  }
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

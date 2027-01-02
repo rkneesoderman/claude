@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neon Sandbox</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:sans-serif;--bg:#050510;--fg:#eaffff;--acc:#00ffff}</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="sand.js"></script>
+<script>
+let s,el='Sand',size=5,hist=null;const PX=4;
+function build(w,h){const W=Math.max(40,w/PX|0),H=Math.max(40,h/PX|0);if(s&&s.w===W&&s.h===H)return;const o=s;s=new Sand(W,H);if(o){const dy=H-o.h;for(let y=0;y<o.h;y++)for(let x=0;x<Math.min(W,o.w);x++)if(y+dy>=0){const a=y*o.w+x,b=(y+dy)*W+x;s.t[b]=o.t[a];s.v[b]=o.v[a];s.life[b]=o.life[a]}}else scene()}
+function scene(){const{w,h}=s;s.t.fill(0);const box=(x,y,a,b,e)=>{for(let j=0;j<b;j++)for(let i=0;i<a;i++)s.put(x*w+i|0,y*h+j|0,e)};box(0,.97,w,h*.03+1,4);box(.06,.55,w*.3,3,4);box(.06,.42,3,h*.13,4);box(.36,.42,3,h*.14,4);box(.07,.44,w*.28,h*.1,2);box(.5,.72,w*.3,4,6);box(.53,.5,4,h*.22,6);box(.76,.5,4,h*.22,6);box(.5,.48,w*.3,4,6);box(.56,.67,w*.18,h*.045,5);box(.06,.9,w*.22,h*.07,7);box(.36,.88,w*.14,h*.09,1);box(.84,.8,w*.12,h*.17,11)}
+const S=stage({title:'Neon Sandbox',label:'Falling sand sandbox',resize:build,down(m){m.px=m.x;m.py=m.y;dab(m)},move(m){if(m.down)dab(m)},key(k){const i=+k-1;const n=names[i];if(n){el=n;mark()}},
+draw(g,dt,t){if(dt){if(S.m.down)s.brush(S.m.x/PX,S.m.y/PX,size,EL[el]||0);s.step();s.step();if(!used&&t<20){s.brush(s.w*.43+Math.sin(t)*s.w*.04,3,2,1);if(t>2&&t<2.2)s.brush(s.w*.6,s.h*.47,2,3)}}s.draw(g,S.w,S.h,t);if(S.m.in){g.strokeStyle='#fff9';g.lineWidth=1.5;g.beginPath();g.arc(S.m.x,S.m.y,size*PX,0,TAU);g.stroke()}}});
+let used=false;const dab=m=>{used=true;s.stroke(m.px/PX,m.py/PX,m.x/PX,m.y/PX,size,EL[el]||0);snd.soft(el==='Fire'?140:el==='Water'?700+rnd(300):1800+rnd(900),.03,{vol:.015})};
+const names=[...Object.keys(EL).filter(n=>n!=='Smoke'),'Eraser'],pal={};const mark=()=>names.forEach(n=>pal[n].set(n===el));
+S.start();names.forEach(n=>{pal[n]=S.tog(n,n===el,()=>{el=n;mark()});const c=EC[EL[n]||0];pal[n].style.borderBottom=`5px solid rgb(${c})`});S.rng('Brush',1,16,1,size,v=>size=v);S.pauseBtn();S.btn('Clear',()=>{used=true;s.t.fill(0)});S.btn('Reset scene',()=>{used=true;scene()});S.note('Try fire on the oil, lava on water, or water on the plants');
+</script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Satisfying ASMR Bubble Wrap</title>
+    <style>
+        :root {
+            --bg-color: #1e1e2e;
+            --bubble-color: #313244;
+            --bubble-popped: #11111b;
+            --bubble-border: #89b4fa;
+            --text-color: #cdd6f4;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .controls {
+            margin-bottom: 20px;
+            text-align: center;
+            z-index: 10;
+        }
+
+        h1 {
+            margin: 0 0 10px 0;
+            font-size: 1.5rem;
+            font-weight: 400;
+            letter-spacing: 1px;
+            opacity: 0.8;
+        }
+
+        button {
+            background-color: var(--bubble-color);
+            color: var(--text-color);
+            border: 1px solid var(--bubble-border);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            background-color: var(--bubble-border);
+            color: var(--bg-color);
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 12px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 24px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            max-width: 90vw;
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+
+        .bubble {
+            width: 45px;
+            height: 45px;
+            background: radial-gradient(circle at 30% 30%, #45475a, var(--bubble-color));
+            border-radius: 50%;
+            border: 1px solid rgba(137, 180, 250, 0.3);
+            box-shadow: 
+                inset -3px -3px 7px rgba(0,0,0,0.3),
+                inset 3px 3px 7px rgba(255,255,255,0.1),
+                0 4px 8px rgba(0,0,0,0.4);
+            cursor: pointer;
+            transition: transform 0.1s ease;
+            position: relative;
+        }
+
+        .bubble:active {
+            transform: scale(0.9);
+        }
+
+        .bubble.popped {
+            background: radial-gradient(circle at 50% 50%, var(--bubble-popped), #181825);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 
+                inset 2px 2px 5px rgba(0,0,0,0.8),
+                0 1px 2px rgba(255,255,255,0.05);
+            pointer-events: none;
+            transform: scale(0.95);
+        }
+
+        /* Subtle shine layer */
+        .bubble::after {
+            content: '';
+            position: absolute;
+            top: 6px;
+            left: 8px;
+            width: 8px;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.4);
+            border-radius: 50%;
+            transform: rotate(-30deg);
+        }
+
+        .bubble.popped::after {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <h1>Virtual Bubble Wrap</h1>
+        <button id="resetBtn">Reset Wrap</button>
+    </div>
+
+    <div class="grid-container" id="grid"></div>
+
+    <script>
+        const grid = document.getElementById('grid');
+        const resetBtn = document.getElementById('resetBtn');
+        const bubbleCount = 64;
+        let audioCtx = null;
+
+        // Initialize Web Audio API on first interaction to comply with browser policies
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        // Procedural synth pop sound for instant loading without external assets
+        function playPopSound() {
+            if (!audioCtx) return;
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = 'sine';
+            
+            // Randomize pitch slightly for organic variety
+            const baseFreq = 140 + Math.random() * 40; 
+            osc.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+            // Fast pitch drop mimics the air escape
+            osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.04);
+
+            gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.04);
+        }
+
+        function createGrid() {
+            grid.innerHTML = '';
+            for (let i = 0; i < bubbleCount; i++) {
+                const bubble = document.createElement('div');
+                bubble.classList.add('bubble');
+                
+                // Support both click and touch devices seamlessly
+                bubble.addEventListener('pointerdown', (e) => {
+                    initAudio();
+                    if (!bubble.classList.contains('popped')) {
+                        bubble.classList.add('popped');
+                        playPopSound();
+                    }
+                });
+
+                grid.appendChild(bubble);
+            }
+        }
+
+        resetBtn.addEventListener('click', () => {
+            initAudio();
+            createGrid();
+        });
+
+        // Build the initial board
+        createGrid();
+    </script>
+</body>
+</html>

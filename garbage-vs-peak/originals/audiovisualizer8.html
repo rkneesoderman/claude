@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Clean Neon Visualizer</title>
+<style>
+  body {
+    margin: 0;
+    background: #000;
+    color: #0ff;
+    font-family: system-ui, sans-serif;
+    overflow-x: hidden;
+  }
+
+  #controls {
+    margin: 10px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  #visualizer {
+    display: block;
+    margin: 0 auto;
+    background: #000;
+  }
+
+  #timelineCanvas {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    background: transparent;
+    z-index: 9999;
+    pointer-events: none;
+  }
+
+  #videoContainer {
+    margin-top: 10px;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<h2 style="text-align:center;">Clean Neon Visualizer</h2>
+
+<div id="controls">
+  <input type="file" id="fileInput" accept="video/mp4">
+  <button id="startBtn" disabled>Start Visualizer</button>
+  <button id="micBtn">Use Microphone</button>
+  <button id="stopMicBtn" disabled>Stop Microphone</button>
+
+  <button id="rainbowBtn">Rainbow Mode</button>
+  <button id="circleBtn">Circle Mode</button>
+  <button id="bars3DBtn">3D Bars</button>
+</div>
+
+<canvas id="visualizer" width="1000" height="600"></canvas>
+<canvas id="timelineCanvas" width="1000" height="80"></canvas>
+
+<div id="videoContainer"></div>
+
+<script>
+/* ------------------ GLOBALS ------------------ */
+let audioCtx = null;
+let analyser = null;
+let dataArray = null;
+let video = null;
+let animationId = null;
+let micStream = null;
+
+let usingMic = false;
+let rainbowMode = false;
+let circleMode = false;
+let bars3D = false;
+
+let volumeHistory = [];
+
+/* ------------------ ELEMENTS ------------------ */
+const fileInput = document.getElementById("fileInput");
+const startBtn = document.getElementById("startBtn");
+const micBtn = document.getElementById("micBtn");
+const stopMicBtn = document.getElementById("stopMicBtn");
+
+const rainbowBtn = document.getElementById("rainbowBtn");
+const circleBtn = document.getElementById("circleBtn");
+const bars3DBtn = document.getElementById("bars3DBtn");
+
+const canvas = document.getElementById("visualizer");
+const ctx = canvas.getContext("2d");
+
+const timelineCanvas = document.getElementById("timelineCanvas");
+const tctx = timelineCanvas.getContext("2d");
+
+const videoContainer = document.getElementById("videoContainer");
+
+/* ------------------ EVENT LISTENERS ------------------ */
+fileInput.addEventListener("change", handleFile);
+startBtn.addEventListener("click", startVisualizer);
+micBtn.addEventListener("click", startMic);
+stopMicBtn.addEventListener("click", stopMic);
+
+rainbowBtn.addEventListener("click", () => rainbowMode = !rainbowMode);
+circleBtn.addEventListener("click", () => circleMode = !circleMode);
+bars3DBtn.addEventListener("click", () => bars3D = !bars3D);
+
+/* ------------------ FILE HANDLING ------------------ */
+function handleFile(e) {
+  usingMic = false;
+
+  const file = e.target.files[0];
+  if (!file) return;
+
+  if (video) {
+    video.pause();
+    video.remove();
+  }
+
+  video = document.createElement("video");
+  video.controls = true;
+  video.src = URL.createObjectURL(file);
+  video.style.maxWidth = "800px";
+
+  videoContainer.innerHTML = "";
+  videoContainer.appendChild(video);
+
+  startBtn.disabled = false;
+}
+
+/* ------------------ AUDIO SETUP ------------------ */
+function setupAnalyzer(sourceNode) {
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 256;
+  dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+  const splitter = audioCtx.createChannelSplitter(2);
+  sourceNode.connect(splitter);
+  splitter.connect(analyser, 1); // right channel
+
+  if (!usingMic) {
+    sourceNode.connect(audioCtx.destination);
+  }
+}
+
+/* ------------------ START VISUALIZER ------------------ */
+function startVisualizer() {
+  if (!video) return;
+  usingMic = false;
+
+  audioCtx = new AudioContext();
+  const sourceNode = audioCtx.createMediaElementSource(video);
+  setupAnalyzer(sourceNode);
+
+  video.play();
+  animate();
+}
+
+/* ------------------ MICROPHONE MODE ------------------ */
+async function startMic() {
+  usingMic = true;
+
+  if (video) {
+    video.pause();
+    video.remove();
+    video = null;
+  }
+  if (animationId) cancelAnimationFrame(animationId);
+
+  audioCtx = new AudioContext();
+  micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const micSource = audioCtx.createMediaStreamSource(micStream);
+  setupAnalyzer(micSource);
+
+  micBtn.disabled = true;
+  stopMicBtn.disabled = false;
+
+  animate();
+}
+
+function stopMic() {
+  if (micStream) {
+    micStream.getTracks().forEach(t => t.stop());
+  }
+  micBtn.disabled = false;
+  stopMicBtn.disabled = true;
+  usingMic = false;
+}
+
+/* ------------------ MAIN ANIMATION LOOP ------------------ */
+function animate() {
+  animationId = requestAnimationFrame(animate);
+
+  analyser.getByteFrequencyData(dataArray);
+
+  const bars = 150;
+  let values = [];
+  for (let i = 0; i < bars; i++) {
+    const idx = Math.floor((i / bars) * dataArray.length);
+    values[i] = dataArray[idx] / 255;
+  }
+
+  const avgVolume = values.reduce((a, b) => a + b, 0) / bars;
+  volumeHistory.unshift(avgVolume);
+  if (volumeHistory.length > 400) volumeHistory.pop();
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (circleMode) {
+    drawCircle(values);
+  } else {
+    drawBars(values);
+  }
+
+  drawTimeline();
+}
+
+/* ------------------ COLOR FUNCTION ------------------ */
+function colorFor(norm, index) {
+  if (rainbowMode) {
+    const hue = (index * 3 + performance.now() / 20) % 360;
+    return `hsl(${hue}, 100%, 60%)`;
+  }
+  return `hsl(${180 + norm * 120}, 100%, 60%)`;
+}
+
+/* ------------------ STRAIGHT BARS ------------------ */
+function drawBars(values) {
+  const bars = values.length;
+  const barWidth = canvas.width / bars;
+
+  for (let i = 0; i < bars; i++) {
+    const norm = values[i];
+    const barHeight = norm * 250;
+
+    const x = i * barWidth;
+    const y = canvas.height / 2 - barHeight / 2;
+
+    const col = colorFor(norm, i);
+
+    if (bars3D) {
+      ctx.fillStyle = "rgba(0,0,0,0.4)";
+      ctx.fillRect(x + 4, y + 4, barWidth * 0.9, barHeight);
+    }
+
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = col;
+    ctx.fillStyle = col;
+    ctx.fillRect(x, y, barWidth * 0.9, barHeight);
+  }
+}
+
+/* ------------------ CIRCLE MODE ------------------ */
+function drawCircle(values) {
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const radius = 150;
+  const bars = values.length;
+
+  for (let i = 0; i < bars; i++) {
+    const angle = (i / bars) * Math.PI * 2;
+    const norm = values[i];
+    const barLength = norm * 200;
+
+    const x1 = cx + Math.cos(angle) * radius;
+    const y1 = cy + Math.sin(angle) * radius;
+
+    const x2 = cx + Math.cos(angle) * (radius + barLength);
+    const y2 = cy + Math.sin(angle) * (radius + barLength);
+
+    const col = colorFor(norm, i);
+
+    if (bars3D) {
+      const dx = Math.cos(angle + 0.4) * 6;
+      const dy = Math.sin(angle + 0.4) * 6;
+
+      ctx.strokeStyle = "rgba(0,0,0,0.4)";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(x1 + dx, y1 + dy);
+      ctx.lineTo(x2 + dx, y2 + dy);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 6;
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = col;
+
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+}
+
+/* ------------------ TIMELINE ------------------ */
+function drawTimeline() {
+  tctx.clearRect(0, 0, timelineCanvas.width, timelineCanvas.height);
+
+  for (let i = 0; i < volumeHistory.length; i++) {
+    const v = volumeHistory[i];
+    const h = v * 70;
+    const x = timelineCanvas.width - i * 4;
+    const y = timelineCanvas.height - h;
+
+    const color = rainbowMode
+      ? `hsl(${(i * 4 + performance.now() / 20) % 360}, 100%, 60%)`
+      : `hsl(${180 + v * 120}, 100%, 60%)`;
+
+    tctx.fillStyle = color;
+    tctx.fillRect(x, y, 3, h);
+  }
+}
+</script>
+</body>
+</html>

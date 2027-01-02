@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neon Arcade Studio</title>
+<link rel="stylesheet" href="kit.css">
+<style>:root{--font:sans-serif;--bg:#08090f;--fg:#ffffff;--acc:#00ffff}</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="plinko.js"></script>
+<script>
+const P=new Plinko({x:8,y:10,w:400,h:640,rows:9,gap:42,r:8,mults:[5,2,1,.2,1,2,5],cols:['#ff1a66','#ff6a1a','#ffcc00','#00ffcc','#ffcc00','#ff6a1a','#ff1a66']});
+/* pinball table, drawn from x=440 */
+const OX=440,sp=new Sparks(),B={r:9},G=620;let demo=true,left=3,score=0,best=store.get('pinball',0),mult=1,charge=0,state='ready',saveT=0,msg='',msgT=0,still=0;
+const arc=[];for(let i=0;i<=28;i++){const a=Math.PI+i/28*Math.PI;arc.push({x:209+189*Math.cos(a),y:170+150*Math.sin(a)})}
+const walls=[];const W=(...p)=>{for(let i=0;i<p.length-2;i+=2)walls.push([p[i],p[i+1],p[i+2],p[i+3]])};
+W(20,660,20,170);arc.forEach((p,i)=>i&&walls.push([arc[i-1].x,arc[i-1].y,p.x,p.y]));W(398,170,398,660);W(362,660,362,200);W(52,440,52,528,113,576);W(330,440,330,528,269,576);
+const gate=[362,200,396,128],bump=[{x:130,y:200,c:'#ff3df0'},{x:252,y:200,c:'#ff3df0'},{x:191,y:278,c:'#19e6ff'}].map(b=>({...b,r:25,g:0}));
+const sling=[[82,440,82,505,120,535],[300,440,300,505,262,535]].map(p=>({p,g:0})),targ=[300,332,364].flatMap(y=>[{x:24,y,n:1},{x:358,y,n:-1}]).map(t=>({...t,on:false,g:0})),roll=[131,191,251].map(x=>({x,y:112,on:false}));
+const flip=[{x:113,y:578,s:1},{x:269,y:578,s:-1}].map(f=>({...f,a:.48,v:0,up:false}));
+const say=s=>{msg=s;msgT=2},add=(n,x,y,c)=>{score+=n*mult;if(x)sp.add(OX+x,y,c,8,190)};
+function reset(){B.x=380;B.y=610;B.vx=B.vy=0;state='ready';charge=0;B.in=false;B.tr=[]}
+function newGame(d){demo=d;left=3;score=0;mult=1;targ.forEach(t=>t.on=false);roll.forEach(t=>t.on=false);reset()}newGame(true);
+function launch(p){if(state!=='ready')return;state='play';B.vy=-(640+p*330);saveT=9;snd.noise(.2,{freq:500,vol:.2})}
+function hit(x1,y1,x2,y2,e,rad=0){const dx=x2-x1,dy=y2-y1,t=clamp(((B.x-x1)*dx+(B.y-y1)*dy)/(dx*dx+dy*dy),0,1),nx=B.x-x1-dx*t,ny=B.y-y1-dy*t,d=hyp(nx,ny)||.01,R=B.r+rad;if(d>=R)return null;const u=nx/d,v=ny/d;B.x+=u*(R-d);B.y+=v*(R-d);const s=B.vx*u+B.vy*v;if(s<0){B.vx-=(1+e)*s*u;B.vy-=(1+e)*s*v}return{u,v,s,t}}
+function step(h){B.vy+=G*h;B.x+=B.vx*h;B.y+=B.vy*h;const sv=hyp(B.vx,B.vy);if(sv>1100){B.vx*=1100/sv;B.vy*=1100/sv}
+  for(const w of walls)hit(...w,.35);if(B.x<350&&B.y<250)B.in=true;if(B.in)hit(...gate,.4);
+  for(const f of flip){const goal=f.up?-.5:.48,o=f.a;f.a+=clamp(goal-f.a,-19*h,19*h);f.v=(f.a-o)/h;const ex=f.x+Math.cos(f.a)*62*f.s,ey=f.y+Math.sin(f.a)*62,c=hit(f.x,f.y,ex,ey,.25,7);if(c&&f.v<0){const arm=c.t*62,push=-f.v*arm*(-c.v>0?1:0);const s=B.vx*c.u+B.vy*c.v;if(s<push){B.vx+=(push-s)*c.u*1.05;B.vy+=(push-s)*c.v*1.05}}}
+  for(const b of bump){const dx=B.x-b.x,dy=B.y-b.y,d=hyp(dx,dy)||.01;if(d<b.r+B.r){const u=dx/d,v=dy/d;B.x=b.x+u*(b.r+B.r+.5);B.y=b.y+v*(b.r+B.r+.5);const s=B.vx*u+B.vy*v;B.vx+=u*(430-s);B.vy+=v*(430-s);b.g=1;add(100,B.x,B.y,b.c);snd.tone(b.c==='#19e6ff'?880:660,.12,{type:'square',vol:.07,to:330})}}
+  for(const s of sling){const p=s.p;hit(p[0],p[1],p[2],p[3],.4);hit(p[2],p[3],p[4],p[5],.3);const c=hit(p[0],p[1],p[4],p[5],.4);if(c&&c.s<-60){B.vx+=c.u*310;B.vy+=c.v*310;s.g=1;add(20,B.x,B.y,'#ffe14d');snd.tone(300,.08,{type:'square',vol:.06})}}
+  for(const t of targ)if(!t.on&&B.in&&Math.abs(B.x-t.x)<B.r+4&&Math.abs(B.y-t.y)<17){t.on=true;t.g=1;B.vx=t.n*Math.abs(B.vx)*.7+t.n*40;add(250,t.x,t.y,'#7dff6a');snd.tone(990,.15,{vol:.1});if(targ.every(q=>q.on)){targ.forEach(q=>q.on=false);mult=Math.min(8,mult+1);say('All targets! Score x'+mult)}}
+  for(const t of roll)if(!t.on&&Math.abs(B.x-t.x)<13&&Math.abs(B.y-t.y)<12){t.on=true;add(150);snd.tone(1320,.1,{vol:.07});if(roll.every(q=>q.on)){roll.forEach(q=>q.on=false);add(3000);say('Top lanes: 3,000 bonus')}}
+  if(B.x>364&&!B.in&&B.y>610){B.y=610;B.vx=0;if(B.vy>0){B.vy=0;if(state==='play')state='ready'}}
+  if(B.y>690){if(saveT>0){say('Ball saved');reset();launch(.8);return}left--;snd.tone(300,.6,{type:'sawtooth',vol:.08,to:60});if(left<=0){if(!demo&&score>best){best=score;store.set('pinball',best);say('New best!')}else if(!demo)say('Game over');state='over';B.y=800;if(demo)setTimeout(()=>demo&&newGame(true),1500)}else reset()}}
+const press=(i,v)=>{if(v&&!flip[i].up)snd.noise(.05,{freq:900,vol:.12});flip[i].up=v};
+const wake=()=>{if(demo||state==='over'){newGame(false);S.note('A and D flip. Hold Space or the plunger lane, then let go to launch.');return true}};
+const S=stage({title:'Neon Arcade Studio',size:[866,662],label:'Plinko on the left, pinball on the right',back(g,w,h){g.fillStyle='#08090f';g.fillRect(0,0,w,h);glow(g,w*.25,h*.5,h*.7,'#00ffff',.1);glow(g,w*.75,h*.5,h*.7,'#ff00ff',.1)},
+down(m){if(m.x<420){P.aim=clamp(m.x,24,392);P.drop();return}if(wake())return;if(state==='ready')charge=.01;else press(m.x<OX+191?0:1,true)},up(){press(0,false);press(1,false);if(charge&&state==='ready')launch(charge);charge=0},move(m){if(m.x<420)P.aim=clamp(m.x,24,392)},
+key(k,rep){if(rep)return;if(/^(a|d|ArrowLeft|ArrowRight| )$/.test(k)&&wake())return;if(k===' '&&state==='ready')charge=.01;if(k==='w'&&state==='play'){B.vx+=rnd(-90,90);B.vy-=70}},
+draw(g,dt){P.draw(g,dt);
+  if(!demo){const K=S.keys;if(!S.m.down){press(0,K.has('a')||K.has('ArrowLeft'));press(1,K.has('d')||K.has('ArrowRight'))}if(charge){charge=Math.min(1,charge+dt);if(!S.m.down&&!K.has(' ')){launch(charge);charge=0}}}
+  else if(dt){if(state==='ready'&&B.vy===0&&(still+=dt)>.7){still=0;launch(rnd(.5,1))}flip.forEach((f,i)=>{const near=B.vy>-50&&B.y>545&&B.y<600&&(i?B.x>195&&B.x<262:B.x<187&&B.x>120);press(i,near)})}
+  if(dt&&state!=='over'){for(let i=0;i<10;i++)step(dt/10);if(state==='play'){saveT-=dt;if(hyp(B.vx,B.vy)<14){if((still+=dt)>2.5){B.vx+=rnd(-160,160);B.vy-=180;still=0}}else if(!demo)still=0}}
+  g.save();g.translate(OX,0);rr(g,4,8,410,650,26,'#ffffff18');rr(g,10,14,398,642,22,grad(g,0,0,0,650,'#241046','#0d0f22','#0b0c13'));g.save();rr(g,10,14,398,642,22);g.clip();
+  g.globalAlpha=.16;for(let i=0;i<9;i++)line(g,[{x:191,y:420},{x:191+Math.cos(i/8*Math.PI+Math.PI)*420,y:420+Math.sin(i/8*Math.PI+Math.PI)*420}],i%2?'#ff3df0':'#19e6ff',16);g.globalAlpha=1;
+  text(g,'x'+mult,191,420,'#ffffff30',90,'center',800);
+  const seg=(w,c,t=4)=>line(g,[{x:w[0],y:w[1]},{x:w[2],y:w[3]}],c,t);walls.forEach(w=>seg(w,'#5b6cc8',7));walls.forEach(w=>seg(w,'#dbe4ff',2));if(B.in)seg(gate,'#ffe14d',3);
+  for(const t of roll){rr(g,t.x-10,t.y-10,20,20,10,t.on?'#ffe14d':'#3a3f66');if(t.on)glow(g,t.x,t.y,24,'#ffe14d')}
+  for(const t of targ){t.g=Math.max(0,t.g-dt*3);rr(g,t.x-4,t.y-13,8,26,3,t.on?'#2c3a33':'#7dff6a');if(!t.on)glow(g,t.x,t.y,18,'#7dff6a',.3)}
+  for(const s of sling){s.g=Math.max(0,s.g-dt*5);const p=s.p;line(g,[{x:p[0],y:p[1]},{x:p[2],y:p[3]},{x:p[4],y:p[5]}],s.g?'#fff':'#ffe14d',4,true);g.fillStyle=s.g?'#ffe14d':'#ffe14d33';g.fill()}
+  for(const b of bump){b.g=Math.max(0,b.g-dt*5);const r=b.r*(1+b.g*.12);glow(g,b.x,b.y,r*1.9,b.c,.35+b.g*.6);ball(g,b.x,b.y,r,b.c);ball(g,b.x,b.y,r*.62,b.g>.3?'#fff':'#1a1c35');text(g,'100',b.x,b.y+5,b.g>.3?'#000':'#fff',13,'center')}
+  flip.forEach((f,i)=>{const e={x:f.x+Math.cos(f.a)*62*f.s,y:f.y+Math.sin(f.a)*62};line(g,[f,e],i?'#19e6ff':'#ff3df0',16);line(g,[{x:f.x,y:f.y-3},{x:e.x,y:e.y-3}],'#ffffff99',4);ball(g,f.x,f.y,5,'#222')});
+  rr(g,372,624+charge*22,16,40,3,'#c9d2ff');if(charge)rr(g,402,620-charge*200,5,charge*200,2,hsl(120-charge*120));
+  if(state!=='over'){if(dt){B.tr.push({x:B.x,y:B.y});if(B.tr.length>10)B.tr.shift()}B.tr.forEach((p,i)=>{g.globalAlpha=i/30;g.fillStyle='#fff';g.beginPath();g.arc(p.x,p.y,B.r*i/10,0,TAU);g.fill()});g.globalAlpha=1;ball(g,B.x,B.y,B.r,'#dfe6f2')}
+  g.restore();
+  if(demo||state==='over'){rr(g,76,330,230,64,16,'#000c');text(g,demo?'Playing itself':'Game over',191,356,'#fff',17,'center');text(g,demo?'Click or press Space to play':'Click or press Space to retry',191,378,'#bcd',13,'center',500)}
+  if((msgT-=dt)>0)text(g,msg,191,160,'#ffe14d',20,'center',800);if(saveT>0&&state==='play')text(g,'Ball save on',191,640,'#7dff6a',13,'center');g.restore();sp.draw(g,dt);
+  S.stat('Plinko '+Math.round(P.score)+'   Pinball '+score.toLocaleString()+'   Balls '+Math.max(0,left)+'   Best '+best.toLocaleString())}}).start();
+S.btn('Drop 10',()=>P.queue+=10);S.btn('New pinball game',()=>{newGame(false);S.cv.focus()});S.soundBtn();
+</script>
+</body>
+</html>
